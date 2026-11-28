@@ -1,8 +1,8 @@
 /* Pareto Analysis two-frame row for the Health & Evolution dashboard.
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
- * Locks SVG viewBox width to match #healthSvgChart so switching grouping never zooms the chart.
- * Wraps horizontal axis labels onto up to 2 lines based on slot width to avoid truncation.
+ * Locks SVG viewBox strictly to #healthSvgChart (fixed width & height) so zoom never changes across categories.
+ * Displays concise project/department/period codes on the x-axis (full names in tooltips & side table).
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -90,7 +90,7 @@
         visibleDepts.forEach((d) => {
           periods.forEach((pk) => { val += cellVal(d.id, p.id, pk); });
         });
-        if (val > 0.005) raw.push({ id: p.id, code: p.code || '', name: p.name || p.id, color: p.color || '#6366f1', val });
+        if (val > 0.005) raw.push({ id: p.id, code: p.code || p.name || p.id, name: p.name || p.id, color: p.color || '#6366f1', val });
       });
     } else if (state.groupBy === 'departments') {
       visibleDepts.forEach((d) => {
@@ -98,7 +98,7 @@
         visibleProjs.forEach((p) => {
           periods.forEach((pk) => { val += cellVal(d.id, p.id, pk); });
         });
-        if (val > 0.005) raw.push({ id: d.id, code: d.code || '', name: d.name || d.id, color: d.color || '#6366f1', val });
+        if (val > 0.005) raw.push({ id: d.id, code: d.code || d.name || d.id, name: d.name || d.id, color: d.color || '#6366f1', val });
       });
     } else {
       periods.forEach((pk) => {
@@ -107,8 +107,8 @@
           visibleProjs.forEach((p) => { val += cellVal(d.id, p.id, pk); });
         });
         if (val > 0.005) {
-          const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk };
-          raw.push({ id: pk, code: pk, name: hdr.title || pk, color: '#6366f1', val });
+          const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk, shortTitle: pk };
+          raw.push({ id: pk, code: hdr.shortTitle || hdr.title || pk, name: hdr.title || pk, color: '#6366f1', val });
         }
       });
     }
@@ -141,48 +141,27 @@
     return typeof formatValue === 'function' ? formatValue(val) : (Math.round(val * 10) / 10).toString();
   }
 
-  function getReferenceChartWidth() {
+  function getReferenceChartDims() {
     const refSvg = document.querySelector('#healthSvgChart svg');
     if (refSvg) {
       const vb = String(refSvg.getAttribute('viewBox') || '').trim().split(/\s+/);
       if (vb.length === 4) {
         const w = Number(vb[2]);
-        if (Number.isFinite(w) && w >= 520) return w;
+        const h = Number(vb[3]);
+        if (Number.isFinite(w) && w >= 520 && Number.isFinite(h) && h >= 180) {
+          return { width: w, height: h };
+        }
       }
     }
-    return 720;
-  }
-
-  function wrapAxisLabel(text, maxChars) {
-    const clean = String(text || '').trim();
-    if (clean.length <= maxChars) return [clean];
-    const words = clean.split(/\s+/);
-    if (words.length === 1) {
-      return [clean.slice(0, maxChars), clean.slice(maxChars, maxChars * 2)];
-    }
-    let line1 = '';
-    let idx = 0;
-    while (idx < words.length) {
-      const next = line1 ? `${line1} ${words[idx]}` : words[idx];
-      if (next.length <= maxChars || !line1) {
-        line1 = next;
-        idx++;
-      } else {
-        break;
-      }
-    }
-    const line2 = words.slice(idx).join(' ');
-    return line2 ? [line1, line2] : [line1];
+    return { width: 720, height: 240 };
   }
 
   function buildSvg(rows, total, useCost, db) {
     if (!rows.length) return '';
     const displayRows = rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
-    const refWidth = getReferenceChartWidth();
-    const width = Math.max(refWidth, displayRows.length * 78);
-    const height = 252;
-    const pad = { top: 26, right: 38, bottom: 46, left: 48 };
+    const { width, height } = getReferenceChartDims();
+    const pad = { top: 26, right: 38, bottom: 34, left: 48 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
     const maxVal = Math.max(1, displayRows[0].val) * 1.15;
@@ -191,7 +170,6 @@
     const yPct = (p) => pad.top + plotH - (Math.min(100, p) / 100) * plotH;
     const slotW = plotW / displayRows.length;
     const barW = Math.min(42, slotW * 0.56);
-    const maxChars = Math.max(10, Math.floor((slotW - 6) / 6));
 
     const gridCol = dark ? '#334155' : '#e2e8f0';
     const axisCol = dark ? '#94a3b8' : '#64748b';
@@ -220,12 +198,10 @@
       const y = yBar(r.val);
       const h = Math.max(2, pad.top + plotH - y);
       const fill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
-      const lines = wrapAxisLabel(r.name, maxChars);
-      const tip = `${r.name}: ${formatMetric(r.val, useCost, db)} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
-      const labelY = pad.top + plotH + 15;
-      const tspans = lines.map((ln, i) => `<tspan x="${cx}" dy="${i === 0 ? 0 : 12}">${esc(ln)}</tspan>`).join('');
+      const axisLbl = r.code || r.name;
+      const tip = `[${axisLbl}] ${r.name}: ${formatMetric(r.val, useCost, db)} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
       bars += `<g><rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="${fill}" opacity="0.92"><title>${esc(tip)}</title></rect>`;
-      bars += `<text x="${cx}" y="${labelY}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelCol}">${tspans}</text></g>`;
+      bars += `<text x="${cx}" y="${height - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelCol}">${esc(axisLbl)}</text></g>`;
       pts.push({ cx, cy: yPct(r.cum), tip });
     });
 
@@ -285,7 +261,7 @@
 
     const tableRows = rows.map((r) => `
       <tr class="border-b border-slate-100">
-        <td class="px-2 py-1.5 font-semibold text-slate-800 truncate max-w-[130px]" title="${esc(r.name)}">${esc(r.name)}</td>
+        <td class="px-2 py-1.5 font-semibold text-slate-800 truncate max-w-[130px]" title="${esc(r.name)}"><span class="font-mono text-[10px] text-slate-400 mr-1">${esc(r.code)}</span>${esc(r.name)}</td>
         <td class="px-2 py-1.5 text-right tabular-nums font-bold whitespace-nowrap">${esc(formatMetric(r.val, useCost, db))}</td>
         <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.share.toFixed(0)}%</td>
         <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.cum.toFixed(0)}%</td>
