@@ -1,7 +1,7 @@
 /* Pareto Analysis two-frame row for the Health & Evolution dashboard.
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
- * Groups by Projects, Departments & Consultants, or Periods across Allocation and Planned Cost (Finance-gated).
+ * Locks SVG viewBox width to match #healthSvgChart so switching grouping never zooms the chart.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -140,11 +140,24 @@
     return typeof formatValue === 'function' ? formatValue(val) : (Math.round(val * 10) / 10).toString();
   }
 
+  function getReferenceChartWidth() {
+    const refSvg = document.querySelector('#healthSvgChart svg');
+    if (refSvg) {
+      const vb = String(refSvg.getAttribute('viewBox') || '').trim().split(/\s+/);
+      if (vb.length === 4) {
+        const w = Number(vb[2]);
+        if (Number.isFinite(w) && w >= 520) return w;
+      }
+    }
+    return 720;
+  }
+
   function buildSvg(rows, total, useCost, db) {
     if (!rows.length) return '';
     const displayRows = rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
-    const width = Math.max(520, displayRows.length * 72);
+    const refWidth = getReferenceChartWidth();
+    const width = Math.max(refWidth, displayRows.length * 72);
     const height = 240;
     const pad = { top: 26, right: 38, bottom: 34, left: 48 };
     const plotW = width - pad.left - pad.right;
@@ -193,7 +206,7 @@
     const poly = `<polyline fill="none" stroke="${lineCol}" stroke-width="2.5" stroke-dasharray="6,4" points="${pts.map((p) => `${p.cx},${p.cy}`).join(' ')}" />`;
     const dots = pts.map((p) => `<circle cx="${p.cx}" cy="${p.cy}" r="3.5" fill="${dark ? '#0f172a' : '#ffffff'}" stroke="${lineCol}" stroke-width="2"><title>${esc(p.tip)}</title></circle>`).join('');
 
-    const svgMinWCls = displayRows.length > 6 ? 'min-w-[480px]' : 'min-w-0';
+    const svgMinWCls = width > 520 ? 'min-w-[480px]' : 'min-w-0';
     const groupLbl = state.groupBy === 'departments' ? 'departments and consultants' : state.groupBy;
     return `<svg role="img" aria-label="Pareto chart of ${esc(groupLbl)} by ${useCost ? 'planned cost' : 'allocation effort'}" viewBox="0 0 ${width} ${height}" class="w-full ${svgMinWCls} h-auto">${grid}${bars}${poly}${dots}</svg>`;
   }
