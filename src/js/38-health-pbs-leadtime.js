@@ -67,7 +67,11 @@
     const P = globalThis.__ppPbsV2;
     const C = P && P.core;
     if (!C) return null;
-    if (typeof C.getCachedDoc === 'function') return C.getCachedDoc(projId);
+    if (C.state && C.state.activeProjectId === projId && C.state.activeDoc) return C.state.activeDoc;
+    if (typeof C.getCache === 'function') {
+      const cache = C.getCache();
+      if (cache && cache[projId]) return cache[projId];
+    }
     if (C.state && C.state.cache && C.state.cache[projId]) return C.state.cache[projId];
     return null;
   }
