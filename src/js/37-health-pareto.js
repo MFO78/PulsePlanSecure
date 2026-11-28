@@ -2,6 +2,7 @@
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
  * Locks SVG viewBox width to match #healthSvgChart so switching grouping never zooms the chart.
+ * Wraps horizontal axis labels onto up to 2 lines based on slot width to avoid truncation.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -152,14 +153,36 @@
     return 720;
   }
 
+  function wrapAxisLabel(text, maxChars) {
+    const clean = String(text || '').trim();
+    if (clean.length <= maxChars) return [clean];
+    const words = clean.split(/\s+/);
+    if (words.length === 1) {
+      return [clean.slice(0, maxChars), clean.slice(maxChars, maxChars * 2)];
+    }
+    let line1 = '';
+    let idx = 0;
+    while (idx < words.length) {
+      const next = line1 ? `${line1} ${words[idx]}` : words[idx];
+      if (next.length <= maxChars || !line1) {
+        line1 = next;
+        idx++;
+      } else {
+        break;
+      }
+    }
+    const line2 = words.slice(idx).join(' ');
+    return line2 ? [line1, line2] : [line1];
+  }
+
   function buildSvg(rows, total, useCost, db) {
     if (!rows.length) return '';
     const displayRows = rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
     const refWidth = getReferenceChartWidth();
-    const width = Math.max(refWidth, displayRows.length * 72);
-    const height = 240;
-    const pad = { top: 26, right: 38, bottom: 34, left: 48 };
+    const width = Math.max(refWidth, displayRows.length * 78);
+    const height = 252;
+    const pad = { top: 26, right: 38, bottom: 46, left: 48 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
     const maxVal = Math.max(1, displayRows[0].val) * 1.15;
@@ -168,6 +191,7 @@
     const yPct = (p) => pad.top + plotH - (Math.min(100, p) / 100) * plotH;
     const slotW = plotW / displayRows.length;
     const barW = Math.min(42, slotW * 0.56);
+    const maxChars = Math.max(10, Math.floor((slotW - 6) / 6));
 
     const gridCol = dark ? '#334155' : '#e2e8f0';
     const axisCol = dark ? '#94a3b8' : '#64748b';
@@ -196,10 +220,12 @@
       const y = yBar(r.val);
       const h = Math.max(2, pad.top + plotH - y);
       const fill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
-      const shortLbl = r.name.length > 10 ? r.name.slice(0, 9) + '\u2026' : r.name;
+      const lines = wrapAxisLabel(r.name, maxChars);
       const tip = `${r.name}: ${formatMetric(r.val, useCost, db)} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
+      const labelY = pad.top + plotH + 15;
+      const tspans = lines.map((ln, i) => `<tspan x="${cx}" dy="${i === 0 ? 0 : 12}">${esc(ln)}</tspan>`).join('');
       bars += `<g><rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="${fill}" opacity="0.92"><title>${esc(tip)}</title></rect>`;
-      bars += `<text x="${cx}" y="${height - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelCol}">${esc(shortLbl)}</text></g>`;
+      bars += `<text x="${cx}" y="${labelY}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelCol}">${tspans}</text></g>`;
       pts.push({ cx, cy: yPct(r.cum), tip });
     });
 
