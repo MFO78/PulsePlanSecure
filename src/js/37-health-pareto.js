@@ -2,7 +2,8 @@
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
  * Locks SVG viewBox strictly to #healthSvgChart (fixed width & height) so zoom never changes across categories.
- * Displays concise project/department/period codes on the x-axis (full names in tooltips & side table).
+ * Displays concise project/department/consultant/period codes on the x-axis (full names in tooltips & side table).
+ * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -54,9 +55,39 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getExternalCostsList(db) {
+    if (!db || typeof db !== 'object') return [];
+    if (Array.isArray(db.externalCosts) && db.externalCosts.length) return db.externalCosts;
+    if (db.settings && Array.isArray(db.settings.externalCosts) && db.settings.externalCosts.length) return db.settings.externalCosts;
+    return [];
+  }
+
+  function matchExternalCostForPeriod(cost, pk, timeUnit) {
+    const p = String((cost && cost.period) || '').trim();
+    const amt = Number(cost && cost.amount) || 0;
+    if (!p || amt <= 0) return 0;
+    if (p === pk) return amt;
+    const isMonthPeriod = /^\d{4}-\d{2}$/.test(p);
+    const isWeekPeriod = /^\d{4}-W\d{2}$/i.test(p);
+    if (timeUnit === 'week' && isMonthPeriod && typeof getWeeksInMonth === 'function') {
+      const wks = getWeeksInMonth(p);
+      if (Array.isArray(wks) && wks.includes(pk) && wks.length > 0) {
+        return amt / wks.length;
+      }
+    }
+    if (timeUnit === 'month' && isWeekPeriod && typeof getWeekOwningMonth === 'function') {
+      if (getWeekOwningMonth(p.toUpperCase()) === pk) {
+        return amt;
+      }
+    }
+    return 0;
+  }
+
   function canUseCost(db) {
     if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return false;
-    return typeof hasAnyDayRates === 'function' && hasAnyDayRates(db);
+    const hasRates = typeof hasAnyDayRates === 'function' && hasAnyDayRates(db);
+    const hasExt = getExternalCostsList(db).some((c) => Number(c && c.amount) > 0);
+    return hasRates || hasExt;
   }
 
   function computeItems(db, periods, visibleDepts, visibleProjs) {
@@ -64,6 +95,11 @@
     const dpw = Number(db?.settings?.daysPerWeek) || 5;
     const rateByDept = new Map(visibleDepts.map((d) => [d.id, Number(d.dayRate) || 0]));
     const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
+    const visibleProjIds = new Set(visibleProjs.map((p) => p.id));
+    const projById = new Map(visibleProjs.map((p) => [p.id, p]));
+    const extCosts = useCost
+      ? getExternalCostsList(db).filter((c) => c && visibleProjIds.has(c.projectId) && Number(c.amount) > 0)
+      : [];
 
     function cellVal(deptId, projId, pk) {
       if (typeof getAllocationForPeriod !== 'function') return 0;
@@ -90,6 +126,17 @@
         visibleDepts.forEach((d) => {
           periods.forEach((pk) => { val += cellVal(d.id, p.id, pk); });
         });
+        if (useCost) {
+          extCosts.forEach((c) => {
+            if (c.projectId !== p.id) return;
+            const hasPeriod = Boolean(String(c.period || '').trim());
+            if (!hasPeriod) {
+              val += Number(c.amount) || 0;
+            } else {
+              periods.forEach((pk) => { val += matchExternalCostForPeriod(c, pk, timeUnit); });
+            }
+          });
+        }
         if (val > 0.005) raw.push({ id: p.id, code: p.code || p.name || p.id, name: p.name || p.id, color: p.color || '#6366f1', val });
       });
     } else if (state.groupBy === 'departments') {
@@ -100,12 +147,43 @@
         });
         if (val > 0.005) raw.push({ id: d.id, code: d.code || d.name || d.id, name: d.name || d.id, color: d.color || '#6366f1', val });
       });
+      if (useCost) {
+        const extGrouped = new Map();
+        extCosts.forEach((c) => {
+          const hasPeriod = Boolean(String(c.period || '').trim());
+          let amt = 0;
+          if (!hasPeriod) {
+            amt = Number(c.amount) || 0;
+          } else {
+            periods.forEach((pk) => { amt += matchExternalCostForPeriod(c, pk, timeUnit); });
+          }
+          if (amt <= 0.005) return;
+          const proj = projById.get(c.projectId);
+          const projCode = (proj && (proj.code || proj.name)) || c.projectId;
+          const lbl = String(c.label || 'External Consultant').trim();
+          const key = `${c.projectId}::${lbl.toLowerCase()}`;
+          if (!extGrouped.has(key)) {
+            extGrouped.set(key, {
+              id: `ext_${c.id}`,
+              code: `EXT:${projCode}`,
+              name: `${lbl} (${projCode})`,
+              color: '#0ea5e9',
+              val: 0,
+            });
+          }
+          extGrouped.get(key).val += amt;
+        });
+        extGrouped.forEach((entry) => raw.push(entry));
+      }
     } else {
       periods.forEach((pk) => {
         let val = 0;
         visibleDepts.forEach((d) => {
           visibleProjs.forEach((p) => { val += cellVal(d.id, p.id, pk); });
         });
+        if (useCost) {
+          extCosts.forEach((c) => { val += matchExternalCostForPeriod(c, pk, timeUnit); });
+        }
         if (val > 0.005) {
           const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk, shortTitle: pk };
           raw.push({ id: pk, code: hdr.shortTitle || hdr.title || pk, name: hdr.title || pk, color: '#6366f1', val });
@@ -273,7 +351,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="min-w-0">
             <h3 class="text-sm font-extrabold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
-            <p class="text-[11px] text-slate-500">Top contributors driving 80% of ${useCost ? 'planned cost' : 'allocation effort'}.</p>
+            <p class="text-[11px] text-slate-500">Top contributors driving 80% of ${useCost ? 'planned cost (incl. external consultants)' : 'allocation effort'}.</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto grouping">${groupChips}</div>
