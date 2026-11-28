@@ -1,6 +1,7 @@
-/* Pareto Analysis card for the Health & Evolution dashboard.
+/* Pareto Analysis two-frame row for the Health & Evolution dashboard.
+ * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
+ * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
  * Groups by Projects, Departments & Consultants, or Periods across Allocation and Planned Cost (Finance-gated).
- * Matches the scale, typography, and proportions of the Organisation Load vs. Variable Capacity chart.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -13,7 +14,7 @@
       #ppHealthParetoCard .pp-hp-chip {
         display: inline-flex;
         align-items: center;
-        padding: .24rem .6rem;
+        padding: .22rem .55rem;
         border-radius: 9999px;
         border: 1px solid #cbd5e1;
         background: #ffffff;
@@ -26,9 +27,8 @@
       #ppHealthParetoCard .pp-hp-chip:hover { background: #f1f5f9; color: #0f172a; }
       #ppHealthParetoCard .pp-hp-chip.is-active { background: #eef2ff; border-color: #6366f1; color: #3730a3; }
       #ppHealthParetoCard .pp-hp-chip:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
-      #ppHealthParetoCard .pp-hp-badge-vital { display: inline-block; padding: .1rem .45rem; border-radius: 9999px; font-size: 10px; font-weight: 700; background: #eef2ff; color: #3730a3; }
-      #ppHealthParetoCard .pp-hp-badge-tail { display: inline-block; padding: .1rem .45rem; border-radius: 9999px; font-size: 10px; font-weight: 600; background: #f1f5f9; color: #64748b; }
-      #ppHealthParetoCard .pp-hp-svg-wrap svg { max-height: 240px; width: 100%; height: auto; display: block; margin: 0 auto; }
+      #ppHealthParetoCard .pp-hp-badge-vital { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; background: #eef2ff; color: #3730a3; }
+      #ppHealthParetoCard .pp-hp-badge-tail { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 600; background: #f1f5f9; color: #64748b; }
       html.dark #ppHealthParetoCard .pp-hp-chip, body.dark #ppHealthParetoCard .pp-hp-chip { background: #0f172a; border-color: #475569; color: #cbd5e1; }
       html.dark #ppHealthParetoCard .pp-hp-chip:hover, body.dark #ppHealthParetoCard .pp-hp-chip:hover { background: #334155; color: #f8fafc; }
       html.dark #ppHealthParetoCard .pp-hp-chip.is-active, body.dark #ppHealthParetoCard .pp-hp-chip.is-active { background: rgba(79, 70, 229, .3); border-color: #818cf8; color: #c7d2fe; }
@@ -142,11 +142,11 @@
 
   function buildSvg(rows, total, useCost, db) {
     if (!rows.length) return '';
-    const displayRows = rows.slice(0, 14);
+    const displayRows = rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
     const width = Math.max(520, displayRows.length * 72);
     const height = 240;
-    const pad = { top: 26, right: 44, bottom: 34, left: 48 };
+    const pad = { top: 26, right: 38, bottom: 34, left: 48 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
     const maxVal = Math.max(1, displayRows[0].val) * 1.15;
@@ -169,7 +169,7 @@
       const y = yPct(pct);
       grid += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="${gridCol}" stroke-dasharray="${i === 0 ? '' : '3,3'}" />`;
       grid += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="${axisCol}">${esc(useCost ? formatMetric(val, true, db) : (typeof formatValue === 'function' ? formatValue(val, ui && ui.manpowerUnit, false) : Math.round(val)))}</text>`;
-      grid += `<text x="${width - pad.right + 8}" y="${y + 4}" text-anchor="start" font-size="10" fill="${axisCol}">${pct}%</text>`;
+      grid += `<text x="${width - pad.right + 6}" y="${y + 4}" text-anchor="start" font-size="10" fill="${axisCol}">${pct}%</text>`;
     }
     const y80 = yPct(80);
     grid += `<line x1="${pad.left}" y1="${y80}" x2="${width - pad.right}" y2="${y80}" stroke="${refCol}" stroke-width="1.2" stroke-dasharray="5,4" opacity="0.8" />`;
@@ -209,8 +209,10 @@
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
-      card.className = 'bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 mt-4';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4';
       anchorCard.insertAdjacentElement('afterend', card);
+    } else {
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4';
     }
 
     const db = getActiveDB();
@@ -228,7 +230,6 @@
     if (state.metric === 'cost' && !costAllowed) state.metric = 'effort';
 
     const { rows, total, vitalCount, vitalPct, useCost } = computeItems(db, periods, visibleDepts, visibleProjs);
-    const top = rows[0] || null;
 
     const groupChips = [
       ['projects', 'Projects'],
@@ -241,79 +242,71 @@
       ...(costAllowed ? [['cost', 'Planned Cost']] : []),
     ].map(([k, lbl]) => `<button type="button" class="pp-hp-chip ${state.metric === k ? 'is-active' : ''}" data-hp-metric="${k}">${lbl}</button>`).join('');
 
-    const kpisHtml = rows.length ? `
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total ${useCost ? 'Planned Cost' : 'Allocation'}</div>
-          <div class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5">${esc(formatMetric(total, useCost, db))}</div>
-          <div class="text-[11px] text-slate-500">${rows.length} active contributor${rows.length === 1 ? '' : 's'}</div>
-        </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Vital Few (80/20)</div>
-          <div class="text-base font-extrabold text-indigo-600 tabular-nums mt-0.5">Top ${vitalCount} of ${rows.length}</div>
-          <div class="text-[11px] text-slate-500">Drive ${vitalPct}% of total</div>
-        </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Top Driver</div>
-          <div class="text-base font-extrabold text-slate-900 truncate mt-0.5">${esc(top.name)}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums">${esc(formatMetric(top.val, useCost, db))} (${Math.round(top.share)}%)</div>
-        </div>
-      </div>` : '';
+    const colHeader = state.groupBy === 'projects' ? 'Project' : state.groupBy === 'departments' ? 'Department / Consultant' : 'Period';
 
     const tableRows = rows.map((r) => `
       <tr class="border-b border-slate-100">
-        <td class="px-3 py-1.5 text-center tabular-nums text-slate-500">${r.rank}</td>
-        <td class="px-3 py-1.5 font-semibold text-slate-800">${esc(r.name)}</td>
-        <td class="px-3 py-1.5 text-right tabular-nums font-bold">${esc(formatMetric(r.val, useCost, db))}</td>
-        <td class="px-3 py-1.5 text-right tabular-nums">${r.share.toFixed(1)}%</td>
-        <td class="px-3 py-1.5 text-right tabular-nums">${r.cum.toFixed(1)}%</td>
-        <td class="px-3 py-1.5 text-center"><span class="${r.isVital ? 'pp-hp-badge-vital' : 'pp-hp-badge-tail'}">${r.isVital ? 'Vital Few' : 'Tail'}</span></td>
+        <td class="px-2 py-1.5 font-semibold text-slate-800 truncate max-w-[130px]" title="${esc(r.name)}">${esc(r.name)}</td>
+        <td class="px-2 py-1.5 text-right tabular-nums font-bold whitespace-nowrap">${esc(formatMetric(r.val, useCost, db))}</td>
+        <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.share.toFixed(0)}%</td>
+        <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.cum.toFixed(0)}%</td>
+        <td class="px-2 py-1.5 text-center whitespace-nowrap"><span class="${r.isVital ? 'pp-hp-badge-vital' : 'pp-hp-badge-tail'}">${r.isVital ? '80%' : 'Tail'}</span></td>
       </tr>`).join('');
 
-    const colHeader = state.groupBy === 'projects' ? 'Project' : state.groupBy === 'departments' ? 'Department / Consultant' : 'Period';
-    const bodyHtml = rows.length ? `
-      ${kpisHtml}
-      <div class="pp-hp-svg-wrap overflow-x-auto rounded-xl border border-slate-200 p-2 bg-white">${buildSvg(rows, total, useCost, db)}</div>
-      <div class="overflow-x-auto rounded-xl border border-slate-200">
-        <table class="w-full text-xs text-left">
-          <caption class="sr-only">Pareto breakdown by ${esc(colHeader)}</caption>
-          <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
-            <tr>
-              <th scope="col" class="px-3 py-2 text-center">#</th>
-              <th scope="col" class="px-3 py-2">${colHeader}</th>
-              <th scope="col" class="px-3 py-2 text-right">${useCost ? 'Planned Cost' : 'Allocation'}</th>
-              <th scope="col" class="px-3 py-2 text-right">Share %</th>
-              <th scope="col" class="px-3 py-2 text-right">Cum. %</th>
-              <th scope="col" class="px-3 py-2 text-center">Class</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${tableRows}
-            <tr class="bg-slate-50 font-extrabold border-t-2 border-slate-200" data-sort-pin="1">
-              <td class="px-3 py-2 text-center"></td>
-              <td class="px-3 py-2">TOTAL</td>
-              <td class="px-3 py-2 text-right tabular-nums">${esc(formatMetric(total, useCost, db))}</td>
-              <td class="px-3 py-2 text-right tabular-nums">100.0%</td>
-              <td class="px-3 py-2 text-right tabular-nums">100.0%</td>
-              <td class="px-3 py-2 text-center">Top ${vitalCount} = ${vitalPct}%</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>` : '<p class="text-xs text-slate-400 py-4 text-center">No allocation data in the current scope for Pareto analysis.</p>';
+    const leftFrameHtml = `
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="text-sm font-extrabold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
+            <p class="text-[11px] text-slate-500">Top contributors driving 80% of ${useCost ? 'planned cost' : 'allocation effort'}.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto grouping">${groupChips}</div>
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto metric">${metricChips}</div>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          ${rows.length ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No allocation data in the current scope.</p>'}
+        </div>
+      </div>`;
 
-    card.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-extrabold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
-          <p class="text-[11px] text-slate-500">Identify the vital few contributors driving 80% of ${useCost ? 'planned cost' : 'allocation effort'} in the active scope.</p>
+    const rightFrameHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 min-w-0 flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Pareto Breakdown</h3>
+            <p class="text-[11px] text-slate-500">${rows.length ? `Top ${vitalCount} of ${rows.length} drive ${vitalPct}%` : 'No active contributors'}</p>
+          </div>
+          ${rows.length ? `<span class="text-xs font-extrabold tabular-nums text-indigo-600">${esc(formatMetric(total, useCost, db))}</span>` : ''}
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto grouping">${groupChips}</div>
-          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto metric">${metricChips}</div>
-        </div>
-      </div>
-      ${bodyHtml}
-    `;
+        ${rows.length ? `
+          <div class="overflow-auto max-h-[245px] rounded-xl border border-slate-200 flex-1">
+            <table class="w-full text-[11px] text-left">
+              <caption class="sr-only">Pareto breakdown by ${esc(colHeader)}</caption>
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200 sticky top-0">
+                <tr>
+                  <th scope="col" class="px-2 py-1.5">${colHeader}</th>
+                  <th scope="col" class="px-2 py-1.5 text-right">${useCost ? 'Cost' : 'Alloc'}</th>
+                  <th scope="col" class="px-2 py-1.5 text-right">Share</th>
+                  <th scope="col" class="px-2 py-1.5 text-right">Cum.</th>
+                  <th scope="col" class="px-2 py-1.5 text-center">Class</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tableRows}
+                <tr class="bg-slate-50 font-extrabold border-t-2 border-slate-200" data-sort-pin="1">
+                  <td class="px-2 py-1.5">TOTAL</td>
+                  <td class="px-2 py-1.5 text-right tabular-nums">${esc(formatMetric(total, useCost, db))}</td>
+                  <td class="px-2 py-1.5 text-right tabular-nums">100%</td>
+                  <td class="px-2 py-1.5 text-right tabular-nums">100%</td>
+                  <td class="px-2 py-1.5 text-center">${vitalCount}/${rows.length}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>` : '<p class="text-xs text-slate-400 py-4 text-center">No data to display.</p>'}
+      </div>`;
+
+    card.innerHTML = leftFrameHtml + rightFrameHtml;
 
     if (!card.__ppWired) {
       card.__ppWired = true;
