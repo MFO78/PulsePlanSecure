@@ -3,6 +3,7 @@
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
  * Locks SVG viewBox strictly to #healthSvgChart (fixed width & height) so zoom never changes across categories.
  * Displays concise project/department/consultant/period codes on the x-axis (full names in tooltips & side table).
+ * Renders persistent coloured code pills in Pareto Breakdown and shows all rows without vertical scrolling.
  * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
@@ -29,6 +30,20 @@
       #ppHealthParetoCard .pp-hp-chip:hover { background: #f1f5f9; color: #0f172a; }
       #ppHealthParetoCard .pp-hp-chip.is-active { background: #eef2ff; border-color: #6366f1; color: #3730a3; }
       #ppHealthParetoCard .pp-hp-chip:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+      #ppHealthParetoCard .pp-hp-code-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: .05rem .42rem;
+        border-radius: 9999px;
+        font-size: 10px;
+        font-weight: 700;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        line-height: 1.3;
+        margin-right: .35rem;
+        vertical-align: middle;
+        border: 1px solid transparent;
+      }
       #ppHealthParetoCard .pp-hp-badge-vital { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; background: #eef2ff; color: #3730a3; }
       #ppHealthParetoCard .pp-hp-badge-tail { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 600; background: #f1f5f9; color: #64748b; }
       html.dark #ppHealthParetoCard .pp-hp-chip, body.dark #ppHealthParetoCard .pp-hp-chip { background: #0f172a; border-color: #475569; color: #cbd5e1; }
@@ -53,6 +68,11 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function codePillStyle(hex) {
+    const c = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? hex : '#6366f1';
+    return `background-color:${c}1a;border-color:${c}66;color:${c};`;
   }
 
   function getExternalCostsList(db) {
@@ -302,10 +322,10 @@
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
       anchorCard.insertAdjacentElement('afterend', card);
     } else {
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
     }
 
     const db = getActiveDB();
@@ -339,7 +359,7 @@
 
     const tableRows = rows.map((r) => `
       <tr class="border-b border-slate-100">
-        <td class="px-2 py-1.5 font-semibold text-slate-800 truncate max-w-[130px]" title="${esc(r.name)}"><span class="font-mono text-[10px] text-slate-400 mr-1">${esc(r.code)}</span>${esc(r.name)}</td>
+        <td class="px-2 py-1.5 font-semibold text-slate-800 truncate max-w-[160px]" title="${esc(r.name)}"><span class="pp-hp-code-pill" style="${codePillStyle(r.color)}">${esc(r.code)}</span>${esc(r.name)}</td>
         <td class="px-2 py-1.5 text-right tabular-nums font-bold whitespace-nowrap">${esc(formatMetric(r.val, useCost, db))}</td>
         <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.share.toFixed(0)}%</td>
         <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.cum.toFixed(0)}%</td>
@@ -373,10 +393,10 @@
           ${rows.length ? `<span class="text-xs font-extrabold tabular-nums text-indigo-600">${esc(formatMetric(total, useCost, db))}</span>` : ''}
         </div>
         ${rows.length ? `
-          <div class="overflow-auto max-h-[245px] rounded-xl border border-slate-200 flex-1">
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
             <table class="w-full text-[11px] text-left">
               <caption class="sr-only">Pareto breakdown by ${esc(colHeader)}</caption>
-              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200 sticky top-0">
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
                 <tr>
                   <th scope="col" class="px-2 py-1.5">${colHeader}</th>
                   <th scope="col" class="px-2 py-1.5 text-right">${useCost ? 'Cost' : 'Alloc'}</th>
