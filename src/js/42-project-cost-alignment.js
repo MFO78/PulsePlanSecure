@@ -3,6 +3,10 @@
  * the project budget (budgetCost). The Roadmap project rows, Setup project list and budget watchlist used
  * getProjectTotalPlannedCost, which is labour only, so budget / over-budget figures disagreed between screens.
  * This module:
+ *  - makes PBS data visible to cost calculations even when plaintext browser storage is suppressed (encryption
+ *    passphrase set / session locked): __ppPbsV2.data.loadCache() then returns {} , so Health and everything built on it
+ *    saw PBS cost = 0 while the PBS dialog (which uses its in-memory cache) showed real costs. loadCache is wrapped to
+ *    merge in the PBS in-memory cache and the open PBS document.
  *  - exposes ppGetProjectCostBreakdown(projectId, db) -> { labour, pbs, external, total }
  *  - keeps the labour-only original as ppGetProjectLabourCost
  *  - wraps getProjectTotalPlannedCost so every other consumer now gets labour + PBS + consultants
@@ -13,6 +17,29 @@
  * Browser only: skipped in Node/test runs so existing test expectations are unchanged. */
 (function ppProjectCostAlignmentModule() {
   if (typeof document === 'undefined' || !document.head) return;
+
+  /* ---------- PBS in-memory cache visibility ---------- */
+  (function patchPbsLoadCache() {
+    const P = globalThis.__ppPbsV2;
+    if (!P || !P.data || typeof P.data.loadCache !== 'function' || P.data.loadCache.__ppMemMerged) return;
+    const storedLoadCache = P.data.loadCache;
+    const mergedLoadCache = function ppLoadCacheWithMemory() {
+      const stored = storedLoadCache.apply(this, arguments) || {};
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return stored;
+      const core = P.core;
+      const S = core && core.state;
+      if (!S) return stored;
+      const inDemo = Boolean(typeof ui !== 'undefined' && ui && ui.demoMode);
+      const mem = inDemo ? S.demoCache : S.cache;
+      const merged = { ...stored };
+      if (mem && typeof mem === 'object') Object.keys(mem).forEach((k) => { if (mem[k]) merged[k] = mem[k]; });
+      if (!inDemo && S.activeProjectId && S.activeDoc) merged[S.activeProjectId] = S.activeDoc;
+      return merged;
+    };
+    mergedLoadCache.__ppMemMerged = true;
+    P.data.loadCache = mergedLoadCache;
+  })();
+
   if (typeof getProjectTotalPlannedCost !== 'function') return;
 
   const originalPlannedCost = getProjectTotalPlannedCost;
