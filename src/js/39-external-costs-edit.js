@@ -7,10 +7,10 @@
  *    "Spending Split by Department & Non-Labour" (5-column Cost mode: Dept, Rate, Days, Spend, Share)
  *    with individual consultant rows aligned to all columns and referencing the hired project & period.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
- *    to show the consultant portion of spending per period (supporting single-period and From/To ranges)
- *    with a distinct sky-blue segment in the profile bar (Internal stays indigo even when over budget), an inline
- *    legend (Internal, Consultants and Over budget), a rose outline + rose cumulative % on periods whose cumulative
- *    spend exceeds the budget, and synced Window/Avg Burn KPIs.
+ *    to show the consultant portion of spending per period. Single-period and From/To range costs are placed in their
+ *    periods; project-wide costs (no period) are spread pro-rata, equally per week, across the weeks in which the
+ *    project has allocations. The profile bar has three colours: Internal (indigo), Consultants (sky) and the part of
+ *    the period's spend that exceeds the total budget (rose). Window/Avg Burn KPIs are kept in sync.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -106,6 +106,46 @@
     const list = Array.isArray(db.externalCosts) ? db.externalCosts : [];
     const activeProjIds = new Set(getActiveProjects(db).map((p) => p.id));
     return list.filter((c) => c && activeProjIds.has(c.projectId));
+  }
+
+  /* Weeks (YYYY-Www) in which each project has any allocation, from any department (department filter ignored so a
+   * project's own timeline does not change with the filter). */
+  function getProjectActiveWeeks(db) {
+    const byProj = new Map();
+    const allocs = (db && db.allocations) || {};
+    Object.keys(allocs).forEach((key) => {
+      if (!(Number(allocs[key]) > 0.0001)) return;
+      const parts = key.split('::');
+      if (parts.length < 3) return;
+      const projId = parts[1];
+      const wk = String(parts[2] || '').toUpperCase();
+      if (!/^\d{4}-W\d{2}$/.test(wk)) return;
+      if (!byProj.has(projId)) byProj.set(projId, new Set());
+      byProj.get(projId).add(wk);
+    });
+    const out = new Map();
+    byProj.forEach((set, projId) => out.set(projId, [...set].sort()));
+    return out;
+  }
+
+  /* Cost of one external-cost entry falling in period pk. Entries with a period/range use the shared period API;
+   * project-wide entries (no period) are spread equally across the project's active weeks. */
+  function externalCostForPeriod(cost, pk, timeUnit, periodApi, weeksByProj) {
+    const parsed = periodApi.parseExternalCostPeriod(cost && cost.period);
+    if (parsed.kind !== 'project-wide') {
+      return periodApi.matchExternalCostForPeriod(cost, pk, timeUnit);
+    }
+    const amt = Number(cost && cost.amount) || 0;
+    const weeks = (weeksByProj && weeksByProj.get(cost && cost.projectId)) || [];
+    if (amt <= 0 || !weeks.length) return 0;
+    const perWeek = amt / weeks.length;
+    if (timeUnit === 'week') {
+      return weeks.includes(String(pk).toUpperCase()) ? perWeek : 0;
+    }
+    if (typeof getWeekOwningMonth !== 'function') return 0;
+    let count = 0;
+    weeks.forEach((wk) => { if (getWeekOwningMonth(wk) === pk) count++; });
+    return perWeek * count;
   }
 
   function buildPeriodOptionsList(extraValues) {
@@ -295,7 +335,7 @@
     targetRow.parentElement.replaceChild(frag, targetRow);
   }
 
-  /* ---------- 3. Enhance Spending Split by Period (Consultant Portion + Distinct Colour Bar) ---------- */
+  /* ---------- 3. Enhance Spending Split by Period (Consultant Portion + 3-colour Bar) ---------- */
   function enhanceSpendingSplitByPeriod(frame, db, extCosts) {
     if (!frame || !db) return;
     if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return;
@@ -315,6 +355,7 @@
     if (bodyRows.length !== periods.length) return;
 
     const periodApi = getPeriodApi();
+    const weeksByProj = getProjectActiveWeeks(db);
     const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
     const filterDept = (typeof ui !== 'undefined' && ui && ui.filterDept) ? ui.filterDept : 'all';
     const allDepts = (db.departments || []).filter((d) => filterDept === 'all' || d.id === filterDept);
@@ -350,7 +391,7 @@
         }
       });
 
-      const consultantCost = extCosts.reduce((acc, c) => acc + periodApi.matchExternalCostForPeriod(c, pk, timeUnit), 0);
+      const consultantCost = extCosts.reduce((acc, c) => acc + externalCostForPeriod(c, pk, timeUnit, periodApi, weeksByProj), 0);
       const totalCost = labourCost + consultantCost;
       cumCost += totalCost;
       cumDays += pDays;
@@ -360,7 +401,7 @@
       const label = typeof formatPeriodHeader === 'function'
         ? formatPeriodHeader(pk, timeUnit).title
         : pk;
-      return { pk, label, labourCost, consultantCost, totalCost, cumCost, cumDays };
+      return { pk, label, labourCost, consultantCost, totalCost, pDays, cumCost, cumDays };
     });
 
     periodCard.setAttribute('data-pp-period-ext-done', '1');
@@ -368,7 +409,7 @@
     const hasExtWindow = windowExtCost > 0.005;
     const anyOverBudget = budgetPrimary > 0 && computed.some((r) => (useEffortBudgetFallback ? r.cumDays : r.cumCost) > budgetPrimary);
 
-    // Legend: Internal (indigo), Consultants (sky) and Over budget (rose outline / % = cumulative spend above budget)
+    // Legend: Internal (indigo), Consultants (sky) and Over budget (rose segment = spend above the total budget)
     const hdrEl = periodCard.firstElementChild;
     if (hdrEl && (hasExtWindow || anyOverBudget) && !hdrEl.querySelector('[data-pp-period-ext-legend]')) {
       hdrEl.className = 'px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-2';
@@ -378,7 +419,7 @@
       legend.innerHTML = `
         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true"></span>Internal</span>
         ${hasExtWindow ? '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true"></span>Consultants</span>' : ''}
-        ${anyOverBudget ? '<span class="inline-flex items-center gap-1" title="Rose outline and rose cumulative % mark periods where cumulative spend exceeds the total budget"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over budget (cumulative)</span>' : ''}`;
+        ${anyOverBudget ? '<span class="inline-flex items-center gap-1" title="The rose part of a bar is the spend that pushes cumulative spend above the total budget"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over budget (cumulative)</span>' : ''}`;
       hdrEl.appendChild(legend);
     }
 
@@ -409,22 +450,34 @@
       cumTd.textContent = fmtMoney(r.cumCost, db);
 
       const cumBudgetRef = useEffortBudgetFallback ? r.cumDays : r.cumCost;
+      const periodRef = useEffortBudgetFallback ? r.pDays : r.totalCost;
       const overBudget = hasBudget && cumBudgetRef > budgetPrimary;
       const cumPct = hasBudget ? `${Math.round((cumBudgetRef / budgetPrimary) * 100)}%` : '-';
 
-      const labourW = Math.min(100, (r.labourCost / maxPeriodVal) * 100);
-      const extW = Math.min(Math.max(0, 100 - labourW), (r.consultantCost / maxPeriodVal) * 100);
-      const barTitle = r.consultantCost > 0.005
-        ? `Total ${fmtMoney(r.totalCost, db)}: Internal ${fmtMoney(r.labourCost, db)}, Consultants ${fmtMoney(r.consultantCost, db)} (${extPct}%)${overBudget ? ', cumulative spend over budget' : ''}`
-        : `Total ${fmtMoney(r.totalCost, db)} (Internal)${overBudget ? ', cumulative spend over budget' : ''}`;
+      // Share of this period's spend that lies above the total budget (0 = none, 1 = whole period)
+      const overFrac = overBudget && periodRef > 0
+        ? Math.min(1, Math.max(0, (cumBudgetRef - budgetPrimary) / periodRef))
+        : 0;
+      const overAmt = r.totalCost * overFrac;
+      const totalW = Math.min(100, (r.totalCost / maxPeriodVal) * 100);
+      const overW = totalW * overFrac;
+      const withinW = totalW - overW;
+      const internalShare = r.totalCost > 0.005 ? Math.min(1, Math.max(0, r.labourCost / r.totalCost)) : 0;
+      const labourW = withinW * internalShare;
+      const extW = withinW - labourW;
+
+      const barTitle = `Total ${fmtMoney(r.totalCost, db)}: Internal ${fmtMoney(r.labourCost, db)}`
+        + (r.consultantCost > 0.005 ? `, Consultants ${fmtMoney(r.consultantCost, db)} (${extPct}%)` : '')
+        + (overAmt > 0.005 ? `; ${fmtMoney(overAmt, db)} of this period is over budget` : '');
 
       profileTd.innerHTML = `
         <div class="flex items-center gap-2 min-w-[110px]">
-          <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex ${overBudget ? 'ring-1 ring-rose-400' : ''}" role="img" aria-label="${esc(barTitle)}" title="${esc(barTitle)}">
-            ${labourW > 0 ? `<div class="h-full bg-indigo-500" style="width:${labourW.toFixed(2)}%" data-pp-bar-internal></div>` : ''}
-            ${extW > 0 ? `<div class="h-full bg-sky-500" style="width:${extW.toFixed(2)}%" data-pp-bar-consultant></div>` : ''}
+          <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex" role="img" aria-label="${esc(barTitle)}" title="${esc(barTitle)}">
+            ${labourW > 0.05 ? `<div class="h-full bg-indigo-500" style="width:${labourW.toFixed(2)}%" data-pp-bar-internal></div>` : ''}
+            ${extW > 0.05 ? `<div class="h-full bg-sky-500" style="width:${extW.toFixed(2)}%" data-pp-bar-consultant></div>` : ''}
+            ${overW > 0.05 ? `<div class="h-full bg-rose-500" style="width:${overW.toFixed(2)}%" data-pp-bar-over></div>` : ''}
           </div>
-          <span class="text-[10px] font-semibold ${overBudget ? 'text-rose-600' : 'text-slate-500'} tabular-nums w-9 text-right">${esc(cumPct)}</span>
+          <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(cumPct)}</span>
         </div>`;
     });
 
@@ -436,9 +489,9 @@
       tfootTds[2].textContent = fmtMoney(windowTotalCost, db);
     }
 
-    // Keep Window Burn and Avg Burn KPI cards consistent when period-range external costs are active
-    const hasRangeExt = extCosts.some((c) => String(c.period || '').includes('..'));
-    if (hasRangeExt) {
+    // Keep Window Burn and Avg Burn KPI cards consistent when range or project-wide external costs are spread across periods
+    const needsKpiSync = extCosts.some((c) => !String(c.period || '').trim() || String(c.period || '').includes('..'));
+    if (needsKpiSync) {
       const kpiCards = Array.from(frame.querySelectorAll('div'));
       kpiCards.forEach((el) => {
         const lbl = el.firstElementChild;
