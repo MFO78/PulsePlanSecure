@@ -4,8 +4,8 @@
  * 1. Upgrades #ppExtCostForm with From/To period range selectors (in addition to Project-wide)
  *    with a balanced 12-column desktop grid, and reflects From/To selection in inline Edit rows.
  * 2. Replaces the generic "External Consultants (N, project-wide)" row in
- *    "Spending Split by Department & Non-Labour" with individual consultant rows
- *    referencing the specific project they are hired for and their period/range.
+ *    "Spending Split by Department & Non-Labour" (5-column Cost mode: Dept, Rate, Days, Spend, Share)
+ *    with individual consultant rows aligned to all columns and referencing the hired project & period.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
  *    to show the consultant portion of spending per period (supporting single-period and From/To ranges)
  *    with a distinct sky-blue segment in the profile bar, an inline legend, and synced Window/Avg Burn KPIs.
@@ -221,15 +221,13 @@
     if (!targetRow || !targetRow.parentElement) return;
 
     const extTotal = extCosts.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
-    const cells = targetRow.querySelectorAll('td');
-    const colCount = cells.length || 3;
+    // Count ALL cells (<th> + <td>) so 5-column Cost mode (Dept, Rate, Days, Spend, Share) aligns exactly
+    const totalCols = targetRow.children.length || 5;
 
     let grandTotal = 0;
-    if (cells.length >= 2) {
-      const pctMatch = String(targetRow.textContent || '').match(/(\d+(?:\.\d+)?)%/);
-      if (pctMatch && Number(pctMatch[1]) > 0 && extTotal > 0) {
-        grandTotal = extTotal / (Number(pctMatch[1]) / 100);
-      }
+    const pctMatch = String(targetRow.textContent || '').match(/(\d+(?:\.\d+)?)%/);
+    if (pctMatch && Number(pctMatch[1]) > 0 && extTotal > 0) {
+      grandTotal = extTotal / (Number(pctMatch[1]) / 100);
     }
 
     const sorted = extCosts.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
@@ -239,38 +237,55 @@
       const proj = projMap.get(c.projectId);
       const projCode = proj ? (proj.code || proj.name || c.projectId) : c.projectId;
       const projName = proj ? (proj.name || projCode) : c.projectId;
-      const shareStr = grandTotal > 0 ? `${Math.round((amt / grandTotal) * 100)}%` : '-';
+      const sharePct = grandTotal > 0 ? Math.round((amt / grandTotal) * 1000) / 10 : 0;
+      const shareStr = grandTotal > 0 ? `${sharePct}%` : '-';
       const formattedPeriod = periodApi.formatExternalCostPeriod(c.period);
-      const periodBadge = c.period ? `<span class="text-[10px] text-slate-400 ml-1">(${esc(formattedPeriod)})</span>` : '';
+      const periodBadge = c.period ? `<span class="text-[10px] font-normal text-slate-400 ml-1">(${esc(formattedPeriod)})</span>` : '';
+
+      const nameCellHtml = `
+        <th scope="row" class="px-3 py-2 text-left font-semibold text-slate-800">
+          <span class="inline-flex items-center gap-1.5 flex-wrap">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-sky-500" aria-hidden="true"></span>
+            <span>${esc(c.label || 'External Consultant')}</span>
+            <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-mono text-[10px] font-bold" title="${esc(projName)}">${esc(projCode)}</span>
+            <span class="text-[10px] font-normal text-slate-400 truncate max-w-[140px]" title="${esc(projName)}">${esc(projName)}</span>${periodBadge}
+          </span>
+        </th>`;
+
+      const shareCellHtml = `
+        <td class="px-3 py-2">
+          <div class="flex items-center gap-2 min-w-[90px]">
+            <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+              <div class="h-full rounded-full bg-sky-500" style="width:${Math.min(100, sharePct)}%"></div>
+            </div>
+            <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(shareStr)}</span>
+          </div>
+        </td>`;
 
       const tr = document.createElement('tr');
-      tr.className = 'border-b border-slate-100';
+      tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
       tr.setAttribute('data-pp-ext-split-row', c.id);
-      if (colCount >= 4) {
+      if (totalCols >= 5) {
+        // 5 columns: Department/Non-Labour | Rate | Days | Spend | Share
         tr.innerHTML = `
-          <td class="px-3 py-1.5 text-slate-700 font-medium">
-            <span class="inline-flex items-center gap-1.5 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-sky-500" aria-hidden="true"></span>
-              <span>${esc(c.label || 'External Consultant')}</span>
-              <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-mono text-[10px] font-bold" title="${esc(projName)}">${esc(projCode)}</span>
-              <span class="text-[10px] text-slate-400 truncate max-w-[140px]" title="${esc(projName)}">${esc(projName)}</span>${periodBadge}
-            </span>
-          </td>
-          <td class="px-3 py-1.5 text-right text-slate-400 tabular-nums">-</td>
-          <td class="px-3 py-1.5 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
-          <td class="px-3 py-1.5 text-right text-slate-500 tabular-nums whitespace-nowrap">${esc(shareStr)}</td>`;
+          ${nameCellHtml}
+          <td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>
+          <td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>
+          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
+          ${shareCellHtml}`;
+      } else if (totalCols === 4) {
+        // 4 columns: Department/Non-Labour | Days | Spend | Share
+        tr.innerHTML = `
+          ${nameCellHtml}
+          <td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>
+          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
+          ${shareCellHtml}`;
       } else {
+        // 3 columns fallback: Department/Non-Labour | Spend | Share
         tr.innerHTML = `
-          <td class="px-3 py-1.5 text-slate-700 font-medium">
-            <span class="inline-flex items-center gap-1.5 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-sky-500" aria-hidden="true"></span>
-              <span>${esc(c.label || 'External Consultant')}</span>
-              <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-mono text-[10px] font-bold" title="${esc(projName)}">${esc(projCode)}</span>
-              <span class="text-[10px] text-slate-400 truncate max-w-[140px]" title="${esc(projName)}">${esc(projName)}</span>${periodBadge}
-            </span>
-          </td>
-          <td class="px-3 py-1.5 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
-          <td class="px-3 py-1.5 text-right text-slate-500 tabular-nums whitespace-nowrap">${esc(shareStr)}</td>`;
+          ${nameCellHtml}
+          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
+          ${shareCellHtml}`;
       }
       frag.appendChild(tr);
     });
