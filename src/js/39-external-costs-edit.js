@@ -13,7 +13,7 @@
  *    project's first to its last allocated week (shutdown / holiday weeks without allocations included). The profile
  *    bar has three colours: Internal (indigo), Consultants (sky) and the part of the period's spend that exceeds the
  *    total budget (rose). Window/Avg Burn KPIs are kept in sync.
- * 4. Adds a "Cost split: Labour / External / PBS" card above the Spending Split tables.
+ * 4. Adds a small "Cost split" (Labour / External / PBS) KPI card next to "Avg Burn / Week".
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -448,54 +448,61 @@
     }
   }
 
-  /* ---------- 2d. Cost split card: Labour / External / PBS ---------- */
+  /* ---------- 2d. Small KPI card next to Avg Burn / Week: Labour / External / PBS ---------- */
   function enhanceCostSplitCard(frame, db) {
     if (!frame || !db) return;
-    const old = frame.querySelector('[data-pp-cost-split]');
-    if (old) old.remove();
+    frame.querySelectorAll('[data-pp-cost-split]').forEach((n) => n.remove());
     const totals = getCostSplitTotals(db);
     if (!totals || totals.total <= 0.005) return;
 
-    const splitCard = Array.from(frame.querySelectorAll('div.rounded-xl')).find((box) => {
-      const hdr = box.firstElementChild;
-      return hdr && /Spending Split by Department/i.test(hdr.textContent || '');
+    const avgCard = Array.from(frame.querySelectorAll('div')).find((el) => {
+      const lbl = el.firstElementChild;
+      return lbl && el.children.length <= 4 && /^Avg Burn/i.test(String(lbl.textContent || '').trim());
     });
-    if (!splitCard || !splitCard.parentElement) return;
+    const grid = avgCard && avgCard.parentElement;
+    if (!avgCard || !grid) return;
 
     const parts = [
-      { key: 'labour', label: 'Labour', val: totals.labour, bar: 'bg-indigo-500', dot: 'bg-indigo-500', txt: 'text-indigo-700' },
-      { key: 'external', label: 'External consultants', val: totals.external, bar: 'bg-sky-500', dot: 'bg-sky-500', txt: 'text-sky-700' },
-      { key: 'pbs', label: 'PBS materials', val: totals.pbs, bar: 'bg-amber-500', dot: 'bg-amber-500', txt: 'text-amber-700' },
+      { key: 'labour', label: 'Labour', val: totals.labour, bar: 'bg-indigo-500', dot: 'bg-indigo-500' },
+      { key: 'external', label: 'External', val: totals.external, bar: 'bg-sky-500', dot: 'bg-sky-500' },
+      { key: 'pbs', label: 'PBS', val: totals.pbs, bar: 'bg-amber-500', dot: 'bg-amber-500' },
     ];
     const pct = (v) => (totals.total > 0 ? (v / totals.total) * 100 : 0);
-    const summary = parts.map((p) => `${p.label} ${fmtMoney(p.val, db)} (${Math.round(pct(p.val))}%)`).join(', ');
+    const summary = `Total plan ${fmtMoney(totals.total, db)}: ` + parts.map((p) => `${p.label} ${fmtMoney(p.val, db)} (${Math.round(pct(p.val))}%)`).join(', ');
+
+    // Same wrapper and label styling as the neighbouring KPI cards, without copying ids, handlers or data attributes
+    const card = avgCard.cloneNode(false);
+    Array.from(card.attributes).forEach((a) => { if (a.name !== 'class') card.removeAttribute(a.name); });
+    card.setAttribute('data-pp-cost-split', '1');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', `Cost split. ${summary}`);
+    card.setAttribute('title', summary);
+
+    const label = avgCard.firstElementChild.cloneNode(false);
+    Array.from(label.attributes).forEach((a) => { if (a.name !== 'class') label.removeAttribute(a.name); });
+    label.textContent = 'Cost split';
+    card.appendChild(label);
+
+    const body = document.createElement('div');
+    body.className = 'mt-1 space-y-1';
     const barHtml = parts
       .filter((p) => p.val > 0.005)
       .map((p) => `<div class="h-full ${p.bar}" style="width:${pct(p.val).toFixed(2)}%" data-pp-split-seg="${p.key}"></div>`)
       .join('');
-    const itemsHtml = parts.map((p) => `
-      <div class="flex items-start gap-2">
-        <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${p.dot}" aria-hidden="true"></span>
-        <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${esc(p.label)}</div>
-          <div class="text-sm font-extrabold tabular-nums ${p.txt}">${esc(fmtMoney(p.val, db))}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums">${Math.round(pct(p.val))}% of plan</div>
-        </div>
+    const rowsHtml = parts.map((p) => `
+      <div class="flex items-center justify-between gap-2 text-[11px] leading-tight tabular-nums">
+        <span class="inline-flex items-center gap-1 min-w-0"><span class="w-2 h-2 rounded-full shrink-0 ${p.dot}" aria-hidden="true"></span><span class="truncate">${esc(p.label)}</span></span>
+        <span class="font-semibold whitespace-nowrap">${esc(fmtMoney(p.val, db))} <span class="font-normal opacity-60">${Math.round(pct(p.val))}%</span></span>
       </div>`).join('');
+    body.innerHTML = `<div class="h-1.5 rounded-full bg-slate-100 overflow-hidden flex" aria-hidden="true">${barHtml}</div>${rowsHtml}`;
+    card.appendChild(body);
 
-    const card = document.createElement('div');
-    card.setAttribute('data-pp-cost-split', '1');
-    card.className = 'rounded-xl border border-slate-200 bg-white overflow-hidden mb-3';
-    card.innerHTML = `
-      <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-2">
-        <span>Cost split: Labour / External / PBS</span>
-        <span class="text-[11px] font-semibold text-slate-500 tabular-nums">Total plan ${esc(fmtMoney(totals.total, db))}</span>
-      </div>
-      <div class="p-3 space-y-3">
-        <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden flex" role="img" aria-label="${esc(`Cost split: ${summary}`)}" title="${esc(summary)}">${barHtml}</div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${itemsHtml}</div>
-      </div>`;
-    splitCard.parentElement.insertBefore(card, splitCard);
+    // Keep the KPI row on one line: if a breakpoint column count exactly fits the current cards, add one column
+    const cardCount = grid.children.length;
+    if (typeof grid.className === 'string') {
+      grid.className = grid.className.replace(/\b((?:sm|md|lg|xl|2xl):grid-cols-)(\d+)\b/g, (m, prefix, n) => (Number(n) === cardCount ? `${prefix}${cardCount + 1}` : m));
+    }
+    grid.insertBefore(card, avgCard.nextSibling);
   }
 
   /* ---------- 3. Enhance Spending Split by Period (Consultant Portion + 3-colour Bar) ---------- */
