@@ -10,6 +10,8 @@
  * Renders persistent coloured code pills in Pareto Breakdown and shows all rows without vertical scrolling.
  * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings,
  * using the same colour scheme as Spending Split by Period (Internal indigo-500 #6366f1, Consultants sky-500 #0ea5e9).
+ * In the Periods grouping, project-wide consultant costs (no period) are spread equally across the weeks in which the
+ * project has allocations, exactly like Spending Split by Period.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   /* ---------- Shared External Cost Period Range Helpers (available in Node & Browser) ---------- */
@@ -266,6 +268,42 @@
     return hasRates || hasExt;
   }
 
+  /* Weeks (YYYY-Www) in which each project has any allocation, from any department. Used to spread project-wide
+   * consultant costs pro-rata (same rule as Spending Split by Period). */
+  function getProjectActiveWeeks(db) {
+    const byProj = new Map();
+    const allocs = (db && db.allocations) || {};
+    Object.keys(allocs).forEach((key) => {
+      if (!(Number(allocs[key]) > 0.0001)) return;
+      const parts = key.split('::');
+      if (parts.length < 3) return;
+      const projId = parts[1];
+      const wk = String(parts[2] || '').toUpperCase();
+      if (!WEEK_RE.test(wk)) return;
+      if (!byProj.has(projId)) byProj.set(projId, new Set());
+      byProj.get(projId).add(wk);
+    });
+    const out = new Map();
+    byProj.forEach((set, projId) => out.set(projId, [...set].sort()));
+    return out;
+  }
+
+  /* Share of a project-wide external cost (no period) that falls in period pk; 0 for costs that carry a period. */
+  function projectWideCostForPeriod(cost, pk, timeUnit, weeksByProj) {
+    if (String((cost && cost.period) || '').trim()) return 0;
+    const amt = Number(cost && cost.amount) || 0;
+    const weeks = (weeksByProj && weeksByProj.get(cost && cost.projectId)) || [];
+    if (amt <= 0 || !weeks.length) return 0;
+    const perWeek = amt / weeks.length;
+    if (timeUnit === 'week') {
+      return weeks.includes(String(pk).toUpperCase()) ? perWeek : 0;
+    }
+    if (typeof getWeekOwningMonth !== 'function') return 0;
+    let count = 0;
+    weeks.forEach((wk) => { if (getWeekOwningMonth(wk) === pk) count++; });
+    return perWeek * count;
+  }
+
   /* Same project scope as Organisation Load vs. Variable Capacity (getDeptCommittedVsTentativeFte):
    * non-FTE excluded, project filter honoured, tentative only when Include Tentative is on or the project is selected.
    * Archived projects are not excluded. */
@@ -297,6 +335,7 @@
     const extCosts = useCost
       ? getExternalCostsList(db).filter((c) => c && visibleProjIds.has(c.projectId) && Number(c.amount) > 0)
       : [];
+    const weeksByProj = (useCost && activeGroup === 'periods') ? getProjectActiveWeeks(db) : null;
 
     function cellVal(deptId, projId, pk) {
       if (typeof getAllocationForPeriod !== 'function') return 0;
@@ -407,7 +446,10 @@
           visibleProjs.forEach((p) => { internalVal += cellVal(d.id, p.id, pk); });
         });
         if (useCost) {
-          extCosts.forEach((c) => { externalVal += matchExternalCostForPeriod(c, pk, timeUnit); });
+          extCosts.forEach((c) => {
+            externalVal += matchExternalCostForPeriod(c, pk, timeUnit)
+              + projectWideCostForPeriod(c, pk, timeUnit, weeksByProj);
+          });
         }
         const val = internalVal + externalVal;
         const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk, shortTitle: pk };
