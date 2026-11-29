@@ -6,12 +6,14 @@
  * 2. Replaces the generic "External Consultants (N, project-wide)" row in
  *    "Spending Split by Department & Non-Labour" (5-column Cost mode: Dept, Rate, Days, Spend, Share)
  *    with individual consultant rows aligned to all columns and referencing the hired project & period.
+ *    PBS materials are listed the same way: one amber row per project with PBS cost.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
  *    to show the consultant portion of spending per period. Single-period and From/To range costs are placed in their
  *    periods; project-wide costs (no period) are spread pro-rata, equally per week, across every week from the
  *    project's first to its last allocated week (shutdown / holiday weeks without allocations included). The profile
  *    bar has three colours: Internal (indigo), Consultants (sky) and the part of the period's spend that exceeds the
  *    total budget (rose). Window/Avg Burn KPIs are kept in sync.
+ * 4. Adds a "Cost split: Labour / External / PBS" card above the Spending Split tables.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -342,6 +344,158 @@
     });
 
     targetRow.parentElement.replaceChild(frag, targetRow);
+  }
+
+  /* ---------- 2b. Cost split totals (labour / external / PBS) for the projects in scope ---------- */
+  function getCostSplitTotals(db) {
+    const api = globalThis.ppGetProjectCostBreakdown;
+    if (typeof api !== 'function') return null;
+    if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return null;
+    const projs = getActiveProjects(db);
+    let labour = 0;
+    let external = 0;
+    let pbs = 0;
+    const perProject = [];
+    projs.forEach((p) => {
+      const b = api(p.id, db) || {};
+      labour += Number(b.labour) || 0;
+      external += Number(b.external) || 0;
+      pbs += Number(b.pbs) || 0;
+      perProject.push({ proj: p, pbs: Number(b.pbs) || 0, external: Number(b.external) || 0 });
+    });
+
+    // With a department filter Health counts only that department's allocation cost as labour
+    const filterDept = (typeof ui !== 'undefined' && ui && ui.filterDept) ? ui.filterDept : 'all';
+    if (filterDept !== 'all') {
+      const dpw = Number(db && db.settings && db.settings.daysPerWeek) || 5;
+      const dept = (db.departments || []).find((d) => d.id === filterDept);
+      const rate = getDeptRateSafe(dept, db);
+      const ids = new Set(projs.map((p) => p.id));
+      labour = 0;
+      Object.keys(db.allocations || {}).forEach((key) => {
+        const parts = key.split('::');
+        if (parts[0] !== filterDept || !ids.has(parts[1])) return;
+        labour += (Number(db.allocations[key]) || 0) * dpw * rate;
+      });
+    }
+    return { labour, external, pbs, total: labour + external + pbs, perProject };
+  }
+
+  /* ---------- 2c. PBS rows in Spending Split by Department & Non-Labour ---------- */
+  function enhanceSpendingSplitPbs(frame, db) {
+    if (!frame || !db) return;
+    const totals = getCostSplitTotals(db);
+    if (!totals || totals.pbs <= 0.005) return;
+    const rows = Array.from(frame.querySelectorAll('tbody tr'));
+    if (rows.some((tr) => tr.hasAttribute('data-pp-pbs-split-row'))) return;
+
+    // Anchor on the Spending Split by Department table: any row of its tbody tells us the column count
+    const splitCard = Array.from(frame.querySelectorAll('div.rounded-xl')).find((box) => {
+      const hdr = box.firstElementChild;
+      return hdr && /Spending Split by Department/i.test(hdr.textContent || '');
+    });
+    const tbody = splitCard ? splitCard.querySelector('tbody') : null;
+    if (!tbody) return;
+    const genericPbsRow = Array.from(tbody.querySelectorAll('tr')).find((tr) => /PBS Materials\s*\(/i.test(tr.textContent || ''));
+    const sampleRow = genericPbsRow || tbody.querySelector('tr');
+    if (!sampleRow) return;
+    const totalCols = sampleRow.children.length || 5;
+    const grand = totals.total > 0 ? totals.total : 0;
+
+    const frag = document.createDocumentFragment();
+    totals.perProject
+      .filter((r) => r.pbs > 0.005)
+      .sort((a, b) => b.pbs - a.pbs)
+      .forEach((r) => {
+        const p = r.proj;
+        const projCode = p.code || p.name || p.id;
+        const projName = p.name || projCode;
+        const sharePct = grand > 0 ? Math.round((r.pbs / grand) * 1000) / 10 : 0;
+        const shareStr = grand > 0 ? `${sharePct}%` : '-';
+        const nameCellHtml = `
+          <th scope="row" class="px-3 py-2 text-left font-semibold text-slate-800">
+            <span class="inline-flex items-center gap-1.5 flex-wrap">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-amber-500" aria-hidden="true"></span>
+              <span>PBS Materials</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-mono text-[10px] font-bold" title="${esc(projName)}">${esc(projCode)}</span>
+              <span class="text-[10px] font-normal text-slate-400 truncate max-w-[140px]" title="${esc(projName)}">${esc(projName)}</span>
+            </span>
+          </th>`;
+        const shareCellHtml = `
+          <td class="px-3 py-2">
+            <div class="flex items-center gap-2 min-w-[90px]">
+              <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+                <div class="h-full rounded-full bg-amber-500" style="width:${Math.min(100, sharePct)}%"></div>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(shareStr)}</span>
+            </div>
+          </td>`;
+        const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(r.pbs, db))}</td>`;
+        const dash = '<td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>';
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
+        tr.setAttribute('data-pp-pbs-split-row', p.id);
+        if (totalCols >= 5) tr.innerHTML = `${nameCellHtml}${dash}${dash}${spendCellHtml}${shareCellHtml}`;
+        else if (totalCols === 4) tr.innerHTML = `${nameCellHtml}${dash}${spendCellHtml}${shareCellHtml}`;
+        else tr.innerHTML = `${nameCellHtml}${spendCellHtml}${shareCellHtml}`;
+        frag.appendChild(tr);
+      });
+
+    if (genericPbsRow && genericPbsRow.parentElement) {
+      genericPbsRow.parentElement.replaceChild(frag, genericPbsRow);
+    } else {
+      tbody.appendChild(frag);
+    }
+  }
+
+  /* ---------- 2d. Cost split card: Labour / External / PBS ---------- */
+  function enhanceCostSplitCard(frame, db) {
+    if (!frame || !db) return;
+    const old = frame.querySelector('[data-pp-cost-split]');
+    if (old) old.remove();
+    const totals = getCostSplitTotals(db);
+    if (!totals || totals.total <= 0.005) return;
+
+    const splitCard = Array.from(frame.querySelectorAll('div.rounded-xl')).find((box) => {
+      const hdr = box.firstElementChild;
+      return hdr && /Spending Split by Department/i.test(hdr.textContent || '');
+    });
+    if (!splitCard || !splitCard.parentElement) return;
+
+    const parts = [
+      { key: 'labour', label: 'Labour', val: totals.labour, bar: 'bg-indigo-500', dot: 'bg-indigo-500', txt: 'text-indigo-700' },
+      { key: 'external', label: 'External consultants', val: totals.external, bar: 'bg-sky-500', dot: 'bg-sky-500', txt: 'text-sky-700' },
+      { key: 'pbs', label: 'PBS materials', val: totals.pbs, bar: 'bg-amber-500', dot: 'bg-amber-500', txt: 'text-amber-700' },
+    ];
+    const pct = (v) => (totals.total > 0 ? (v / totals.total) * 100 : 0);
+    const summary = parts.map((p) => `${p.label} ${fmtMoney(p.val, db)} (${Math.round(pct(p.val))}%)`).join(', ');
+    const barHtml = parts
+      .filter((p) => p.val > 0.005)
+      .map((p) => `<div class="h-full ${p.bar}" style="width:${pct(p.val).toFixed(2)}%" data-pp-split-seg="${p.key}"></div>`)
+      .join('');
+    const itemsHtml = parts.map((p) => `
+      <div class="flex items-start gap-2">
+        <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${p.dot}" aria-hidden="true"></span>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${esc(p.label)}</div>
+          <div class="text-sm font-extrabold tabular-nums ${p.txt}">${esc(fmtMoney(p.val, db))}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums">${Math.round(pct(p.val))}% of plan</div>
+        </div>
+      </div>`).join('');
+
+    const card = document.createElement('div');
+    card.setAttribute('data-pp-cost-split', '1');
+    card.className = 'rounded-xl border border-slate-200 bg-white overflow-hidden mb-3';
+    card.innerHTML = `
+      <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-2">
+        <span>Cost split: Labour / External / PBS</span>
+        <span class="text-[11px] font-semibold text-slate-500 tabular-nums">Total plan ${esc(fmtMoney(totals.total, db))}</span>
+      </div>
+      <div class="p-3 space-y-3">
+        <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden flex" role="img" aria-label="${esc(`Cost split: ${summary}`)}" title="${esc(summary)}">${barHtml}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${itemsHtml}</div>
+      </div>`;
+    splitCard.parentElement.insertBefore(card, splitCard);
   }
 
   /* ---------- 3. Enhance Spending Split by Period (Consultant Portion + 3-colour Bar) ---------- */
@@ -678,6 +832,8 @@
       const extCosts = getActiveExternalCosts(db);
       enhanceAddExternalCostForm(frame);
       enhanceSpendingSplitTable(frame, db, extCosts);
+      try { enhanceSpendingSplitPbs(frame, db); } catch (_e) {}
+      try { enhanceCostSplitCard(frame, db); } catch (_e) {}
       enhanceSpendingSplitByPeriod(frame, db, extCosts);
       enhanceExternalCostsTable(frame, db, extCosts);
     } finally {
