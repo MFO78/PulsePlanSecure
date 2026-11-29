@@ -142,7 +142,7 @@
   }
 
   /* Returns { items, warnings }. Items get fresh ids; parentId resolved via ParentCode or dotted code (1.2 -> 1). */
-  function parsePbsCsv(rawText, db) {
+  function parsePbsCsv(rawText, db, projectId) {
     const clean = String(rawText || '').replace(/^\uFEFF/, '');
     const firstLine = clean.split(/\r?\n/, 1)[0] || '';
     const sep = firstLine.includes('\t') ? '\t' : (firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',');
@@ -165,7 +165,11 @@
 
     const database = db || {};
     const depts = database.departments || [];
-    const milestones = database.milestones || [];
+    const allMilestones = database.milestones || [];
+    const activeProjId = projectId || (P.core && P.core.state && P.core.state.activeProjectId) || '';
+    const milestones = activeProjId
+      ? allMilestones.filter(m => m && (!m.projectId || m.projectId === activeProjId))
+      : allMilestones;
     const items = [];
     const codeToId = new Map();
 

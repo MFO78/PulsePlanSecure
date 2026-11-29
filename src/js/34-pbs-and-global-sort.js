@@ -99,8 +99,9 @@
 
     function sortBranch(nodes) {
       nodes.forEach((n) => {
-        if (n.children.length > 1) sortBranch(n.children);
+        if (n.children.length) sortBranch(n.children);
       });
+      if (nodes.length <= 1) return;
       if (next === 'none') {
         nodes.sort((a, b) => a.orig - b.orig);
       } else {
