@@ -1,22 +1,26 @@
 /* Health & Evolution Pareto (80/20 Drivers) PDF Export Option.
- * Adds a "Health & Evolution Pareto (80/20)" checkbox to the Export Comprehensive PDF Report modal,
- * persists ui.pdfOptions.includePareto, and appends a vector-drawn Pareto Analysis chart
- * (matching Spending Split by Period colours: Internal indigo-500 #6366f1 + Consultants sky-500 #0ea5e9)
- * plus the Pareto Breakdown table to the generated jsPDF document.
+ * Adds a "Health & Evolution Pareto (80/20)" checkbox to the Export Comprehensive PDF Report modal and appends a
+ * vector-drawn Pareto Analysis chart (Internal indigo-500 #6366f1 + Consultants sky-500 #0ea5e9, matching Spending Split
+ * by Period) plus the Pareto Breakdown table as the final page of the generated jsPDF document.
+ * jsPDF copies plugin methods (output, save, ...) onto each instance at construction, so patching the prototype has no
+ * effect. This module therefore wraps window.jspdf.jsPDF for the duration of generateRoadmapPDF and patches the
+ * instance's output() so the Pareto page is appended right before the PDF blob is produced.
  * Safe in Node.js test environments (guards document/window). */
 (function ppParetoPdfModule() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
+
+  let paretoChoice = true;
+  if (typeof ui !== 'undefined' && ui && ui.pdfOptions && ui.pdfOptions.includePareto === false) paretoChoice = false;
 
   function injectParetoCheckbox() {
     const target = document.getElementById('pdfIncDeptHealth');
     if (!target || document.getElementById('pdfIncPareto')) return;
     const grid = target.closest('div.grid');
     if (!grid) return;
-    const checked = (typeof ui !== 'undefined' && ui && ui.pdfOptions && ui.pdfOptions.includePareto === false) ? '' : 'checked';
     const lbl = document.createElement('label');
     lbl.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer';
     lbl.innerHTML = `
-      <input id="pdfIncPareto" type="checkbox" ${checked} class="rounded text-indigo-600" />
+      <input id="pdfIncPareto" type="checkbox" ${paretoChoice ? 'checked' : ''} class="rounded text-indigo-600" />
       <span class="font-semibold text-slate-800">Health &amp; Evolution Pareto (80/20)</span>`;
     const deptLbl = target.closest('label');
     if (deptLbl && deptLbl.parentElement === grid) {
@@ -27,9 +31,10 @@
     const cb = lbl.querySelector('#pdfIncPareto');
     if (cb) {
       cb.addEventListener('change', () => {
+        paretoChoice = Boolean(cb.checked);
         if (typeof ui !== 'undefined' && ui) {
           if (!ui.pdfOptions) ui.pdfOptions = {};
-          ui.pdfOptions.includePareto = Boolean(cb.checked);
+          ui.pdfOptions.includePareto = paretoChoice;
         }
       });
     }
@@ -64,7 +69,6 @@
         : 'Periods';
     const metricLabel = data.useCost ? 'Planned Cost' : 'Allocation Effort';
 
-    // Section heading
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.setTextColor(15, 23, 42);
@@ -80,7 +84,6 @@
     );
     y += 6;
 
-    // Vector Pareto Chart Box
     const chartX = margin;
     const chartY = y;
     const chartW = pageW - margin * 2;
@@ -103,7 +106,6 @@
     const slotW = plotW / displayRows.length;
     const barW = Math.min(16, slotW * 0.56);
 
-    // Legend (top-right inside chart box)
     const hasExt = data.useCost && displayRows.some((r) => (Number(r.externalVal) || 0) > 0.005);
     doc.setFontSize(7);
     let lx = chartX + chartW - 14;
@@ -127,7 +129,6 @@
       doc.rect(lx - 15, chartY + 3.4, 3, 3, 'F');
     }
 
-    // Horizontal grid lines + 80% threshold
     for (let i = 0; i <= 4; i++) {
       const pct = i * 25;
       const gy = plotY + plotH - (pct / 100) * plotH;
@@ -143,7 +144,6 @@
     doc.setLineWidth(0.45);
     doc.line(plotX, y80, plotX + plotW, y80);
 
-    // Bars (Internal indigo + Consultants sky-blue) & cumulative polyline
     const pts = [];
     displayRows.forEach((r, idx) => {
       const cx = plotX + idx * slotW + slotW / 2;
@@ -160,7 +160,7 @@
         doc.rect(bx, plotY + plotH - intH, barW, intH, 'F');
       }
       if (extH > 0.2) {
-        doc.setFillColor(14, 165, 233); // sky-500 matching Spending Split by Period
+        doc.setFillColor(14, 165, 233);
         doc.rect(bx, plotY + plotH - intH - extH, barW, extH, 'F');
       }
 
@@ -184,7 +184,6 @@
 
     y = chartY + chartH + 8;
 
-    // Pareto Breakdown table
     if (typeof doc.autoTable === 'function') {
       const headCols = data.useCost
         ? [['#', groupLabel, 'Total', 'Consultants', 'Share', 'Cum %', 'Tier']]
@@ -218,6 +217,35 @@
         alternateRowStyles: { fillColor: [248, 250, 252] },
       });
     }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(148, 163, 184);
+    doc.text('PulsePlan - Health & Evolution Pareto (80/20)', margin, pageH - 8);
+  }
+
+  function wrapJsPdf(Orig, mergedOpts) {
+    function PatchedJsPDF(...args) {
+      const doc = new Orig(...args);
+      let appended = false;
+      const nativeOutput = doc.output;
+      doc.output = function (...a) {
+        if (!appended) {
+          appended = true;
+          try {
+            drawParetoPdfPage(doc, mergedOpts);
+          } catch (err) {
+            if (typeof console !== 'undefined') console.warn('Pareto PDF page skipped:', err);
+          }
+        }
+        return nativeOutput.apply(doc, a);
+      };
+      return doc;
+    }
+    PatchedJsPDF.prototype = Orig.prototype;
+    Object.keys(Orig).forEach((k) => { try { PatchedJsPDF[k] = Orig[k]; } catch (_e) {} });
+    PatchedJsPDF.API = Orig.API;
+    return PatchedJsPDF;
   }
 
   if (typeof openExportPdfModal === 'function') {
@@ -231,52 +259,23 @@
 
   if (typeof generateRoadmapPDF === 'function') {
     const nativeGenPdf = generateRoadmapPDF;
-    generateRoadmapPDF = function (opts = {}) {
+    generateRoadmapPDF = async function (opts = {}) {
       const cb = document.getElementById('pdfIncPareto');
-      const includePareto = cb
-        ? Boolean(cb.checked)
-        : (opts.includePareto !== undefined
-            ? Boolean(opts.includePareto)
-            : (!(typeof ui !== 'undefined' && ui && ui.pdfOptions && ui.pdfOptions.includePareto === false)));
+      const includePareto = cb ? Boolean(cb.checked) : paretoChoice;
+      paretoChoice = includePareto;
       const mergedOpts = { ...opts, includePareto };
 
-      const jsPdfCtor = window.jspdf && window.jspdf.jsPDF;
-      if (!includePareto || !jsPdfCtor || !jsPdfCtor.prototype) {
+      const g = window.jspdf;
+      const Orig = g && g.jsPDF;
+      if (!includePareto || !Orig) {
         return nativeGenPdf.call(this, mergedOpts);
       }
 
-      const origOutput = jsPdfCtor.prototype.output;
-      const origSave = jsPdfCtor.prototype.save;
-      let appended = false;
-
-      function ensureAppended(doc) {
-        if (appended) return;
-        appended = true;
-        try { drawParetoPdfPage(doc, mergedOpts); } catch (_e) {}
-      }
-
-      jsPdfCtor.prototype.output = function (...a) {
-        ensureAppended(this);
-        return origOutput.apply(this, a);
-      };
-      jsPdfCtor.prototype.save = function (...a) {
-        ensureAppended(this);
-        return origSave.apply(this, a);
-      };
-
-      const restore = () => {
-        jsPdfCtor.prototype.output = origOutput;
-        jsPdfCtor.prototype.save = origSave;
-      };
-
+      g.jsPDF = wrapJsPdf(Orig, mergedOpts);
       try {
-        const res = nativeGenPdf.call(this, mergedOpts);
-        if (res && typeof res.finally === 'function') return res.finally(restore);
-        restore();
-        return res;
-      } catch (err) {
-        restore();
-        throw err;
+        return await nativeGenPdf.call(this, mergedOpts);
+      } finally {
+        g.jsPDF = Orig;
       }
     };
   }

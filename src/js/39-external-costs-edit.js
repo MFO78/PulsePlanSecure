@@ -8,7 +8,8 @@
  *    with individual consultant rows aligned to all columns and referencing the hired project & period.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
  *    to show the consultant portion of spending per period (supporting single-period and From/To ranges)
- *    with a distinct sky-blue segment in the profile bar, an inline legend, and synced Window/Avg Burn KPIs.
+ *    with a distinct sky-blue segment in the profile bar, an inline legend (Internal, Consultants and
+ *    Over budget when cumulative spend exceeds the budget, shown in red), and synced Window/Avg Burn KPIs.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -362,20 +363,25 @@
     });
 
     periodCard.setAttribute('data-pp-period-ext-done', '1');
-    if (windowExtCost <= 0.005) return;
 
-    // Add compact Internal / Consultants legend to the card header
+    const hasExtWindow = windowExtCost > 0.005;
+    const anyOverBudget = budgetPrimary > 0 && computed.some((r) => (useEffortBudgetFallback ? r.cumDays : r.cumCost) > budgetPrimary);
+
+    // Legend: Internal (indigo), Consultants (sky) and Over budget (red = cumulative spend above budget)
     const hdrEl = periodCard.firstElementChild;
-    if (hdrEl && !hdrEl.querySelector('[data-pp-period-ext-legend]')) {
+    if (hdrEl && (hasExtWindow || anyOverBudget) && !hdrEl.querySelector('[data-pp-period-ext-legend]')) {
       hdrEl.className = 'px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-2';
       const legend = document.createElement('span');
       legend.setAttribute('data-pp-period-ext-legend', '1');
-      legend.className = 'inline-flex items-center gap-3 text-[10px] font-semibold text-slate-500';
+      legend.className = 'inline-flex flex-wrap items-center gap-3 text-[10px] font-semibold text-slate-500';
       legend.innerHTML = `
         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true"></span>Internal</span>
-        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true"></span>Consultants</span>`;
+        ${hasExtWindow ? '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true"></span>Consultants</span>' : ''}
+        ${anyOverBudget ? '<span class="inline-flex items-center gap-1" title="Cumulative spend exceeds the total budget"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over budget (cumulative)</span>' : ''}`;
       hdrEl.appendChild(legend);
     }
+
+    if (!hasExtWindow) return;
 
     const maxPeriodVal = Math.max(1, ...computed.map((r) => r.totalCost));
     const hasBudget = budgetPrimary > 0;
@@ -409,8 +415,8 @@
       const extW = Math.min(Math.max(0, 100 - labourW), (r.consultantCost / maxPeriodVal) * 100);
       const labourColor = overBudget ? 'bg-rose-500' : 'bg-indigo-500';
       const barTitle = r.consultantCost > 0.005
-        ? `Total ${fmtMoney(r.totalCost, db)}: Internal ${fmtMoney(r.labourCost, db)}, Consultants ${fmtMoney(r.consultantCost, db)} (${extPct}%)`
-        : `Total ${fmtMoney(r.totalCost, db)} (Internal)`;
+        ? `Total ${fmtMoney(r.totalCost, db)}: Internal ${fmtMoney(r.labourCost, db)}, Consultants ${fmtMoney(r.consultantCost, db)} (${extPct}%)${overBudget ? ', cumulative spend over budget' : ''}`
+        : `Total ${fmtMoney(r.totalCost, db)} (Internal)${overBudget ? ', cumulative spend over budget' : ''}`;
 
       profileTd.innerHTML = `
         <div class="flex items-center gap-2 min-w-[110px]">
