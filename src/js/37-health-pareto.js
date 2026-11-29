@@ -1,6 +1,9 @@
 /* Pareto Analysis two-frame row for the Health & Evolution dashboard.
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
+ * Baseline scope matches Organisation Load vs. Variable Capacity: non-FTE projects excluded, project filter honoured,
+ * tentative projects follow the Include Tentative toggle, archived projects are not excluded, and every period in the
+ * horizon is listed (including empty ones).
  * Locks SVG viewBox strictly to #healthSvgChart (fixed width & height) so zoom never changes across categories.
  * Sizes naturally to the active grouping's content without artificial cross-grouping vertical padding.
  * Displays concise project/department/consultant/period codes on the x-axis (full names in tooltips & side table).
@@ -263,6 +266,25 @@
     return hasRates || hasExt;
   }
 
+  /* Same project scope as Organisation Load vs. Variable Capacity (getDeptCommittedVsTentativeFte):
+   * non-FTE excluded, project filter honoured, tentative only when Include Tentative is on or the project is selected.
+   * Archived projects are not excluded. */
+  function getScopedProjects(db) {
+    const filterProj = (typeof ui !== 'undefined' && ui && ui.filterProj) ? ui.filterProj : 'all';
+    const includeTentative = Boolean(typeof ui !== 'undefined' && ui && ui.includeTentative);
+    return (db.projects || []).filter((p) => {
+      if (!p) return false;
+      if (typeof isNonFteProject === 'function' && isNonFteProject(p)) return false;
+      if (filterProj !== 'all' && p.id !== filterProj) return false;
+      if (p.tentative && !includeTentative && filterProj !== p.id) return false;
+      return true;
+    });
+  }
+
+  function getScopedDepartments(db) {
+    return (db.departments || []).filter((d) => !ui || ui.filterDept === 'all' || d.id === ui.filterDept);
+  }
+
   function computeItems(db, periods, visibleDepts, visibleProjs, groupByOverride, metricOverride) {
     const activeGroup = groupByOverride || state.groupBy;
     const activeMetric = metricOverride || state.metric;
@@ -388,18 +410,16 @@
           extCosts.forEach((c) => { externalVal += matchExternalCostForPeriod(c, pk, timeUnit); });
         }
         const val = internalVal + externalVal;
-        if (val > 0.005) {
-          const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk, shortTitle: pk };
-          raw.push({
-            id: pk,
-            code: hdr.shortTitle || hdr.title || pk,
-            name: hdr.title || pk,
-            color: '#6366f1',
-            internalVal,
-            externalVal,
-            val,
-          });
-        }
+        const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk, shortTitle: pk };
+        raw.push({
+          id: pk,
+          code: hdr.shortTitle || hdr.title || pk,
+          name: hdr.title || pk,
+          color: '#6366f1',
+          internalVal,
+          externalVal,
+          val,
+        });
       });
     }
 
@@ -578,14 +598,8 @@
 
     const db = getActiveDB();
     const periods = getVisiblePeriods();
-    const visibleDepts = (db.departments || []).filter((d) => !ui || ui.filterDept === 'all' || d.id === ui.filterDept);
-    const visibleProjs = (db.projects || []).filter((p) => {
-      if (!p || p.archived) return false;
-      if (typeof isNonFteProject === 'function' && isNonFteProject(p)) return false;
-      if (typeof isProjectIncludedInPlan === 'function' && !isProjectIncludedInPlan(p)) return false;
-      if (ui && ui.filterProj !== 'all' && p.id !== ui.filterProj) return false;
-      return true;
-    });
+    const visibleDepts = getScopedDepartments(db);
+    const visibleProjs = getScopedProjects(db);
 
     const costAllowed = canUseCost(db);
     if (state.metric === 'cost' && !costAllowed) state.metric = 'effort';
@@ -706,14 +720,8 @@
       ? periods
       : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
     if (!safeDb || !safePeriods.length) return null;
-    const visibleDepts = (safeDb.departments || []).filter((d) => !ui || ui.filterDept === 'all' || d.id === ui.filterDept);
-    const visibleProjs = (safeDb.projects || []).filter((p) => {
-      if (!p || p.archived) return false;
-      if (typeof isNonFteProject === 'function' && isNonFteProject(p)) return false;
-      if (typeof isProjectIncludedInPlan === 'function' && !isProjectIncludedInPlan(p)) return false;
-      if (ui && ui.filterProj !== 'all' && p.id !== ui.filterProj) return false;
-      return true;
-    });
+    const visibleDepts = getScopedDepartments(safeDb);
+    const visibleProjs = getScopedProjects(safeDb);
     const grp = groupByOverride || state.groupBy;
     const met = metricOverride || state.metric;
     const res = computeItems(safeDb, safePeriods, visibleDepts, visibleProjs, grp, met);
