@@ -15,6 +15,12 @@
 
   let _enhancing = false;
 
+  function flushOwnMutations() {
+    if (document.__ppExtEditObs && typeof document.__ppExtEditObs.takeRecords === 'function') {
+      document.__ppExtEditObs.takeRecords();
+    }
+  }
+
   function getPeriodApi() {
     if (globalThis.ppExternalCostPeriodApi) return globalThis.ppExternalCostPeriodApi;
     const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -282,7 +288,7 @@
       const hdr = box.firstElementChild;
       return hdr && /Spending Split by Period/i.test(hdr.textContent || '');
     });
-    if (!periodCard) return;
+    if (!periodCard || periodCard.getAttribute('data-pp-period-ext-done') === '1') return;
 
     const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
     const tbody = periodCard.querySelector('tbody');
@@ -340,6 +346,7 @@
       return { pk, label, labourCost, consultantCost, totalCost, cumCost, cumDays };
     });
 
+    periodCard.setAttribute('data-pp-period-ext-done', '1');
     if (windowExtCost <= 0.005) return;
 
     // Add compact Internal / Consultants legend to the card header
@@ -462,7 +469,8 @@
       // Format period cell cleanly (e.g. "2026-03 to 2026-06" instead of "2026-03..2026-06")
       const tds = tr.querySelectorAll('td');
       if (tds.length >= 3 && String(entry.period || '').includes('..')) {
-        tds[2].textContent = periodApi.formatExternalCostPeriod(entry.period);
+        const formatted = periodApi.formatExternalCostPeriod(entry.period);
+        if (tds[2].textContent !== formatted) tds[2].textContent = formatted;
       }
 
       const actionCell = tr.lastElementChild;
@@ -527,6 +535,7 @@
           <button type="button" data-pp-edit-cancel class="px-2 py-0.5 rounded border border-slate-300 text-slate-600 text-[11px] font-bold hover:bg-slate-100 cursor-pointer">Cancel</button>
         </td>`;
     } finally {
+      flushOwnMutations();
       _enhancing = false;
     }
 
@@ -589,6 +598,7 @@
       enhanceSpendingSplitByPeriod(frame, db, extCosts);
       enhanceExternalCostsTable(frame, db, extCosts);
     } finally {
+      flushOwnMutations();
       _enhancing = false;
     }
   }
@@ -597,10 +607,17 @@
     if (typeof MutationObserver === 'undefined' || document.__ppExtEditObs) return;
     const target = document.getElementById('tab-health') || document.body;
     if (!target) return;
+    let _pending = false;
     document.__ppExtEditObs = new MutationObserver(() => {
-      if (!_enhancing && document.getElementById('ppHealthBurnBudgetFrame')) {
-        enhanceExternalCostsUI();
-      }
+      if (_enhancing || _pending) return;
+      if (!document.getElementById('ppHealthBurnBudgetFrame')) return;
+      _pending = true;
+      queueMicrotask(() => {
+        _pending = false;
+        if (!_enhancing && document.getElementById('ppHealthBurnBudgetFrame')) {
+          enhanceExternalCostsUI();
+        }
+      });
     });
     document.__ppExtEditObs.observe(target, { childList: true, subtree: true });
   }
