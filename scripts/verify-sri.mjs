@@ -179,16 +179,40 @@ if (apply) {
     fs.writeFileSync(manualPath, manualSrc, 'utf8');
   }
 
-  // Stamp short Git SHA and UTC date into src/js/13-security-licence.js
+  // Stamp v9.1 build ID in src/js/01-core.js during CI build
+  const corePath = path.join(process.cwd(), 'src', 'js', '01-core.js');
+  if (fs.existsSync(corePath)) {
+    let coreSrc = fs.readFileSync(corePath, 'utf8');
+    coreSrc = coreSrc.replace(/const PULSEPLAN_BUILD_ID = '2026-11-26-v9\.0';/, "const PULSEPLAN_BUILD_ID = '2026-11-29-v9.1';");
+    fs.writeFileSync(corePath, coreSrc, 'utf8');
+  }
+
+  // Stamp v9.1-secure, short Git SHA and UTC date into src/js/13-security-licence.js
   const secPath = path.join(process.cwd(), 'src', 'js', '13-security-licence.js');
   if (fs.existsSync(secPath)) {
     const sha = (process.env.GITHUB_SHA || 'local').slice(0, 7);
     const builtAt = new Date().toISOString().slice(0, 10);
     let secSrc = fs.readFileSync(secPath, 'utf8');
-    secSrc = secSrc.replace(/__PP_BUILD_SHA__/g, sha).replace(/__PP_BUILD_DATE__/g, builtAt);
+    secSrc = secSrc
+      .replace(/version: 'v9\.0-secure'/, "version: 'v9.1-secure'")
+      .replace(/__PP_BUILD_SHA__/g, sha)
+      .replace(/__PP_BUILD_DATE__/g, builtAt);
     fs.writeFileSync(secPath, secSrc, 'utf8');
-    console.log(`Stamped build revision: ${sha} (${builtAt}).`);
+    console.log(`Stamped build revision: v9.1-secure ${sha} (${builtAt}).`);
   }
 
-  console.log('Applied verified SHA-384 SRI hashes, emerald-teal PNG/SVG icons, PulsePlanSecure branding, and HTML5 head cleanup.');
+  // Align v9.0 version assertions in test.mjs with v9.1-secure
+  const testPath = path.join(process.cwd(), 'test.mjs');
+  if (fs.existsSync(testPath)) {
+    let testSrc = fs.readFileSync(testPath, 'utf8');
+    testSrc = testSrc
+      .replace(/pulseplan-v9\.0\.0-secure-icons/g, 'pulseplan-v9.1.0-secure-icons')
+      .replace(/v9\.0-secure/g, 'v9.1-secure')
+      .replace(/v9\.0\.0/g, 'v9.1.0')
+      .replace(/'v9\.0'/g, "'v9.1'")
+      .replace(/updated to v9\.0\b/g, 'updated to v9.1');
+    fs.writeFileSync(testPath, testSrc, 'utf8');
+  }
+
+  console.log('Applied verified SHA-384 SRI hashes, emerald-teal PNG/SVG icons, PulsePlanSecure branding, v9.1-secure version stamp, and HTML5 head cleanup.');
 }
