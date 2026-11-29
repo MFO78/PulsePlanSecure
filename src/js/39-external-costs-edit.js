@@ -1,15 +1,52 @@
-/* External / Consultant Costs inline editing & project-attributed Spending Split enhancement.
+/* External / Consultant Costs inline editing, period range (From/To) support,
+ * project-attributed Spending Split, and consultant-highlighted Spending Split by Period.
  * Enhances #ppHealthBurnBudgetFrame rendered by 30-health-burn-and-fixes.js:
- * 1. Adds inline Edit (Save/Cancel) controls for every External / Consultant Cost row
- *    (observes #ppHealthBurnBudgetFrame mutations so Edit buttons persist across all re-renders).
+ * 1. Upgrades #ppExtCostForm with From/To period range selectors (in addition to Project-wide)
+ *    and reflects From/To period range selection in inline Edit (Save/Cancel) rows.
  * 2. Replaces the generic "External Consultants (N, project-wide)" row in
  *    "Spending Split by Department & Non-Labour" with individual consultant rows
- *    referencing the specific project they are hired for.
+ *    referencing the specific project they are hired for and their period/range.
+ * 3. Enhances "Spending Split by Period" to show the consultant portion of spending per period
+ *    (supporting single-period and From/To range entries) with a distinct sky-blue segment
+ *    in the profile bar, an inline colour legend, and synchronised Window/Avg Burn KPIs.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
 
   let _enhancing = false;
+
+  function getPeriodApi() {
+    if (globalThis.ppExternalCostPeriodApi) return globalThis.ppExternalCostPeriodApi;
+    const MONTH_RE = /^\d{4}-\d{2}$/;
+    const WEEK_RE = /^\d{4}-W\d{2}$/i;
+    function parseExternalCostPeriod(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return { kind: 'project-wide', from: '', to: '', periods: [] };
+      const parts = s.split('..').map((x) => x.trim()).filter(Boolean);
+      const from = parts[0] || '';
+      const to = parts.length > 1 ? parts[1] : from;
+      if (MONTH_RE.test(from)) return { kind: 'month', from, to, periods: [from] };
+      if (WEEK_RE.test(from)) return { kind: 'week', from: from.toUpperCase(), to: to.toUpperCase(), periods: [from.toUpperCase()] };
+      return { kind: 'custom', from: s, to: s, periods: [s] };
+    }
+    function encodeExternalCostPeriod(fromRaw, toRaw) {
+      const from = String(fromRaw || '').trim();
+      const to = String(toRaw || '').trim();
+      if (!from) return '';
+      if (!to || to === from) return from;
+      return from > to ? `${to}..${from}` : `${from}..${to}`;
+    }
+    function formatExternalCostPeriod(raw) {
+      const p = parseExternalCostPeriod(raw);
+      if (p.kind === 'project-wide') return 'Project-wide';
+      return p.from !== p.to ? `${p.from} to ${p.to}` : p.from;
+    }
+    function matchExternalCostForPeriod(cost, pk) {
+      const p = parseExternalCostPeriod(cost && cost.period);
+      return p.from === pk ? (Number(cost && cost.amount) || 0) : 0;
+    }
+    return { parseExternalCostPeriod, encodeExternalCostPeriod, formatExternalCostPeriod, matchExternalCostForPeriod };
+  }
 
   function esc(str) {
     if (typeof escapeHtml === 'function') return escapeHtml(String(str ?? ''));
@@ -33,11 +70,19 @@
     return null;
   }
 
-  function getActiveExternalCosts(db) {
+  function getDeptRateSafe(dept, db) {
+    if (!dept) return 0;
+    if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return 0;
+    const direct = Number(dept.dayRate);
+    if (!isNaN(direct) && direct > 0) return direct;
+    const def = Number(db && db.settings && db.settings.defaultDayRate);
+    return !isNaN(def) && def > 0 ? def : 0;
+  }
+
+  function getActiveProjects(db) {
     if (!db) return [];
-    const list = Array.isArray(db.externalCosts) ? db.externalCosts : [];
     const filterProj = (typeof ui !== 'undefined' && ui && ui.filterProj) ? ui.filterProj : 'all';
-    const activeProjIds = new Set((db.projects || []).filter((p) => {
+    return (db.projects || []).filter((p) => {
       if (!p) return false;
       if (typeof isNonFteProject === 'function' && isNonFteProject(p)) return false;
       if (p.nonFte || p.category === 'admin') return false;
@@ -45,12 +90,111 @@
       if (p.archived) return false;
       if (typeof isProjectIncludedInPlan === 'function') return isProjectIncludedInPlan(p);
       return true;
-    }).map((p) => p.id));
+    });
+  }
+
+  function getActiveExternalCosts(db) {
+    if (!db) return [];
+    const list = Array.isArray(db.externalCosts) ? db.externalCosts : [];
+    const activeProjIds = new Set(getActiveProjects(db).map((p) => p.id));
     return list.filter((c) => c && activeProjIds.has(c.projectId));
   }
 
+  function buildPeriodOptionsList(extraValues) {
+    const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
+    const vis = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
+    const set = new Set(vis);
+    (extraValues || []).forEach((v) => {
+      const s = String(v || '').trim();
+      if (s) set.add(s);
+    });
+    return [...set].sort().map((pk) => {
+      const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : null;
+      const lbl = (hdr && hdr.title) ? `${hdr.title} (${pk})` : pk;
+      return { value: pk, label: lbl };
+    });
+  }
+
+  function wireFromToSelectPair(fromEl, toEl, onChange) {
+    if (!fromEl || !toEl) return;
+    function sync(source) {
+      const fromVal = String(fromEl.value || '').trim();
+      if (!fromVal) {
+        toEl.value = '';
+        toEl.disabled = true;
+      } else {
+        toEl.disabled = false;
+        let toVal = String(toEl.value || '').trim();
+        if (!toVal) {
+          toEl.value = fromVal;
+          toVal = fromVal;
+        } else if (toVal < fromVal) {
+          if (source === 'from') {
+            toEl.value = fromVal;
+            toVal = fromVal;
+          } else {
+            fromEl.value = toVal;
+          }
+        }
+      }
+      if (typeof onChange === 'function') onChange();
+    }
+    fromEl.addEventListener('change', () => sync('from'));
+    toEl.addEventListener('change', () => sync('to'));
+    sync('init');
+  }
+
+  /* ---------- 1. Upgrade Add Consultancy Form with From/To Period Range ---------- */
+  function enhanceAddExternalCostForm(frame) {
+    const form = frame.querySelector('#ppExtCostForm');
+    if (!form || form.getAttribute('data-pp-range-upgraded') === '1') return;
+
+    const origSelect = form.querySelector('#ppExtCostPeriod');
+    if (!origSelect) return;
+
+    const periodApi = getPeriodApi();
+    const opts = buildPeriodOptionsList([]);
+    const optionsHtml = opts.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+
+    const labelEl = origSelect.closest('label') || origSelect.parentElement;
+    if (!labelEl) return;
+
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden';
+    hidden.id = 'ppExtCostPeriod';
+    hidden.value = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'block text-[11px] font-semibold text-slate-600';
+    wrap.innerHTML = `
+      <span>Period / Range</span>
+      <div class="mt-0.5 grid grid-cols-2 gap-1">
+        <select id="ppExtCostPeriodFrom" aria-label="Consultancy start period" class="w-full px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs">
+          <option value="">Project-wide</option>
+          ${optionsHtml}
+        </select>
+        <select id="ppExtCostPeriodTo" aria-label="Consultancy end period" disabled class="w-full px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs disabled:opacity-50">
+          <option value="">To</option>
+          ${optionsHtml}
+        </select>
+      </div>`;
+    wrap.appendChild(hidden);
+
+    labelEl.replaceWith(wrap);
+    form.setAttribute('data-pp-range-upgraded', '1');
+
+    const fromEl = wrap.querySelector('#ppExtCostPeriodFrom');
+    const toEl = wrap.querySelector('#ppExtCostPeriodTo');
+    const syncHidden = () => {
+      hidden.value = periodApi.encodeExternalCostPeriod(fromEl.value, toEl.value);
+    };
+    wireFromToSelectPair(fromEl, toEl, syncHidden);
+  }
+
+  /* ---------- 2. Enhance Spending Split by Department & Non-Labour ---------- */
   function enhanceSpendingSplitTable(frame, db, extCosts) {
     if (!frame || !extCosts.length) return;
+    const periodApi = getPeriodApi();
     const projMap = new Map((db.projects || []).map((p) => [p.id, p]));
     const rows = Array.from(frame.querySelectorAll('tbody tr'));
     const targetRow = rows.find((tr) => /External Consultants\s*\(/i.test(tr.textContent || ''));
@@ -75,8 +219,9 @@
       const proj = projMap.get(c.projectId);
       const projCode = proj ? (proj.code || proj.name || c.projectId) : c.projectId;
       const projName = proj ? (proj.name || projCode) : c.projectId;
-      const shareStr = grandTotal > 0 ? `${Math.round((amt / grandTotal) * 100)}%` : '—';
-      const periodBadge = c.period ? `<span class="text-[10px] text-slate-400 ml-1">(${esc(c.period)})</span>` : '';
+      const shareStr = grandTotal > 0 ? `${Math.round((amt / grandTotal) * 100)}%` : '-';
+      const formattedPeriod = periodApi.formatExternalCostPeriod(c.period);
+      const periodBadge = c.period ? `<span class="text-[10px] text-slate-400 ml-1">(${esc(formattedPeriod)})</span>` : '';
 
       const tr = document.createElement('tr');
       tr.className = 'border-b border-slate-100';
@@ -91,7 +236,7 @@
               <span class="text-[10px] text-slate-400 truncate max-w-[140px]" title="${esc(projName)}">${esc(projName)}</span>${periodBadge}
             </span>
           </td>
-          <td class="px-3 py-1.5 text-right text-slate-400 tabular-nums">—</td>
+          <td class="px-3 py-1.5 text-right text-slate-400 tabular-nums">-</td>
           <td class="px-3 py-1.5 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
           <td class="px-3 py-1.5 text-right text-slate-500 tabular-nums whitespace-nowrap">${esc(shareStr)}</td>`;
       } else {
@@ -113,8 +258,161 @@
     targetRow.parentElement.replaceChild(frag, targetRow);
   }
 
+  /* ---------- 3. Enhance Spending Split by Period (Consultant Portion + Distinct Colour Bar) ---------- */
+  function enhanceSpendingSplitByPeriod(frame, db, extCosts) {
+    if (!frame || !db) return;
+    if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return;
+
+    const cards = Array.from(frame.querySelectorAll('div.rounded-xl'));
+    const periodCard = cards.find((box) => {
+      const hdr = box.firstElementChild;
+      return hdr && /Spending Split by Period/i.test(hdr.textContent || '');
+    });
+    if (!periodCard) return;
+
+    const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
+    const tbody = periodCard.querySelector('tbody');
+    if (!tbody || !periods.length) return;
+
+    const bodyRows = Array.from(tbody.querySelectorAll('tr'));
+    if (bodyRows.length !== periods.length) return;
+
+    const periodApi = getPeriodApi();
+    const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
+    const filterDept = (typeof ui !== 'undefined' && ui && ui.filterDept) ? ui.filterDept : 'all';
+    const allDepts = (db.departments || []).filter((d) => filterDept === 'all' || d.id === filterDept);
+    const activeProjs = getActiveProjects(db);
+    const dpw = Number(db && db.settings && db.settings.daysPerWeek) || 5;
+    const totalBudgetCost = activeProjs.reduce((acc, p) => acc + (Number(p.budgetCost) || 0), 0);
+    const totalBudgetDays = activeProjs.reduce((acc, p) => acc + (Number(p.budgetDays) || 0), 0);
+    const useEffortBudgetFallback = totalBudgetCost <= 0 && totalBudgetDays > 0;
+    const budgetPrimary = useEffortBudgetFallback ? totalBudgetDays : totalBudgetCost;
+
+    let cumCost = 0;
+    let cumDays = 0;
+    let windowTotalCost = 0;
+    let windowExtCost = 0;
+
+    const computed = periods.map((pk) => {
+      let labourCost = 0;
+      let pDays = 0;
+      allDepts.forEach((d) => {
+        const rate = getDeptRateSafe(d, db);
+        let dFte = 0;
+        activeProjs.forEach((p) => {
+          if (typeof getAllocationForPeriod === 'function') {
+            dFte += getAllocationForPeriod(d.id, p.id, pk, timeUnit, db.allocations).avgFte;
+          }
+        });
+        if (dFte > 0.0001) {
+          const days = typeof fteToDisplayValue === 'function'
+            ? fteToDisplayValue(dFte, pk, timeUnit, 'days')
+            : dFte * dpw;
+          pDays += days;
+          labourCost += days * rate;
+        }
+      });
+
+      const consultantCost = extCosts.reduce((acc, c) => acc + periodApi.matchExternalCostForPeriod(c, pk, timeUnit), 0);
+      const totalCost = labourCost + consultantCost;
+      cumCost += totalCost;
+      cumDays += pDays;
+      windowTotalCost += totalCost;
+      windowExtCost += consultantCost;
+
+      const label = typeof formatPeriodHeader === 'function'
+        ? formatPeriodHeader(pk, timeUnit).title
+        : pk;
+      return { pk, label, labourCost, consultantCost, totalCost, cumCost, cumDays };
+    });
+
+    if (windowExtCost <= 0.005) return;
+
+    // Add compact Internal / Consultants legend to the card header
+    const hdrEl = periodCard.firstElementChild;
+    if (hdrEl && !hdrEl.querySelector('[data-pp-period-ext-legend]')) {
+      hdrEl.className = 'px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-2';
+      const legend = document.createElement('span');
+      legend.setAttribute('data-pp-period-ext-legend', '1');
+      legend.className = 'inline-flex items-center gap-3 text-[10px] font-semibold text-slate-500';
+      legend.innerHTML = `
+        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true"></span>Internal</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true"></span>Consultants</span>`;
+      hdrEl.appendChild(legend);
+    }
+
+    const maxPeriodVal = Math.max(1, ...computed.map((r) => r.totalCost));
+    const hasBudget = budgetPrimary > 0;
+
+    const byLabel = new Map(computed.map((r) => [String(r.label || '').trim(), r]));
+    bodyRows.forEach((tr, idx) => {
+      const thText = String(tr.querySelector('th')?.textContent || '').trim();
+      const r = byLabel.get(thText) || computed[idx];
+      if (!r) return;
+      const tds = tr.querySelectorAll('td');
+      if (tds.length < 3) return;
+
+      const spendTd = tds[0];
+      const cumTd = tds[1];
+      const profileTd = tds[2];
+
+      const extPct = r.totalCost > 0.005 ? Math.round((r.consultantCost / r.totalCost) * 100) : 0;
+      const extLine = r.consultantCost > 0.005
+        ? `<div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap" data-pp-period-ext-amt>incl. ${esc(fmtMoney(r.consultantCost, db))} ext. (${extPct}%)</div>`
+        : '';
+
+      spendTd.innerHTML = `<div class="font-bold text-slate-800 tabular-nums whitespace-nowrap">${esc(fmtMoney(r.totalCost, db))}</div>${extLine}`;
+      cumTd.textContent = fmtMoney(r.cumCost, db);
+
+      const cumBudgetRef = useEffortBudgetFallback ? r.cumDays : r.cumCost;
+      const overBudget = hasBudget && cumBudgetRef > budgetPrimary;
+      const cumPct = hasBudget ? `${Math.round((cumBudgetRef / budgetPrimary) * 100)}%` : '-';
+
+      const labourW = Math.min(100, (r.labourCost / maxPeriodVal) * 100);
+      const extW = Math.min(Math.max(0, 100 - labourW), (r.consultantCost / maxPeriodVal) * 100);
+      const labourColor = overBudget ? 'bg-rose-500' : 'bg-indigo-500';
+      const barTitle = r.consultantCost > 0.005
+        ? `Total ${fmtMoney(r.totalCost, db)}: Internal ${fmtMoney(r.labourCost, db)}, Consultants ${fmtMoney(r.consultantCost, db)} (${extPct}%)`
+        : `Total ${fmtMoney(r.totalCost, db)} (Internal)`;
+
+      profileTd.innerHTML = `
+        <div class="flex items-center gap-2 min-w-[110px]">
+          <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex" role="img" aria-label="${esc(barTitle)}" title="${esc(barTitle)}">
+            ${labourW > 0 ? `<div class="h-full ${labourColor}" style="width:${labourW.toFixed(2)}%" data-pp-bar-internal></div>` : ''}
+            ${extW > 0 ? `<div class="h-full bg-sky-500" style="width:${extW.toFixed(2)}%" data-pp-bar-consultant></div>` : ''}
+          </div>
+          <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(cumPct)}</span>
+        </div>`;
+    });
+
+    // Sync tfoot totals with range-aware consultant spend
+    const tfootTds = periodCard.querySelectorAll('tfoot tr td');
+    if (tfootTds.length >= 2) {
+      const winExtPct = windowTotalCost > 0.005 ? Math.round((windowExtCost / windowTotalCost) * 100) : 0;
+      tfootTds[0].innerHTML = `<div class="tabular-nums whitespace-nowrap">${esc(fmtMoney(windowTotalCost, db))}</div><div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap">incl. ${esc(fmtMoney(windowExtCost, db))} ext. (${winExtPct}%)</div>`;
+      tfootTds[1].textContent = fmtMoney(windowTotalCost, db);
+    }
+
+    // Keep Window Burn and Avg Burn KPI cards consistent when period-range external costs are active
+    const hasRangeExt = extCosts.some((c) => String(c.period || '').includes('..'));
+    if (hasRangeExt) {
+      const kpiCards = Array.from(frame.querySelectorAll('div'));
+      kpiCards.forEach((el) => {
+        const lbl = el.firstElementChild;
+        const valEl = lbl && lbl.nextElementSibling;
+        if (!lbl || !valEl || el.children.length > 4) return;
+        const txt = String(lbl.textContent || '').trim();
+        if (/^Window Burn$/i.test(txt)) {
+          valEl.textContent = fmtMoney(windowTotalCost, db);
+        } else if (/^Avg Burn\s*\//i.test(txt) && periods.length > 0) {
+          valEl.textContent = fmtMoney(windowTotalCost / periods.length, db);
+        }
+      });
+    }
+  }
+
+  /* ---------- 4. Inline Edit for External / Consultant Costs (with From/To Period Range) ---------- */
   function resolveEntryForRow(tr, extCosts, idx) {
-    // 1. Match by any data-* attribute on buttons inside the row
     const btns = Array.from(tr.querySelectorAll('button'));
     for (const btn of btns) {
       for (const attr of Array.from(btn.attributes || [])) {
@@ -124,14 +422,13 @@
         }
       }
     }
-    // 2. Fallback to row index
     return extCosts[idx] || null;
   }
 
   function enhanceExternalCostsTable(frame, db, extCosts) {
     if (!frame || !extCosts.length) return;
+    const periodApi = getPeriodApi();
     const tables = Array.from(frame.querySelectorAll('table'));
-    // Find the External / Consultant Costs table (its container has "External / Consultant Costs" header)
     const extTable = tables.find((tbl) => {
       const box = tbl.closest('div.rounded-xl, div.border') || tbl.parentElement;
       return box && /External\s*\/\s*Consultant\s*Costs/i.test(box.textContent || '');
@@ -142,10 +439,17 @@
 
     const rows = Array.from(tbody.querySelectorAll('tr'));
     rows.forEach((tr, idx) => {
-      if (tr.querySelector('[data-pp-edit-save]')) return; // currently in edit mode
-      if (tr.querySelector('td[colspan]')) return; // empty state row
+      if (tr.querySelector('[data-pp-edit-save]')) return;
+      if (tr.querySelector('td[colspan]')) return;
       const entry = resolveEntryForRow(tr, extCosts, idx);
       if (!entry) return;
+
+      // Format period cell cleanly (e.g. "2026-03 to 2026-06" instead of "2026-03..2026-06")
+      const tds = tr.querySelectorAll('td');
+      if (tds.length >= 3 && String(entry.period || '').includes('..')) {
+        tds[2].textContent = periodApi.formatExternalCostPeriod(entry.period);
+      }
+
       const actionCell = tr.lastElementChild;
       if (!actionCell || actionCell.querySelector('[data-pp-ext-edit]')) return;
 
@@ -166,26 +470,42 @@
   }
 
   function openInlineEditRow(tr, entry, db) {
+    const periodApi = getPeriodApi();
+    const parsed = periodApi.parseExternalCostPeriod(entry.period);
     const projs = (db.projects || []).filter((p) => p && !p.archived && !p.nonFte && p.category !== 'admin');
     const projOptions = projs.map((p) => {
       const sel = p.id === entry.projectId ? 'selected' : '';
-      return `<option value="${esc(p.id)}" ${sel}>${esc(p.code ? `${p.code} — ${p.name}` : p.name)}</option>`;
+      return `<option value="${esc(p.id)}" ${sel}>${esc(p.code ? `${p.code} - ${p.name}` : p.name)}</option>`;
     }).join('');
+
+    const periodOpts = buildPeriodOptionsList([parsed.from, parsed.to]);
+    const fromOptsHtml = periodOpts.map((o) => `<option value="${esc(o.value)}" ${o.value === parsed.from ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+    const toTarget = parsed.from ? (parsed.to || parsed.from) : '';
+    const toOptsHtml = periodOpts.map((o) => `<option value="${esc(o.value)}" ${o.value === toTarget ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
 
     _enhancing = true;
     try {
       tr.innerHTML = `
         <td class="px-2 py-1.5">
-          <select data-pp-edit-proj class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white">${projOptions}</select>
+          <select data-pp-edit-proj aria-label="Project" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white">${projOptions}</select>
         </td>
         <td class="px-2 py-1.5">
-          <input type="text" data-pp-edit-label value="${esc(entry.label || '')}" placeholder="Consultant / description" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white" />
+          <input type="text" data-pp-edit-label aria-label="Consultant or description" value="${esc(entry.label || '')}" placeholder="Consultant / description" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white" />
         </td>
         <td class="px-2 py-1.5">
-          <input type="text" data-pp-edit-period value="${esc(entry.period || '')}" placeholder="YYYY-MM or YYYY-Www" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white font-mono" />
+          <div class="grid grid-cols-2 gap-1 min-w-[170px]">
+            <select data-pp-edit-period-from aria-label="Start period" class="w-full text-[11px] rounded border border-slate-300 px-1 py-1 bg-white">
+              <option value="" ${!parsed.from ? 'selected' : ''}>Project-wide</option>
+              ${fromOptsHtml}
+            </select>
+            <select data-pp-edit-period-to aria-label="End period" ${!parsed.from ? 'disabled' : ''} class="w-full text-[11px] rounded border border-slate-300 px-1 py-1 bg-white disabled:opacity-50">
+              <option value="" ${!toTarget ? 'selected' : ''}>To</option>
+              ${toOptsHtml}
+            </select>
+          </div>
         </td>
         <td class="px-2 py-1.5">
-          <input type="number" data-pp-edit-amount value="${esc(entry.amount ?? 0)}" min="0" step="any" class="w-24 text-right text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white tabular-nums" />
+          <input type="number" data-pp-edit-amount aria-label="Amount" value="${esc(entry.amount ?? 0)}" min="0" step="any" class="w-24 text-right text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white tabular-nums" />
         </td>
         <td class="px-2 py-1.5 text-right whitespace-nowrap">
           <button type="button" data-pp-edit-save class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700 mr-1 cursor-pointer">Save</button>
@@ -194,6 +514,10 @@
     } finally {
       _enhancing = false;
     }
+
+    const fromEl = tr.querySelector('[data-pp-edit-period-from]');
+    const toEl = tr.querySelector('[data-pp-edit-period-to]');
+    wireFromToSelectPair(fromEl, toEl);
 
     const saveBtn = tr.querySelector('[data-pp-edit-save]');
     const cancelBtn = tr.querySelector('[data-pp-edit-cancel]');
@@ -206,7 +530,9 @@
 
       const newProjId = tr.querySelector('[data-pp-edit-proj]')?.value || rec.projectId;
       const newLabel = String(tr.querySelector('[data-pp-edit-label]')?.value || '').trim();
-      const newPeriod = String(tr.querySelector('[data-pp-edit-period]')?.value || '').trim();
+      const newFrom = String(fromEl?.value || '').trim();
+      const newTo = String(toEl?.value || '').trim();
+      const newPeriod = periodApi.encodeExternalCostPeriod(newFrom, newTo);
       const newAmount = Number(tr.querySelector('[data-pp-edit-amount]')?.value);
 
       if (!newLabel || !Number.isFinite(newAmount) || newAmount < 0) {
@@ -243,14 +569,15 @@
     _enhancing = true;
     try {
       const extCosts = getActiveExternalCosts(db);
+      enhanceAddExternalCostForm(frame);
       enhanceSpendingSplitTable(frame, db, extCosts);
+      enhanceSpendingSplitByPeriod(frame, db, extCosts);
       enhanceExternalCostsTable(frame, db, extCosts);
     } finally {
       _enhancing = false;
     }
   }
 
-  // Observe #tab-health so any re-render of #ppHealthBurnBudgetFrame gets enhanced automatically
   function wireObserver() {
     if (typeof MutationObserver === 'undefined' || document.__ppExtEditObs) return;
     const target = document.getElementById('tab-health') || document.body;

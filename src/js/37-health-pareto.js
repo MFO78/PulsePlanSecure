@@ -2,11 +2,179 @@
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
  * Locks SVG viewBox strictly to #healthSvgChart (fixed width & height) so zoom never changes across categories.
+ * Matches the Pareto Analysis chart frame height to the tallest Pareto Breakdown frame across groupings
+ * without resizing the chart itself, placing concise explanatory guidance in the remaining space.
  * Displays concise project/department/consultant/period codes on the x-axis (full names in tooltips & side table).
  * Renders persistent coloured code pills in Pareto Breakdown and shows all rows without vertical scrolling.
- * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings.
+ * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings,
+ * supporting project-wide, single-period, and from/to period-range entries.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
+  /* ---------- Shared External Cost Period Range Helpers (available in Node & Browser) ---------- */
+  const MONTH_RE = /^\d{4}-\d{2}$/;
+  const WEEK_RE = /^\d{4}-W\d{2}$/i;
+
+  function isoWeekToUtcMonday(weekKey) {
+    const m = String(weekKey || '').toUpperCase().match(/^(\d{4})-W(\d{2})$/);
+    if (!m) return null;
+    const year = Number(m[1]);
+    const week = Number(m[2]);
+    if (!Number.isFinite(year) || !Number.isFinite(week) || week < 1 || week > 53) return null;
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const jan4Day = (jan4.getUTCDay() + 6) % 7; // Monday = 0
+    const week1Mon = new Date(Date.UTC(year, 0, 4 - jan4Day));
+    return new Date(week1Mon.getTime() + (week - 1) * 7 * 86400000);
+  }
+
+  function utcMondayToIsoWeekKey(date) {
+    const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    const dayNum = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - dayNum + 3); // Thursday determines ISO week-year
+    const isoYear = d.getUTCFullYear();
+    const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+    const jan4Day = (jan4.getUTCDay() + 6) % 7;
+    const week1Thu = new Date(Date.UTC(isoYear, 0, 4 - jan4Day + 3));
+    const weekNo = 1 + Math.round((d.getTime() - week1Thu.getTime()) / (7 * 86400000));
+    return `${isoYear}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
+  function expandMonthRange(from, to) {
+    const fm = from.match(/^(\d{4})-(\d{2})$/);
+    const tm = to.match(/^(\d{4})-(\d{2})$/);
+    if (!fm || !tm) return [];
+    let y = Number(fm[1]);
+    let mo = Number(fm[2]);
+    const endY = Number(tm[1]);
+    const endMo = Number(tm[2]);
+    if (mo < 1 || mo > 12 || endMo < 1 || endMo > 12) return [];
+    const out = [];
+    let guard = 0;
+    while ((y < endY || (y === endY && mo <= endMo)) && guard < 120) {
+      out.push(`${y}-${String(mo).padStart(2, '0')}`);
+      mo++;
+      if (mo > 12) { mo = 1; y++; }
+      guard++;
+    }
+    return out;
+  }
+
+  function expandWeekRange(from, to) {
+    const start = isoWeekToUtcMonday(from);
+    const end = isoWeekToUtcMonday(to);
+    if (!start || !end || start.getTime() > end.getTime()) return [];
+    const out = [];
+    let cur = start.getTime();
+    const endMs = end.getTime();
+    let guard = 0;
+    while (cur <= endMs && guard < 520) {
+      out.push(utcMondayToIsoWeekKey(new Date(cur)));
+      cur += 7 * 86400000;
+      guard++;
+    }
+    return out;
+  }
+
+  function parseExternalCostPeriod(rawPeriod) {
+    const s = String(rawPeriod || '').trim();
+    if (!s) return { kind: 'project-wide', from: '', to: '', periods: [] };
+    const rangeParts = s.split('..').map((x) => x.trim()).filter(Boolean);
+    let from = rangeParts[0] || '';
+    let to = rangeParts.length > 1 ? rangeParts[1] : from;
+
+    if (MONTH_RE.test(from) && MONTH_RE.test(to)) {
+      if (from > to) { const tmp = from; from = to; to = tmp; }
+      return { kind: 'month', from, to, periods: expandMonthRange(from, to) };
+    }
+    if (WEEK_RE.test(from) && WEEK_RE.test(to)) {
+      from = from.toUpperCase();
+      to = to.toUpperCase();
+      if (from > to) { const tmp = from; from = to; to = tmp; }
+      return { kind: 'week', from, to, periods: expandWeekRange(from, to) };
+    }
+    if (MONTH_RE.test(from)) return { kind: 'month', from, to: from, periods: [from] };
+    if (WEEK_RE.test(from)) {
+      const w = from.toUpperCase();
+      return { kind: 'week', from: w, to: w, periods: [w] };
+    }
+    return { kind: 'custom', from: s, to: s, periods: [s] };
+  }
+
+  function encodeExternalCostPeriod(fromRaw, toRaw) {
+    let from = String(fromRaw || '').trim();
+    let to = String(toRaw || '').trim();
+    if (!from) return '';
+    if (WEEK_RE.test(from)) from = from.toUpperCase();
+    if (WEEK_RE.test(to)) to = to.toUpperCase();
+    if (!to || to === from) return from;
+    if ((MONTH_RE.test(from) && MONTH_RE.test(to)) || (WEEK_RE.test(from) && WEEK_RE.test(to))) {
+      if (from > to) { const tmp = from; from = to; to = tmp; }
+      return from === to ? from : `${from}..${to}`;
+    }
+    return from;
+  }
+
+  function formatExternalCostPeriod(rawPeriod) {
+    const parsed = parseExternalCostPeriod(rawPeriod);
+    if (parsed.kind === 'project-wide') return 'Project-wide';
+    if (parsed.from && parsed.to && parsed.from !== parsed.to) {
+      return `${parsed.from} to ${parsed.to}`;
+    }
+    return parsed.from || 'Project-wide';
+  }
+
+  function matchExternalCostForPeriod(cost, pk, timeUnit) {
+    const amt = Number(cost && cost.amount) || 0;
+    if (amt <= 0 || !pk) return 0;
+    const parsed = parseExternalCostPeriod(cost && cost.period);
+    if (parsed.kind === 'project-wide' || !parsed.periods.length) return 0;
+
+    const normPk = WEEK_RE.test(String(pk)) ? String(pk).toUpperCase() : String(pk);
+
+    if (parsed.kind === 'month') {
+      const perMonth = amt / parsed.periods.length;
+      if (timeUnit === 'month') {
+        return parsed.periods.includes(normPk) ? perMonth : 0;
+      }
+      if (timeUnit === 'week' && typeof getWeeksInMonth === 'function') {
+        let share = 0;
+        for (const mKey of parsed.periods) {
+          const wks = getWeeksInMonth(mKey);
+          if (Array.isArray(wks) && wks.length > 0 && wks.includes(normPk)) {
+            share += perMonth / wks.length;
+          }
+        }
+        return share;
+      }
+      return 0;
+    }
+
+    if (parsed.kind === 'week') {
+      const perWeek = amt / parsed.periods.length;
+      if (timeUnit === 'week') {
+        return parsed.periods.includes(normPk) ? perWeek : 0;
+      }
+      if (timeUnit === 'month' && typeof getWeekOwningMonth === 'function') {
+        let matchCount = 0;
+        for (const wk of parsed.periods) {
+          if (getWeekOwningMonth(wk) === normPk) matchCount++;
+        }
+        return perWeek * matchCount;
+      }
+      return 0;
+    }
+
+    return parsed.from === normPk ? amt : 0;
+  }
+
+  globalThis.ppExternalCostPeriodApi = {
+    parseExternalCostPeriod,
+    encodeExternalCostPeriod,
+    formatExternalCostPeriod,
+    matchExternalCostForPeriod,
+    expandMonthRange,
+    expandWeekRange,
+  };
+
   if (typeof document === 'undefined' || !document.head) return;
 
   const STYLE_ID = 'pp-health-pareto-style';
@@ -46,11 +214,18 @@
       }
       #ppHealthParetoCard .pp-hp-badge-vital { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; background: #eef2ff; color: #3730a3; }
       #ppHealthParetoCard .pp-hp-badge-tail { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 600; background: #f1f5f9; color: #64748b; }
+      #ppHealthParetoCard .pp-hp-explainer {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.75rem 0.875rem;
+      }
       html.dark #ppHealthParetoCard .pp-hp-chip, body.dark #ppHealthParetoCard .pp-hp-chip { background: #0f172a; border-color: #475569; color: #cbd5e1; }
       html.dark #ppHealthParetoCard .pp-hp-chip:hover, body.dark #ppHealthParetoCard .pp-hp-chip:hover { background: #334155; color: #f8fafc; }
       html.dark #ppHealthParetoCard .pp-hp-chip.is-active, body.dark #ppHealthParetoCard .pp-hp-chip.is-active { background: rgba(79, 70, 229, .3); border-color: #818cf8; color: #c7d2fe; }
       html.dark #ppHealthParetoCard .pp-hp-badge-vital, body.dark #ppHealthParetoCard .pp-hp-badge-vital { background: rgba(99, 102, 241, .28); color: #c7d2fe; }
       html.dark #ppHealthParetoCard .pp-hp-badge-tail, body.dark #ppHealthParetoCard .pp-hp-badge-tail { background: #334155; color: #cbd5e1; }
+      html.dark #ppHealthParetoCard .pp-hp-explainer, body.dark #ppHealthParetoCard .pp-hp-explainer { background: #1e293b; border-color: #334155; color: #cbd5e1; }
     `;
     document.head.appendChild(style);
   }
@@ -59,6 +234,9 @@
     groupBy: 'projects', // 'projects' | 'departments' | 'periods'
     metric: 'effort',    // 'effort' | 'cost'
   };
+
+  let _maxObservedBreakdownH = 0;
+  let _lastScopeSig = '';
 
   function esc(str) {
     if (typeof escapeHtml === 'function') return escapeHtml(str);
@@ -82,27 +260,6 @@
     return [];
   }
 
-  function matchExternalCostForPeriod(cost, pk, timeUnit) {
-    const p = String((cost && cost.period) || '').trim();
-    const amt = Number(cost && cost.amount) || 0;
-    if (!p || amt <= 0) return 0;
-    if (p === pk) return amt;
-    const isMonthPeriod = /^\d{4}-\d{2}$/.test(p);
-    const isWeekPeriod = /^\d{4}-W\d{2}$/i.test(p);
-    if (timeUnit === 'week' && isMonthPeriod && typeof getWeeksInMonth === 'function') {
-      const wks = getWeeksInMonth(p);
-      if (Array.isArray(wks) && wks.includes(pk) && wks.length > 0) {
-        return amt / wks.length;
-      }
-    }
-    if (timeUnit === 'month' && isWeekPeriod && typeof getWeekOwningMonth === 'function') {
-      if (getWeekOwningMonth(p.toUpperCase()) === pk) {
-        return amt;
-      }
-    }
-    return 0;
-  }
-
   function canUseCost(db) {
     if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return false;
     const hasRates = typeof hasAnyDayRates === 'function' && hasAnyDayRates(db);
@@ -110,7 +267,8 @@
     return hasRates || hasExt;
   }
 
-  function computeItems(db, periods, visibleDepts, visibleProjs) {
+  function computeItems(db, periods, visibleDepts, visibleProjs, groupByOverride) {
+    const activeGroup = groupByOverride || state.groupBy;
     const useCost = state.metric === 'cost' && canUseCost(db);
     const dpw = Number(db?.settings?.daysPerWeek) || 5;
     const rateByDept = new Map(visibleDepts.map((d) => [d.id, Number(d.dayRate) || 0]));
@@ -140,7 +298,7 @@
     }
 
     const raw = [];
-    if (state.groupBy === 'projects') {
+    if (activeGroup === 'projects') {
       visibleProjs.forEach((p) => {
         let val = 0;
         visibleDepts.forEach((d) => {
@@ -159,7 +317,7 @@
         }
         if (val > 0.005) raw.push({ id: p.id, code: p.code || p.name || p.id, name: p.name || p.id, color: p.color || '#6366f1', val });
       });
-    } else if (state.groupBy === 'departments') {
+    } else if (activeGroup === 'departments') {
       visibleDepts.forEach((d) => {
         let val = 0;
         visibleProjs.forEach((p) => {
@@ -311,6 +469,80 @@
     return `<svg role="img" aria-label="Pareto chart of ${esc(groupLbl)} by ${useCost ? 'planned cost' : 'allocation effort'}" viewBox="0 0 ${width} ${height}" class="w-full ${svgMinWCls} h-auto">${grid}${bars}${poly}${dots}</svg>`;
   }
 
+  function buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db) {
+    const groupNoun = state.groupBy === 'projects'
+      ? 'projects'
+      : state.groupBy === 'departments'
+        ? 'departments and consultants'
+        : 'periods';
+    const metricNoun = useCost ? 'planned cost' : 'allocation effort';
+    const summaryLine = rows.length
+      ? `In this scope, the top ${vitalCount} of ${rows.length} ${groupNoun} drive ${vitalPct}% of total ${metricNoun} (${formatMetric(total, useCost, db)}).${rows.length > 12 ? ` The chart displays the top 12 contributors; all ${rows.length} entries are listed in the breakdown table.` : ''}`
+      : 'No active allocations or costs match the current filters. Adjust the horizon or department/project filters to inspect Pareto drivers.';
+
+    const costNote = useCost
+      ? '<p class="text-[11px] text-slate-500 leading-relaxed">Planned Cost combines internal department day-rate allocations with external consultant costs across the active horizon, including period-range schedules.</p>'
+      : '<p class="text-[11px] text-slate-500 leading-relaxed">Switch to Planned Cost (when day rates or consultant costs are configured) to compare financial concentration against effort distribution.</p>';
+
+    return `
+      <aside class="pp-hp-explainer mt-auto space-y-2.5 text-[11px] text-slate-600" aria-label="How to read this Pareto analysis">
+        <div class="space-y-1">
+          <p class="font-bold text-slate-800">Reading Guide &amp; Scope Insight</p>
+          <p class="leading-relaxed">${esc(summaryLine)}</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 border-t border-slate-200/70">
+          <div class="flex items-start gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0 mt-1" aria-hidden="true"></span>
+            <p class="leading-snug"><strong class="text-slate-800">Vital Few (80%):</strong> Primary drivers that account for the bulk of ${metricNoun}. Focus reviews and risk buffers here first.</p>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1" aria-hidden="true"></span>
+            <p class="leading-snug"><strong class="text-slate-800">Cumulative Curve:</strong> Tracks the running percentage from largest to smallest against the right-hand axis.</p>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 mt-1" aria-hidden="true"></span>
+            <p class="leading-snug"><strong class="text-slate-800">80% Threshold:</strong> Separates vital drivers from the slate tail. Hover any bar or point for full names and figures.</p>
+          </div>
+        </div>
+        ${costNote}
+      </aside>`;
+  }
+
+  function syncParetoFrameHeights(card, currentRowCount, maxBreakdownRows) {
+    const leftFrame = card.querySelector('[data-pp-pareto-chart-frame]');
+    const rightFrame = card.querySelector('[data-pp-pareto-breakdown-frame]');
+    if (!leftFrame || !rightFrame) return;
+
+    const isDesktop = typeof window === 'undefined' || !window.innerWidth || window.innerWidth >= 1024;
+    if (!isDesktop) {
+      leftFrame.style.minHeight = '';
+      return;
+    }
+
+    const rightRect = typeof rightFrame.getBoundingClientRect === 'function' ? rightFrame.getBoundingClientRect() : null;
+    const rightH = rightRect && rightRect.height > 0 ? rightRect.height : 0;
+    if (rightH > _maxObservedBreakdownH) _maxObservedBreakdownH = rightH;
+
+    let avgRowH = 30;
+    const sampleRow = rightFrame.querySelector('tbody tr:not([data-sort-pin])');
+    if (sampleRow && typeof sampleRow.getBoundingClientRect === 'function') {
+      const rh = sampleRow.getBoundingClientRect().height;
+      if (rh >= 20 && rh <= 60) avgRowH = rh;
+    }
+
+    const extraRows = Math.max(0, maxBreakdownRows - currentRowCount);
+    const estimatedTallestH = rightH > 0
+      ? rightH + extraRows * avgRowH
+      : (maxBreakdownRows > 0 ? 155 + maxBreakdownRows * avgRowH : 0);
+
+    const targetMinH = Math.ceil(Math.max(rightH, estimatedTallestH, _maxObservedBreakdownH));
+    if (targetMinH > 0) {
+      leftFrame.style.minHeight = `${targetMinH}px`;
+    } else {
+      leftFrame.style.minHeight = '';
+    }
+  }
+
   function renderHealthPareto() {
     if (typeof getActiveDB !== 'function' || typeof getVisiblePeriods !== 'function') return;
     const anchor = document.getElementById('healthCapacityHeatmap');
@@ -322,10 +554,10 @@
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-stretch';
       anchorCard.insertAdjacentElement('afterend', card);
     } else {
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-stretch';
     }
 
     const db = getActiveDB();
@@ -342,7 +574,20 @@
     const costAllowed = canUseCost(db);
     if (state.metric === 'cost' && !costAllowed) state.metric = 'effort';
 
+    const scopeSig = `${periods.join(',')}|${visibleDepts.length}|${visibleProjs.length}|${state.metric}|${(typeof window !== 'undefined' && window.innerWidth) || 0}`;
+    if (scopeSig !== _lastScopeSig) {
+      _lastScopeSig = scopeSig;
+      _maxObservedBreakdownH = 0;
+    }
+
     const { rows, total, vitalCount, vitalPct, useCost } = computeItems(db, periods, visibleDepts, visibleProjs);
+
+    let maxBreakdownRows = rows.length;
+    for (const grp of ['projects', 'departments', 'periods']) {
+      if (grp === state.groupBy) continue;
+      const other = computeItems(db, periods, visibleDepts, visibleProjs, grp);
+      if (other.rows.length > maxBreakdownRows) maxBreakdownRows = other.rows.length;
+    }
 
     const groupChips = [
       ['projects', 'Projects'],
@@ -366,9 +611,11 @@
         <td class="px-2 py-1.5 text-center whitespace-nowrap"><span class="${r.isVital ? 'pp-hp-badge-vital' : 'pp-hp-badge-tail'}">${r.isVital ? '80%' : 'Tail'}</span></td>
       </tr>`).join('');
 
+    const explainerHtml = buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db);
+
     const leftFrameHtml = `
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 min-w-0">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+      <div data-pp-pareto-chart-frame class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs min-w-0 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div class="min-w-0">
             <h3 class="text-sm font-extrabold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
             <p class="text-[11px] text-slate-500">Top contributors driving 80% of ${useCost ? 'planned cost (incl. external consultants)' : 'allocation effort'}.</p>
@@ -378,13 +625,14 @@
             <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto metric">${metricChips}</div>
           </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto shrink-0">
           ${rows.length ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No allocation data in the current scope.</p>'}
         </div>
+        ${explainerHtml}
       </div>`;
 
     const rightFrameHtml = `
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 min-w-0 flex flex-col">
+      <div data-pp-pareto-breakdown-frame class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 min-w-0 flex flex-col">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-extrabold text-slate-900">Pareto Breakdown</h3>
@@ -420,6 +668,7 @@
       </div>`;
 
     card.innerHTML = leftFrameHtml + rightFrameHtml;
+    syncParetoFrameHeights(card, rows.length, maxBreakdownRows);
 
     if (!card.__ppWired) {
       card.__ppWired = true;
@@ -436,6 +685,17 @@
           renderHealthPareto();
         }
       });
+      if (typeof window !== 'undefined' && !window.__ppParetoResizeWired) {
+        window.__ppParetoResizeWired = true;
+        let _rTimer = null;
+        window.addEventListener('resize', () => {
+          clearTimeout(_rTimer);
+          _rTimer = setTimeout(() => {
+            _maxObservedBreakdownH = 0;
+            try { renderHealthPareto(); } catch (_e) {}
+          }, 150);
+        });
+      }
     }
   }
 
