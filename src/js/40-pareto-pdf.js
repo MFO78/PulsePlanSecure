@@ -1,43 +1,147 @@
 /* Health & Evolution Pareto (80/20 Drivers) PDF Export Option.
- * Adds a "Health & Evolution Pareto (80/20)" checkbox to the Export Comprehensive PDF Report modal and appends a
- * vector-drawn Pareto Analysis chart (Internal indigo-500 #6366f1 + Consultants sky-500 #0ea5e9, matching Spending Split
- * by Period) plus the Pareto Breakdown table as the final page of the generated jsPDF document.
+ * Adds a "Health & Evolution Pareto (80/20)" master checkbox to the Export Comprehensive PDF Report modal, with a
+ * sub-group to choose which Pareto analyses to include (Projects, Departments & Consultants, Periods) and which metric
+ * to use (as shown on screen, Allocation effort or Planned cost). Every selected grouping is appended as its own page:
+ * a vector-drawn Pareto Analysis chart (Internal indigo-500 #6366f1 + Consultants sky-500 #0ea5e9, matching Spending
+ * Split by Period) plus the Pareto Breakdown table, after the generated jsPDF document's regular pages.
  * jsPDF copies plugin methods (output, save, ...) onto each instance at construction, so patching the prototype has no
  * effect. This module therefore wraps window.jspdf.jsPDF for the duration of generateRoadmapPDF and patches the
- * instance's output() so the Pareto page is appended right before the PDF blob is produced.
+ * instance's output() so the Pareto pages are appended right before the PDF blob is produced.
  * Safe in Node.js test environments (guards document/window). */
 (function ppParetoPdfModule() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
+  const PARETO_GROUPS = [
+    ['projects', 'Projects'],
+    ['departments', 'Departments & Consultants'],
+    ['periods', 'Periods'],
+  ];
+  const PARETO_METRICS = [
+    ['screen', 'As shown on screen'],
+    ['effort', 'Allocation effort'],
+    ['cost', 'Planned cost'],
+  ];
+
   let paretoChoice = true;
   if (typeof ui !== 'undefined' && ui && ui.pdfOptions && ui.pdfOptions.includePareto === false) paretoChoice = false;
+  let paretoGroups = null; // null = not chosen yet (default to the grouping shown on screen)
+  let paretoMetric = 'screen';
+  if (typeof ui !== 'undefined' && ui && ui.pdfOptions) {
+    if (Array.isArray(ui.pdfOptions.paretoGroups)) {
+      paretoGroups = ui.pdfOptions.paretoGroups.filter((g) => PARETO_GROUPS.some(([k]) => k === g));
+    }
+    if (PARETO_METRICS.some(([k]) => k === ui.pdfOptions.paretoMetric)) paretoMetric = ui.pdfOptions.paretoMetric;
+  }
+
+  function activeScreenGroup() {
+    const el = document.querySelector('#ppHealthParetoCard [data-hp-group].is-active');
+    const g = el ? el.getAttribute('data-hp-group') : '';
+    return PARETO_GROUPS.some(([k]) => k === g) ? g : 'projects';
+  }
+
+  function activeScreenMetric() {
+    const el = document.querySelector('#ppHealthParetoCard [data-hp-metric].is-active');
+    const m = el ? el.getAttribute('data-hp-metric') : '';
+    return m === 'cost' ? 'cost' : 'effort';
+  }
+
+  function persistParetoOptions() {
+    if (typeof ui === 'undefined' || !ui) return;
+    if (!ui.pdfOptions) ui.pdfOptions = {};
+    ui.pdfOptions.includePareto = paretoChoice;
+    ui.pdfOptions.paretoGroups = paretoGroups ? paretoGroups.slice() : null;
+    ui.pdfOptions.paretoMetric = paretoMetric;
+  }
 
   function injectParetoCheckbox() {
     const target = document.getElementById('pdfIncDeptHealth');
     if (!target || document.getElementById('pdfIncPareto')) return;
     const grid = target.closest('div.grid');
     if (!grid) return;
-    const lbl = document.createElement('label');
-    lbl.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer';
-    lbl.innerHTML = `
-      <input id="pdfIncPareto" type="checkbox" ${paretoChoice ? 'checked' : ''} class="rounded text-indigo-600" />
-      <span class="font-semibold text-slate-800">Health &amp; Evolution Pareto (80/20)</span>`;
+
+    if (!paretoGroups) paretoGroups = [activeScreenGroup()];
+    const financeOk = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+    if (!financeOk && paretoMetric === 'cost') paretoMetric = 'screen';
+
+    const groupBoxes = PARETO_GROUPS.map(([k, lbl]) => `
+      <label class="inline-flex items-center gap-1.5 cursor-pointer">
+        <input type="checkbox" data-pp-pareto-group="${k}" ${paretoGroups.includes(k) ? 'checked' : ''} class="rounded text-indigo-600" />
+        <span class="font-medium text-slate-700">${lbl.replace(/&/g, '&amp;')}</span>
+      </label>`).join('');
+    const metricOpts = PARETO_METRICS.map(([k, lbl]) => {
+      const disabled = k === 'cost' && !financeOk ? 'disabled' : '';
+      return `<option value="${k}" ${paretoMetric === k ? 'selected' : ''} ${disabled}>${lbl}</option>`;
+    }).join('');
+
+    const wrap = document.createElement('div');
+    wrap.setAttribute('data-pp-pareto-pdf', '1');
+    wrap.style.gridColumn = '1 / -1';
+    wrap.innerHTML = `
+      <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+        <input id="pdfIncPareto" type="checkbox" ${paretoChoice ? 'checked' : ''} class="rounded text-indigo-600" />
+        <span class="font-semibold text-slate-800">Health &amp; Evolution Pareto (80/20)</span>
+      </label>
+      <div id="pdfParetoOptions" role="group" aria-label="Pareto analyses to include in the PDF" class="mt-1.5 ml-3 pl-3 border-l-2 border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
+        <span class="font-semibold text-slate-500">Include:</span>
+        ${groupBoxes}
+        <label class="inline-flex items-center gap-1.5">
+          <span class="font-semibold text-slate-500">Metric:</span>
+          <select id="pdfParetoMetric" class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-[11px]">${metricOpts}</select>
+        </label>
+        <span class="basis-full text-[10.5px] text-slate-400">Each ticked analysis is added as its own page. With nothing ticked, the Pareto currently shown on screen is exported.</span>
+      </div>`;
+
     const deptLbl = target.closest('label');
     if (deptLbl && deptLbl.parentElement === grid) {
-      deptLbl.insertAdjacentElement('afterend', lbl);
+      deptLbl.insertAdjacentElement('afterend', wrap);
     } else {
-      grid.appendChild(lbl);
+      grid.appendChild(wrap);
     }
-    const cb = lbl.querySelector('#pdfIncPareto');
-    if (cb) {
-      cb.addEventListener('change', () => {
-        paretoChoice = Boolean(cb.checked);
-        if (typeof ui !== 'undefined' && ui) {
-          if (!ui.pdfOptions) ui.pdfOptions = {};
-          ui.pdfOptions.includePareto = paretoChoice;
-        }
+
+    const master = wrap.querySelector('#pdfIncPareto');
+    const subInputs = Array.from(wrap.querySelectorAll('#pdfParetoOptions input, #pdfParetoOptions select'));
+    const metricSel = wrap.querySelector('#pdfParetoMetric');
+
+    function syncDisabled() {
+      subInputs.forEach((el) => {
+        const keepDisabled = el.tagName === 'OPTION';
+        if (!keepDisabled) el.disabled = !master.checked;
       });
+      const box = wrap.querySelector('#pdfParetoOptions');
+      if (box) box.style.opacity = master.checked ? '1' : '0.55';
     }
+
+    function readSelection() {
+      paretoChoice = Boolean(master.checked);
+      paretoGroups = PARETO_GROUPS
+        .map(([k]) => k)
+        .filter((k) => {
+          const el = wrap.querySelector(`[data-pp-pareto-group="${k}"]`);
+          return el && el.checked;
+        });
+      paretoMetric = metricSel ? metricSel.value : 'screen';
+      persistParetoOptions();
+    }
+
+    master.addEventListener('change', () => { syncDisabled(); readSelection(); });
+    subInputs.forEach((el) => el.addEventListener('change', readSelection));
+    syncDisabled();
+  }
+
+  function currentSelection() {
+    const master = document.getElementById('pdfIncPareto');
+    const includePareto = master ? Boolean(master.checked) : paretoChoice;
+    let groups = paretoGroups ? paretoGroups.slice() : [];
+    const boxes = document.querySelectorAll('[data-pp-pareto-group]');
+    if (boxes.length) {
+      groups = Array.from(boxes).filter((b) => b.checked).map((b) => b.getAttribute('data-pp-pareto-group'));
+    }
+    if (!groups.length) groups = [activeScreenGroup()];
+    groups = PARETO_GROUPS.map(([k]) => k).filter((k) => groups.includes(k));
+    const metricSel = document.getElementById('pdfParetoMetric');
+    const metricChoice = metricSel ? metricSel.value : paretoMetric;
+    const metric = metricChoice === 'screen' ? activeScreenMetric() : metricChoice;
+    return { includePareto, groups, metric };
   }
 
   function safeTxt(s) {
@@ -45,7 +149,7 @@
     return String(s ?? '').replace(/[^\x20-\x7E]/g, ' ');
   }
 
-  function drawParetoPdfPage(doc, opts) {
+  function drawParetoPdfPage(doc, opts, groupBy, metric) {
     if (typeof globalThis.ppGetHealthParetoData !== 'function' || typeof getActiveDB !== 'function') return;
     const db = getActiveDB();
     const periods = typeof getPdfExportPeriods === 'function'
@@ -53,7 +157,7 @@
       : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
     if (!db || !periods.length) return;
 
-    const data = globalThis.ppGetHealthParetoData(db, periods);
+    const data = globalThis.ppGetHealthParetoData(db, periods, groupBy, metric);
     if (!data || !data.rows || !data.rows.length) return;
 
     doc.addPage();
@@ -232,11 +336,16 @@
       doc.output = function (...a) {
         if (!appended) {
           appended = true;
-          try {
-            drawParetoPdfPage(doc, mergedOpts);
-          } catch (err) {
-            if (typeof console !== 'undefined') console.warn('Pareto PDF page skipped:', err);
-          }
+          const groups = Array.isArray(mergedOpts.paretoGroups) && mergedOpts.paretoGroups.length
+            ? mergedOpts.paretoGroups
+            : ['projects'];
+          groups.forEach((g) => {
+            try {
+              drawParetoPdfPage(doc, mergedOpts, g, mergedOpts.paretoMetric);
+            } catch (err) {
+              if (typeof console !== 'undefined') console.warn(`Pareto PDF page (${g}) skipped:`, err);
+            }
+          });
         }
         return nativeOutput.apply(doc, a);
       };
@@ -260,14 +369,18 @@
   if (typeof generateRoadmapPDF === 'function') {
     const nativeGenPdf = generateRoadmapPDF;
     generateRoadmapPDF = async function (opts = {}) {
-      const cb = document.getElementById('pdfIncPareto');
-      const includePareto = cb ? Boolean(cb.checked) : paretoChoice;
-      paretoChoice = includePareto;
-      const mergedOpts = { ...opts, includePareto };
+      const sel = currentSelection();
+      paretoChoice = sel.includePareto;
+      const mergedOpts = {
+        ...opts,
+        includePareto: sel.includePareto,
+        paretoGroups: sel.groups,
+        paretoMetric: sel.metric,
+      };
 
       const g = window.jspdf;
       const Orig = g && g.jsPDF;
-      if (!includePareto || !Orig) {
+      if (!sel.includePareto || !Orig) {
         return nativeGenPdf.call(this, mergedOpts);
       }
 
