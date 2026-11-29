@@ -7,13 +7,15 @@
  *    "Spending Split by Department & Non-Labour" (5-column Cost mode: Dept, Rate, Days, Spend, Share)
  *    with individual consultant rows aligned to all columns and referencing the hired project & period.
  *    PBS materials are listed the same way: one amber row per project with PBS cost.
+ *    Spend and Total cells in this table use 4 significant digits with exact amounts in tooltips.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
  *    to show the consultant portion of spending per period. Single-period and From/To range costs are placed in their
  *    periods; project-wide costs (no period) are spread pro-rata, equally per week, across every week from the
  *    project's first to its last allocated week (shutdown / holiday weeks without allocations included). The profile
  *    bar has three colours: Internal (indigo), Consultants (sky) and the part of the period's spend that exceeds the
  *    total budget (rose). Window/Avg Burn KPIs are kept in sync.
- * 4. Adds a small "Cost split" (Labour / External / PBS) KPI card next to "Avg Burn / Week".
+ * 4. Adds a small "Cost split" (Labour / External / PBS) KPI card next to "Avg Burn / Week"
+ *    using 4 significant digits with exact amounts in tooltips.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -69,10 +71,42 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getCurrencySym(db) {
+    if (typeof getCurrencySymbol === 'function') return getCurrencySymbol(db);
+    return (db && db.settings && (db.settings.currency || db.settings.currencySymbol)) || '€';
+  }
+
   function fmtMoney(val, db) {
     if (typeof formatCurrency === 'function') return formatCurrency(val, db);
-    const sym = (db && db.settings && (db.settings.currency || db.settings.currencySymbol)) || '€';
+    const sym = getCurrencySym(db);
     return `${sym}${Math.round(Number(val) || 0).toLocaleString('en-GB')}`;
+  }
+
+  function fmtMoneyExact(val, db) {
+    const sym = getCurrencySym(db);
+    const n = Number(val) || 0;
+    const sign = n < 0 ? '-' : '';
+    return `${sign}${sym}${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
+  }
+
+  /* Compact currency with up to 4 significant digits (e.g. 38750 -> €38.75k, 78500 -> €78.5k, 14000 -> €14k). */
+  function fmtMoney4(val, db) {
+    const sym = getCurrencySym(db);
+    const n = Number(val) || 0;
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(n);
+    const trim = (s) => s.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+    if (abs >= 1e6) {
+      const m = abs / 1e6;
+      const dec = m >= 100 ? 1 : (m >= 10 ? 2 : 3);
+      return `${sign}${sym}${trim(m.toFixed(dec))}M`;
+    }
+    if (abs >= 1e3) {
+      const k = abs / 1e3;
+      const dec = k >= 100 ? 1 : (k >= 10 ? 2 : 3);
+      return `${sign}${sym}${trim(k.toFixed(dec))}k`;
+    }
+    return `${sign}${sym}${Math.round(abs).toLocaleString('en-GB')}`;
   }
 
   function getDbSafe() {
@@ -315,6 +349,8 @@
           </div>
         </td>`;
 
+      const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" title="${esc(fmtMoneyExact(amt, db))}">${esc(fmtMoney4(amt, db))}</td>`;
+
       const tr = document.createElement('tr');
       tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
       tr.setAttribute('data-pp-ext-split-row', c.id);
@@ -324,20 +360,20 @@
           ${nameCellHtml}
           <td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>
           <td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>
-          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
+          ${spendCellHtml}
           ${shareCellHtml}`;
       } else if (totalCols === 4) {
         // 4 columns: Department/Non-Labour | Days | Spend | Share
         tr.innerHTML = `
           ${nameCellHtml}
           <td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>
-          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
+          ${spendCellHtml}
           ${shareCellHtml}`;
       } else {
         // 3 columns fallback: Department/Non-Labour | Spend | Share
         tr.innerHTML = `
           ${nameCellHtml}
-          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(amt, db))}</td>
+          ${spendCellHtml}
           ${shareCellHtml}`;
       }
       frag.appendChild(tr);
@@ -430,7 +466,7 @@
               <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(shareStr)}</span>
             </div>
           </td>`;
-        const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(r.pbs, db))}</td>`;
+        const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" title="${esc(fmtMoneyExact(r.pbs, db))}">${esc(fmtMoney4(r.pbs, db))}</td>`;
         const dash = '<td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>';
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
@@ -445,6 +481,61 @@
       genericPbsRow.parentElement.replaceChild(frag, genericPbsRow);
     } else {
       tbody.appendChild(frag);
+    }
+  }
+
+  /* ---------- 2c-bis. 4-sig-fig precision + exact tooltips on Dept & Total rows ---------- */
+  function enhanceSpendingSplitPrecision(frame, db) {
+    if (!frame || !db) return;
+    if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return;
+    const splitCard = Array.from(frame.querySelectorAll('div.rounded-xl')).find((box) => {
+      const hdr = box.firstElementChild;
+      return hdr && /Spending Split by Department/i.test(hdr.textContent || '');
+    });
+    if (!splitCard) return;
+
+    const projs = getActiveProjects(db);
+    const projIds = new Set(projs.map((p) => p.id));
+    const filterDept = (typeof ui !== 'undefined' && ui && ui.filterDept) ? ui.filterDept : 'all';
+    const dpw = Number(db && db.settings && db.settings.daysPerWeek) || 5;
+    const deptByName = new Map();
+    (db.departments || []).forEach((d) => {
+      if (!d || (filterDept !== 'all' && d.id !== filterDept)) return;
+      const rate = getDeptRateSafe(d, db);
+      let spend = 0;
+      Object.keys(db.allocations || {}).forEach((key) => {
+        const parts = key.split('::');
+        if (parts[0] !== d.id || !projIds.has(parts[1])) return;
+        spend += (Number(db.allocations[key]) || 0) * dpw * rate;
+      });
+      if (d.name) deptByName.set(String(d.name).trim(), spend);
+    });
+
+    const tbody = splitCard.querySelector('tbody');
+    if (tbody) {
+      Array.from(tbody.querySelectorAll('tr')).forEach((tr) => {
+        if (tr.hasAttribute('data-pp-ext-split-row') || tr.hasAttribute('data-pp-pbs-split-row')) return;
+        const cells = tr.children;
+        if (cells.length < 3) return;
+        const label = String(cells[0].textContent || '').trim();
+        if (!deptByName.has(label)) return;
+        const spend = deptByName.get(label);
+        if (!(spend > 0.005)) return;
+        const spendCell = cells[cells.length - 2];
+        if (!spendCell) return;
+        spendCell.textContent = fmtMoney4(spend, db);
+        spendCell.title = fmtMoneyExact(spend, db);
+      });
+    }
+
+    const totals = getCostSplitTotals(db);
+    const tfootRow = splitCard.querySelector('tfoot tr');
+    if (totals && totals.total > 0.005 && tfootRow && tfootRow.children.length >= 3) {
+      const totalCell = tfootRow.children[tfootRow.children.length - 2];
+      if (totalCell) {
+        totalCell.textContent = fmtMoney4(totals.total, db);
+        totalCell.title = fmtMoneyExact(totals.total, db);
+      }
     }
   }
 
@@ -468,7 +559,7 @@
       { key: 'pbs', label: 'PBS', val: totals.pbs, bar: 'bg-amber-500', dot: 'bg-amber-500' },
     ];
     const pct = (v) => (totals.total > 0 ? (v / totals.total) * 100 : 0);
-    const summary = `Total plan ${fmtMoney(totals.total, db)}: ` + parts.map((p) => `${p.label} ${fmtMoney(p.val, db)} (${Math.round(pct(p.val))}%)`).join(', ');
+    const summary = `Total plan ${fmtMoneyExact(totals.total, db)}: ` + parts.map((p) => `${p.label} ${fmtMoneyExact(p.val, db)} (${Math.round(pct(p.val))}%)`).join(', ');
 
     // Same wrapper and label styling as the neighbouring KPI cards, without copying ids, handlers or data attributes
     const card = avgCard.cloneNode(false);
@@ -490,9 +581,9 @@
       .map((p) => `<div class="h-full ${p.bar}" style="width:${pct(p.val).toFixed(2)}%" data-pp-split-seg="${p.key}"></div>`)
       .join('');
     const rowsHtml = parts.map((p) => `
-      <div class="flex items-center justify-between gap-2 text-[11px] leading-tight tabular-nums">
+      <div class="flex items-center justify-between gap-2 text-[11px] leading-tight tabular-nums" title="${esc(`${p.label}: ${fmtMoneyExact(p.val, db)} (${Math.round(pct(p.val))}%)`)}">
         <span class="inline-flex items-center gap-1 min-w-0"><span class="w-2 h-2 rounded-full shrink-0 ${p.dot}" aria-hidden="true"></span><span class="truncate">${esc(p.label)}</span></span>
-        <span class="font-semibold whitespace-nowrap">${esc(fmtMoney(p.val, db))} <span class="font-normal opacity-60">${Math.round(pct(p.val))}%</span></span>
+        <span class="font-semibold whitespace-nowrap">${esc(fmtMoney4(p.val, db))} <span class="font-normal opacity-60">${Math.round(pct(p.val))}%</span></span>
       </div>`).join('');
     body.innerHTML = `<div class="h-1.5 rounded-full bg-slate-100 overflow-hidden flex" aria-hidden="true">${barHtml}</div>${rowsHtml}`;
     card.appendChild(body);
@@ -840,6 +931,7 @@
       enhanceAddExternalCostForm(frame);
       enhanceSpendingSplitTable(frame, db, extCosts);
       try { enhanceSpendingSplitPbs(frame, db); } catch (_e) {}
+      try { enhanceSpendingSplitPrecision(frame, db); } catch (_e) {}
       try { enhanceCostSplitCard(frame, db); } catch (_e) {}
       enhanceSpendingSplitByPeriod(frame, db, extCosts);
       enhanceExternalCostsTable(frame, db, extCosts);
