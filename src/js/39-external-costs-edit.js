@@ -8,9 +8,10 @@
  *    with individual consultant rows aligned to all columns and referencing the hired project & period.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
  *    to show the consultant portion of spending per period. Single-period and From/To range costs are placed in their
- *    periods; project-wide costs (no period) are spread pro-rata, equally per week, across the weeks in which the
- *    project has allocations. The profile bar has three colours: Internal (indigo), Consultants (sky) and the part of
- *    the period's spend that exceeds the total budget (rose). Window/Avg Burn KPIs are kept in sync.
+ *    periods; project-wide costs (no period) are spread pro-rata, equally per week, across every week from the
+ *    project's first to its last allocated week (shutdown / holiday weeks without allocations included). The profile
+ *    bar has three colours: Internal (indigo), Consultants (sky) and the part of the period's spend that exceeds the
+ *    total budget (rose). Window/Avg Burn KPIs are kept in sync.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -108,8 +109,9 @@
     return list.filter((c) => c && activeProjIds.has(c.projectId));
   }
 
-  /* Weeks (YYYY-Www) in which each project has any allocation, from any department (department filter ignored so a
-   * project's own timeline does not change with the filter). */
+  /* Weeks (YYYY-Www) of each project's life: every week from its first to its last allocated week (any department),
+   * including shutdown / holiday weeks that carry no allocation. The department filter is ignored so a project's own
+   * timeline does not change with the filter. */
   function getProjectActiveWeeks(db) {
     const byProj = new Map();
     const allocs = (db && db.allocations) || {};
@@ -123,13 +125,20 @@
       if (!byProj.has(projId)) byProj.set(projId, new Set());
       byProj.get(projId).add(wk);
     });
+    const expand = globalThis.ppExternalCostPeriodApi && globalThis.ppExternalCostPeriodApi.expandWeekRange;
     const out = new Map();
-    byProj.forEach((set, projId) => out.set(projId, [...set].sort()));
+    byProj.forEach((set, projId) => {
+      const sorted = [...set].sort();
+      const span = (typeof expand === 'function' && sorted.length > 1)
+        ? expand(sorted[0], sorted[sorted.length - 1])
+        : sorted;
+      out.set(projId, (span && span.length) ? span : sorted);
+    });
     return out;
   }
 
   /* Cost of one external-cost entry falling in period pk. Entries with a period/range use the shared period API;
-   * project-wide entries (no period) are spread equally across the project's active weeks. */
+   * project-wide entries (no period) are spread equally across the project's weeks (shutdown weeks included). */
   function externalCostForPeriod(cost, pk, timeUnit, periodApi, weeksByProj) {
     const parsed = periodApi.parseExternalCostPeriod(cost && cost.period);
     if (parsed.kind !== 'project-wide') {

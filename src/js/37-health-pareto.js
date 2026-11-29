@@ -10,8 +10,11 @@
  * Renders persistent coloured code pills in Pareto Breakdown and shows all rows without vertical scrolling.
  * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings,
  * using the same colour scheme as Spending Split by Period (Internal indigo-500 #6366f1, Consultants sky-500 #0ea5e9).
- * In the Periods grouping, project-wide consultant costs (no period) are spread equally across the weeks in which the
- * project has allocations, exactly like Spending Split by Period.
+ * In the Periods grouping, project-wide consultant costs (no period) are spread equally across every week from the
+ * project's first to its last allocated week (shutdown / holiday weeks without allocations included), exactly like
+ * Spending Split by Period.
+ * Refreshes itself automatically when its inputs change (e.g. a consultancy is removed): a save hook and a DOM observer
+ * trigger a re-render whenever the input signature differs from the last render.
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   /* ---------- Shared External Cost Period Range Helpers (available in Node & Browser) ---------- */
@@ -239,6 +242,9 @@
     metric: 'effort',    // 'effort' | 'cost'
   };
 
+  let _lastParetoSig = '';
+  let _paretoRefreshTimer = null;
+
   function esc(str) {
     if (typeof escapeHtml === 'function') return escapeHtml(str);
     return String(str ?? '')
@@ -268,8 +274,9 @@
     return hasRates || hasExt;
   }
 
-  /* Weeks (YYYY-Www) in which each project has any allocation, from any department. Used to spread project-wide
-   * consultant costs pro-rata (same rule as Spending Split by Period). */
+  /* Weeks (YYYY-Www) of each project's life: every week from its first to its last allocated week (any department),
+   * including shutdown / holiday weeks that carry no allocation. Used to spread project-wide consultant costs
+   * pro-rata (same rule as Spending Split by Period). */
   function getProjectActiveWeeks(db) {
     const byProj = new Map();
     const allocs = (db && db.allocations) || {};
@@ -284,7 +291,11 @@
       byProj.get(projId).add(wk);
     });
     const out = new Map();
-    byProj.forEach((set, projId) => out.set(projId, [...set].sort()));
+    byProj.forEach((set, projId) => {
+      const sorted = [...set].sort();
+      const span = sorted.length > 1 ? expandWeekRange(sorted[0], sorted[sorted.length - 1]) : sorted;
+      out.set(projId, span.length ? span : sorted);
+    });
     return out;
   }
 
@@ -621,6 +632,23 @@
       </aside>`;
   }
 
+  /* Cheap fingerprint of everything the Pareto card depends on. Used to decide whether a refresh is needed. */
+  function paretoInputSignature() {
+    if (typeof getActiveDB !== 'function') return '';
+    const db = getActiveDB();
+    if (!db) return '';
+    const u = (typeof ui !== 'undefined' && ui) ? ui : {};
+    let allocN = 0;
+    let allocSum = 0;
+    const allocs = db.allocations || {};
+    Object.keys(allocs).forEach((k) => { allocN++; allocSum += Number(allocs[k]) || 0; });
+    const ext = JSON.stringify(getExternalCostsList(db).map((c) => [c && c.id, c && c.projectId, c && c.label, c && c.period, c && c.amount]));
+    const projs = (db.projects || []).map((p) => `${p && p.id}:${p && p.tentative ? 1 : 0}:${p && p.archived ? 1 : 0}:${p && p.nonFte ? 1 : 0}`).join(',');
+    const rates = (db.departments || []).map((d) => `${d && d.id}:${(d && d.dayRate) || 0}`).join(',');
+    const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods().join(',') : '';
+    return [ext, projs, rates, allocN, allocSum.toFixed(4), periods, u.filterProj, u.filterDept, u.timeUnit, u.includeTentative, state.groupBy, state.metric].join('|');
+  }
+
   function renderHealthPareto() {
     if (typeof getActiveDB !== 'function' || typeof getVisiblePeriods !== 'function') return;
     const anchor = document.getElementById('healthCapacityHeatmap');
@@ -754,6 +782,32 @@
     if (globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceHealthAndEvolution === 'function') {
       globalThis.ppTableSort.enhanceHealthAndEvolution(card);
     }
+
+    _lastParetoSig = paretoInputSignature();
+  }
+
+  /* Re-render the Pareto card as soon as its inputs change (e.g. a consultancy is removed, edited or added). */
+  function scheduleParetoRefresh() {
+    if (_paretoRefreshTimer) return;
+    _paretoRefreshTimer = setTimeout(() => {
+      _paretoRefreshTimer = null;
+      try {
+        if (!document.getElementById('ppHealthParetoCard')) return;
+        if (paretoInputSignature() !== _lastParetoSig) renderHealthPareto();
+      } catch (_e) {}
+    }, 0);
+  }
+
+  function wireParetoAutoRefresh() {
+    if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function' && !globalThis.__ppParetoHookWired) {
+      globalThis.__ppParetoHookWired = true;
+      globalThis.ppHooks.on('beforeSave', scheduleParetoRefresh);
+    }
+    if (typeof MutationObserver === 'undefined' || document.__ppParetoObs) return;
+    const target = document.getElementById('tab-health') || document.body;
+    if (!target) return;
+    document.__ppParetoObs = new MutationObserver(scheduleParetoRefresh);
+    document.__ppParetoObs.observe(target, { childList: true, subtree: true });
   }
 
   globalThis.ppGetHealthParetoData = function ppGetHealthParetoData(db, periods, groupByOverride, metricOverride) {
@@ -784,8 +838,15 @@
     renderHealthDashboard = function (...args) {
       const res = nativeRenderHealth.apply(this, args);
       try { renderHealthPareto(); } catch (_e) {}
+      try { wireParetoAutoRefresh(); } catch (_e) {}
       return res;
     };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wireParetoAutoRefresh);
+  } else {
+    wireParetoAutoRefresh();
   }
 
   globalThis.ppRenderHealthPareto = renderHealthPareto;
