@@ -43,6 +43,7 @@
   wrapMethods(P.view, ['buildDialogHtml']);
   wrapMethods(P.ui, ['render']);
   wrapMethods(P.tree, ['getAvailableParetoMetrics', 'computeParetoData']);
-  wrapMethods(P.io, ['exportCsv']);
+  /* buildPbsCsv is the function that applies the Unit Cost finance gate (exportCsv is private to 27g). */
+  wrapMethods(P.io, ['buildPbsCsv', 'exportCsv']);
   wrapMethods(P.report, ['buildReportModel', 'buildSvgDiagram', 'buildPrintHtml', 'renderPdf']);
 })();

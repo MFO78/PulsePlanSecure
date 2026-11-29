@@ -125,13 +125,19 @@
       body.insertBefore(banner, body.firstChild);
     }
 
-    banner.innerHTML = `
+    const bannerHtml = `
       <div class="pp-pbs-folder-prompt-msg">${msgHtml}</div>
       <div class="pp-pbs-folder-prompt-actions">
         ${btnHtml}
         <button type="button" class="pp-pbs-btn pp-pbs-btn-xs" data-pp-fp-act="dismiss" aria-label="Dismiss PBS folder reminder">Dismiss</button>
       </div>
     `;
+    /* Only rewrite when the content changed: an unconditional innerHTML write fires the body MutationObserver
+     * and re-schedules updatePrompt() every frame (infinite DOM loop, repeated role="alert" announcements). */
+    if (banner.__ppHtml !== bannerHtml) {
+      banner.__ppHtml = bannerHtml;
+      banner.innerHTML = bannerHtml;
+    }
 
     if (!banner.__ppWired) {
       banner.__ppWired = true;
@@ -167,7 +173,8 @@
     if (typeof MutationObserver === 'function' && document.body) {
       const obs = new MutationObserver((mutations) => {
         for (const m of mutations) {
-          if (m.addedNodes && m.addedNodes.length) {
+          const inBanner = m.target && m.target.closest && m.target.closest('#ppPbsFolderPromptBanner');
+          if (!inBanner && m.addedNodes && m.addedNodes.length) {
             scheduleUpdate();
             break;
           }
