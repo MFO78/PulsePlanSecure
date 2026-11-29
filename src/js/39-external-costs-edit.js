@@ -8,8 +8,9 @@
  *    with individual consultant rows aligned to all columns and referencing the hired project & period.
  * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
  *    to show the consultant portion of spending per period (supporting single-period and From/To ranges)
- *    with a distinct sky-blue segment in the profile bar, an inline legend (Internal, Consultants and
- *    Over budget when cumulative spend exceeds the budget, shown in red), and synced Window/Avg Burn KPIs.
+ *    with a distinct sky-blue segment in the profile bar (Internal stays indigo even when over budget), an inline
+ *    legend (Internal, Consultants and Over budget), a rose outline + rose cumulative % on periods whose cumulative
+ *    spend exceeds the budget, and synced Window/Avg Burn KPIs.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -367,7 +368,7 @@
     const hasExtWindow = windowExtCost > 0.005;
     const anyOverBudget = budgetPrimary > 0 && computed.some((r) => (useEffortBudgetFallback ? r.cumDays : r.cumCost) > budgetPrimary);
 
-    // Legend: Internal (indigo), Consultants (sky) and Over budget (red = cumulative spend above budget)
+    // Legend: Internal (indigo), Consultants (sky) and Over budget (rose outline / % = cumulative spend above budget)
     const hdrEl = periodCard.firstElementChild;
     if (hdrEl && (hasExtWindow || anyOverBudget) && !hdrEl.querySelector('[data-pp-period-ext-legend]')) {
       hdrEl.className = 'px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-2';
@@ -377,7 +378,7 @@
       legend.innerHTML = `
         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true"></span>Internal</span>
         ${hasExtWindow ? '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true"></span>Consultants</span>' : ''}
-        ${anyOverBudget ? '<span class="inline-flex items-center gap-1" title="Cumulative spend exceeds the total budget"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over budget (cumulative)</span>' : ''}`;
+        ${anyOverBudget ? '<span class="inline-flex items-center gap-1" title="Rose outline and rose cumulative % mark periods where cumulative spend exceeds the total budget"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over budget (cumulative)</span>' : ''}`;
       hdrEl.appendChild(legend);
     }
 
@@ -413,18 +414,17 @@
 
       const labourW = Math.min(100, (r.labourCost / maxPeriodVal) * 100);
       const extW = Math.min(Math.max(0, 100 - labourW), (r.consultantCost / maxPeriodVal) * 100);
-      const labourColor = overBudget ? 'bg-rose-500' : 'bg-indigo-500';
       const barTitle = r.consultantCost > 0.005
         ? `Total ${fmtMoney(r.totalCost, db)}: Internal ${fmtMoney(r.labourCost, db)}, Consultants ${fmtMoney(r.consultantCost, db)} (${extPct}%)${overBudget ? ', cumulative spend over budget' : ''}`
         : `Total ${fmtMoney(r.totalCost, db)} (Internal)${overBudget ? ', cumulative spend over budget' : ''}`;
 
       profileTd.innerHTML = `
         <div class="flex items-center gap-2 min-w-[110px]">
-          <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex" role="img" aria-label="${esc(barTitle)}" title="${esc(barTitle)}">
-            ${labourW > 0 ? `<div class="h-full ${labourColor}" style="width:${labourW.toFixed(2)}%" data-pp-bar-internal></div>` : ''}
+          <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex ${overBudget ? 'ring-1 ring-rose-400' : ''}" role="img" aria-label="${esc(barTitle)}" title="${esc(barTitle)}">
+            ${labourW > 0 ? `<div class="h-full bg-indigo-500" style="width:${labourW.toFixed(2)}%" data-pp-bar-internal></div>` : ''}
             ${extW > 0 ? `<div class="h-full bg-sky-500" style="width:${extW.toFixed(2)}%" data-pp-bar-consultant></div>` : ''}
           </div>
-          <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(cumPct)}</span>
+          <span class="text-[10px] font-semibold ${overBudget ? 'text-rose-600' : 'text-slate-500'} tabular-nums w-9 text-right">${esc(cumPct)}</span>
         </div>`;
     });
 
