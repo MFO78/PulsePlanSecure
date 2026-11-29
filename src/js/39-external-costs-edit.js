@@ -2,13 +2,13 @@
  * project-attributed Spending Split, and consultant-highlighted Spending Split by Period.
  * Enhances #ppHealthBurnBudgetFrame rendered by 30-health-burn-and-fixes.js:
  * 1. Upgrades #ppExtCostForm with From/To period range selectors (in addition to Project-wide)
- *    and reflects From/To period range selection in inline Edit (Save/Cancel) rows.
+ *    with a balanced 12-column desktop grid, and reflects From/To selection in inline Edit rows.
  * 2. Replaces the generic "External Consultants (N, project-wide)" row in
  *    "Spending Split by Department & Non-Labour" with individual consultant rows
  *    referencing the specific project they are hired for and their period/range.
- * 3. Enhances "Spending Split by Period" to show the consultant portion of spending per period
- *    (supporting single-period and From/To range entries) with a distinct sky-blue segment
- *    in the profile bar, an inline colour legend, and synchronised Window/Avg Burn KPIs.
+ * 3. Enhances "Spending Split by Period" (5-column Cost mode: Period, Effort, Spend, Cumulative, Profile)
+ *    to show the consultant portion of spending per period (supporting single-period and From/To ranges)
+ *    with a distinct sky-blue segment in the profile bar, an inline legend, and synced Window/Avg Burn KPIs.
  * Safe in Node.js test environments (guards document/head). */
 (function ppExternalCostsEditModule() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -101,7 +101,6 @@
   }
 
   function buildPeriodOptionsList(extraValues) {
-    const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
     const vis = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
     const set = new Set(vis);
     (extraValues || []).forEach((v) => {
@@ -109,8 +108,9 @@
       if (s) set.add(s);
     });
     return [...set].sort().map((pk) => {
-      const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : null;
-      const lbl = (hdr && hdr.title) ? `${hdr.title} (${pk})` : pk;
+      const pkUnit = /^\d{4}-W\d{2}$/i.test(pk) ? 'week' : 'month';
+      const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, pkUnit) : null;
+      const lbl = (hdr && hdr.title) ? hdr.title : pk;
       return { value: pk, label: lbl };
     });
   }
@@ -159,26 +159,40 @@
     const labelEl = origSelect.closest('label') || origSelect.parentElement;
     if (!labelEl) return;
 
+    // Expand form to a balanced 12-column desktop grid so From/To selects + Add button have room
+    form.className = 'p-3 bg-slate-50/40 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end';
+    const formChildren = Array.from(form.children);
+    if (formChildren.length >= 4) {
+      formChildren[0].classList.add('sm:col-span-2');
+      formChildren[1].classList.remove('sm:col-span-2');
+      formChildren[1].classList.add('sm:col-span-3');
+      formChildren[2].classList.add('sm:col-span-2');
+      formChildren[3].classList.add('sm:col-span-5');
+    }
+
     const hidden = document.createElement('input');
     hidden.type = 'hidden';
     hidden.id = 'ppExtCostPeriod';
     hidden.value = '';
 
     const wrap = document.createElement('div');
-    wrap.className = 'block text-[11px] font-semibold text-slate-600';
+    wrap.className = 'flex-1 min-w-0 block text-[11px] font-semibold text-slate-600';
     wrap.innerHTML = `
       <span>Period / Range</span>
-      <div class="mt-0.5 grid grid-cols-2 gap-1">
-        <select id="ppExtCostPeriodFrom" aria-label="Consultancy start period" class="w-full px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs">
+      <div class="mt-0.5 grid grid-cols-2 gap-1.5">
+        <select id="ppExtCostPeriodFrom" aria-label="Consultancy start period" class="w-full min-w-0 px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs">
           <option value="">Project-wide</option>
           ${optionsHtml}
         </select>
-        <select id="ppExtCostPeriodTo" aria-label="Consultancy end period" disabled class="w-full px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs disabled:opacity-50">
+        <select id="ppExtCostPeriodTo" aria-label="Consultancy end period" disabled class="w-full min-w-0 px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs disabled:opacity-50">
           <option value="">To</option>
           ${optionsHtml}
         </select>
       </div>`;
     wrap.appendChild(hidden);
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.classList.add('shrink-0');
 
     labelEl.replaceWith(wrap);
     form.setAttribute('data-pp-range-upgraded', '1');
@@ -344,24 +358,25 @@
     const maxPeriodVal = Math.max(1, ...computed.map((r) => r.totalCost));
     const hasBudget = budgetPrimary > 0;
 
+    // 5-column Cost mode layout: <th>Period</th>, tds[0]=Effort(Days), tds[1]=Spend, tds[2]=Cumulative, tds[3]=Profile
     const byLabel = new Map(computed.map((r) => [String(r.label || '').trim(), r]));
     bodyRows.forEach((tr, idx) => {
       const thText = String(tr.querySelector('th')?.textContent || '').trim();
       const r = byLabel.get(thText) || computed[idx];
       if (!r) return;
       const tds = tr.querySelectorAll('td');
-      if (tds.length < 3) return;
+      if (tds.length < 4) return;
 
-      const spendTd = tds[0];
-      const cumTd = tds[1];
-      const profileTd = tds[2];
+      const spendTd = tds[1];
+      const cumTd = tds[2];
+      const profileTd = tds[3];
 
       const extPct = r.totalCost > 0.005 ? Math.round((r.consultantCost / r.totalCost) * 100) : 0;
       const extLine = r.consultantCost > 0.005
         ? `<div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap" data-pp-period-ext-amt>incl. ${esc(fmtMoney(r.consultantCost, db))} ext. (${extPct}%)</div>`
         : '';
 
-      spendTd.innerHTML = `<div class="font-bold text-slate-800 tabular-nums whitespace-nowrap">${esc(fmtMoney(r.totalCost, db))}</div>${extLine}`;
+      spendTd.innerHTML = `<div class="font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(r.totalCost, db))}</div>${extLine}`;
       cumTd.textContent = fmtMoney(r.cumCost, db);
 
       const cumBudgetRef = useEffortBudgetFallback ? r.cumDays : r.cumCost;
@@ -385,12 +400,12 @@
         </div>`;
     });
 
-    // Sync tfoot totals with range-aware consultant spend
+    // Sync tfoot totals (tfootTds[0]=Effort Days untouched, tfootTds[1]=Window Spend, tfootTds[2]=Window Cumulative)
     const tfootTds = periodCard.querySelectorAll('tfoot tr td');
-    if (tfootTds.length >= 2) {
+    if (tfootTds.length >= 3) {
       const winExtPct = windowTotalCost > 0.005 ? Math.round((windowExtCost / windowTotalCost) * 100) : 0;
-      tfootTds[0].innerHTML = `<div class="tabular-nums whitespace-nowrap">${esc(fmtMoney(windowTotalCost, db))}</div><div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap">incl. ${esc(fmtMoney(windowExtCost, db))} ext. (${winExtPct}%)</div>`;
-      tfootTds[1].textContent = fmtMoney(windowTotalCost, db);
+      tfootTds[1].innerHTML = `<div class="tabular-nums whitespace-nowrap">${esc(fmtMoney(windowTotalCost, db))}</div><div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap">incl. ${esc(fmtMoney(windowExtCost, db))} ext. (${winExtPct}%)</div>`;
+      tfootTds[2].textContent = fmtMoney(windowTotalCost, db);
     }
 
     // Keep Window Burn and Avg Burn KPI cards consistent when period-range external costs are active
