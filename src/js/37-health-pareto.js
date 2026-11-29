@@ -2,8 +2,7 @@
  * Uses the exact same 2:1 desktop grid (lg:grid-cols-3: 2/3 chart frame + 1/3 side data frame)
  * as Organisation Load vs. Variable Capacity + Department Health (Avg & Peak).
  * Locks SVG viewBox strictly to #healthSvgChart (fixed width & height) so zoom never changes across categories.
- * Matches the Pareto Analysis chart frame height to the tallest Pareto Breakdown frame across groupings
- * without resizing the chart itself, placing concise explanatory guidance in the remaining space.
+ * Sizes naturally to the active grouping's content without artificial cross-grouping vertical padding.
  * Displays concise project/department/consultant/period codes on the x-axis (full names in tooltips & side table).
  * Renders persistent coloured code pills in Pareto Breakdown and shows all rows without vertical scrolling.
  * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings,
@@ -234,9 +233,6 @@
     groupBy: 'projects', // 'projects' | 'departments' | 'periods'
     metric: 'effort',    // 'effort' | 'cost'
   };
-
-  let _maxObservedBreakdownH = 0;
-  let _lastScopeSig = '';
 
   function esc(str) {
     if (typeof escapeHtml === 'function') return escapeHtml(str);
@@ -540,7 +536,7 @@
       : '<p class="text-[11px] text-slate-500 leading-relaxed">Switch to Planned Cost (when day rates or consultant costs are configured) to compare financial concentration against effort distribution.</p>';
 
     return `
-      <aside class="pp-hp-explainer mt-auto space-y-2.5 text-[11px] text-slate-600" aria-label="How to read this Pareto analysis">
+      <aside class="pp-hp-explainer space-y-2.5 text-[11px] text-slate-600" aria-label="How to read this Pareto analysis">
         <div class="space-y-1">
           <p class="font-bold text-slate-800">Reading Guide &amp; Scope Insight</p>
           <p class="leading-relaxed">${esc(summaryLine)}</p>
@@ -563,41 +559,6 @@
       </aside>`;
   }
 
-  function syncParetoFrameHeights(card, currentRowCount, maxBreakdownRows) {
-    const leftFrame = card.querySelector('[data-pp-pareto-chart-frame]');
-    const rightFrame = card.querySelector('[data-pp-pareto-breakdown-frame]');
-    if (!leftFrame || !rightFrame) return;
-
-    const isDesktop = typeof window === 'undefined' || !window.innerWidth || window.innerWidth >= 1024;
-    if (!isDesktop) {
-      leftFrame.style.minHeight = '';
-      return;
-    }
-
-    const rightRect = typeof rightFrame.getBoundingClientRect === 'function' ? rightFrame.getBoundingClientRect() : null;
-    const rightH = rightRect && rightRect.height > 0 ? rightRect.height : 0;
-    if (rightH > _maxObservedBreakdownH) _maxObservedBreakdownH = rightH;
-
-    let avgRowH = 30;
-    const sampleRow = rightFrame.querySelector('tbody tr:not([data-sort-pin])');
-    if (sampleRow && typeof sampleRow.getBoundingClientRect === 'function') {
-      const rh = sampleRow.getBoundingClientRect().height;
-      if (rh >= 20 && rh <= 60) avgRowH = rh;
-    }
-
-    const extraRows = Math.max(0, maxBreakdownRows - currentRowCount);
-    const estimatedTallestH = rightH > 0
-      ? rightH + extraRows * avgRowH
-      : (maxBreakdownRows > 0 ? 155 + maxBreakdownRows * avgRowH : 0);
-
-    const targetMinH = Math.ceil(Math.max(rightH, estimatedTallestH, _maxObservedBreakdownH));
-    if (targetMinH > 0) {
-      leftFrame.style.minHeight = `${targetMinH}px`;
-    } else {
-      leftFrame.style.minHeight = '';
-    }
-  }
-
   function renderHealthPareto() {
     if (typeof getActiveDB !== 'function' || typeof getVisiblePeriods !== 'function') return;
     const anchor = document.getElementById('healthCapacityHeatmap');
@@ -609,10 +570,10 @@
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-stretch';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
       anchorCard.insertAdjacentElement('afterend', card);
     } else {
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-stretch';
+      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
     }
 
     const db = getActiveDB();
@@ -629,20 +590,7 @@
     const costAllowed = canUseCost(db);
     if (state.metric === 'cost' && !costAllowed) state.metric = 'effort';
 
-    const scopeSig = `${periods.join(',')}|${visibleDepts.length}|${visibleProjs.length}|${state.metric}|${(typeof window !== 'undefined' && window.innerWidth) || 0}`;
-    if (scopeSig !== _lastScopeSig) {
-      _lastScopeSig = scopeSig;
-      _maxObservedBreakdownH = 0;
-    }
-
     const { rows, total, vitalCount, vitalPct, useCost } = computeItems(db, periods, visibleDepts, visibleProjs);
-
-    let maxBreakdownRows = rows.length;
-    for (const grp of ['projects', 'departments', 'periods']) {
-      if (grp === state.groupBy) continue;
-      const other = computeItems(db, periods, visibleDepts, visibleProjs, grp);
-      if (other.rows.length > maxBreakdownRows) maxBreakdownRows = other.rows.length;
-    }
 
     const groupChips = [
       ['projects', 'Projects'],
@@ -750,8 +698,6 @@
     if (globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceHealthAndEvolution === 'function') {
       globalThis.ppTableSort.enhanceHealthAndEvolution(card);
     }
-
-    syncParetoFrameHeights(card, rows.length, maxBreakdownRows);
   }
 
   globalThis.ppGetHealthParetoData = function ppGetHealthParetoData(db, periods, groupByOverride, metricOverride) {
@@ -790,16 +736,6 @@
       try { renderHealthPareto(); } catch (_e) {}
       return res;
     };
-  }
-
-  let _resizeTimer = 0;
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', () => {
-      if (_resizeTimer) clearTimeout(_resizeTimer);
-      _resizeTimer = setTimeout(() => {
-        if (document.getElementById('ppHealthParetoCard')) renderHealthPareto();
-      }, 120);
-    });
   }
 
   globalThis.ppRenderHealthPareto = renderHealthPareto;
