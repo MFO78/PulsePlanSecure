@@ -81,19 +81,23 @@
     const visibleProjs = (db.projects || []).filter((p) => {
       if (!p || p.archived) return false;
       if (ui && ui.filterProj !== 'all' && p.id !== ui.filterProj) return false;
+      /* Same tentative rule as the other Health cards: hidden unless Include Tentative is on or the project is selected. */
+      if (p.tentative && ui && !ui.includeTentative && ui.filterProj !== p.id) return false;
       return true;
     });
 
     const now = new Date();
     const todayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const rows = [];
+    /* A locked session must not surface PBS data held in memory. */
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return rows;
 
     visibleProjs.forEach((proj) => {
       const doc = getPbsDocForProject(proj.id);
       if (!doc || !Array.isArray(doc.items)) return;
       doc.items.forEach((it) => {
         if (!it || typeof it.leadTime !== 'number' || !Number.isFinite(it.leadTime) || it.leadTime <= 0) return;
-        if (ui && ui.filterDept !== 'all' && it.deptId && it.deptId !== ui.filterDept) return;
+        if (ui && ui.filterDept !== 'all' && it.deptId !== ui.filterDept) return;
         const ms = it.milestoneId ? msById.get(it.milestoneId) : null;
         if (!ms || !ms.date) return;
         const msMs = parseIsoUtc(ms.date);
