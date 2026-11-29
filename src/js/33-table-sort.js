@@ -1,8 +1,94 @@
 /* Phase 2: Reusable accessible table sorting utility + auto-enhancement for Health & Evolution tables.
- * View-layer only: preserves underlying state, pins total/summary rows, supports typed numeric/currency/percentage/date sorting.
+ * View-layer only: preserves underlying state, pins total/summary rows, supports typed numeric/currency/percentage/date/period sorting.
+ * Year-aware period sorting ensures e.g. W49 2026 sorts before W01 2027 and Dec 2026 before Jan 2027.
  * Safe in Node.js test environments (guards document/window). */
 (function ppTableSortModule() {
-  if (typeof document === 'undefined' || !document.head) return;
+  const MONTH_MAP = {
+    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  };
+
+  function parseSortValue(raw) {
+    const s = String(raw ?? '').replace(/\s+/g, ' ').trim();
+    if (!s || s === '-' || s === '\u2013' || s === '\u2014' || /^n\/?a$/i.test(s)) {
+      return { empty: true, type: 'empty', val: '' };
+    }
+    if (s === '\u221e' || s === '>100%') {
+      return { empty: false, type: 'num', val: Number.POSITIVE_INFINITY };
+    }
+
+    // ISO date YYYY-MM-DD (optionally with time)
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    if (isoMatch) {
+      const ts = Date.UTC(
+        Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]),
+        Number(isoMatch[4] || 0), Number(isoMatch[5] || 0)
+      );
+      return { empty: false, type: 'num', val: ts };
+    }
+
+    // ISO week YYYY-Wnn (including ranges like "2026-W49..2027-W02" or "2026-W49 to 2027-W02")
+    const wkIso = s.match(/^(\d{4})-W(\d{1,2})(?:\b|\.\.|\s+to\b)/i);
+    if (wkIso) return { empty: false, type: 'num', val: Number(wkIso[1]) * 100 + Number(wkIso[2]) };
+
+    // Week + Year labels: "W49 2026", "Week 49 2026", "W49 '26", "W49 W49 2026", "W49 (2026)", "W49 2026 (Nov 30)"
+    const wkYr = s.match(/(?:^|\s)(?:W|Week\s*)(\d{1,2})[\s'(-]+(?:'?(\d{2})|(\d{4}))(?:\)|\s|$)/i);
+    if (wkYr) {
+      const wkNum = Number(wkYr[1]);
+      const yrNum = wkYr[3] ? Number(wkYr[3]) : (2000 + Number(wkYr[2]));
+      if (wkNum >= 1 && wkNum <= 53 && yrNum >= 1970 && yrNum <= 2999) {
+        return { empty: false, type: 'num', val: yrNum * 100 + wkNum };
+      }
+    }
+
+    // ISO Month YYYY-MM (including ranges like "2026-12..2027-02" or "2026-12 to 2027-02")
+    const ymMatch = s.match(/^(\d{4})-(\d{2})(?:\b|\.\.|\s+to\b)/);
+    if (ymMatch) {
+      const mo = Number(ymMatch[2]);
+      if (mo >= 1 && mo <= 12) return { empty: false, type: 'num', val: Number(ymMatch[1]) * 100 + mo };
+    }
+
+    // Month + Year labels: "Nov 2026", "Nov '26", "Nov Nov 2026"
+    const monYr = s.match(/(?:^|\s)([A-Za-z]{3})[a-z]*[\s'-]+(?:'?(\d{2})|(\d{4}))(?:\s|$)/);
+    if (monYr && MONTH_MAP[monYr[1].toLowerCase()]) {
+      const yr = monYr[3] ? Number(monYr[3]) : (2000 + Number(monYr[2]));
+      return { empty: false, type: 'num', val: yr * 100 + MONTH_MAP[monYr[1].toLowerCase()] };
+    }
+
+    // Numeric / currency / percentage / unit suffixes (e.g. "€12,500", "+14.2%", "1.5k", "-3.0 d")
+    const numMatch = s.match(/^([+-]?)\s*[€$£¥]?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([kKmMbB])?\s*(?:%|fte|d|days|h|hrs|x|\u00d7)?$/i);
+    if (numMatch) {
+      const sign = numMatch[1] === '-' ? -1 : 1;
+      const intPart = numMatch[2].replace(/,/g, '');
+      const decPart = numMatch[3] ? '.' + numMatch[3] : '';
+      let val = Number(intPart + decPart) * sign;
+      const mult = (numMatch[4] || '').toLowerCase();
+      if (mult === 'k') val *= 1e3;
+      else if (mult === 'm') val *= 1e6;
+      else if (mult === 'b') val *= 1e9;
+      if (Number.isFinite(val)) return { empty: false, type: 'num', val };
+    }
+
+    return { empty: false, type: 'str', val: s.toLowerCase() };
+  }
+
+  function compareParsed(a, b, dir) {
+    if (a.empty && b.empty) return 0;
+    if (a.empty) return 1;
+    if (b.empty) return -1;
+    let cmp = 0;
+    if (a.type === 'num' && b.type === 'num') {
+      cmp = a.val - b.val;
+    } else {
+      cmp = String(a.val).localeCompare(String(b.val), undefined, { numeric: true, sensitivity: 'base' });
+    }
+    return dir === 'descending' ? -cmp : cmp;
+  }
+
+  if (typeof document === 'undefined' || !document.head) {
+    globalThis.ppTableSort = { parseSortValue, compareParsed };
+    return;
+  }
 
   const STYLE_ID = 'pp-table-sort-style';
   if (!document.getElementById(STYLE_ID)) {
@@ -47,75 +133,6 @@
       body.dark th[aria-sort="descending"] .pp-sort-ind { color: #a5b4fc; }
     `;
     document.head.appendChild(style);
-  }
-
-  const MONTH_MAP = {
-    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
-    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
-  };
-
-  function parseSortValue(raw) {
-    const s = String(raw ?? '').replace(/\s+/g, ' ').trim();
-    if (!s || s === '-' || s === '\u2013' || s === '\u2014' || /^n\/?a$/i.test(s)) {
-      return { empty: true, type: 'empty', val: '' };
-    }
-    if (s === '\u221e' || s === '>100%') {
-      return { empty: false, type: 'num', val: Number.POSITIVE_INFINITY };
-    }
-
-    // ISO date YYYY-MM-DD (optionally with time)
-    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
-    if (isoMatch) {
-      const ts = Date.UTC(
-        Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]),
-        Number(isoMatch[4] || 0), Number(isoMatch[5] || 0)
-      );
-      return { empty: false, type: 'num', val: ts };
-    }
-
-    // ISO week YYYY-Wnn or Wnn YYYY
-    const wkA = s.match(/^(\d{4})-W(\d{1,2})$/i);
-    if (wkA) return { empty: false, type: 'num', val: Number(wkA[1]) * 100 + Number(wkA[2]) };
-    const wkB = s.match(/^W(\d{1,2})\s+(\d{4})$/i);
-    if (wkB) return { empty: false, type: 'num', val: Number(wkB[2]) * 100 + Number(wkB[1]) };
-
-    // Month-Year e.g. "Nov 2026" or "2026-11"
-    const ymMatch = s.match(/^(\d{4})-(\d{2})$/);
-    if (ymMatch) return { empty: false, type: 'num', val: Number(ymMatch[1]) * 100 + Number(ymMatch[2]) };
-    const monYr = s.match(/^([A-Za-z]{3})[a-z]*[\s'-]+(\d{2,4})$/);
-    if (monYr && MONTH_MAP[monYr[1].toLowerCase()]) {
-      const yr = monYr[2].length === 2 ? 2000 + Number(monYr[2]) : Number(monYr[2]);
-      return { empty: false, type: 'num', val: yr * 100 + MONTH_MAP[monYr[1].toLowerCase()] };
-    }
-
-    // Numeric / currency / percentage / unit suffixes (e.g. "€12,500", "+14.2%", "1.5k", "-3.0 d")
-    const numMatch = s.match(/^([+-]?)\s*[€$£¥]?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([kKmMbB])?\s*(?:%|fte|d|days|h|hrs|x|\u00d7)?$/i);
-    if (numMatch) {
-      const sign = numMatch[1] === '-' ? -1 : 1;
-      const intPart = numMatch[2].replace(/,/g, '');
-      const decPart = numMatch[3] ? '.' + numMatch[3] : '';
-      let val = Number(intPart + decPart) * sign;
-      const mult = (numMatch[4] || '').toLowerCase();
-      if (mult === 'k') val *= 1e3;
-      else if (mult === 'm') val *= 1e6;
-      else if (mult === 'b') val *= 1e9;
-      if (Number.isFinite(val)) return { empty: false, type: 'num', val };
-    }
-
-    return { empty: false, type: 'str', val: s.toLowerCase() };
-  }
-
-  function compareParsed(a, b, dir) {
-    if (a.empty && b.empty) return 0;
-    if (a.empty) return 1;
-    if (b.empty) return -1;
-    let cmp = 0;
-    if (a.type === 'num' && b.type === 'num') {
-      cmp = a.val - b.val;
-    } else {
-      cmp = String(a.val).localeCompare(String(b.val), undefined, { numeric: true, sensitivity: 'base' });
-    }
-    return dir === 'descending' ? -cmp : cmp;
   }
 
   function isPinnedRow(tr) {
@@ -296,5 +313,6 @@
     enhanceTable,
     enhanceHealthAndEvolution,
     parseSortValue,
+    compareParsed,
   };
 })();

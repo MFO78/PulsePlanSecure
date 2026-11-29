@@ -7,7 +7,7 @@
  * Displays concise project/department/consultant/period codes on the x-axis (full names in tooltips & side table).
  * Renders persistent coloured code pills in Pareto Breakdown and shows all rows without vertical scrolling.
  * Includes External / Consultant Costs (db.externalCosts) in Planned Cost mode across all groupings,
- * supporting project-wide, single-period, and from/to period-range entries.
+ * using the same colour scheme as Spending Split by Period (Internal indigo-500 #6366f1, Consultants sky-500 #0ea5e9).
  * Safe in Node.js test environments (guards document/head). */
 (function ppHealthParetoModule() {
   /* ---------- Shared External Cost Period Range Helpers (available in Node & Browser) ---------- */
@@ -267,9 +267,10 @@
     return hasRates || hasExt;
   }
 
-  function computeItems(db, periods, visibleDepts, visibleProjs, groupByOverride) {
+  function computeItems(db, periods, visibleDepts, visibleProjs, groupByOverride, metricOverride) {
     const activeGroup = groupByOverride || state.groupBy;
-    const useCost = state.metric === 'cost' && canUseCost(db);
+    const activeMetric = metricOverride || state.metric;
+    const useCost = activeMetric === 'cost' && canUseCost(db);
     const dpw = Number(db?.settings?.daysPerWeek) || 5;
     const rateByDept = new Map(visibleDepts.map((d) => [d.id, Number(d.dayRate) || 0]));
     const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
@@ -300,30 +301,52 @@
     const raw = [];
     if (activeGroup === 'projects') {
       visibleProjs.forEach((p) => {
-        let val = 0;
+        let internalVal = 0;
+        let externalVal = 0;
         visibleDepts.forEach((d) => {
-          periods.forEach((pk) => { val += cellVal(d.id, p.id, pk); });
+          periods.forEach((pk) => { internalVal += cellVal(d.id, p.id, pk); });
         });
         if (useCost) {
           extCosts.forEach((c) => {
             if (c.projectId !== p.id) return;
             const hasPeriod = Boolean(String(c.period || '').trim());
             if (!hasPeriod) {
-              val += Number(c.amount) || 0;
+              externalVal += Number(c.amount) || 0;
             } else {
-              periods.forEach((pk) => { val += matchExternalCostForPeriod(c, pk, timeUnit); });
+              periods.forEach((pk) => { externalVal += matchExternalCostForPeriod(c, pk, timeUnit); });
             }
           });
         }
-        if (val > 0.005) raw.push({ id: p.id, code: p.code || p.name || p.id, name: p.name || p.id, color: p.color || '#6366f1', val });
+        const val = internalVal + externalVal;
+        if (val > 0.005) {
+          raw.push({
+            id: p.id,
+            code: p.code || p.name || p.id,
+            name: p.name || p.id,
+            color: p.color || '#6366f1',
+            internalVal,
+            externalVal,
+            val,
+          });
+        }
       });
     } else if (activeGroup === 'departments') {
       visibleDepts.forEach((d) => {
-        let val = 0;
+        let internalVal = 0;
         visibleProjs.forEach((p) => {
-          periods.forEach((pk) => { val += cellVal(d.id, p.id, pk); });
+          periods.forEach((pk) => { internalVal += cellVal(d.id, p.id, pk); });
         });
-        if (val > 0.005) raw.push({ id: d.id, code: d.code || d.name || d.id, name: d.name || d.id, color: d.color || '#6366f1', val });
+        if (internalVal > 0.005) {
+          raw.push({
+            id: d.id,
+            code: d.code || d.name || d.id,
+            name: d.name || d.id,
+            color: d.color || '#6366f1',
+            internalVal,
+            externalVal: 0,
+            val: internalVal,
+          });
+        }
       });
       if (useCost) {
         const extGrouped = new Map();
@@ -346,25 +369,40 @@
               code: `EXT:${projCode}`,
               name: `${lbl} (${projCode})`,
               color: '#0ea5e9',
+              internalVal: 0,
+              externalVal: 0,
               val: 0,
+              isExternal: true,
             });
           }
-          extGrouped.get(key).val += amt;
+          const rec = extGrouped.get(key);
+          rec.externalVal += amt;
+          rec.val += amt;
         });
         extGrouped.forEach((entry) => raw.push(entry));
       }
     } else {
       periods.forEach((pk) => {
-        let val = 0;
+        let internalVal = 0;
+        let externalVal = 0;
         visibleDepts.forEach((d) => {
-          visibleProjs.forEach((p) => { val += cellVal(d.id, p.id, pk); });
+          visibleProjs.forEach((p) => { internalVal += cellVal(d.id, p.id, pk); });
         });
         if (useCost) {
-          extCosts.forEach((c) => { val += matchExternalCostForPeriod(c, pk, timeUnit); });
+          extCosts.forEach((c) => { externalVal += matchExternalCostForPeriod(c, pk, timeUnit); });
         }
+        const val = internalVal + externalVal;
         if (val > 0.005) {
           const hdr = typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, timeUnit) : { title: pk, shortTitle: pk };
-          raw.push({ id: pk, code: hdr.shortTitle || hdr.title || pk, name: hdr.title || pk, color: '#6366f1', val });
+          raw.push({
+            id: pk,
+            code: hdr.shortTitle || hdr.title || pk,
+            name: hdr.title || pk,
+            color: '#6366f1',
+            internalVal,
+            externalVal,
+            val,
+          });
         }
       });
     }
@@ -432,6 +470,7 @@
     const labelCol = dark ? '#cbd5e1' : '#475569';
     const lineCol = '#f59e0b';
     const refCol = '#ef4444';
+    const extCol = '#0ea5e9'; // sky-500 matching Spending Split by Period
 
     let grid = '';
     for (let i = 0; i <= 4; i++) {
@@ -448,15 +487,31 @@
 
     let bars = '';
     const pts = [];
+    const baseY = pad.top + plotH;
     displayRows.forEach((r, idx) => {
       const cx = pad.left + idx * slotW + slotW / 2;
       const x = cx - barW / 2;
-      const y = yBar(r.val);
-      const h = Math.max(2, pad.top + plotH - y);
-      const fill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
+      const totalH = Math.max(2, baseY - yBar(r.val));
+      const extVal = useCost ? (Number(r.externalVal) || 0) : 0;
+      const intVal = Math.max(0, r.val - extVal);
+      const intH = r.val > 0 ? (intVal / r.val) * totalH : 0;
+      const extH = r.val > 0 ? (extVal / r.val) * totalH : 0;
+      const intFill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
       const axisLbl = r.code || r.name;
-      const tip = `[${axisLbl}] ${r.name}: ${formatMetric(r.val, useCost, db)} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
-      bars += `<g><rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="${fill}" opacity="0.92"><title>${esc(tip)}</title></rect>`;
+      const splitTip = extVal > 0.005
+        ? ` [Internal ${formatMetric(intVal, true, db)}, Consultants ${formatMetric(extVal, true, db)}]`
+        : '';
+      const tip = `[${axisLbl}] ${r.name}: ${formatMetric(r.val, useCost, db)}${splitTip} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
+
+      bars += '<g>';
+      if (intH > 0.5) {
+        const yInt = baseY - intH;
+        bars += `<rect x="${x}" y="${yInt}" width="${barW}" height="${intH}" rx="${extH > 0.5 ? 2 : 6}" fill="${intFill}" opacity="0.92"><title>${esc(tip)}</title></rect>`;
+      }
+      if (extH > 0.5) {
+        const yExt = baseY - intH - extH;
+        bars += `<rect x="${x}" y="${yExt}" width="${barW}" height="${extH}" rx="${intH > 0.5 ? 3 : 6}" fill="${extCol}" opacity="0.94"><title>${esc(tip)}</title></rect>`;
+      }
       bars += `<text x="${cx}" y="${height - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelCol}">${esc(axisLbl)}</text></g>`;
       pts.push({ cx, cy: yPct(r.cum), tip });
     });
@@ -481,7 +536,7 @@
       : 'No active allocations or costs match the current filters. Adjust the horizon or department/project filters to inspect Pareto drivers.';
 
     const costNote = useCost
-      ? '<p class="text-[11px] text-slate-500 leading-relaxed">Planned Cost combines internal department day-rate allocations with external consultant costs across the active horizon, including period-range schedules.</p>'
+      ? '<p class="text-[11px] text-slate-500 leading-relaxed">Planned Cost combines internal department day-rate allocations (indigo) with external consultant costs (sky-blue) across the active horizon, matching Spending Split by Period.</p>'
       : '<p class="text-[11px] text-slate-500 leading-relaxed">Switch to Planned Cost (when day rates or consultant costs are configured) to compare financial concentration against effort distribution.</p>';
 
     return `
@@ -493,7 +548,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 border-t border-slate-200/70">
           <div class="flex items-start gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0 mt-1" aria-hidden="true"></span>
-            <p class="leading-snug"><strong class="text-slate-800">Vital Few (80%):</strong> Primary drivers that account for the bulk of ${metricNoun}. Focus reviews and risk buffers here first.</p>
+            <p class="leading-snug"><strong class="text-slate-800">Internal (Vital 80%):</strong> Primary internal drivers accounting for the bulk of ${metricNoun}. Sky-blue segments highlight external consultants.</p>
           </div>
           <div class="flex items-start gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1" aria-hidden="true"></span>
@@ -601,103 +656,132 @@
     ].map(([k, lbl]) => `<button type="button" class="pp-hp-chip ${state.metric === k ? 'is-active' : ''}" data-hp-metric="${k}">${lbl}</button>`).join('');
 
     const colHeader = state.groupBy === 'projects' ? 'Project' : state.groupBy === 'departments' ? 'Department / Consultant' : 'Period';
+    const hasExtInChart = useCost && rows.some((r) => (Number(r.externalVal) || 0) > 0.005);
+    const legendHtml = hasExtInChart
+      ? `<span class="inline-flex items-center gap-3 text-[10px] font-semibold text-slate-500">
+           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true"></span>Internal</span>
+           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true"></span>Consultants</span>
+         </span>`
+      : '';
 
-    const tableRows = rows.map((r) => `
-      <tr class="border-b border-slate-100">
-        <td class="px-2 py-1.5 font-semibold text-slate-800 truncate max-w-[160px]" title="${esc(r.name)}"><span class="pp-hp-code-pill" style="${codePillStyle(r.color)}">${esc(r.code)}</span>${esc(r.name)}</td>
-        <td class="px-2 py-1.5 text-right tabular-nums font-bold whitespace-nowrap">${esc(formatMetric(r.val, useCost, db))}</td>
-        <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.share.toFixed(0)}%</td>
-        <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">${r.cum.toFixed(0)}%</td>
-        <td class="px-2 py-1.5 text-center whitespace-nowrap"><span class="${r.isVital ? 'pp-hp-badge-vital' : 'pp-hp-badge-tail'}">${r.isVital ? '80%' : 'Tail'}</span></td>
-      </tr>`).join('');
+    const tableRowsHtml = rows.map((r) => {
+      const sortAttr = state.groupBy === 'periods' ? ` data-sort-value="${esc(r.id)}"` : '';
+      const pill = r.code
+        ? `<span class="pp-hp-code-pill" style="${codePillStyle(r.color)}">${esc(r.code)}</span>`
+        : '';
+      const extBadge = useCost && r.externalVal > 0.005 && !r.isExternal
+        ? `<div class="text-[10px] font-semibold text-sky-600 tabular-nums">incl. ${esc(formatMetric(r.externalVal, true, db))} ext.</div>`
+        : '';
+      return `
+        <tr class="border-b border-slate-100 hover:bg-slate-50/70">
+          <td class="px-2.5 py-1.5 text-slate-800 font-medium"${sortAttr}>${pill}<span>${esc(r.name)}</span></td>
+          <td class="px-2.5 py-1.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+            <div>${esc(formatMetric(r.val, useCost, db))}</div>${extBadge}
+          </td>
+          <td class="px-2.5 py-1.5 text-right text-slate-600 tabular-nums whitespace-nowrap">${Math.round(r.share)}%</td>
+          <td class="px-2.5 py-1.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">${Math.round(r.cum)}%</td>
+          <td class="px-2.5 py-1.5 text-center whitespace-nowrap">
+            <span class="${r.isVital ? 'pp-hp-badge-vital' : 'pp-hp-badge-tail'}">${r.isVital ? 'Vital 80%' : 'Tail'}</span>
+          </td>
+        </tr>`;
+    }).join('');
 
-    const explainerHtml = buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db);
-
-    const leftFrameHtml = `
-      <div data-pp-pareto-chart-frame class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs min-w-0 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div class="min-w-0">
-            <h3 class="text-sm font-extrabold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
-            <p class="text-[11px] text-slate-500">Top contributors driving 80% of ${useCost ? 'planned cost (incl. external consultants)' : 'allocation effort'}.</p>
+    card.innerHTML = `
+      <div data-pp-pareto-chart-frame class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
+            <p class="text-[11px] text-slate-500">Top contributors ranked largest to smallest with cumulative percentage curve.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            ${legendHtml}
             <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto grouping">${groupChips}</div>
             <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Pareto metric">${metricChips}</div>
           </div>
         </div>
-        <div class="overflow-x-auto shrink-0">
-          ${rows.length ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No allocation data in the current scope.</p>'}
+        <div class="overflow-x-auto">
+          ${rows.length ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No active data in the selected horizon.</p>'}
         </div>
-        ${explainerHtml}
-      </div>`;
-
-    const rightFrameHtml = `
-      <div data-pp-pareto-breakdown-frame class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 min-w-0 flex flex-col">
+        ${buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db)}
+      </div>
+      <div data-pp-pareto-breakdown-frame class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2 min-w-0">
         <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Pareto Breakdown</h3>
-            <p class="text-[11px] text-slate-500">${rows.length ? `Top ${vitalCount} of ${rows.length} drive ${vitalPct}%` : 'No active contributors'}</p>
-          </div>
-          ${rows.length ? `<span class="text-xs font-extrabold tabular-nums text-indigo-600">${esc(formatMetric(total, useCost, db))}</span>` : ''}
+          <h3 class="text-sm font-bold text-slate-900">Pareto Breakdown</h3>
+          <span class="text-[11px] font-semibold text-slate-500 tabular-nums">${rows.length} items</span>
         </div>
-        ${rows.length ? `
-          <div class="overflow-x-auto rounded-xl border border-slate-200">
-            <table class="w-full text-[11px] text-left">
-              <caption class="sr-only">Pareto breakdown by ${esc(colHeader)}</caption>
-              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th scope="col" class="px-2 py-1.5">${colHeader}</th>
-                  <th scope="col" class="px-2 py-1.5 text-right">${useCost ? 'Cost' : 'Alloc'}</th>
-                  <th scope="col" class="px-2 py-1.5 text-right">Share</th>
-                  <th scope="col" class="px-2 py-1.5 text-right">Cum.</th>
-                  <th scope="col" class="px-2 py-1.5 text-center">Class</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${tableRows}
-                <tr class="bg-slate-50 font-extrabold border-t-2 border-slate-200" data-sort-pin="1">
-                  <td class="px-2 py-1.5">TOTAL</td>
-                  <td class="px-2 py-1.5 text-right tabular-nums">${esc(formatMetric(total, useCost, db))}</td>
-                  <td class="px-2 py-1.5 text-right tabular-nums">100%</td>
-                  <td class="px-2 py-1.5 text-right tabular-nums">100%</td>
-                  <td class="px-2 py-1.5 text-center">${vitalCount}/${rows.length}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>` : '<p class="text-xs text-slate-400 py-4 text-center">No data to display.</p>'}
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-xs">
+            <caption class="sr-only">Pareto breakdown of ${esc(colHeader)}</caption>
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <th scope="col" class="px-2.5 py-2 text-left">${esc(colHeader)}</th>
+                <th scope="col" class="px-2.5 py-2 text-right">${useCost ? 'Cost' : 'Effort'}</th>
+                <th scope="col" class="px-2.5 py-2 text-right">Share</th>
+                <th scope="col" class="px-2.5 py-2 text-right">Cum %</th>
+                <th scope="col" class="px-2.5 py-2 text-center">Tier</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRowsHtml || '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">No items to display.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
       </div>`;
 
-    card.innerHTML = leftFrameHtml + rightFrameHtml;
-    syncParetoFrameHeights(card, rows.length, maxBreakdownRows);
-
-    if (!card.__ppWired) {
-      card.__ppWired = true;
-      card.addEventListener('click', (e) => {
-        const gBtn = e.target && e.target.closest ? e.target.closest('button[data-hp-group]') : null;
-        if (gBtn) {
-          state.groupBy = gBtn.getAttribute('data-hp-group');
-          renderHealthPareto();
-          return;
-        }
-        const mBtn = e.target && e.target.closest ? e.target.closest('button[data-hp-metric]') : null;
-        if (mBtn) {
-          state.metric = mBtn.getAttribute('data-hp-metric');
+    card.querySelectorAll('[data-hp-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = btn.getAttribute('data-hp-group');
+        if (g && g !== state.groupBy) {
+          state.groupBy = g;
           renderHealthPareto();
         }
       });
-      if (typeof window !== 'undefined' && !window.__ppParetoResizeWired) {
-        window.__ppParetoResizeWired = true;
-        let _rTimer = null;
-        window.addEventListener('resize', () => {
-          clearTimeout(_rTimer);
-          _rTimer = setTimeout(() => {
-            _maxObservedBreakdownH = 0;
-            try { renderHealthPareto(); } catch (_e) {}
-          }, 150);
-        });
-      }
+    });
+    card.querySelectorAll('[data-hp-metric]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.getAttribute('data-hp-metric');
+        if (m && m !== state.metric) {
+          state.metric = m;
+          renderHealthPareto();
+        }
+      });
+    });
+
+    if (globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceHealthAndEvolution === 'function') {
+      globalThis.ppTableSort.enhanceHealthAndEvolution(card);
     }
+
+    syncParetoFrameHeights(card, rows.length, maxBreakdownRows);
   }
+
+  globalThis.ppGetHealthParetoData = function ppGetHealthParetoData(db, periods, groupByOverride, metricOverride) {
+    const safeDb = db || (typeof getActiveDB === 'function' ? getActiveDB() : null);
+    const safePeriods = Array.isArray(periods) && periods.length
+      ? periods
+      : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+    if (!safeDb || !safePeriods.length) return null;
+    const visibleDepts = (safeDb.departments || []).filter((d) => !ui || ui.filterDept === 'all' || d.id === ui.filterDept);
+    const visibleProjs = (safeDb.projects || []).filter((p) => {
+      if (!p || p.archived) return false;
+      if (typeof isNonFteProject === 'function' && isNonFteProject(p)) return false;
+      if (typeof isProjectIncludedInPlan === 'function' && !isProjectIncludedInPlan(p)) return false;
+      if (ui && ui.filterProj !== 'all' && p.id !== ui.filterProj) return false;
+      return true;
+    });
+    const grp = groupByOverride || state.groupBy;
+    const met = metricOverride || state.metric;
+    const res = computeItems(safeDb, safePeriods, visibleDepts, visibleProjs, grp, met);
+    return {
+      ...res,
+      groupBy: grp,
+      totalFormatted: formatMetric(res.total, res.useCost, safeDb),
+      rows: res.rows.map((r) => ({
+        ...r,
+        valFormatted: formatMetric(r.val, res.useCost, safeDb),
+        extFormatted: formatMetric(r.externalVal || 0, true, safeDb),
+      })),
+    };
+  };
 
   if (typeof renderHealthDashboard === 'function') {
     const nativeRenderHealth = renderHealthDashboard;
@@ -706,6 +790,16 @@
       try { renderHealthPareto(); } catch (_e) {}
       return res;
     };
+  }
+
+  let _resizeTimer = 0;
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => {
+      if (_resizeTimer) clearTimeout(_resizeTimer);
+      _resizeTimer = setTimeout(() => {
+        if (document.getElementById('ppHealthParetoCard')) renderHealthPareto();
+      }, 120);
+    });
   }
 
   globalThis.ppRenderHealthPareto = renderHealthPareto;
