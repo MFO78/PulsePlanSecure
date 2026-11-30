@@ -802,7 +802,12 @@
       } else {
         try {
           const savedLive = safeGetStorage(STORAGE_KEYS.LIVE_DB);
-          liveDB = savedLive ? (normalizeAndMigrateDB(JSON.parse(savedLive)) || createEmptyDB()) : createEmptyDB();
+          const normalizedLive = savedLive ? normalizeAndMigrateDB(JSON.parse(savedLive)) : null;
+          if (savedLive && !normalizedLive) {
+            /* Rejected (e.g. unsafe record IDs): preserve the raw copy before the empty DB can be autosaved over it. */
+            safeSetStorage(STORAGE_KEYS.LIVE_DB + '_rejected_backup', savedLive);
+          }
+          liveDB = normalizedLive || createEmptyDB();
         } catch (e) {
           liveDB = createEmptyDB();
         }

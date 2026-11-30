@@ -3233,9 +3233,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v9.0-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v9.1-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v9.0.0-secure-icons'), 'Service worker CACHE_NAME bumped to v9.0.0');
+  assert.ok(swText.includes('pulseplan-v9.1.0-secure-icons'), 'Service worker CACHE_NAME bumped to v9.1.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3336,9 +3336,9 @@ test('PBS fullscreen expand button, PDF custom field selector, v9.0-secure versi
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v9.0-secure', 'PP_BUILD_INFO.version updated to v9.0-secure');
-  assert.ok(out.buildId.includes('v9.0'), 'PULSEPLAN_BUILD_ID updated to v9.0');
-  assert.ok(out.wnTitle.includes('v9.0-secure'), 'Manual What\'s New title updated to v9.0-secure');
+  assert.equal(out.appVersion, 'v9.1-secure', 'PP_BUILD_INFO.version updated to v9.1-secure');
+  assert.ok(out.buildId.includes('v9.1'), 'PULSEPLAN_BUILD_ID updated to v9.1');
+  assert.ok(out.wnTitle.includes('v9.1-secure'), 'Manual What\'s New title updated to v9.1-secure');
   assert.ok(
     out.wnBody.includes('Multi-User Access Control')
     && out.wnBody.includes('Finance Vault')
@@ -4187,6 +4187,8 @@ test('Weekly Allocation Tasks auto-rollover unchecked items with counter, render
     const r1 = ppAutoRolloverAllocationTasks(db, '2026-W48');
     const r2 = ppAutoRolloverAllocationTasks(db, '2026-W48');
     const byId = Object.fromEntries(db.allocationTasks.map(t => [t.id, t]));
+    // Snapshot now: later render calls auto-roll live objects to the real current week, making asserts date-dependent
+    const rollSnap = JSON.parse(JSON.stringify(byId));
 
     // 2. Year-boundary rollover checks: 2025 has 52 ISO weeks (2025-W52 -> 2026-W02 = +2), 2026 has 53 ISO weeks (2026-W52 -> 2027-W02 = +3)
     const yrDelta52 = ppWeeksBetweenIsoWeeks('2025-W52', '2026-W02');
@@ -4271,12 +4273,12 @@ test('Weekly Allocation Tasks auto-rollover unchecked items with counter, render
     return {
       r1Rolled: r1.rolledCount,
       r2Rolled: r2.rolledCount,
-      roll2Week: byId.t_roll2.currentWeek,
-      roll2Count: byId.t_roll2.rollCount,
-      doneWeek: byId.t_done.currentWeek,
-      doneRolls: byId.t_done.rollCount,
-      dropWeek: byId.t_drop.currentWeek,
-      futureWeek: byId.t_future.currentWeek,
+      roll2Week: rollSnap.t_roll2.currentWeek,
+      roll2Count: rollSnap.t_roll2.rollCount,
+      doneWeek: rollSnap.t_done.currentWeek,
+      doneRolls: rollSnap.t_done.rollCount,
+      dropWeek: rollSnap.t_drop.currentWeek,
+      futureWeek: rollSnap.t_future.currentWeek,
       yrDelta52,
       yrDelta53,
       yrEffWeek: yrEff.currentWeek,

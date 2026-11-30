@@ -35,7 +35,7 @@
         : S.cache;
       const merged = { ...stored };
       if (mem && typeof mem === 'object') Object.keys(mem).forEach((k) => { if (mem[k]) merged[k] = mem[k]; });
-      if (S.activeProjectId && S.activeDoc) merged[S.activeProjectId] = S.activeDoc;
+      if (!inDemo && S.activeProjectId && S.activeDoc) merged[S.activeProjectId] = S.activeDoc;
       return merged;
     };
     mergedLoadCache.__ppMemMerged = true;

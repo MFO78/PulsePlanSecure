@@ -33,7 +33,7 @@
       redFte: 2.5,
     };
 
-    const PULSEPLAN_BUILD_ID = '2026-11-26-v9.0';
+    const PULSEPLAN_BUILD_ID = '2026-11-29-v9.1';
     const _debugLogEntries = [];
     const MAX_DEBUG_LOG_ENTRIES = 120;
 

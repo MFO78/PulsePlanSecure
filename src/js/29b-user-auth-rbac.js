@@ -768,6 +768,7 @@
 
     const parsedDb = JSON.parse(res.plainJson);
     const normalized = typeof normalizeAndMigrateDB === 'function' ? normalizeAndMigrateDB(parsedDb) : parsedDb;
+    if (!normalized) return; /* rejected (e.g. unsafe record IDs); keep current liveDB, a toast was already shown */
     if (typeof liveDB !== 'undefined') liveDB = normalized;
     if (typeof ppSyncPassphrase !== 'undefined') ppSyncPassphrase = res.masterPass;
     if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();

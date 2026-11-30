@@ -1776,6 +1776,13 @@
               return { ok: false, connectionLost: true };
             }
 
+            /* Disk file parsed but was rejected by normalizeAndMigrateDB (e.g. unsafe record IDs):
+             * never merge into or overwrite it; keep local data intact and abort this save. */
+            if (!decryptError && parsed && !diskDB) {
+              saveQueued = false;
+              return { ok: false, rejected: true };
+            }
+
             const isOurOwnWrite = Boolean(parsed?.meta?.lastWriteId && lastWrittenId && parsed.meta.lastWriteId === lastWrittenId);
             const isIdenticalToBase = Boolean(!isOurOwnWrite && diskDB && lastSyncedSnapshot && areDBDataEqual(diskDB, lastSyncedSnapshot));
 
@@ -1965,6 +1972,9 @@
             }
             return;
           }
+
+          // Disk file rejected by normalizeAndMigrateDB (unsafe IDs): ignore it, keep local data
+          if (!diskDB) return;
 
           // Ignore our own write when OneDrive / Google Drive Desktop touches the local mtime after upload
           if (parsed?.meta?.lastWriteId && lastWrittenId && parsed.meta.lastWriteId === lastWrittenId) {

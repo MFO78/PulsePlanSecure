@@ -182,6 +182,7 @@
       bar.parentElement.insertBefore(drawer, bar);
       drawer.appendChild(bar);
     }
+    if (!isNarrowScreen()) drawer.open = true;
   }
 
   function enhancePbsMobileChrome() {
@@ -232,6 +233,20 @@
   function init() {
     try { enhanceHealthControlDrawer(); } catch (_e) {}
     try { enhancePbsMobileChrome(); } catch (_e) {}
+  }
+
+  /* The drawer's <summary> is hidden outside the phone layout, so a drawer collapsed on a narrow screen
+   * would leave the controls unreachable after widening (rotation / window resize). Force it open. */
+  function syncDrawerToBreakpoint() {
+    if (isNarrowScreen()) return;
+    document.querySelectorAll('.pp-mobile-health-drawer').forEach((d) => { d.open = true; });
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(max-width: 767px)');
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', syncDrawerToBreakpoint);
+    else if (typeof mq.addListener === 'function') mq.addListener(syncDrawerToBreakpoint);
+  } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', syncDrawerToBreakpoint, { passive: true });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
