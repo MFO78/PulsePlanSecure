@@ -137,7 +137,20 @@
       componentAlt: String(it.componentAlt || '').trim().slice(0, 200),
     })) : [];
     const validIds = new Set(items.map(i => i.id));
+    const byId = new Map(items.map(i => [i.id, i]));
     items.forEach(i => { if (i.parentId && (!validIds.has(i.parentId) || i.parentId === i.id)) i.parentId = null; });
+    items.forEach(i => {
+      const seen = new Set([i.id]);
+      let cur = i;
+      while (cur && cur.parentId) {
+        if (seen.has(cur.parentId)) {
+          cur.parentId = null;
+          break;
+        }
+        seen.add(cur.parentId);
+        cur = byId.get(cur.parentId);
+      }
+    });
     return {
       schema: PBS_SCHEMA,
       projectId: project ? project.id : String(raw.projectId || base.projectId),

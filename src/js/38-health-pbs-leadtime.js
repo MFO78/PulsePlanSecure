@@ -99,7 +99,7 @@
         if (!it || typeof it.leadTime !== 'number' || !Number.isFinite(it.leadTime) || it.leadTime <= 0) return;
         if (ui && ui.filterDept !== 'all' && it.deptId !== ui.filterDept) return;
         const ms = it.milestoneId ? msById.get(it.milestoneId) : null;
-        if (!ms || !ms.date) return;
+        if (!ms || !ms.date || (ms.projectId && ms.projectId !== proj.id)) return;
         const msMs = parseIsoUtc(ms.date);
         if (msMs === null) return;
 
@@ -122,7 +122,8 @@
       });
     });
 
-    rows.sort((a, b) => b.deltaWeeks - a.deltaWeeks);
+    const statusRank = (r) => (r.delivered ? 3 : r.status === 'risk' ? 0 : r.status === 'tight' ? 1 : 2);
+    rows.sort((a, b) => (statusRank(a) - statusRank(b)) || (b.deltaWeeks - a.deltaWeeks));
     return rows;
   }
 
@@ -188,7 +189,7 @@
           <td class="px-3 py-1.5 text-center tabular-nums whitespace-nowrap">${esc(r.ms.date)}</td>
           <td class="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">${r.item.leadTime} wks</td>
           <td class="px-3 py-1.5 text-center tabular-nums whitespace-nowrap">${esc(r.etaIso)}</td>
-          <td class="px-3 py-1.5 text-center whitespace-nowrap" data-sort-value="${r.deltaWeeks}"><span class="${badgeCls}">${esc(slipLabel)}</span></td>
+          <td class="px-3 py-1.5 text-center whitespace-nowrap" data-sort-value="${r.delivered ? -999999 : r.deltaWeeks}"><span class="${badgeCls}">${esc(slipLabel)}</span></td>
           <td class="px-3 py-1.5 text-slate-500 whitespace-nowrap">${esc(r.item.procurementStatus || r.item.maturity || '-')}</td>
         </tr>`;
     }).join('');

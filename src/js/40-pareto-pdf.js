@@ -55,13 +55,25 @@
 
   function injectParetoCheckbox() {
     const target = document.getElementById('pdfIncDeptHealth');
-    if (!target || document.getElementById('pdfIncPareto')) return;
+    if (!target) return;
+    const financeOk = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+    if (!financeOk && paretoMetric === 'cost') paretoMetric = 'screen';
+    if (document.getElementById('pdfIncPareto')) {
+      const existingSel = document.getElementById('pdfParetoMetric');
+      if (existingSel) {
+        const costOpt = existingSel.querySelector('option[value="cost"]');
+        if (costOpt) costOpt.disabled = !financeOk;
+        if (!financeOk && existingSel.value === 'cost') {
+          existingSel.value = 'screen';
+          persistParetoOptions();
+        }
+      }
+      return;
+    }
     const grid = target.closest('div.grid');
     if (!grid) return;
 
     if (!paretoGroups) paretoGroups = [activeScreenGroup()];
-    const financeOk = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
-    if (!financeOk && paretoMetric === 'cost') paretoMetric = 'screen';
 
     const groupBoxes = PARETO_GROUPS.map(([k, lbl]) => `
       <label class="inline-flex items-center gap-1.5 cursor-pointer">

@@ -24,16 +24,18 @@
     if (!P || !P.data || typeof P.data.loadCache !== 'function' || P.data.loadCache.__ppMemMerged) return;
     const storedLoadCache = P.data.loadCache;
     const mergedLoadCache = function ppLoadCacheWithMemory() {
-      const stored = storedLoadCache.apply(this, arguments) || {};
-      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return stored;
+      const inDemo = Boolean(typeof ui !== 'undefined' && ui && ui.demoMode);
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return {};
+      const stored = inDemo ? {} : (storedLoadCache.apply(this, arguments) || {});
       const core = P.core;
       const S = core && core.state;
       if (!S) return stored;
-      const inDemo = Boolean(typeof ui !== 'undefined' && ui && ui.demoMode);
-      const mem = inDemo ? S.demoCache : S.cache;
+      const mem = inDemo
+        ? (S.demoCache || (typeof core.getCache === 'function' ? core.getCache() : null))
+        : S.cache;
       const merged = { ...stored };
       if (mem && typeof mem === 'object') Object.keys(mem).forEach((k) => { if (mem[k]) merged[k] = mem[k]; });
-      if (!inDemo && S.activeProjectId && S.activeDoc) merged[S.activeProjectId] = S.activeDoc;
+      if (S.activeProjectId && S.activeDoc) merged[S.activeProjectId] = S.activeDoc;
       return merged;
     };
     mergedLoadCache.__ppMemMerged = true;
@@ -106,7 +108,8 @@
     if (!canSeeFinance()) return { labour, pbs: 0, external: 0, total: labour };
     const pbs = Math.round(pbsCostForProject(projectId) * 100) / 100;
     const external = Math.round(externalCostForProject(projectId, db) * 100) / 100;
-    return { labour, pbs, external, total: labour + pbs + external };
+    const total = Math.round((labour + pbs + external) * 100) / 100;
+    return { labour, pbs, external, total };
   }
 
   globalThis.ppGetProjectCostBreakdown = getProjectCostBreakdown;
