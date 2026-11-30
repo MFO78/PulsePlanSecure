@@ -1,4 +1,5 @@
-/* Shared screen-dialog containment; deliberately excludes PDF/print geometry. */
+/* Shared screen-dialog containment, mobile touch-target ergonomics & virtual-keyboard viewport sync.
+ * Deliberately excludes PDF/print geometry. */
 (function ppInstallResponsiveFrames() {
   if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') return;
   if (document.getElementById('pp-responsive-frames')) return;
@@ -6,6 +7,9 @@
   style.id = 'pp-responsive-frames';
   style.textContent = `
 @media screen {
+  button, a, summary, select, input, textarea, [role="button"] {
+    touch-action: manipulation;
+  }
   #modalCard, dialog.mobile-sheet {
     box-sizing: border-box;
     min-width: 0;
@@ -13,9 +17,11 @@
     max-width: calc(100vw - 1.5rem);
     max-height: calc(100vh - 2rem);
     max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(var(--pp-vvh, 100dvh) - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
+    scroll-padding-bottom: 5rem;
     overflow-wrap: anywhere;
   }
   #modalCard :where(div, section, article, form, fieldset, legend, label),
@@ -66,10 +72,52 @@
   }
   #modalCard #mPdfHorizonSummary { flex: 1 1 12rem; }
   #modalCard #btnGeneratePdfSubmit { flex: 1 1 12rem; min-height: 44px; }
+  #modalCard :where(select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])),
+  dialog.mobile-sheet :where(select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])),
+  #ppPbsDialog :where(select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])) {
+    font-size: max(16px, 1rem);
+  }
   #modalCard :where(select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=color])) {
     width: 100%;
   }
 }
+@media screen and (max-width: 767px) and (pointer: coarse) {
+  #modalCard button, dialog.mobile-sheet button {
+    min-height: 44px;
+  }
+  #modalCard :where(select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])),
+  dialog.mobile-sheet :where(select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])) {
+    min-height: 44px;
+  }
+  .pp-fin-pill {
+    min-height: 36px;
+    padding: .35rem .6rem;
+    font-size: 11px;
+  }
+}
 `;
   document.head.appendChild(style);
+
+  /* Track visualViewport height so modals shrink cleanly above mobile virtual keyboards. */
+  if (typeof window !== 'undefined' && window.visualViewport && document.documentElement && document.documentElement.style) {
+    const vv = window.visualViewport;
+    let rafId = 0;
+    const syncViewportHeight = () => {
+      rafId = 0;
+      if (Number.isFinite(vv.height) && vv.height > 120) {
+        document.documentElement.style.setProperty('--pp-vvh', `${Math.round(vv.height)}px`);
+      }
+    };
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(syncViewportHeight)
+        : setTimeout(syncViewportHeight, 16);
+    };
+    syncViewportHeight();
+    if (typeof vv.addEventListener === 'function') {
+      vv.addEventListener('resize', scheduleSync, { passive: true });
+      vv.addEventListener('scroll', scheduleSync, { passive: true });
+    }
+  }
 })();
