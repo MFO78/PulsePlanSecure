@@ -6101,7 +6101,9 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
         clientWidth: 1200,
         textContent: '',
         attrs: {},
-        style: { display: '' },
+        value: '',
+        style: { display: '', setProperty: () => {} },
+        focus: () => {},
         setAttribute: function(k, v) { this.attrs[k] = v; },
         querySelector: () => null,
         querySelectorAll: () => [],
@@ -6430,6 +6432,10 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
       // 3f. + Update Cell defaults to active dept & This Week, groups Last Week projects first, surfaces rolled tasks, and saves blank-FTE updates
       const origShowModalUc = showModal;
       const origQuerySelUc = document.querySelector;
+      const origAllocsUc = testDeptDb.allocations;
+      const origCommentsUc = testDeptDb.comments;
+      testDeptDb.allocations = {};
+      testDeptDb.comments = {};
       const ucProj0 = testDeptDb.projects[0];
       const ucProj1 = testDeptDb.projects[1] || ucProj0;
       const ucCurWk = getCurrentWeekKey();
@@ -6437,7 +6443,7 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
       setAllocationForPeriod(dept1.id, ucProj1.id, ucPrevWk, 'week', 1.5, testDeptDb);
       testDeptDb.allocationTasks = [
         { id: 'uc_roll_p1', deptId: dept1.id, projectId: ucProj1.id, originWeek: ucPrevWk, currentWeek: ucCurWk, text: 'Carry on p1', done: false, rollCount: 1, dropped: false },
-        { id: 'uc_blk_p0', deptId: dept1.id, projectId: ucProj0.id, originWeek: ucPrevWk, currentWeek: ucCurWk, text: 'Other proj blocker', done: false, rollCount: 1, dropped: false, blocked: true },
+        { id: 'uc_blk_p0', deptId: dept1.id, projectId: ucProj0.id, originWeek: ucCurWk, currentWeek: ucCurWk, text: 'Other proj blocker', done: false, rollCount: 0, dropped: false, blocked: true },
       ];
       let allocModalHtml = '';
       const ucStubKeys = [
@@ -6510,6 +6516,8 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
         && (testDeptDb.comments[getCommentKey(dept1.id, ucProj1.id, ucCurWk)] || '') === 'Progress note without FTE edit';
 
       ucStubKeys.forEach(k => { delete stubMap[k]; });
+      testDeptDb.allocations = origAllocsUc;
+      testDeptDb.comments = origCommentsUc;
       testDeptDb.allocationTasks = [];
       ui.weeklyOpsFocusMode = false;
       ui.filterDept = 'all';

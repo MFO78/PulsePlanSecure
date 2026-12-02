@@ -1149,7 +1149,7 @@
     const pk = document.getElementById('mAllocPeriod')?.value;
     if (!inp || !deptId || !projId || !pk) return;
     const txt = inp.value.trim();
-    if (!txt) { inp.focus(); return; }
+    if (!txt) { if (typeof inp.focus === 'function') inp.focus(); return; }
     const requestedWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
     const created = ppAddAllocationTask(deptId, projId, pk, txt);
     inp.value = '';
@@ -1160,7 +1160,7 @@
     if (typeof renderAllocModalRecentProjectsStrip === 'function') renderAllocModalRecentProjectsStrip();
     if (typeof refreshAllocModalPrevContext === 'function') refreshAllocModalPrevContext();
     const nextInp = document.getElementById('mAllocNewTaskInput');
-    if (nextInp) nextInp.focus();
+    if (nextInp && typeof nextInp.focus === 'function') nextInp.focus();
   }
 
   function ppFlushPendingModalTask(deptId, projId, pk) {

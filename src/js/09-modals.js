@@ -1616,9 +1616,11 @@
       if (codeBadge && proj) {
         codeBadge.textContent = isAdminProj ? `Admin: ${proj.code}` : `Code: ${proj.code}`;
         codeBadge.classList.add('accent-card');
-        codeBadge.style.setProperty('--accent-color', proj.color);
-        codeBadge.style.setProperty('--accent-w', '3px');
-        codeBadge.style.borderLeft = `3px solid ${proj.color}`;
+        if (codeBadge.style && typeof codeBadge.style.setProperty === 'function') {
+          codeBadge.style.setProperty('--accent-color', proj.color);
+          codeBadge.style.setProperty('--accent-w', '3px');
+        }
+        if (codeBadge.style) codeBadge.style.borderLeft = `3px solid ${proj.color}`;
       }
       if (!box || !pk) return;
 
