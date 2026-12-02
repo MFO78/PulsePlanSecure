@@ -163,12 +163,14 @@
         const isCrit = criticalPathIds.includes(m.id);
         const fill = isCrit ? '#eef2ff' : '#ffffff';
         const stroke = isCrit ? '#4f46e5' : '#cbd5e1';
-        const label = String(m.title || '').slice(0, 18);
+        const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c])));
+        const label = escFn(String(m.title || '').slice(0, 18));
+        const dateLbl = escFn(m.date || 'No date');
         nodesSvg += `
           <g transform="translate(${p.x},${p.y})">
             <rect width="${nodeW}" height="44" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${isCrit ? 2 : 1.2}" />
             <text x="10" y="18" font-size="11" font-weight="700" fill="#0f172a">${label}</text>
-            <text x="10" y="34" font-size="10" fill="#64748b">${m.date || 'No date'}</text>
+            <text x="10" y="34" font-size="10" fill="#64748b">${dateLbl}</text>
           </g>`;
       });
 

@@ -93,14 +93,12 @@
     let active = false;
     deck.addEventListener('touchstart', event => {
       if (ui.mobileLayoutMode !== 'cards2') return;
-      event.stopImmediatePropagation();
       const target = event.target;
       active = event.touches.length === 1 && !(target && target.closest && target.closest('input,textarea,select,button,.snap-x'));
       if (active) handleMobileDeckTouchStart(event);
     }, { capture: true, passive: true });
     deck.addEventListener('touchend', event => {
       if (ui.mobileLayoutMode !== 'cards2') return;
-      event.stopImmediatePropagation();
       if (active) handleMobileDeckTouchEnd(event);
       active = false;
     }, { capture: true, passive: true });

@@ -55,8 +55,8 @@
       return { empty: false, type: 'num', val: yr * 100 + MONTH_MAP[monYr[1].toLowerCase()] };
     }
 
-    // Numeric / currency / percentage / unit suffixes (e.g. "€12,500", "+14.2%", "1.5k", "-3.0 d")
-    const numMatch = s.match(/^([+-]?)\s*[€$£¥]?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([kKmMbB])?\s*(?:%|fte|d|days|h|hrs|x|\u00d7)?$/i);
+    // Numeric / currency / percentage / unit suffixes (e.g. "€12,500", "CHF 5,000", "kr 9,000", "+14.2%", "1.5k", "-3.0 d")
+    const numMatch = s.match(/^([+-]?)\s*(?:CHF\s*|kr\s*|[€$£¥])?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([kKmMbB])?\s*(?:%|fte|d|days|h|hrs|x|\u00d7)?$/i);
     if (numMatch) {
       const sign = numMatch[1] === '-' ? -1 : 1;
       const intPart = numMatch[2].replace(/,/g, '');
@@ -182,30 +182,47 @@
     });
 
     const pinned = [];
-    const sortable = [];
+    const units = [];
+    let currentUnit = null;
     allRows.forEach((tr) => {
-      if (isPinnedRow(tr)) pinned.push(tr);
-      else sortable.push(tr);
+      if (isPinnedRow(tr)) {
+        currentUnit = null;
+        pinned.push(tr);
+        return;
+      }
+      if (tr.hasAttribute('data-override-group-child')) {
+        const gid = tr.getAttribute('data-override-group-child');
+        const owner = (gid && units.find((u) => u.tr.getAttribute('data-override-group-id') === gid)) || currentUnit;
+        if (owner) {
+          owner.children.push(tr);
+          return;
+        }
+      }
+      currentUnit = { tr, children: [] };
+      units.push(currentUnit);
     });
 
     if (next === 'none') {
-      sortable.sort((a, b) => Number(a.getAttribute('data-pp-orig-idx')) - Number(b.getAttribute('data-pp-orig-idx')));
+      units.sort((a, b) => Number(a.tr.getAttribute('data-pp-orig-idx')) - Number(b.tr.getAttribute('data-pp-orig-idx')));
     } else {
-      const keyed = sortable.map((tr) => ({
-        tr,
-        parsed: parseSortValue(getCellSortText(tr, colIdx)),
-        orig: Number(tr.getAttribute('data-pp-orig-idx')),
+      const keyed = units.map((u) => ({
+        unit: u,
+        parsed: parseSortValue(getCellSortText(u.tr, colIdx)),
+        orig: Number(u.tr.getAttribute('data-pp-orig-idx')),
       }));
       keyed.sort((a, b) => {
         const c = compareParsed(a.parsed, b.parsed, next);
         return c !== 0 ? c : a.orig - b.orig;
       });
-      sortable.length = 0;
-      keyed.forEach((k) => sortable.push(k.tr));
+      units.length = 0;
+      keyed.forEach((k) => units.push(k.unit));
     }
 
     const frag = document.createDocumentFragment();
-    sortable.forEach((tr) => frag.appendChild(tr));
+    units.forEach((u) => {
+      frag.appendChild(u.tr);
+      u.children.forEach((c) => frag.appendChild(c));
+    });
     pinned.forEach((tr) => frag.appendChild(tr));
     tbody.appendChild(frag);
 
@@ -244,7 +261,10 @@
       ind.textContent = '\u21c5';
       btn.appendChild(ind);
 
-      btn.addEventListener('click', () => sortTableByColumn(table, idx));
+      btn.addEventListener('click', () => {
+        const liveIdx = Array.from(th.parentElement.children).indexOf(th);
+        if (liveIdx >= 0) sortTableByColumn(table, liveIdx);
+      });
 
       th.classList.add('pp-sortable-th');
       th.setAttribute('aria-sort', 'none');

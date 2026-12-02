@@ -16,7 +16,12 @@
     btn.disabled = on;
     btn.setAttribute('aria-busy', on ? 'true' : 'false');
     const label = btn.querySelector('[data-pp-sync-now-label]');
-    if (label) label.textContent = on ? 'Syncing\u2026' : 'Sync now';
+    if (label) {
+      const hasDirty = !on && typeof cloneSyncSnapshot === 'function' && typeof areDBDataEqual === 'function' && typeof lastSyncedSnapshot !== 'undefined' && lastSyncedSnapshot && typeof liveDB !== 'undefined'
+        ? !areDBDataEqual(cloneSyncSnapshot(liveDB), lastSyncedSnapshot)
+        : false;
+      label.textContent = on ? 'Syncing\u2026' : (hasDirty ? 'Save to Linked File' : 'Sync now');
+    }
   }
 
   async function ppSyncNow(btn) {
@@ -30,16 +35,35 @@
       notify('Sync is disabled in Demo mode.', 'info');
       return;
     }
+    if (typeof ui !== 'undefined' && ui && ui.whatIfMode) {
+      notify('Exit or commit What-If mode before syncing.', 'info');
+      return;
+    }
     setBusy(btn, true);
     try {
+      const hadPendingDebounce = Boolean(typeof saveDebounceTimer !== 'undefined' && saveDebounceTimer);
+      if (hadPendingDebounce) {
+        clearTimeout(saveDebounceTimer);
+        saveDebounceTimer = null;
+      }
+      const hasQueued = Boolean((typeof saveQueued !== 'undefined' && saveQueued) || hadPendingDebounce);
+      const hasSnapshot = typeof lastSyncedSnapshot !== 'undefined' && Boolean(lastSyncedSnapshot);
+      const isDirty = hasSnapshot && typeof liveDB !== 'undefined' && typeof cloneSyncSnapshot === 'function' && typeof areDBDataEqual === 'function'
+        ? !areDBDataEqual(cloneSyncSnapshot(liveDB), lastSyncedSnapshot)
+        : true;
       let res = null;
-      if (typeof writeDBToLinkedFile === 'function') res = await writeDBToLinkedFile();
+      if ((isDirty || hasQueued || !hasSnapshot) && typeof writeDBToLinkedFile === 'function') {
+        res = await writeDBToLinkedFile();
+      }
       if (res && res.locked) { notify('Session is locked. Unlock it before syncing.', 'warning'); return; }
+      if (res && res.revoked) { notify('Your account access was revoked or requires an Administrator reset.', 'error'); return; }
+      if (res && res.connectionLost) { notify('Shared file connection was lost. Reconnect to continue.', 'error'); return; }
+      if (res && res.rejected) { notify('Shared file was rejected due to invalid data.', 'error'); return; }
+      if (res && res.error) { notify(`Sync failed: ${res.error}`, 'error'); return; }
       if (res && res.conflict) return; // the Sync Conflict dialog is already open
       if (typeof checkExternalFileUpdates === 'function') await checkExternalFileUpdates();
       if (res && res.ok) notify('Synced with the shared file.', 'success');
       else if (res && res.queued) notify('A save is already in progress; it will finish shortly.', 'info');
-      else if (res && res.skipped) notify('Nothing to sync.', 'info');
       else notify('Checked the shared file for updates.', 'info');
     } catch (err) {
       notify(`Sync failed: ${(err && err.message) || 'unknown error'}`, 'error');

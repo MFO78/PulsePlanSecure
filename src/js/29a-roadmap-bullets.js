@@ -60,7 +60,7 @@
       return { value: nextValue, caret: lineStart };
     }
 
-    const activeBullet = beforeCaret.match(/^([ \t]*)(?:\u2022([ \t]*)|-(?!-)([ \t]*))(.*)$/);
+    const activeBullet = beforeCaret.match(/^([ \t]*)(?:\u2022([ \t]*)|-(?![-\d.])([ \t]*))(.*)$/);
     if (!activeBullet) return null;
 
     const indent = activeBullet[1] || '';

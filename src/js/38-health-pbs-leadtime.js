@@ -100,12 +100,13 @@
         if (ui && ui.filterDept !== 'all' && it.deptId !== ui.filterDept) return;
         const ms = it.milestoneId ? msById.get(it.milestoneId) : null;
         if (!ms || !ms.date || (ms.projectId && ms.projectId !== proj.id)) return;
+        if (/^(completed|done)$/i.test(String(ms.status || '').trim())) return;
         const msMs = parseIsoUtc(ms.date);
         if (msMs === null) return;
 
         const etaMs = todayMs + Math.ceil(it.leadTime * 7) * 86400000;
         const deltaWeeks = Math.round(((etaMs - msMs) / (7 * 86400000)) * 10) / 10;
-        const delivered = it.maturity === 'Delivered' || /^(received|in stock|delivered)$/i.test(String(it.procurementStatus || ''));
+        const delivered = it.maturity === 'Delivered' || /^(received|in stock|delivered)$/i.test(String(it.procurementStatus || '').trim());
         let status = 'ok';
         if (!delivered && deltaWeeks > 0) status = 'risk';
         else if (!delivered && deltaWeeks > -2) status = 'tight';
@@ -172,6 +173,7 @@
         </div>
       </div>` : '';
 
+    const canOpenPbs = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data');
     const trHtml = shownRows.map((r) => {
       const badgeCls = r.status === 'risk' ? 'pp-hlt-badge-risk' : r.status === 'tight' ? 'pp-hlt-badge-tight' : 'pp-hlt-badge-ok';
       const slipLabel = r.delivered
@@ -179,10 +181,14 @@
         : r.deltaWeeks > 0
           ? `+${r.deltaWeeks}w slip`
           : `${Math.abs(r.deltaWeeks)}w buffer`;
+      const projLabel = esc(r.proj.code || r.proj.name);
+      const projCell = canOpenPbs
+        ? `<button type="button" class="font-bold text-indigo-600 hover:underline text-left" data-hlt-open-pbs="${esc(r.proj.id)}">${projLabel}</button>`
+        : `<span class="font-bold text-slate-700">${projLabel}</span>`;
       return `
         <tr class="border-b border-slate-100">
           <td class="px-3 py-1.5 whitespace-nowrap">
-            <button type="button" class="font-bold text-indigo-600 hover:underline text-left" data-hlt-open-pbs="${esc(r.proj.id)}">${esc(r.proj.code || r.proj.name)}</button>
+            ${projCell}
           </td>
           <td class="px-3 py-1.5 font-semibold text-slate-800"><span class="font-mono text-[10px] text-slate-400 mr-1">${esc(r.item.code)}</span>${esc(r.item.name)}</td>
           <td class="px-3 py-1.5 text-slate-700">${esc(r.ms.title)}</td>
@@ -213,7 +219,7 @@
           </thead>
           <tbody>${trHtml}</tbody>
         </table>
-      </div>` : `<p class="text-xs text-slate-400 py-4 text-center">${allRows.length ? 'No at-risk PBS items in the current scope.' : 'No PBS items with both a Lead Time and a linked Milestone found in the active scope.'}</p>`;
+      </div>` : `${kpisHtml}<p class="text-xs text-slate-400 py-4 text-center">${allRows.length ? 'No at-risk PBS items in the current scope.' : 'No PBS items with both a Lead Time and a linked Milestone found in the active scope.'}</p>`;
 
     card.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -237,6 +243,7 @@
         }
         const pBtn = e.target && e.target.closest ? e.target.closest('button[data-hlt-open-pbs]') : null;
         if (pBtn && typeof openProjectPbsModal === 'function') {
+          if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) return;
           openProjectPbsModal(pBtn.getAttribute('data-hlt-open-pbs'));
         }
       });
@@ -250,6 +257,14 @@
       try { renderHealthPbsLeadTime(); } catch (_e) {}
       return res;
     };
+  }
+
+  if (typeof ppHooks !== 'undefined' && typeof ppHooks.on === 'function') {
+    ppHooks.on('afterPbsCommit', () => {
+      if (typeof ui !== 'undefined' && ui && ui.activeTab === 'health') {
+        try { renderHealthPbsLeadTime(); } catch (_e) {}
+      }
+    });
   }
 
   globalThis.ppRenderHealthPbsLeadTime = renderHealthPbsLeadTime;

@@ -116,12 +116,18 @@
   }
 
   function getDeptRateSafe(dept, db) {
+    if (typeof getEffectiveDeptDayRate === 'function') return getEffectiveDeptDayRate(dept, db);
     if (!dept) return 0;
     if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return 0;
     const direct = Number(dept.dayRate);
     if (!isNaN(direct) && direct > 0) return direct;
     const def = Number(db && db.settings && db.settings.defaultDayRate);
     return !isNaN(def) && def > 0 ? def : 0;
+  }
+
+  function fmtDaysSafe(val) {
+    const n = Math.round((Number(val) || 0) * 10) / 10;
+    return `${Number.isInteger(n) ? n : n.toFixed(1)}d`;
   }
 
   function getActiveProjects(db) {
@@ -311,11 +317,8 @@
     // Count ALL cells (<th> + <td>) so 5-column Cost mode (Dept, Rate, Days, Spend, Share) aligns exactly
     const totalCols = targetRow.children.length || 5;
 
-    let grandTotal = 0;
-    const pctMatch = String(targetRow.textContent || '').match(/(\d+(?:\.\d+)?)%/);
-    if (pctMatch && Number(pctMatch[1]) > 0 && extTotal > 0) {
-      grandTotal = extTotal / (Number(pctMatch[1]) / 100);
-    }
+    const splitTotals = getCostSplitTotals(db);
+    const grandTotal = (splitTotals && splitTotals.total > 0) ? splitTotals.total : extTotal;
 
     const sorted = extCosts.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
     const frag = document.createDocumentFragment();
@@ -340,7 +343,7 @@
         </th>`;
 
       const shareCellHtml = `
-        <td class="px-3 py-2">
+        <td class="px-3 py-2" data-sort-value="${sharePct}">
           <div class="flex items-center gap-2 min-w-[90px]">
             <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
               <div class="h-full rounded-full bg-sky-500" style="width:${Math.min(100, sharePct)}%"></div>
@@ -349,7 +352,7 @@
           </div>
         </td>`;
 
-      const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" title="${esc(fmtMoneyExact(amt, db))}">${esc(fmtMoney4(amt, db))}</td>`;
+      const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" data-sort-value="${amt}" title="${esc(fmtMoneyExact(amt, db))}">${esc(fmtMoney4(amt, db))}</td>`;
 
       const tr = document.createElement('tr');
       tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
@@ -458,7 +461,7 @@
             </span>
           </th>`;
         const shareCellHtml = `
-          <td class="px-3 py-2">
+          <td class="px-3 py-2" data-sort-value="${sharePct}">
             <div class="flex items-center gap-2 min-w-[90px]">
               <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
                 <div class="h-full rounded-full bg-amber-500" style="width:${Math.min(100, sharePct)}%"></div>
@@ -466,7 +469,7 @@
               <span class="text-[10px] font-semibold text-slate-500 tabular-nums w-9 text-right">${esc(shareStr)}</span>
             </div>
           </td>`;
-        const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" title="${esc(fmtMoneyExact(r.pbs, db))}">${esc(fmtMoney4(r.pbs, db))}</td>`;
+        const spendCellHtml = `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" data-sort-value="${r.pbs}" title="${esc(fmtMoneyExact(r.pbs, db))}">${esc(fmtMoney4(r.pbs, db))}</td>`;
         const dash = '<td class="px-3 py-2 text-right text-slate-400 tabular-nums">-</td>';
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
@@ -484,7 +487,7 @@
     }
   }
 
-  /* ---------- 2c-bis. 4-sig-fig precision + exact tooltips on Dept & Total rows ---------- */
+  /* ---------- 2c-bis. 4-sig-fig precision + Full Plan coherence on Dept & Total rows ---------- */
   function enhanceSpendingSplitPrecision(frame, db) {
     if (!frame || !db) return;
     if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return;
@@ -494,22 +497,39 @@
     });
     if (!splitCard) return;
 
+    const hdrEl = splitCard.firstElementChild;
+    if (hdrEl && !hdrEl.querySelector('[data-pp-fullplan-badge]')) {
+      const badge = document.createElement('span');
+      badge.setAttribute('data-pp-fullplan-badge', '1');
+      badge.className = 'ml-1.5 text-[10px] font-normal text-slate-400';
+      badge.textContent = '(Full Plan)';
+      hdrEl.appendChild(badge);
+    }
+
     const projs = getActiveProjects(db);
     const projIds = new Set(projs.map((p) => p.id));
     const filterDept = (typeof ui !== 'undefined' && ui && ui.filterDept) ? ui.filterDept : 'all';
     const dpw = Number(db && db.settings && db.settings.daysPerWeek) || 5;
     const deptByName = new Map();
+    let totalFullPlanDays = 0;
     (db.departments || []).forEach((d) => {
       if (!d || (filterDept !== 'all' && d.id !== filterDept)) return;
       const rate = getDeptRateSafe(d, db);
+      let days = 0;
       let spend = 0;
       Object.keys(db.allocations || {}).forEach((key) => {
         const parts = key.split('::');
         if (parts[0] !== d.id || !projIds.has(parts[1])) return;
-        spend += (Number(db.allocations[key]) || 0) * dpw * rate;
+        const wkDays = (Number(db.allocations[key]) || 0) * dpw;
+        days += wkDays;
+        spend += wkDays * rate;
       });
-      if (d.name) deptByName.set(String(d.name).trim(), spend);
+      totalFullPlanDays += days;
+      if (d.name) deptByName.set(String(d.name).trim(), { days, spend });
     });
+
+    const totals = getCostSplitTotals(db);
+    const grandTotal = (totals && totals.total > 0) ? totals.total : 0;
 
     const tbody = splitCard.querySelector('tbody');
     if (tbody) {
@@ -519,22 +539,48 @@
         if (cells.length < 3) return;
         const label = String(cells[0].textContent || '').trim();
         if (!deptByName.has(label)) return;
-        const spend = deptByName.get(label);
-        if (!(spend > 0.005)) return;
+        const entry = deptByName.get(label);
+        if (!(entry.spend > 0.005) && !(entry.days > 0.001)) return;
+
+        if (cells.length >= 5) {
+          const daysCell = cells[cells.length - 3];
+          if (daysCell) {
+            daysCell.textContent = fmtDaysSafe(entry.days);
+            daysCell.setAttribute('data-sort-value', String(entry.days));
+          }
+        }
+
         const spendCell = cells[cells.length - 2];
-        if (!spendCell) return;
-        spendCell.textContent = fmtMoney4(spend, db);
-        spendCell.title = fmtMoneyExact(spend, db);
+        if (spendCell && entry.spend > 0.005) {
+          spendCell.textContent = fmtMoney4(entry.spend, db);
+          spendCell.title = fmtMoneyExact(entry.spend, db);
+          spendCell.setAttribute('data-sort-value', String(entry.spend));
+        }
+
+        const shareCell = cells[cells.length - 1];
+        if (shareCell && grandTotal > 0) {
+          const sharePct = Math.round((entry.spend / grandTotal) * 1000) / 10;
+          shareCell.setAttribute('data-sort-value', String(sharePct));
+          const barInner = shareCell.querySelector('[style*="width"]');
+          if (barInner) barInner.style.width = `${Math.min(100, sharePct)}%`;
+          const pctLabel = shareCell.querySelector('span:last-child');
+          if (pctLabel) pctLabel.textContent = `${sharePct}%`;
+        }
       });
     }
 
-    const totals = getCostSplitTotals(db);
     const tfootRow = splitCard.querySelector('tfoot tr');
-    if (totals && totals.total > 0.005 && tfootRow && tfootRow.children.length >= 3) {
-      const totalCell = tfootRow.children[tfootRow.children.length - 2];
-      if (totalCell) {
-        totalCell.textContent = fmtMoney4(totals.total, db);
-        totalCell.title = fmtMoneyExact(totals.total, db);
+    if (tfootRow && tfootRow.children.length >= 3) {
+      if (tfootRow.children.length >= 5) {
+        const footDaysCell = tfootRow.children[tfootRow.children.length - 3];
+        if (footDaysCell) footDaysCell.textContent = fmtDaysSafe(totalFullPlanDays);
+      }
+      if (totals && totals.total > 0.005) {
+        const totalCell = tfootRow.children[tfootRow.children.length - 2];
+        if (totalCell) {
+          totalCell.textContent = fmtMoney4(totals.total, db);
+          totalCell.title = fmtMoneyExact(totals.total, db);
+        }
       }
     }
   }
@@ -588,10 +634,21 @@
     body.innerHTML = `<div class="h-1.5 rounded-full bg-slate-100 overflow-hidden flex" aria-hidden="true">${barHtml}</div>${rowsHtml}`;
     card.appendChild(body);
 
-    // Keep the KPI row on one line: if a breakpoint column count exactly fits the current cards, add one column
+    // Keep the KPI row on one line using static Tailwind classes so build.mjs compiles them
     const cardCount = grid.children.length;
-    if (typeof grid.className === 'string') {
-      grid.className = grid.className.replace(/\b((?:sm|md|lg|xl|2xl):grid-cols-)(\d+)\b/g, (m, prefix, n) => (Number(n) === cardCount ? `${prefix}${cardCount + 1}` : m));
+    if (grid.classList && cardCount === 4) {
+      if (grid.classList.contains('lg:grid-cols-4')) {
+        grid.classList.remove('lg:grid-cols-4');
+        grid.classList.add('lg:grid-cols-5');
+      }
+      if (grid.classList.contains('xl:grid-cols-4')) {
+        grid.classList.remove('xl:grid-cols-4');
+        grid.classList.add('xl:grid-cols-5');
+      }
+      if (grid.classList.contains('md:grid-cols-4')) {
+        grid.classList.remove('md:grid-cols-4');
+        grid.classList.add('md:grid-cols-5');
+      }
     }
     grid.insertBefore(card, avgCard.nextSibling);
   }
@@ -684,7 +741,7 @@
       hdrEl.appendChild(legend);
     }
 
-    if (!hasExtWindow) return;
+    if (!hasExtWindow && !anyOverBudget) return;
 
     const maxPeriodVal = Math.max(1, ...computed.map((r) => r.totalCost));
     const hasBudget = budgetPrimary > 0;
@@ -707,7 +764,9 @@
         ? `<div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap" data-pp-period-ext-amt>incl. ${esc(fmtMoney(r.consultantCost, db))} ext. (${extPct}%)</div>`
         : '';
 
+      spendTd.setAttribute('data-sort-value', String(r.totalCost));
       spendTd.innerHTML = `<div class="font-bold text-slate-900 tabular-nums whitespace-nowrap">${esc(fmtMoney(r.totalCost, db))}</div>${extLine}`;
+      cumTd.setAttribute('data-sort-value', String(r.cumCost));
       cumTd.textContent = fmtMoney(r.cumCost, db);
 
       const cumBudgetRef = useEffortBudgetFallback ? r.cumDays : r.cumCost;
@@ -742,12 +801,16 @@
         </div>`;
     });
 
-    // Sync tfoot totals (tfootTds[0]=Effort Days untouched, tfootTds[1]=Window Spend, tfootTds[2]=Window Cumulative)
+    // Sync tfoot totals (tfootTds[0]=Effort Days untouched, tfootTds[1]=Window Spend, tfootTds[2]=Window Cumulative, tfootTds[3]=Budget %)
     const tfootTds = periodCard.querySelectorAll('tfoot tr td');
     if (tfootTds.length >= 3) {
       const winExtPct = windowTotalCost > 0.005 ? Math.round((windowExtCost / windowTotalCost) * 100) : 0;
-      tfootTds[1].innerHTML = `<div class="tabular-nums whitespace-nowrap">${esc(fmtMoney(windowTotalCost, db))}</div><div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap">incl. ${esc(fmtMoney(windowExtCost, db))} ext. (${winExtPct}%)</div>`;
+      tfootTds[1].innerHTML = `<div class="tabular-nums whitespace-nowrap">${esc(fmtMoney(windowTotalCost, db))}</div>`
+        + (hasExtWindow ? `<div class="text-[10px] font-semibold text-sky-600 tabular-nums whitespace-nowrap">incl. ${esc(fmtMoney(windowExtCost, db))} ext. (${winExtPct}%)</div>` : '');
       tfootTds[2].textContent = fmtMoney(windowTotalCost, db);
+      if (tfootTds.length >= 4 && budgetPrimary > 0 && !useEffortBudgetFallback) {
+        tfootTds[3].textContent = `${Math.round((windowTotalCost / budgetPrimary) * 100)}%`;
+      }
     }
 
     // Keep Window Burn and Avg Burn KPI cards consistent when range or project-wide external costs are spread across periods
@@ -803,9 +866,11 @@
 
       // Format period cell cleanly (e.g. "2026-03 to 2026-06" instead of "2026-03..2026-06")
       const tds = tr.querySelectorAll('td');
-      if (tds.length >= 3 && String(entry.period || '').includes('..')) {
+      const hasSelCell = Boolean(tr.querySelector('[data-pp-sel-ext]'));
+      const periodColIdx = hasSelCell ? 3 : 2;
+      if (tds.length > periodColIdx && String(entry.period || '').includes('..')) {
         const formatted = periodApi.formatExternalCostPeriod(entry.period);
-        if (tds[2].textContent !== formatted) tds[2].textContent = formatted;
+        if (tds[periodColIdx].textContent !== formatted) tds[periodColIdx].textContent = formatted;
       }
 
       const actionCell = tr.lastElementChild;
@@ -828,9 +893,17 @@
   }
 
   function openInlineEditRow(tr, entry, db) {
+    if ((typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {
+      return;
+    }
     const periodApi = getPeriodApi();
     const parsed = periodApi.parseExternalCostPeriod(entry.period);
-    const projs = (db.projects || []).filter((p) => p && !p.archived && !p.nonFte && p.category !== 'admin');
+    const projs = (db.projects || []).filter((p) => {
+      if (!p) return false;
+      const isAdmin = (typeof isNonFteProject === 'function' && isNonFteProject(p)) || p.nonFte || p.category === 'admin';
+      if (p.id === entry.projectId) return !isAdmin;
+      return !p.archived && !isAdmin;
+    });
     const projOptions = projs.map((p) => {
       const sel = p.id === entry.projectId ? 'selected' : '';
       return `<option value="${esc(p.id)}" ${sel}>${esc(p.code ? `${p.code} - ${p.name}` : p.name)}</option>`;
@@ -841,14 +914,16 @@
     const toTarget = parsed.from ? (parsed.to || parsed.from) : '';
     const toOptsHtml = periodOpts.map((o) => `<option value="${esc(o.value)}" ${o.value === toTarget ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
 
+    const hasSelCell = Boolean(tr.querySelector('[data-pp-sel-ext]') || tr.closest('table')?.querySelector('#ppExtSelectAll'));
     _enhancing = true;
     try {
       tr.innerHTML = `
+        ${hasSelCell ? '<td class="px-2 py-1.5 text-center"></td>' : ''}
         <td class="px-2 py-1.5">
           <select data-pp-edit-proj aria-label="Project" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white">${projOptions}</select>
         </td>
         <td class="px-2 py-1.5">
-          <input type="text" data-pp-edit-label aria-label="Consultant or description" value="${esc(entry.label || '')}" placeholder="Consultant / description" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white" />
+          <input type="text" data-pp-edit-label maxlength="120" aria-label="Consultant or description" value="${esc(entry.label || '')}" placeholder="Consultant / description" class="w-full text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white" />
         </td>
         <td class="px-2 py-1.5">
           <div class="grid grid-cols-2 gap-1 min-w-[170px]">
@@ -863,7 +938,7 @@
           </div>
         </td>
         <td class="px-2 py-1.5">
-          <input type="number" data-pp-edit-amount aria-label="Amount" value="${esc(entry.amount ?? 0)}" min="0" step="any" class="w-24 text-right text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white tabular-nums" />
+          <input type="number" data-pp-edit-amount aria-label="Amount" value="${esc(entry.amount ?? 0)}" min="0.01" step="any" class="w-24 text-right text-[11px] rounded border border-slate-300 px-1.5 py-1 bg-white tabular-nums" />
         </td>
         <td class="px-2 py-1.5 text-right whitespace-nowrap">
           <button type="button" data-pp-edit-save class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700 mr-1 cursor-pointer">Save</button>
@@ -882,23 +957,27 @@
     const cancelBtn = tr.querySelector('[data-pp-edit-cancel]');
 
     saveBtn?.addEventListener('click', () => {
+      if ((typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {
+        return;
+      }
       const freshDb = getDbSafe();
       if (!freshDb || !Array.isArray(freshDb.externalCosts)) return;
       const rec = freshDb.externalCosts.find((x) => x && x.id === entry.id);
       if (!rec) return;
 
       const newProjId = tr.querySelector('[data-pp-edit-proj]')?.value || rec.projectId;
-      const newLabel = String(tr.querySelector('[data-pp-edit-label]')?.value || '').trim();
+      const newLabel = String(tr.querySelector('[data-pp-edit-label]')?.value || '').trim().slice(0, 120);
       const newFrom = String(fromEl?.value || '').trim();
       const newTo = String(toEl?.value || '').trim();
       const newPeriod = periodApi.encodeExternalCostPeriod(newFrom, newTo);
       const newAmount = Number(tr.querySelector('[data-pp-edit-amount]')?.value);
 
-      if (!newLabel || !Number.isFinite(newAmount) || newAmount < 0) {
-        if (typeof showToast === 'function') showToast('Please enter a valid description and non-negative amount.', 'error');
+      if (!newLabel || !Number.isFinite(newAmount) || newAmount <= 0) {
+        if (typeof showToast === 'function') showToast('Please enter a valid description and positive amount (> 0).', 'error');
         return;
       }
 
+      if (typeof pushUndoState === 'function') pushUndoState(`Edit external cost: ${newLabel}`);
       rec.projectId = newProjId;
       rec.label = newLabel;
       rec.period = newPeriod;
@@ -910,8 +989,8 @@
         touchDBAndSave();
       }
       if (typeof showToast === 'function') showToast(`Updated external cost "${rec.label}"`, 'success');
-      if (typeof renderAll === 'function') renderAll();
-      else if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+      if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+      else if (typeof renderAll === 'function') renderAll();
     });
 
     cancelBtn?.addEventListener('click', () => {

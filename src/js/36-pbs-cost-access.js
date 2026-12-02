@@ -13,6 +13,8 @@
     return false;
   }
 
+  globalThis.ppCanAccessPbsCost = canViewPbsCosts;
+
   function withPbsCostAccess(fn) {
     if (typeof fn !== 'function') return fn;
     return function ppPbsCostWrapped(...args) {
@@ -42,8 +44,8 @@
 
   wrapMethods(P.view, ['buildDialogHtml']);
   wrapMethods(P.ui, ['render']);
-  wrapMethods(P.tree, ['getAvailableParetoMetrics', 'computeParetoData']);
+  wrapMethods(P.tree, ['getAvailableParetoMetrics', 'getParetoMetricCounts', 'computeParetoData']);
   /* buildPbsCsv is the function that applies the Unit Cost finance gate (exportCsv is private to 27g). */
   wrapMethods(P.io, ['buildPbsCsv', 'exportCsv']);
-  wrapMethods(P.report, ['buildReportModel', 'buildSvgDiagram', 'buildPrintHtml', 'renderPdf']);
+  wrapMethods(P.report, ['buildReportModel', 'buildSvg', 'buildPrintHtml', 'renderPdf']);
 })();

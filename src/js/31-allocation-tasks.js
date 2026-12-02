@@ -13,6 +13,9 @@
  * ============================================================================ */
 (function ppAllocationTasksModule() {
   const ISO_WEEK_RE = /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
+  let modalTaskContextKey = '';
+  let modalTaskSelectMode = false;
+  let modalSelectedTaskIds = new Set();
 
   function injectTaskStyles() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -48,6 +51,9 @@
       .pp-saydo-filter { cursor: pointer; background: #f8fafc; color: #475569; border-color: #cbd5e1; transition: all .12s; }
       .pp-saydo-filter:hover { background: #eef2ff; color: #3730a3; border-color: #a5b4fc; }
       .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+      .pp-task-owner-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+      .pp-task-blocked-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 800; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
+      .pp-task-reason-line { font-size: 9.5px; line-height: 1.25; color: #9f1239; opacity: .9; margin-top: 1px; }
       html.dark .pp-cell-tasks-accent, body.dark .pp-cell-tasks-accent { background: rgba(15, 23, 42, .65); border-color: #334155; color: #e2e8f0; }
       html.dark .pp-task-quick-input, body.dark .pp-task-quick-input { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
       html.dark .pp-task-roll-1, body.dark .pp-task-roll-1 { background: rgba(217, 119, 6, .28); color: #fde68a; border-color: #d97706; }
@@ -59,6 +65,9 @@
       html.dark .pp-saydo-filter, body.dark .pp-saydo-filter { background: #1e293b; color: #cbd5e1; border-color: #475569; }
       html.dark .pp-saydo-filter:hover, body.dark .pp-saydo-filter:hover { background: #334155; color: #ffffff; }
       html.dark .pp-saydo-filter.is-active, body.dark .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #6366f1; }
+      html.dark .pp-task-owner-pill, body.dark .pp-task-owner-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+      html.dark .pp-task-blocked-pill, body.dark .pp-task-blocked-pill { background: rgba(225, 29, 72, .28); color: #fda4af; border-color: #e11d48; }
+      html.dark .pp-task-reason-line, body.dark .pp-task-reason-line { color: #fda4af; }
     `;
     document.head.appendChild(style);
   }
@@ -128,6 +137,10 @@
       const done = Boolean(raw.done);
       const dropped = !done && Boolean(raw.dropped);
       const rollCount = Math.max(0, Math.floor(Number(raw.rollCount) || 0));
+      const owner = String(raw.owner || '').trim().slice(0, 80);
+      const blocked = Boolean(raw.blocked);
+      const blockerNote = String(raw.blockerNote || '').trim().slice(0, 200);
+      const carryReason = String(raw.carryReason || '').trim().slice(0, 200);
 
       out.push({
         id,
@@ -141,6 +154,10 @@
         doneWeek: done && isValidWeekKey(raw.doneWeek) ? raw.doneWeek : (done ? currentWeek : ''),
         rollCount,
         dropped,
+        ...(owner ? { owner } : {}),
+        ...(blocked ? { blocked: true } : {}),
+        ...(blockerNote ? { blockerNote } : {}),
+        ...(carryReason ? { carryReason } : {}),
         createdAt: String(raw.createdAt || ''),
         updatedAt: String(raw.updatedAt || ''),
       });
@@ -196,9 +213,12 @@
     return { rolledCount, tasks: db.allocationTasks };
   }
 
-  /* Returns true if a task was open/planned in weekKey and rolled forward past it without being performed. */
-  function ppIsTaskMissedInWeek(eff, weekKey) {
+  /* Returns true if a past weekKey was missed (open/planned in weekKey and rolled forward past it without being performed).
+   * Never marks current or future weeks (weekKey >= todayWeek) as missed when a task is deferred ahead. */
+  function ppIsTaskMissedInWeek(eff, weekKey, todayWeek) {
     if (!eff || !isValidWeekKey(weekKey)) return false;
+    const nowWk = safeTodayWeek(todayWeek);
+    if (ppWeeksBetweenIsoWeeks(weekKey, nowWk) <= 0) return false;
     const orig = isValidWeekKey(eff.originWeek) ? eff.originWeek : eff.currentWeek;
     const cur = isValidWeekKey(eff.currentWeek) ? eff.currentWeek : orig;
     if (!orig || !cur) return false;
@@ -224,7 +244,7 @@
         list.push({ ...eff, isMissedTrace: false });
       } else {
         // Leave a read-only trace in every past week (or earlier month) the task rolled through unperformed
-        const missedWk = targetWeeksArr.find(wk => ppIsTaskMissedInWeek(eff, wk));
+        const missedWk = targetWeeksArr.find(wk => ppIsTaskMissedInWeek(eff, wk, nowWk));
         if (missedWk) {
           list.push({
             ...eff,
@@ -256,20 +276,25 @@
     if (mode === 'hasTasks') return list.length > 0;
     if (mode === 'open') return list.some(t => t.isMissedTrace || (!t.done && !t.dropped));
     if (mode === 'rolled') return list.some(t => t.isMissedTrace || (!t.done && !t.dropped && t.rollCount > 0));
+    if (mode === 'blocked') return list.some(t => !t.isMissedTrace && !t.done && !t.dropped && Boolean(t.blocked));
     return true;
   }
 
   /* Computes Say-Do completion and rollover statistics across visible periods, departments, and projects.
-   * Tasks rolled out of a past period count as missedOut for that period (deduplicated when their currentWeek is also inside the viewed window). */
+   * True Say-Do scores closed past weeks (< todayWeek) without penalizing current-week / future planned tasks. */
   function ppComputeWeeklyTaskStats(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
+    const nowWk = safeTodayWeek(todayWeek);
+    const lastWeek = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, -1) : '';
     const empty = {
-      total: 0, activeTotal: 0, done: 0, open: 0, missedOut: 0, dropped: 0, rolledOpen: 0, agingOpen: 0,
-      sayDoPct: 0, currentWeek: safeTodayWeek(todayWeek),
+      total: 0, activeTotal: 0, done: 0, open: 0, missedOut: 0, dropped: 0, rolledOpen: 0, agingOpen: 0, blockedOpen: 0,
+      sayDoPct: 0, sayDoDone: 0, sayDoDenominator: 0, sayDoBasis: 'closed',
+      closedWeeksCount: 0, closedDone: 0, closedMissed: 0, closedTotal: 0, closedSayDoPct: 0,
+      lastWeek, lastWeekDone: 0, lastWeekMissed: 0, lastWeekTotal: 0, lastWeekSayDoPct: 0,
+      currentWeek: nowWk,
       currentWeekTotal: 0, currentWeekDone: 0, currentWeekOpen: 0, currentWeekSayDoPct: 0,
       topAgingTasks: [], allVisibleTasks: [],
     };
     if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return empty;
-    const nowWk = safeTodayWeek(todayWeek);
     const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
     const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
 
@@ -287,8 +312,13 @@
       periodWeekArr = Array.from(periodWeekSet);
     }
 
-    let total = 0; let done = 0; let open = 0; let missedOut = 0; let dropped = 0; let rolledOpen = 0; let agingOpen = 0;
+    const closedWeeks = periodWeekArr ? periodWeekArr.filter(wk => ppWeeksBetweenIsoWeeks(wk, nowWk) > 0) : [];
+    const closedWeekSet = new Set(closedWeeks);
+
+    let total = 0; let done = 0; let open = 0; let missedOut = 0; let dropped = 0; let rolledOpen = 0; let agingOpen = 0; let blockedOpen = 0;
     let cwDone = 0; let cwOpen = 0;
+    let closedDone = 0; let closedMissed = 0;
+    let lastWeekDone = 0; let lastWeekMissed = 0;
     const allVisibleTasks = [];
 
     db.allocationTasks.forEach(raw => {
@@ -297,6 +327,20 @@
       if (projSet && !projSet.has(raw.projectId)) return;
       const eff = ppGetEffectiveTaskState(raw, nowWk);
       if (!eff) return;
+
+      if (!eff.dropped) {
+        if (lastWeek) {
+          if (eff.done && eff.currentWeek === lastWeek) lastWeekDone++;
+          else if (ppIsTaskMissedInWeek(eff, lastWeek, nowWk)) lastWeekMissed++;
+        }
+        if (closedWeeks.length) {
+          if (eff.done && closedWeekSet.has(eff.currentWeek)) {
+            closedDone++;
+          } else if (closedWeeks.some(wk => ppIsTaskMissedInWeek(eff, wk, nowWk))) {
+            closedMissed++;
+          }
+        }
+      }
 
       const inWindowByCurrent = !periodWeekSet || periodWeekSet.has(eff.currentWeek);
       if (inWindowByCurrent) {
@@ -311,9 +355,10 @@
           open++;
           if (eff.rollCount > 0) rolledOpen++;
           if (eff.rollCount >= 2) agingOpen++;
+          if (eff.blocked) blockedOpen++;
           if (eff.currentWeek === nowWk) cwOpen++;
         }
-      } else if (periodWeekArr && periodWeekArr.some(wk => ppIsTaskMissedInWeek(eff, wk))) {
+      } else if (periodWeekArr && !eff.dropped && periodWeekArr.some(wk => ppIsTaskMissedInWeek(eff, wk, nowWk))) {
         // Task was active in the viewed past window and left unperformed (rolled forward past it)
         total++;
         missedOut++;
@@ -322,6 +367,33 @@
 
     const activeTotal = done + open + missedOut;
     const cwTotal = cwDone + cwOpen;
+    const cwSayDoPct = cwTotal > 0 ? Math.round((cwDone / cwTotal) * 100) : 0;
+    const closedTotal = closedDone + closedMissed;
+    const closedSayDoPct = closedTotal > 0 ? Math.round((closedDone / closedTotal) * 100) : 0;
+    const lastWeekTotal = lastWeekDone + lastWeekMissed;
+    const lastWeekSayDoPct = lastWeekTotal > 0 ? Math.round((lastWeekDone / lastWeekTotal) * 100) : 0;
+
+    let sayDoPct = 0;
+    let sayDoDone = 0;
+    let sayDoDenominator = 0;
+    let sayDoBasis = 'window';
+    if (closedWeeks.length > 0 && closedTotal > 0) {
+      sayDoPct = closedSayDoPct;
+      sayDoDone = closedDone;
+      sayDoDenominator = closedTotal;
+      sayDoBasis = 'closed';
+    } else if (cwTotal > 0) {
+      sayDoPct = cwSayDoPct;
+      sayDoDone = cwDone;
+      sayDoDenominator = cwTotal;
+      sayDoBasis = 'current';
+    } else {
+      sayDoPct = activeTotal > 0 ? Math.round((done / activeTotal) * 100) : 0;
+      sayDoDone = done;
+      sayDoDenominator = activeTotal;
+      sayDoBasis = 'window';
+    }
+
     const topAgingTasks = allVisibleTasks
       .filter(t => !t.done && !t.dropped && t.rollCount > 0)
       .sort((a, b) => (b.rollCount - a.rollCount) || String(a.originWeek).localeCompare(String(b.originWeek)))
@@ -336,12 +408,26 @@
       dropped,
       rolledOpen,
       agingOpen,
-      sayDoPct: activeTotal > 0 ? Math.round((done / activeTotal) * 100) : 0,
+      blockedOpen,
+      sayDoPct,
+      sayDoDone,
+      sayDoDenominator,
+      sayDoBasis,
+      closedWeeksCount: closedWeeks.length,
+      closedDone,
+      closedMissed,
+      closedTotal,
+      closedSayDoPct,
+      lastWeek,
+      lastWeekDone,
+      lastWeekMissed,
+      lastWeekTotal,
+      lastWeekSayDoPct,
       currentWeek: nowWk,
       currentWeekTotal: cwTotal,
       currentWeekDone: cwDone,
       currentWeekOpen: cwOpen,
-      currentWeekSayDoPct: cwTotal > 0 ? Math.round((cwDone / cwTotal) * 100) : 0,
+      currentWeekSayDoPct: cwSayDoPct,
       topAgingTasks,
       allVisibleTasks,
     };
@@ -402,14 +488,22 @@
       const safeId = escapeHtml(t.id);
       const wkTag = isMonth && t.currentWeek ? `<span class="pp-task-wk-tag">${escapeHtml(t.currentWeek.split('-')[1] || t.currentWeek)}</span>` : '';
       const txtCls = t.dropped ? 'is-dropped' : (t.done ? 'is-done' : '');
+      const ownerBadge = t.owner
+        ? `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(t.owner)}">@${escapeHtml(t.owner)}</span>`
+        : '';
+      const blockedBadge = (t.blocked && !t.done && !t.dropped)
+        ? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
+        : '';
       const statusTip = t.dropped
         ? 'Dropped task (will not roll over)'
-        : (t.done ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}` : `Open task (origin ${t.originWeek})`);
+        : (t.done
+            ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}`
+            : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Reason: ' + t.carryReason : ''}`);
       return `<label class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
         <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isPresent || t.dropped ? 'disabled' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
-        <span class="pp-task-txt ${txtCls}">${wkTag}${escapeHtml(t.text)}</span>
-        ${renderRollBadgeHtml(t)}
+        <span class="pp-task-txt ${txtCls}">${wkTag}${escapeHtml(t.text)}${t.carryReason && !t.done && !t.dropped ? `<div class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</div>` : ''}</span>
+        ${blockedBadge}${ownerBadge}${renderRollBadgeHtml(t)}
       </label>`;
     }).join('');
 
@@ -467,20 +561,37 @@
       return `<button type="button" onclick="ppSetTaskFilter('${mode}')" class="pp-saydo-pill pp-saydo-filter${on ? ' is-active' : ''}" aria-pressed="${on ? 'true' : 'false'}">${label}</button>`;
     };
 
-    const cwNote = stats.currentWeekTotal > 0
-      ? `<span class="pp-saydo-pill" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe" title="Current ISO week (${escapeHtml(stats.currentWeek)}) completion rate">${escapeHtml(stats.currentWeek.split('-')[1] || stats.currentWeek)}: ${stats.currentWeekDone}/${stats.currentWeekTotal} (${stats.currentWeekSayDoPct}%)</span>`
+    const basisLabel = stats.sayDoBasis === 'closed'
+      ? (stats.closedWeeksCount === 1 && stats.lastWeek ? `Last Wk (${stats.lastWeek.split('-')[1] || stats.lastWeek}) Say-Do` : `Past ${stats.closedWeeksCount} Wks Say-Do`)
+      : (stats.sayDoBasis === 'current' ? `This Wk (${stats.currentWeek.split('-')[1] || stats.currentWeek}) Progress` : 'Planned Tasks');
+
+    const cwShort = stats.currentWeek.split('-')[1] || stats.currentWeek;
+    const lwShort = stats.lastWeek ? (stats.lastWeek.split('-')[1] || stats.lastWeek) : '';
+    const secondaryWeekPill = stats.sayDoBasis === 'closed' && stats.currentWeekTotal > 0
+      ? `<span class="pp-saydo-pill" style="background:#f0fdfa;color:#0f766e;border-color:#99f6e4" title="Active tasks scheduled in This Week (${escapeHtml(stats.currentWeek)})">This Wk ${escapeHtml(cwShort)}: ${stats.currentWeekDone}/${stats.currentWeekTotal}</span>`
+      : (stats.sayDoBasis !== 'closed' && stats.lastWeekTotal > 0
+          ? `<span class="pp-saydo-pill" style="background:#fffbeb;color:#92400e;border-color:#fcd34d" title="Last Week (${escapeHtml(stats.lastWeek)}) closed commitment score">Last Wk ${escapeHtml(lwShort)} Say-Do: ${stats.lastWeekDone}/${stats.lastWeekTotal} (${stats.lastWeekSayDoPct}%)</span>`
+          : '');
+
+    const triageTotal = (allStats.rolledOpen || 0) + (allStats.blockedOpen || 0);
+    const scopeDeptAttr = (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') ? `'${escapeHtml(ui.filterDept)}'` : `'all'`;
+    const triageBtnHtml = triageTotal > 0
+      ? `<button type="button" onclick="typeof ppOpenCarryOverTriageModal==='function'&&ppOpenCarryOverTriageModal(${scopeDeptAttr})"
+          title="Open 60-second Carry-Over & Blocker Triage Queue"
+          class="pp-saydo-pill pp-saydo-filter" style="background:#fffbeb;color:#92400e;border-color:#fcd34d">Triage (${triageTotal})</button>`
       : '';
 
     return `<div id="ppWeeklyTaskBar" class="pp-saydo-bar" role="region" aria-label="Weekly meeting task completion summary">
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wide text-[10px]">&#9745; Weekly Tasks (Say-Do)</span>
-        <span class="font-extrabold tabular-nums">${stats.done}/${stats.activeTotal} done (${stats.sayDoPct}%)</span>
+        <span class="font-extrabold tabular-nums" title="${escapeHtml(basisLabel)}">${escapeHtml(basisLabel)}: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
         <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stats.sayDoPct}" style="width:74px;height:7px;border-radius:9999px;background:#e2e8f0;overflow:hidden"><div style="width:${stats.sayDoPct}%;height:100%;background:${barColor}"></div></div>
-        ${cwNote}
+        ${secondaryWeekPill}
         ${stats.open > 0 ? `<span class="pp-saydo-pill" style="background:#f1f5f9;color:#334155">${stats.open} open</span>` : ''}
         ${stats.missedOut > 0 ? `<span class="pp-saydo-pill pp-task-missed-badge" title="Tasks planned in this visible window that were not performed and rolled forward">&#8618; ${stats.missedOut} missed</span>` : ''}
         ${stats.rolledOpen > 0 ? `<span class="pp-saydo-pill pp-task-roll-1" title="Unchecked tasks automatically rolled from previous weeks">&#8635; ${stats.rolledOpen} rolled</span>` : ''}
         ${stats.agingOpen > 0 ? `<span class="pp-saydo-pill pp-task-roll-2" title="Tasks rolled 2 or more consecutive weeks — review blockers">&#9888; ${stats.agingOpen} aging (&ge;2&times;)</span>` : ''}
+        ${stats.blockedOpen > 0 ? `<span class="pp-saydo-pill pp-task-blocked-pill" title="Blocked open tasks requiring escalation or decision">${stats.blockedOpen} blocked</span>` : ''}
       </div>
       <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter roadmap by tasks">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Meeting Filter:</span>
@@ -488,6 +599,8 @@
         ${filterBtn('hasTasks', 'Has Tasks')}
         ${filterBtn('open', 'Open Only')}
         ${filterBtn('rolled', '&#8635; Rolled Only')}
+        ${filterBtn('blocked', 'Blocked')}
+        ${triageBtnHtml}
       </div>
     </div>`;
   }
@@ -509,13 +622,13 @@
     const missedPill = stats.missedOut > 0
       ? `<span class="pp-task-missed-badge" title="${stats.missedOut} unperformed task(s) rolled forward past this window">&#8618;${stats.missedOut}</span>`
       : '';
-    const tip = `Weekly Tasks in visible window: ${stats.done}/${stats.activeTotal} done (${stats.sayDoPct}%)${stats.open > 0 ? `, ${stats.open} open` : ''}${stats.missedOut > 0 ? `, ${stats.missedOut} missed` : ''}${stats.rolledOpen > 0 ? `, ${stats.rolledOpen} rolled` : ''}`;
+    const tip = `Weekly Tasks Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)${stats.open > 0 ? `, ${stats.open} open` : ''}${stats.missedOut > 0 ? `, ${stats.missedOut} missed` : ''}${stats.rolledOpen > 0 ? `, ${stats.rolledOpen} rolled` : ''}`;
 
     return `<div class="mt-1.5 pp-row-task-summary" title="${escapeHtml(tip)}">
       <div class="flex items-center justify-between gap-1 text-[9px] leading-none mb-0.5">
-        <span class="text-slate-500 uppercase font-semibold">&#9745; Tasks</span>
+        <span class="text-slate-500 uppercase font-semibold">&#9745; ${stats.sayDoBasis === 'closed' ? 'Say-Do' : 'Tasks'}</span>
         <span class="inline-flex items-center gap-1 tabular-nums ${txtCls}">
-          <span>${stats.done}/${stats.activeTotal} (${stats.sayDoPct}%)</span>
+          <span>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
           ${rollPill}${missedPill}
         </span>
       </div>
@@ -550,14 +663,20 @@
     }
   }
 
+  function stampDeptCheckInIfAvailable(deptId, db) {
+    if (deptId && typeof ppRecordDeptCheckIn === 'function') {
+      ppRecordDeptCheckIn(deptId, db);
+    }
+  }
+
   /* ---------- Direct Interactive Actions ---------- */
   function ppSetTaskFilter(mode) {
     if (typeof ui === 'undefined' || !ui) return;
-    ui.taskFilter = ['all', 'hasTasks', 'open', 'rolled'].includes(mode) ? mode : 'all';
+    ui.taskFilter = ['all', 'hasTasks', 'open', 'rolled', 'blocked'].includes(mode) ? mode : 'all';
     if (typeof renderAll === 'function') renderAll();
   }
 
-  function ppAddAllocationTask(deptId, projId, periodKey, text, timeUnitOverride) {
+  function ppAddAllocationTask(deptId, projId, periodKey, text, timeUnitOverride, meta = {}) {
     const cleanText = String(text || '').trim().slice(0, 300);
     if (!cleanText) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
@@ -571,6 +690,12 @@
     if (typeof pushUndoState === 'function') pushUndoState('Add Weekly Task');
     ppAutoRolloverAllocationTasks(db);
 
+    const safeMeta = (meta && typeof meta === 'object') ? meta : {};
+    const owner = String(safeMeta.owner || '').trim().slice(0, 80);
+    const blocked = Boolean(safeMeta.blocked);
+    const blockerNote = String(safeMeta.blockerNote || '').trim().slice(0, 200);
+    const carryReason = String(safeMeta.carryReason || '').trim().slice(0, 200);
+
     const task = {
       id: typeof uid === 'function' ? uid('tsk') : `tsk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       deptId: String(deptId),
@@ -583,10 +708,15 @@
       doneWeek: '',
       rollCount: 0,
       dropped: false,
+      ...(owner ? { owner } : {}),
+      ...(blocked ? { blocked: true } : {}),
+      ...(blockerNote ? { blockerNote } : {}),
+      ...(carryReason ? { carryReason } : {}),
       createdAt: nowIso,
       updatedAt: nowIso,
     };
     db.allocationTasks.push(task);
+    stampDeptCheckInIfAvailable(deptId, db);
 
     const d = (db.departments || []).find(x => x.id === deptId);
     const p = (db.projects || []).find(x => x.id === projId);
@@ -623,6 +753,7 @@
       // If reopening a past-week task, auto-roll it forward immediately
       ppAutoRolloverAllocationTasks(db, nowWk);
     }
+    stampDeptCheckInIfAvailable(task.deptId, db);
 
     if (typeof addChangeLog === 'function') {
       addChangeLog('Task', `${task.done ? 'Completed' : 'Reopened'} task (${task.currentWeek}${task.rollCount ? ` ↻${task.rollCount}` : ''}): ${task.text.slice(0, 80)}`);
@@ -652,9 +783,82 @@
       ppAutoRolloverAllocationTasks(db);
     }
     task.updatedAt = new Date().toISOString();
+    stampDeptCheckInIfAvailable(task.deptId, db);
 
     if (typeof addChangeLog === 'function') {
       addChangeLog('Task', `${task.dropped ? 'Dropped' : 'Restored'} task (${task.currentWeek}): ${task.text.slice(0, 80)}`);
+    }
+    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    if (typeof renderAll === 'function') renderAll();
+    refreshOpenCellDetailModalIfAny();
+    return task;
+  }
+
+  function ppUpdateAllocationTaskMeta(taskId, patch = {}) {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db || !Array.isArray(db.allocationTasks) || !patch || typeof patch !== 'object') return null;
+    const task = db.allocationTasks.find(t => t && t.id === taskId);
+    if (!task) return null;
+
+    let changed = false;
+    const applyStr = (field, maxLen) => {
+      if (!Object.prototype.hasOwnProperty.call(patch, field)) return false;
+      const next = String(patch[field] || '').trim().slice(0, maxLen);
+      const prev = String(task[field] || '');
+      if (next === prev) return false;
+      if (next) task[field] = next;
+      else delete task[field];
+      return true;
+    };
+
+    if (typeof pushUndoState === 'function') pushUndoState('Update Task Metadata');
+    if (applyStr('owner', 80)) changed = true;
+    if (applyStr('blockerNote', 200)) changed = true;
+    if (applyStr('carryReason', 200)) changed = true;
+    if (Object.prototype.hasOwnProperty.call(patch, 'blocked')) {
+      const nextBlk = Boolean(patch.blocked);
+      if (Boolean(task.blocked) !== nextBlk) {
+        if (nextBlk) task.blocked = true;
+        else {
+          delete task.blocked;
+          if (!Object.prototype.hasOwnProperty.call(patch, 'blockerNote')) delete task.blockerNote;
+        }
+        changed = true;
+      }
+    }
+    if (!changed) return task;
+
+    task.updatedAt = new Date().toISOString();
+    stampDeptCheckInIfAvailable(task.deptId, db);
+    if (typeof addChangeLog === 'function') {
+      const tag = task.blocked ? ' [BLOCKED]' : (task.owner ? ` [@${task.owner}]` : '');
+      addChangeLog('Task', `Updated task metadata${tag}: ${task.text.slice(0, 80)}`);
+    }
+    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    if (typeof renderAll === 'function') renderAll();
+    refreshOpenCellDetailModalIfAny();
+    return task;
+  }
+
+  function ppDeferAllocationTask(taskId, weeksDelta = 1) {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db || !Array.isArray(db.allocationTasks)) return null;
+    const task = db.allocationTasks.find(t => t && t.id === taskId);
+    if (!task || task.done || task.dropped) return null;
+
+    const delta = Math.max(1, Math.min(12, parseInt(weeksDelta, 10) || 1));
+    const nowWk = safeTodayWeek();
+    const targetWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, delta) : nowWk;
+    if (!isValidWeekKey(targetWk) || targetWk === task.currentWeek) return task;
+
+    if (typeof pushUndoState === 'function') pushUndoState('Defer Weekly Task');
+    const prevWk = task.currentWeek;
+    task.currentWeek = targetWk;
+    task.updatedAt = new Date().toISOString();
+    stampDeptCheckInIfAvailable(task.deptId, db);
+
+    if (typeof addChangeLog === 'function') {
+      addChangeLog('Task', `Deferred task (${prevWk} -> ${targetWk}): ${task.text.slice(0, 80)}`);
     }
     if (typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
@@ -758,9 +962,41 @@
     if (!deptId || !projId || !pk || !db) { wrap.innerHTML = ''; return; }
 
     const tasks = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db);
+    const liveTasks = tasks.filter(t => !t.isMissedTrace);
+    const ctxKey = `${deptId}::${projId}::${pk}`;
+    if (ctxKey !== modalTaskContextKey) {
+      modalTaskContextKey = ctxKey;
+      modalTaskSelectMode = false;
+      modalSelectedTaskIds = new Set();
+    }
+    const liveIdSet = new Set(liveTasks.map(t => t.id));
+    Array.from(modalSelectedTaskIds).forEach(id => { if (!liveIdSet.has(id)) modalSelectedTaskIds.delete(id); });
+    if (liveTasks.length < 2) {
+      modalTaskSelectMode = false;
+      modalSelectedTaskIds.clear();
+    }
     const active = tasks.filter(t => t.isMissedTrace || !t.dropped);
     const doneCnt = active.filter(t => !t.isMissedTrace && t.done).length;
     const targetWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
+    const allLiveSelected = liveTasks.length > 0 && liveTasks.every(t => modalSelectedTaskIds.has(t.id));
+
+    const buildOwnerOptionsHtml = (selectedOwner, taskDeptId) => {
+      const names = [];
+      const seen = new Set();
+      const pushName = (rawName) => {
+        const clean = String(rawName || '').trim();
+        if (!clean || seen.has(clean.toLowerCase())) return;
+        seen.add(clean.toLowerCase());
+        names.push(clean);
+      };
+      const deptObj = (db.departments || []).find(d => d && d.id === taskDeptId);
+      if (deptObj && deptObj.manager) pushName(deptObj.manager);
+      (db.peopleDirectory || []).forEach(p => pushName(p && p.name));
+      if (selectedOwner) pushName(selectedOwner);
+      return `<option value="">Owner: Unassigned</option>` + names.map(n =>
+        `<option value="${escapeHtml(n)}" ${selectedOwner === n ? 'selected' : ''}>@${escapeHtml(n)}</option>`
+      ).join('');
+    };
 
     const rowsHtml = tasks.length
       ? tasks.map(t => {
@@ -780,25 +1016,61 @@
           }
           const safeId = escapeHtml(t.id);
           const originNote = t.rollCount > 0 ? `Started ${t.originWeek} • Rolled ${t.rollCount}×` : `Origin ${t.originWeek}`;
-          return `<div class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700">
-            <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped ? 'disabled' : ''}
-              onchange="ppModalToggleTask('${safeId}')" aria-label="Toggle task completion" />
-            <div class="flex-1 min-w-0">
-              <input type="text" value="${escapeHtml(t.text)}" onchange="ppModalUpdateTaskText('${safeId}', this.value)"
-                class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:underline ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
-              <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <span>${escapeHtml(originNote)}</span>
-                ${t.dropped ? '<span class="px-1 rounded bg-slate-100 text-slate-600 font-bold">Dropped</span>' : ''}
+          const selChecked = modalSelectedTaskIds.has(t.id);
+          const showMetaRow = !t.dropped;
+          const showRollReason = !t.done && !t.dropped && (t.rollCount >= 2 || Boolean(t.carryReason));
+          return `<div class="p-2 rounded-xl border space-y-1.5 ${selChecked ? 'border-rose-300 bg-rose-50/50 dark:bg-rose-950/20' : (t.blocked && !t.done && !t.dropped ? 'border-rose-200 bg-rose-50/25 dark:bg-slate-900 dark:border-rose-800/70' : 'border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700')}">
+            <div class="flex items-center gap-2">
+              ${modalTaskSelectMode ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
+              <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped ? 'disabled' : ''}
+                onchange="ppModalToggleTask('${safeId}')" aria-label="Toggle task completion" />
+              <div class="flex-1 min-w-0">
+                <input type="text" value="${escapeHtml(t.text)}" onchange="ppModalUpdateTaskText('${safeId}', this.value)"
+                  class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:underline ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
+                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                  <span>${escapeHtml(originNote)}</span>
+                  ${t.dropped ? '<span class="px-1 rounded bg-slate-100 text-slate-600 font-bold">Dropped</span>' : ''}
+                </div>
               </div>
+              ${renderRollBadgeHtml(t)}
+              <button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
+                class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>
+              <button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
+                class="w-6 h-6 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-center shrink-0">&times;</button>
             </div>
-            ${renderRollBadgeHtml(t)}
-            <button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
-              class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>
-            <button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
-              class="w-6 h-6 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-center shrink-0">&times;</button>
+            ${showMetaRow ? `<div class="flex flex-wrap items-center gap-1.5 pl-5 text-[10px]">
+              <select aria-label="Task owner" onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"
+                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[140px]">
+                ${buildOwnerOptionsHtml(t.owner || '', t.deptId)}
+              </select>
+              ${!t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
+                class="px-1.5 py-0.5 rounded-lg border font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-700'}">
+                ${t.blocked ? '&#9888; Blocked' : 'Flag Blocked'}
+              </button>` : ''}
+              ${t.blocked && !t.done ? `<input type="text" value="${escapeHtml(t.blockerNote || '')}" maxlength="200" placeholder="Blocker dependency / owner..."
+                onchange="ppModalUpdateTaskMeta('${safeId}', { blockerNote: this.value })"
+                class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900 placeholder:text-rose-400" />` : ''}
+              ${showRollReason ? `<input type="text" value="${escapeHtml(t.carryReason || '')}" maxlength="200" placeholder="Carry-over reason (rolled ${t.rollCount}×)..."
+                onchange="ppModalUpdateTaskMeta('${safeId}', { carryReason: this.value })"
+                class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950 placeholder:text-amber-600/70" />` : ''}
+            </div>` : ''}
           </div>`;
         }).join('')
       : `<div class="text-[11px] text-slate-400 italic py-1">No weekly tasks yet. Unchecked tasks automatically roll to the next week and increment their &#8635; counter.</div>`;
+
+    const selectToggleBtn = liveTasks.length >= 2
+      ? `<button type="button" onclick="ppModalToggleTaskSelectMode()" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition ${modalTaskSelectMode ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}">${modalTaskSelectMode ? 'Done' : 'Select'}</button>`
+      : '';
+    const bulkTaskBar = modalTaskSelectMode ? `
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-rose-50/70 border border-rose-200 text-[11px]">
+        <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" ${allLiveSelected ? 'checked' : ''} onchange="ppModalSelectAllTasks(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" style="accent-color:#e11d48" />
+          <span>Select all (${liveTasks.length})</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          ${modalSelectedTaskIds.size > 0 ? `<button type="button" onclick="ppModalBulkDeleteTasks()" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px]">Delete Selected (${modalSelectedTaskIds.size})</button>` : '<span class="text-slate-400">Pick tasks to delete</span>'}
+        </div>
+      </div>` : '';
 
     wrap.innerHTML = `
       <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 dark:bg-slate-800/60 dark:border-slate-700 space-y-2">
@@ -807,8 +1079,12 @@
             <span>Weekly Tasks (${escapeHtml(targetWk)})</span>
             ${active.length ? `<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-extrabold">${doneCnt}/${active.length}</span>` : ''}
           </label>
-          <span class="text-[10px] text-slate-400">Auto-rolls unchecked tasks weekly</span>
+          <div class="flex items-center gap-2">
+            ${selectToggleBtn}
+            <span class="text-[10px] text-slate-400 hidden sm:inline">Auto-rolls unchecked tasks weekly</span>
+          </div>
         </div>
+        ${bulkTaskBar}
         <div class="space-y-1.5 max-h-44 overflow-y-auto">${rowsHtml}</div>
         <div class="flex items-center gap-1.5 pt-1">
           <input id="mAllocNewTaskInput" type="text" maxlength="300" placeholder="Add a deliverable or action item for ${escapeHtml(targetWk)}..."
@@ -860,6 +1136,64 @@
   function ppModalDeleteTask(taskId) {
     ppDeleteAllocationTask(taskId);
     ppRenderAllocModalTasks();
+  }
+
+  function ppModalUpdateTaskMeta(taskId, patch) {
+    ppUpdateAllocationTaskMeta(taskId, patch);
+    ppRenderAllocModalTasks();
+  }
+
+  function ppModalToggleTaskBlocked(taskId) {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (!task) return;
+    ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
+    ppRenderAllocModalTasks();
+  }
+
+  function ppModalToggleTaskSelectMode() {
+    modalTaskSelectMode = !modalTaskSelectMode;
+    if (!modalTaskSelectMode) modalSelectedTaskIds.clear();
+    ppRenderAllocModalTasks();
+  }
+
+  function ppModalToggleTaskSelect(taskId, checked) {
+    if (!taskId) return;
+    if (checked) modalSelectedTaskIds.add(taskId);
+    else modalSelectedTaskIds.delete(taskId);
+    ppRenderAllocModalTasks();
+  }
+
+  function ppModalSelectAllTasks(checked) {
+    const deptId = document.getElementById('mAllocDept')?.value;
+    const projId = document.getElementById('mAllocProj')?.value;
+    const pk = document.getElementById('mAllocPeriod')?.value;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!deptId || !projId || !pk || !db) return;
+    const live = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db).filter(t => !t.isMissedTrace);
+    modalSelectedTaskIds.clear();
+    if (checked) live.forEach(t => modalSelectedTaskIds.add(t.id));
+    ppRenderAllocModalTasks();
+  }
+
+  function ppModalBulkDeleteTasks() {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db || !Array.isArray(db.allocationTasks) || !modalSelectedTaskIds.size) return;
+    const idSet = new Set(modalSelectedTaskIds);
+    const matching = db.allocationTasks.filter(t => t && idSet.has(t.id));
+    if (!matching.length) return;
+    if (typeof pushUndoState === 'function') pushUndoState(`Delete ${matching.length} weekly task${matching.length === 1 ? '' : 's'}`);
+    db.allocationTasks = db.allocationTasks.filter(t => !t || !idSet.has(t.id));
+    if (typeof addChangeLog === 'function') {
+      addChangeLog('Task', `Bulk deleted ${matching.length} weekly task(s)`);
+    }
+    modalSelectedTaskIds.clear();
+    modalTaskSelectMode = false;
+    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    if (typeof renderAll === 'function') renderAll();
+    refreshOpenCellDetailModalIfAny();
+    ppRenderAllocModalTasks();
+    if (typeof showToast === 'function') showToast(`Deleted ${matching.length} task${matching.length === 1 ? '' : 's'}`, 'info', { undoable: true });
   }
 
   /* ---------- Drag/Move/Copy & Project Shift Helpers ---------- */
@@ -970,6 +1304,8 @@
   globalThis.ppToggleAllocationTask = ppToggleAllocationTask;
   globalThis.ppToggleDropAllocationTask = ppToggleDropAllocationTask;
   globalThis.ppUpdateAllocationTaskText = ppUpdateAllocationTaskText;
+  globalThis.ppUpdateAllocationTaskMeta = ppUpdateAllocationTaskMeta;
+  globalThis.ppDeferAllocationTask = ppDeferAllocationTask;
   globalThis.ppDeleteAllocationTask = ppDeleteAllocationTask;
   globalThis.ppOpenInlineTaskInput = ppOpenInlineTaskInput;
   globalThis.ppRenderAllocModalTasks = ppRenderAllocModalTasks;
@@ -977,8 +1313,14 @@
   globalThis.ppFlushPendingModalTask = ppFlushPendingModalTask;
   globalThis.ppModalToggleTask = ppModalToggleTask;
   globalThis.ppModalUpdateTaskText = ppModalUpdateTaskText;
+  globalThis.ppModalUpdateTaskMeta = ppModalUpdateTaskMeta;
+  globalThis.ppModalToggleTaskBlocked = ppModalToggleTaskBlocked;
   globalThis.ppModalToggleDropTask = ppModalToggleDropTask;
   globalThis.ppModalDeleteTask = ppModalDeleteTask;
+  globalThis.ppModalToggleTaskSelectMode = ppModalToggleTaskSelectMode;
+  globalThis.ppModalToggleTaskSelect = ppModalToggleTaskSelect;
+  globalThis.ppModalSelectAllTasks = ppModalSelectAllTasks;
+  globalThis.ppModalBulkDeleteTasks = ppModalBulkDeleteTasks;
   globalThis.ppMoveOrCopyCellTasks = ppMoveOrCopyCellTasks;
   globalThis.ppShiftProjectAllocationTasks = ppShiftProjectAllocationTasks;
   globalThis.ppRenderHealthTasksWidget = ppRenderHealthTasksWidget;

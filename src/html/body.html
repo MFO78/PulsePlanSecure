@@ -13,15 +13,15 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" class="w-full h-full">
             <defs>
               <linearGradient id="ppHeaderLogoGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#4338ca"/>
-                <stop offset="55%" stop-color="#6366f1"/>
-                <stop offset="100%" stop-color="#0ea5e9"/>
+                <stop offset="0%" stop-color="#0f766e"/>
+                <stop offset="55%" stop-color="#0d9488"/>
+                <stop offset="100%" stop-color="#14b8a6"/>
               </linearGradient>
             </defs>
             <rect x="0.5" y="0.5" width="39" height="39" rx="10" fill="url(#ppHeaderLogoGrad)"/>
             <rect x="7" y="9" width="14" height="3.5" rx="1.75" fill="#ffffff" fill-opacity="0.38"/>
-            <rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#a5f3fc" fill-opacity="0.55"/>
-            <rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#a5f3fc" fill-opacity="0.55"/>
+            <rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity="0.6"/>
+            <rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity="0.6"/>
             <rect x="18" y="27.5" width="15" height="3.5" rx="1.75" fill="#ffffff" fill-opacity="0.38"/>
             <path d="M6.5 20.5H13L16.2 13.5L20.4 26.5L23.8 17.5L26.5 20.5H33.5" stroke="#ffffff" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
             <circle cx="33.5" cy="20.5" r="2.3" fill="#34d399"/>
@@ -29,7 +29,7 @@
         </div>
         <div class="shrink-0">
           <div class="flex items-center gap-1.5">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 whitespace-nowrap">PulsePlan</h1>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 whitespace-nowrap">PulsePlanSecure</h1>
             <span id="mobileHeaderModeChip" class="md:hidden text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">Live</span>
           </div>
           <p class="text-[11px] text-slate-500 hidden 2xl:block leading-none mt-0.5">Manpower, Milestones &amp; Org Health</p>
@@ -62,6 +62,14 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
           <span>Install</span>
+        </button>
+
+        <!-- Quick Command Palette Trigger (Ctrl+K) -->
+        <button id="btnCommandPalette" type="button" onclick="if (typeof openCommandPalette === 'function') openCommandPalette()" title="Quick Jump &amp; Actions (Ctrl+K)" aria-label="Open Command Palette (Ctrl+K)"
+          class="hidden sm:flex items-center gap-1 px-2 h-9 md:h-auto md:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-medium text-slate-600 hover:text-indigo-700 transition cursor-pointer whitespace-nowrap">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+          <span class="hidden xl:inline">Jump</span>
+          <kbd class="hidden xl:inline px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-[9.5px] font-mono text-slate-500">Ctrl+K</kbd>
         </button>
 
         <!-- Sync Indicator Pill (Compact, clicks to Sync tab) -->
@@ -338,6 +346,16 @@
 
           <!-- Right Cluster: Filters & Display, Undo/Redo, Allocate, Actions Popover & Present -->
           <div class="flex flex-wrap items-center gap-1.5">
+            <!-- Weekly Meeting Mode Toggle & Dept-by-Dept Facilitator Focus -->
+            <div role="group" aria-label="Meeting mode presets" class="present-hide inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200/80 gap-0.5">
+              <button id="btnPresetWeeklyOps" type="button" aria-pressed="false" onclick="ppToggleWeeklyOps()"
+                title="Toggle Monday Weekly Ops 2-week view (Last + This Week). Click again or press W to exit and restore your previous view."
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">Weekly Ops</button>
+              <button id="btnWeeklyFacilitator" type="button" aria-pressed="false" onclick="ppToggleWeeklyFacilitator()"
+                title="Enter distraction-free Weekly Facilitator Focus Mode (dept-by-dept walkthrough with [ / ])"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">Facilitate</button>
+            </div>
+
             <!-- Collapsible Filters & Display Settings Toggle -->
             <button id="matrixSettingsToggleBtn" type="button" aria-expanded="false" aria-controls="matrixSettingsDrawer" onclick="toggleMatrixSettingsDrawer()"
               title="Open or collapse Search, Spotlight, Filters, Row Labels, Note Size, Units &amp; Color Scheme"
@@ -359,9 +377,9 @@
             </div>
 
             <!-- Primary Allocate Button (hidden in Present fullscreen mode) -->
-            <button type="button" onclick="openAllocationModal()" class="present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap">
+            <button id="desktopAllocateBtn" type="button" onclick="openAllocationModal()" class="present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap">
               <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-              <span>Allocate</span>
+              <span id="desktopAllocateBtnLabel">Allocate</span>
             </button>
 
             <!-- Unified Actions & Export Popover (Milestone, Snapshot, Print Slide, Vector PDF) -->
@@ -381,11 +399,15 @@
                   </button>
                   <button type="button" onclick="closeRoadmapActionsMenu(); openSnapshotModal();"
                     class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">
-                    <span>Save Snapshot</span>
+                    <span>Freeze Baseline Snapshot</span>
                   </button>
                 </div>
                 <div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
                   <div class="px-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Share &amp; Export</div>
+                  <button type="button" onclick="closeRoadmapActionsMenu(); ppCopyWeeklyMeetingMinutes();"
+                    class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 font-semibold transition">
+                    <span>Copy Weekly Minutes</span>
+                  </button>
                   <button type="button" onclick="closeRoadmapActionsMenu(); copyExecutiveBriefing();"
                     class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 font-semibold transition">
                     <span>Copy Executive Briefing</span>
@@ -505,6 +527,10 @@
                   class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 transition">
                   Drag: Move
                 </button>
+                <div role="group" aria-label="Workspace accent colour" class="inline-flex rounded-lg bg-slate-200/60 p-0.5">
+                  <button id="accent-teal" type="button" aria-pressed="true" onclick="setAccentTheme('teal')" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">Teal</button>
+                  <button id="accent-indigo" type="button" aria-pressed="false" onclick="setAccentTheme('indigo')" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">Indigo</button>
+                </div>
               </div>
             </div>
 
@@ -565,6 +591,9 @@
         </button>
       </div>
 
+      <!-- Weekly Meeting Facilitator Walkthrough Bar -->
+      <div id="weeklyFacilitatorHost"></div>
+
       <!-- Weekly Allocation Tasks Say-Do & Meeting Filter Bar -->
       <div id="weeklyTaskSummaryHost"></div>
 
@@ -588,11 +617,20 @@
 
     <!-- ==================== TAB 2: HEALTH & EVOLUTION ==================== -->
     <section id="tab-health" role="tabpanel" aria-labelledby="nav-health" class="hidden space-y-4 md:space-y-5">
+      <!-- Health Sub-tabs Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label="Health and Evolution sections" class="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+          <button id="healthSubnav-capacity" type="button" role="tab" aria-selected="true" onclick="switchHealthSubTab('capacity')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap">Capacity &amp; Tasks</button>
+          <button id="healthSubnav-budget" type="button" role="tab" aria-selected="false" onclick="switchHealthSubTab('budget')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Budget &amp; PBS Risks</button>
+          <button id="healthSubnav-evolution" type="button" role="tab" aria-selected="false" onclick="switchHealthSubTab('evolution')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Snapshots &amp; Audit</button>
+        </div>
+      </div>
+
       <!-- KPI Cards -->
       <div id="healthKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4"></div>
 
       <!-- Charts & Department Health Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
+      <div id="healthChartsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
         <!-- SVG Load vs Capacity Chart (with Touch-Friendly Selected Period Readout) -->
         <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -622,7 +660,7 @@
       </div>
 
       <!-- Department x Period Capacity Heatmap -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
+      <div id="healthHeatmapCard" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold text-slate-900">Department &times; Period Capacity Heatmap</h2>
@@ -639,7 +677,7 @@
       </div>
 
       <!-- Mod 2: Upgraded Evolution & Snapshot Comparison -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
+      <div id="healthEvolutionCard" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-sm font-bold text-slate-900">Evolution &amp; Snapshot Comparison</h2>
@@ -647,7 +685,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="btnExportDiffCsv" onclick="exportSnapshotDiffCSV()" class="px-3 py-2 md:py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Export Diff CSV</button>
-            <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Snapshot</button>
+            <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Freeze Baseline</button>
           </div>
         </div>
 
@@ -696,7 +734,7 @@
       </div>
 
       <!-- Change Log / Audit Trail -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
+      <div id="healthChangeLogCard" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
@@ -996,6 +1034,7 @@
           <div class="flex flex-wrap items-center gap-1.5 pt-1">
             <button type="button" onclick="openSharedDatabaseFile()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition cursor-pointer">Open &amp; Link</button>
             <button type="button" onclick="createSharedDatabaseFile()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Create New</button>
+            <button id="syncHeroUnlinkBtn" type="button" onclick="unlinkSharedFile()" class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer">Unlink</button>
           </div>
         </div>
 
@@ -1036,6 +1075,24 @@
             <button type="button" id="syncHeroFinBtn" onclick="if (typeof ppOpenFinanceVaultModal === 'function') ppOpenFinanceVaultModal();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-[11px] font-semibold transition cursor-pointer">Open Finance Vault</button>
           </div>
         </div>
+
+        <!-- Tile 4: PBS Sync Folder -->
+        <div id="syncHeroPbsTile" class="pp-sync-tile">
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="pp-sync-tile-kicker">PBS Folder</span>
+              <span id="syncHeroPbsBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">Browser Only</span>
+            </div>
+            <div id="syncHeroPbsTitle" class="pp-sync-tile-title">
+              <span id="syncHeroPbsDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
+              <span class="truncate">Not Linked</span>
+            </div>
+            <div id="syncHeroPbsSub" class="pp-sync-tile-sub">Link a shared folder to auto-sync per-project encrypted PBS deliverables.</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <button type="button" id="syncHeroPbsBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link PBS Folder</button>
+          </div>
+        </div>
       </div>
 
       <!-- Primary Two-Column Grid -->
@@ -1060,7 +1117,7 @@
                 <span>Open &amp; Link Shared File</span>
               </button>
               <button type="button" onclick="createSharedDatabaseFile()" class="pp-action-tile">Create New Sync File</button>
-              <button id="btnBackupConnectedToFolder" type="button" onclick="backupConnectedJsonToFolder()" title="Create a timestamped JSON backup in a folder you choose (without changing your active sync link)" class="pp-action-tile">Backup to Folder&hellip;</button>
+              <button id="btnBackupConnectedToFolder" type="button" onclick="backupConnectedJsonToFolder()" title="Save a timestamped JSON backup copy in a folder you choose (without changing your active sync link)" class="pp-action-tile">Save Backup Copy&hellip;</button>
               <button id="btnReconnectFile" type="button" onclick="reconnectRememberedFile()" class="hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">Reconnect File</button>
               <button id="btnUnlinkFile" type="button" onclick="unlinkSharedFile()" class="hidden pp-action-tile pp-action-tile-rose">Unlink</button>
             </div>
@@ -1113,7 +1170,7 @@
               </label>
             </div>
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-              <button type="button" onclick="downloadJsonBackup()" class="pp-action-tile">Share / Save JSON</button>
+              <button type="button" onclick="downloadJsonBackup()" class="pp-action-tile">Download JSON Copy</button>
               <button id="btnImportJson" type="button" onclick="triggerJsonImportPicker()" class="pp-action-tile">Import JSON</button>
               <input id="importJsonFileInput" type="file" accept=".json,application/json,text/plain" onchange="importJsonFile(event)" class="hidden" />
               <button type="button" onclick="exportMatrixCSV()" class="pp-action-tile">Matrix CSV</button>
@@ -1145,7 +1202,7 @@
               </div>
               <p class="text-xs text-slate-500 mt-0.5">Freeze point-in-time copies of your roadmap. Pin key baselines to protect them from rolling eviction.</p>
             </div>
-            <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer">+ Save</button>
+            <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer">+ Freeze Baseline</button>
           </div>
           <div id="snapshotsList" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
         </div>

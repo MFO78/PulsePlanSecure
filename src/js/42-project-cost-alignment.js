@@ -103,9 +103,9 @@
   }
 
   function getProjectCostBreakdown(projectId, dbArg) {
+    if (!canSeeFinance()) return { labour: 0, pbs: 0, external: 0, total: 0 };
     const db = dbArg || getDbSafe();
     const labour = Number(originalPlannedCost(projectId, db)) || 0;
-    if (!canSeeFinance()) return { labour, pbs: 0, external: 0, total: labour };
     const pbs = Math.round(pbsCostForProject(projectId) * 100) / 100;
     const external = Math.round(externalCostForProject(projectId, db) * 100) / 100;
     const total = Math.round((labour + pbs + external) * 100) / 100;

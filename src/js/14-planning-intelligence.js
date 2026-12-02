@@ -411,8 +411,8 @@
         lvlBox.innerHTML = _ppIntelLastSuggestions.map((s, idx) => `
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div class="space-y-0.5">
-              <div class="font-bold text-slate-900">[${s.deptCode}] ${s.deptName}: Shift ${s.shiftFte} FTE of [${s.projCode}] ${s.projName}</div>
-              <div class="text-[11px] text-slate-600">${s.fromWeek} &rarr; ${s.toWeek} &middot; Priority: ${s.priority} &middot; Load: <span class="text-rose-600 font-bold">${s.beforePct}%</span> &rarr; <span class="text-emerald-600 font-bold">${s.afterPct}%</span></div>
+              <div class="font-bold text-slate-900">[${escapeHtml(s.deptCode)}] ${escapeHtml(s.deptName)}: Shift ${escapeHtml(s.shiftFte)} FTE of [${escapeHtml(s.projCode)}] ${escapeHtml(s.projName)}</div>
+              <div class="text-[11px] text-slate-600">${escapeHtml(s.fromWeek)} &rarr; ${escapeHtml(s.toWeek)} &middot; Priority: ${escapeHtml(s.priority)} &middot; Load: <span class="text-rose-600 font-bold">${escapeHtml(s.beforePct)}%</span> &rarr; <span class="text-emerald-600 font-bold">${escapeHtml(s.afterPct)}%</span></div>
             </div>
             <button type="button" data-pp-apply-lvl="${idx}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition cursor-pointer">Apply</button>
           </div>`).join('');
@@ -430,7 +430,7 @@
       const msMap = new Map(msList.map(m => [m.id, m]));
       const cpSummary = criticalPathIds.length >= 2
         ? `<div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900">
-             <strong>Critical Path (${criticalPathIds.length} milestones):</strong> ${criticalPathIds.map(id => msMap.get(id)?.title || id).join(' &rarr; ')}
+             <strong>Critical Path (${criticalPathIds.length} milestones):</strong> ${criticalPathIds.map(id => escapeHtml(msMap.get(id)?.title || id)).join(' &rarr; ')}
            </div>`
         : `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600">Link at least two milestones below to calculate the Critical Path.</div>`;
 
@@ -448,16 +448,16 @@
             const isCrit = criticalPathIds.includes(m.id);
             const opts = `<option value="">No predecessor</option>` + msList
               .filter(other => other.id !== m.id)
-              .map(other => `<option value="${other.id}" ${curPred === other.id ? 'selected' : ''}>${other.title} (${other.date || 'no date'})</option>`)
+              .map(other => `<option value="${escapeHtml(other.id)}" ${curPred === other.id ? 'selected' : ''}>${escapeHtml(other.title)} (${escapeHtml(other.date || 'no date')})</option>`)
               .join('');
             return `
               <div class="p-2.5 rounded-xl border ${isCrit ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-white'} flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span class="font-bold text-slate-900">${m.title}</span>
-                  <span class="ml-1.5 font-mono text-[11px] text-slate-500">${m.date || 'No date'}</span>
+                  <span class="font-bold text-slate-900">${escapeHtml(m.title)}</span>
+                  <span class="ml-1.5 font-mono text-[11px] text-slate-500">${escapeHtml(m.date || 'No date')}</span>
                   ${isCrit ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-bold uppercase">Critical</span>' : ''}
                 </div>
-                <select data-pp-ms-dep="${m.id}" aria-label="Predecessor for ${m.title}" class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800">${opts}</select>
+                <select data-pp-ms-dep="${escapeHtml(m.id)}" aria-label="Predecessor for ${escapeHtml(m.title)}" class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800">${opts}</select>
               </div>`;
           }).join('');
 

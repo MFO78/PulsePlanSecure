@@ -16,6 +16,12 @@ const loadModule = new Function(`
     ppWrapMasterPassphrase,
     ppUnwrapMasterPassphrase,
     ppDecryptWithUserCredentials,
+    ppGenerateRandomDek,
+    ppWrapAdminMainKey,
+    ppUnwrapAdminMainKey,
+    ppWrapFinanceKey,
+    ppUnwrapFinanceKey,
+    ppInitializeSplitDekOnDb,
   };
 `);
 const {
@@ -24,6 +30,12 @@ const {
   ppWrapMasterPassphrase,
   ppUnwrapMasterPassphrase,
   ppDecryptWithUserCredentials,
+  ppGenerateRandomDek,
+  ppWrapAdminMainKey,
+  ppUnwrapAdminMainKey,
+  ppWrapFinanceKey,
+  ppUnwrapFinanceKey,
+  ppInitializeSplitDekOnDb,
 } = loadModule();
 
 const sampleDb = {
@@ -183,4 +195,109 @@ assert.equal(rotatedRes.authRole, 'admin');
 assert.equal(rotatedRes.masterPass, rotatedAdminPass);
 assert.equal(JSON.parse(rotatedRes.plainJson).projects[0].code, 'NVA');
 
-console.log('All 8 PulsePlanSecure AES-256-GCM, multi-user wrapped-key & Admin rotation tests passed.');
+// 9. Hardening checks: PBKDF2 iteration bounds, salt/IV length validation, and empty userId binding rejection
+await assert.rejects(
+  () => decryptPulsePlanData({ ...envelope, iterations: 1000 }, 'CorrectHorseBatteryStaple!'),
+  /Unsupported PBKDF2 iteration count/,
+  'PBKDF2 iterations below minimum must be rejected'
+);
+await assert.rejects(
+  () => decryptPulsePlanData({ ...envelope, iterations: 5000000 }, 'CorrectHorseBatteryStaple!'),
+  /Unsupported PBKDF2 iteration count/,
+  'PBKDF2 iterations above maximum must be rejected'
+);
+await assert.rejects(
+  () => decryptPulsePlanData({ ...envelope, salt: 'AAAA' }, 'CorrectHorseBatteryStaple!'),
+  /salt or IV length/,
+  'Invalid salt length must be rejected'
+);
+await assert.rejects(
+  () => decryptPulsePlanData({ ...envelope, iv: 'AAAA' }, 'CorrectHorseBatteryStaple!'),
+  /salt or IV length/,
+  'Invalid IV length must be rejected'
+);
+const emptyUidSalt = crypto.getRandomValues(new Uint8Array(16));
+const emptyUidIv = crypto.getRandomValues(new Uint8Array(12));
+const emptyUidBaseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode('UserPw#2026'), 'PBKDF2', false, ['deriveKey']);
+const emptyUidAesKey = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: emptyUidSalt, iterations: 250000, hash: 'SHA-256' }, emptyUidBaseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+const emptyUidCipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: emptyUidIv }, emptyUidAesKey, new TextEncoder().encode(JSON.stringify({ v: 1, userId: '', masterPass: adminPass })));
+const emptyUidSlot = {
+  kdf: 'PBKDF2-SHA256',
+  iterations: 250000,
+  salt: Buffer.from(emptyUidSalt).toString('base64'),
+  iv: Buffer.from(emptyUidIv).toString('base64'),
+  wrapped: Buffer.from(emptyUidCipher).toString('base64'),
+};
+await assert.rejects(
+  () => ppUnwrapMasterPassphrase(emptyUidSlot, 'UserPw#2026', 'u_elena'),
+  /identity mismatch/,
+  'Empty userId inside wrapped key slot must not bypass identity binding'
+);
+
+// 10. Split-DEK initialization & isolation: Main DB DEK != Finance Vault DEK != Admin Password
+const splitAdminPw = 'SplitAdminSecret#2026!';
+const splitDb = JSON.parse(JSON.stringify(sampleDb));
+const splitInit = await ppInitializeSplitDekOnDb(splitAdminPw, splitDb);
+assert.notEqual(splitInit.mainDek, splitInit.financeDek, 'Main DB DEK and Finance Vault DEK must be cryptographically distinct');
+assert.notEqual(splitInit.mainDek, splitAdminPw, 'Main DB DEK must not equal Admin password');
+assert.notEqual(splitInit.financeDek, splitAdminPw, 'Finance Vault DEK must not equal Admin password');
+assert.equal(splitDb.accessControl.keyArchitecture, 'split-dek-v2');
+
+const elenaMainSlot = await ppWrapMasterPassphrase(splitInit.mainDek, 'ElenaSplit#1', 'u_elena');
+const marcoMainSlot = await ppWrapMasterPassphrase(splitInit.mainDek, 'MarcoSplit#2', 'u_marco');
+const marcoFinSlot = await ppWrapFinanceKey(splitInit.financeDek, 'MarcoSplit#2', 'u_marco');
+splitDb.accessControl.users = [
+  {
+    id: 'u_elena', name: 'Elena', roleTitle: 'Eng', enabled: true, isAdmin: false, mustChangePassword: false,
+    permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+    keySlot: elenaMainSlot, financeKeySlot: null,
+  },
+  {
+    id: 'u_marco', name: 'Marco', roleTitle: 'PM', enabled: true, isAdmin: false, mustChangePassword: false,
+    permissions: { tabs: { matrix: true, health: true, data: false, sync: true }, finance: true },
+    keySlot: marcoMainSlot, financeKeySlot: marcoFinSlot,
+  },
+];
+const splitEnv = await encryptPulsePlanData(splitDb, splitInit.mainDek);
+assert.equal(splitEnv.auth?.keyArchitecture, 'split-dek-v2');
+assert.ok(splitEnv.auth?.adminKeySlot && splitEnv.auth?.adminFinanceKeySlot, 'Outer split auth carries admin slots');
+
+const splitAdminRes = await ppDecryptWithUserCredentials(splitEnv, '__ADMIN__', splitAdminPw);
+assert.equal(splitAdminRes.masterPass, splitInit.mainDek);
+assert.equal(splitAdminRes.financeKey, splitInit.financeDek);
+
+const splitElenaRes = await ppDecryptWithUserCredentials(splitEnv, 'u_elena', 'ElenaSplit#1');
+assert.equal(splitElenaRes.masterPass, splitInit.mainDek);
+assert.equal(splitElenaRes.financeKey, '', 'Non-finance user receives empty financeKey');
+
+const splitMarcoRes = await ppDecryptWithUserCredentials(splitEnv, 'u_marco', 'MarcoSplit#2');
+assert.equal(splitMarcoRes.masterPass, splitInit.mainDek);
+assert.equal(splitMarcoRes.financeKey, splitInit.financeDek, 'Finance user unwraps both DEKs with single password');
+
+// Non-finance user cannot impersonate Admin using unwrapped mainDek
+await assert.rejects(
+  () => ppDecryptWithUserCredentials(splitEnv, '__ADMIN__', splitElenaRes.masterPass),
+  /Decryption failed/,
+  'Non-finance user cannot sign in as __ADMIN__ using mainDek in split-dek-v2'
+);
+
+// 11. AES-GCM AAD domain & identity binding across slots
+await assert.rejects(
+  () => ppUnwrapAdminMainKey(marcoFinSlot, 'MarcoSplit#2'),
+  /Incorrect password/,
+  'Swapping financeKeySlot into adminKeySlot must fail AES-GCM AAD check'
+);
+await assert.rejects(
+  () => ppUnwrapFinanceKey(marcoFinSlot, 'MarcoSplit#2', 'u_elena'),
+  /Incorrect password/,
+  'Unwrapping marco financeKeySlot under u_elena AAD must fail'
+);
+
+// 12. Forged outer auth attaching a valid financeKeySlot to a non-finance user is rejected against authenticated DB
+const forgedSplitEnv = JSON.parse(JSON.stringify(splitEnv));
+const elenaForgedFinSlot = await ppWrapFinanceKey(splitInit.financeDek, 'ElenaSplit#1', 'u_elena');
+forgedSplitEnv.auth.users.find(u => u.id === 'u_elena').financeKeySlot = elenaForgedFinSlot;
+const forgedElenaRes = await ppDecryptWithUserCredentials(forgedSplitEnv, 'u_elena', 'ElenaSplit#1');
+assert.equal(forgedElenaRes.financeKey, '', 'Authenticated inner DB permissions override forged outer financeKeySlot');
+
+console.log('All 12 PulsePlanSecure AES-256-GCM, multi-user wrapped-key, Split-DEK & hardening tests passed.');

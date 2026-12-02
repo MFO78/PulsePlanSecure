@@ -81,45 +81,9 @@
   function makeSetupTablesSortable() {
     const dataTab = document.getElementById('tab-data');
     if (!dataTab) return;
-    injectStyles();
-    dataTab.querySelectorAll('table').forEach(table => {
-      const thead = table.querySelector('thead');
-      const tbody = table.querySelector('tbody');
-      if (!thead || !tbody) return;
-      const ths = Array.from(thead.querySelectorAll('th'));
-      ths.forEach(th => {
-        if (th.__ppSortWired) return;
-        const txt = String(th.textContent || '').trim().toLowerCase();
-        if (!txt || txt === 'actions' || th.querySelector('input[type="checkbox"]')) return;
-        th.__ppSortWired = true;
-        th.classList.add('pp-sort-th');
-        const ind = document.createElement('span');
-        ind.className = 'pp-sort-ind';
-        ind.textContent = '⇅';
-        th.appendChild(ind);
-        th.addEventListener('click', () => {
-          const liveThs = Array.from(th.parentElement.children);
-          const liveColIdx = liveThs.indexOf(th);
-          if (liveColIdx < 0) return;
-
-          const dir = th.getAttribute('data-pp-sort-dir') === 'asc' ? 'desc' : 'asc';
-          liveThs.forEach(h => {
-            h.removeAttribute('data-pp-sort-dir');
-            const s = h.querySelector('.pp-sort-ind');
-            if (s) s.textContent = '⇅';
-          });
-          th.setAttribute('data-pp-sort-dir', dir);
-          ind.textContent = dir === 'asc' ? '▲' : '▼';
-
-          const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.children.length > liveColIdx);
-          rows.sort((a, b) => {
-            const cmp = compareSortValues(getCellSortValue(a.children[liveColIdx]), getCellSortValue(b.children[liveColIdx]));
-            return dir === 'asc' ? cmp : -cmp;
-          });
-          rows.forEach(r => tbody.appendChild(r));
-        });
-      });
-    });
+    if (globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceTable === 'function') {
+      dataTab.querySelectorAll('table').forEach(table => globalThis.ppTableSort.enhanceTable(table));
+    }
   }
 
   /* ---------- 2. Exclude Admin Projects from Project Portfolio & Effort Summary ---------- */

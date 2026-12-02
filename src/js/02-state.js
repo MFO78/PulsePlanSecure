@@ -3,11 +3,16 @@
      * ============================================================================ */
     let ui = {
       activeTab: 'matrix',
+      healthSubTab: 'capacity',       // 'capacity' | 'budget' | 'evolution'
       dataSubTab: 'departments',
+      accentTheme: 'teal',            // 'teal' | 'indigo'
       demoMode: false,
       whatIfMode: false,
       darkMode: false,
       presentMode: false,
+      weeklyFacilitatorMode: false,
+      weeklyOpsFocusMode: false,
+      meetingPreset: '',              // '' | 'weekly' | 'monthly' | 'timeline'
       compactRowLabels: true,         // true = vertical 62px spine | false = detailed 216px column
       noteSize: 'md',                 // 'sm' (Normal) | 'md' (Large default) | 'lg' (XL)
       matrixSettingsOpen: false,
@@ -279,11 +284,11 @@
 
       // Realistic external / vendor / hardware costs for Finance & Burn-vs-Budget views
       db.externalCosts = [
-        { id: 'ec_demo_1', projectId: 'p_nova', periodKey: m0, category: 'Hardware', vendor: 'Photonics Labs AG', description: 'LWIR Optical Core & LiDAR prototype batch', amount: 42500 },
-        { id: 'ec_demo_2', projectId: 'p_nova', periodKey: m1, category: 'Testing', vendor: 'EuroCert EMC', description: 'Environmental & EMC chamber qualification', amount: 18500 },
-        { id: 'ec_demo_3', projectId: 'p_cloud', periodKey: m1, category: 'Cloud Infra', vendor: 'EU Sovereign Cloud', description: 'Frankfurt HA cluster & failover reservation', amount: 24000 },
-        { id: 'ec_demo_4', projectId: 'p_atlas', periodKey: m0, category: 'Tooling', vendor: 'AluCraft CNC', description: 'IP67 milled aluminum field enclosure tooling', amount: 14200 },
-        { id: 'ec_demo_5', projectId: 'p_pulse', periodKey: m1, category: 'Compute', vendor: 'GPU Cloud Pool', description: 'Dedicated H100 evaluation cluster reservation', amount: 19800 },
+        { id: 'ec_demo_1', projectId: 'p_nova', label: 'Photonics Labs AG — LWIR Optical Core & LiDAR prototype batch', amount: 42500, period: m0 },
+        { id: 'ec_demo_2', projectId: 'p_nova', label: 'EuroCert EMC — Environmental & EMC chamber qualification', amount: 18500, period: m1 },
+        { id: 'ec_demo_3', projectId: 'p_cloud', label: 'EU Sovereign Cloud — Frankfurt HA cluster & failover reservation', amount: 24000, period: m1 },
+        { id: 'ec_demo_4', projectId: 'p_atlas', label: 'AluCraft CNC — IP67 milled aluminum field enclosure tooling', amount: 14200, period: m0 },
+        { id: 'ec_demo_5', projectId: 'p_pulse', label: 'GPU Cloud Pool — Dedicated H100 evaluation cluster reservation', amount: 19800, period: m1 },
       ];
 
       db.milestones = [
@@ -471,12 +476,23 @@
       const rawRet = rawSet.retention || {};
       const rawFte3 = rawSet.fte3Scheme || {};
 
+      const ALLOWED_CURRENCIES = new Set(['€', '$', '£', 'CHF', '¥', 'kr']);
+      const sanitizeHexColor = (val, fallback) => {
+        let s = String(val || '').trim();
+        if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+          s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+        }
+        return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+      };
+      const rawCur = String(rawSet.currency || '€').trim();
+      const safeCurrency = ALLOWED_CURRENCIES.has(rawCur) ? rawCur : '€';
+
       db.settings = {
         daysPerWeek: dpw,
         hoursPerDay: hpd,
         warnThreshold: Number(rawSet.warnThreshold ?? rawSet.warningThreshold ?? rawSet.warnPct) || 85,
         overThreshold: Number(rawSet.overThreshold ?? rawSet.overloadThreshold ?? rawSet.overPct) || 100,
-        currency: String(rawSet.currency || '€').trim() || '€',
+        currency: safeCurrency,
         retention: {
           maxChangeLog: Math.max(10, Math.min(500, parseInt(rawRet.maxChangeLog ?? DEFAULT_RETENTION.maxChangeLog, 10) || 100)),
           maxSnapshots: Math.max(1, Math.min(50, parseInt(rawRet.maxSnapshots ?? DEFAULT_RETENTION.maxSnapshots, 10) || 10)),
@@ -515,7 +531,7 @@
         const code = String(d.code || d.shortCode || name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || `D${idx + 1}`).toUpperCase();
         const defaultCapacity = Number(d.defaultCapacity ?? d.capacity ?? d.baseCapacity ?? d.defaultFte ?? d.headcount ?? d.fte ?? 0) || 0;
         const manager = String(d.manager || d.lead || d.owner || '').trim();
-        const color = d.color || PALETTE[idx % PALETTE.length];
+        const color = sanitizeHexColor(d.color, PALETTE[idx % PALETTE.length]);
         const dayRate = Math.max(0, Number(d.dayRate ?? d.dailyRate ?? 0) || 0);
 
         const inlineOverrides = d.capacityOverrides || d.variableCapacity || d.capacities || d.capacityByPeriod;
@@ -538,7 +554,7 @@
           const priority = String(p.priority || 'Medium');
           const owner = String(p.owner || p.lead || p.manager || '').trim();
           const techLead = String(p.techLead || p.technicalLead || p.tech_lead || '').trim();
-          const color = p.color || PALETTE[(idx + 2) % PALETTE.length];
+          const color = sanitizeHexColor(p.color, PALETTE[(idx + 2) % PALETTE.length]);
           const nonFte = Boolean(p.nonFte || p.category === 'admin');
           const budgetDays = nonFte ? 0 : Math.max(0, Number(p.budgetDays ?? p.targetDays ?? 0) || 0);
           const budgetCost = nonFte ? 0 : Math.max(0, Number(p.budgetCost ?? p.costBudget ?? 0) || 0);
@@ -551,6 +567,21 @@
 
       const deptIds = new Set(db.departments.map(d => d.id));
       const projIds = new Set(db.projects.map(p => p.id));
+
+      if (rawSet.deptLastCheckIn && typeof rawSet.deptLastCheckIn === 'object' && !Array.isArray(rawSet.deptLastCheckIn)) {
+        const cleanCheckIns = {};
+        Object.entries(rawSet.deptLastCheckIn).forEach(([dId, info]) => {
+          if (!deptIds.has(dId) || !info || typeof info !== 'object') return;
+          const at = String(info.at || '').trim().slice(0, 40);
+          if (!at || isNaN(Date.parse(at))) return;
+          const by = String(info.by || '').trim().slice(0, 80);
+          const week = /^\d{4}-W\d{2}$/.test(String(info.week || '').trim()) ? String(info.week).trim() : '';
+          cleanCheckIns[dId] = { at, by, week };
+        });
+        if (Object.keys(cleanCheckIns).length > 0) {
+          db.settings.deptLastCheckIn = cleanCheckIns;
+        }
+      }
 
       const normalizeAllocationsCollection = (rawAlloc, targetComments) => {
         const out = {};
@@ -671,14 +702,17 @@
 
       const normalizeMilestonesList = (rawMs) => {
         if (!Array.isArray(rawMs)) return [];
+        const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
         return rawMs.filter(Boolean).map(m => {
-          let date = m.date || m.targetDate || m.dueDate || m.currentDate || '';
+          let date = String(m.date || m.targetDate || m.dueDate || m.currentDate || '').trim();
           if (!date && (m.weekKey || m.week || m.period || m.month)) {
             const pInfo = normalizeWeekKeyFormat(m.weekKey || m.week || m.period || m.month);
             if (pInfo) date = getPeriodMidDateISO(pInfo.key, pInfo.kind);
           }
-          const baselineDate = m.baselineDate || m.originalDate || m.plannedDate || date;
-          return {
+          if (!ISO_DATE_RE.test(date)) date = '';
+          let baselineDate = String(m.baselineDate || m.originalDate || m.plannedDate || date || '').trim();
+          if (!ISO_DATE_RE.test(baselineDate)) baselineDate = date || '';
+          const rec = {
             id: String(m.id || uid('ms')),
             title: String(m.title || m.name || m.label || 'Milestone').trim(),
             projectId: String(m.projectId || m.projId || ''),
@@ -688,6 +722,9 @@
             status: String(m.status || 'Pending'),
             notes: String(m.notes || m.description || m.comment || ''),
           };
+          if (m.externalUid) rec.externalUid = String(m.externalUid).trim().slice(0, 120);
+          if (m.externalSource) rec.externalSource = String(m.externalSource).trim().slice(0, 40);
+          return rec;
         });
       };
 
@@ -773,11 +810,29 @@
           role: ['Both', 'Project Owner', 'Technical Lead'].includes(p.role) ? p.role : 'Both',
         }));
 
+      const normalizeKeySlot = (raw) => {
+        if (!raw || typeof raw !== 'object' || !raw.salt || !raw.iv || !raw.wrapped) return null;
+        return {
+          ...(raw.v ? { v: Number(raw.v) } : {}),
+          kdf: String(raw.kdf || 'PBKDF2-SHA256'),
+          iterations: Number(raw.iterations) || 250000,
+          salt: String(raw.salt),
+          iv: String(raw.iv),
+          wrapped: String(raw.wrapped),
+        };
+      };
+
       const rawAc = (src.accessControl && typeof src.accessControl === 'object') ? src.accessControl : {};
       const rawUsers = Array.isArray(rawAc.users) ? rawAc.users : [];
+      const normAdminKeySlot = normalizeKeySlot(rawAc.adminKeySlot);
+      const normAdminFinKeySlot = normalizeKeySlot(rawAc.adminFinanceKeySlot);
+      const isSplitArch = rawAc.keyArchitecture === 'split-dek-v2' || Boolean(normAdminKeySlot) || Boolean(normAdminFinKeySlot);
       db.accessControl = {
         version: 1,
+        ...(isSplitArch ? { keyArchitecture: 'split-dek-v2' } : {}),
         adminName: String(rawAc.adminName || 'Administrator').trim() || 'Administrator',
+        ...(normAdminKeySlot ? { adminKeySlot: normAdminKeySlot } : {}),
+        ...(normAdminFinKeySlot ? { adminFinanceKeySlot: normAdminFinKeySlot } : {}),
         users: rawUsers
           .filter(u => u && String(u.name || '').trim())
           .map(u => {
@@ -789,29 +844,29 @@
               sync: Boolean(rawTabs.sync),
             };
             if (!tabs.matrix && !tabs.health && !tabs.data && !tabs.sync) tabs.matrix = true;
-            const ks = (u.keySlot && typeof u.keySlot === 'object' && u.keySlot.salt && u.keySlot.iv && u.keySlot.wrapped)
-              ? {
-                  kdf: String(u.keySlot.kdf || 'PBKDF2-SHA256'),
-                  iterations: Number(u.keySlot.iterations) || 250000,
-                  salt: String(u.keySlot.salt),
-                  iv: String(u.keySlot.iv),
-                  wrapped: String(u.keySlot.wrapped),
-                }
-              : null;
+            const isUserAdmin = Boolean(u.isAdmin);
+            const hasFinPerm = Boolean(u.permissions && u.permissions.finance);
+            const hasFinRight = isUserAdmin || hasFinPerm;
+            const ks = normalizeKeySlot(u.keySlot);
+            const fks = hasFinRight ? normalizeKeySlot(u.financeKeySlot) : null;
             return {
               id: String(u.id || uid('usr')),
               name: String(u.name).trim(),
               roleTitle: String(u.roleTitle || '').trim(),
               enabled: u.enabled !== false,
-              isAdmin: Boolean(u.isAdmin),
+              isAdmin: isUserAdmin,
               defaultDeptRoadmapView: Boolean(u.defaultDeptRoadmapView),
+              defaultDeptId: String(u.defaultDeptId || '').trim(),
+              simplifiedCheckInPrompt: Boolean(u.simplifiedCheckInPrompt),
               mustChangePassword: Boolean(u.mustChangePassword),
               needsAdminKeyReset: Boolean(u.needsAdminKeyReset),
+              needsFinanceKeyReset: hasFinRight ? Boolean(u.needsFinanceKeyReset) : false,
               permissions: {
                 tabs,
-                finance: Boolean(u.permissions && u.permissions.finance),
+                finance: hasFinPerm,
               },
               keySlot: ks,
+              ...(fks ? { financeKeySlot: fks } : { financeKeySlot: null }),
               updatedAt: u.updatedAt || new Date().toISOString(),
             };
           }),
@@ -822,19 +877,23 @@
       const rawExt = topExt.length > 0 ? topExt : setExt;
       const seenExtIds = new Set();
       db.externalCosts = rawExt
-        .filter(c => c && typeof c === 'object' && c.projectId && String(c.label || '').trim() && Number.isFinite(Number(c.amount)) && Number(c.amount) > 0)
         .map(c => {
+          if (!c || typeof c !== 'object' || !c.projectId) return null;
+          const rawLabel = String(c.label || [c.vendor, c.description].filter(Boolean).join(' — ') || c.description || c.vendor || '').trim();
+          const amt = Number(c.amount);
+          if (!rawLabel || !Number.isFinite(amt) || amt <= 0) return null;
           let id = String(c.id || '').trim();
           if (!id || seenExtIds.has(id)) id = uid('ext');
           seenExtIds.add(id);
           return {
             id,
             projectId: String(c.projectId),
-            label: String(c.label).trim().slice(0, 120),
-            amount: Math.round(Number(c.amount) * 100) / 100,
-            period: String(c.period || '').trim(),
+            label: rawLabel.slice(0, 120),
+            amount: Math.round(amt * 100) / 100,
+            period: String(c.period || c.periodKey || '').trim(),
           };
-        });
+        })
+        .filter(Boolean);
 
       return db;
     }
@@ -1057,7 +1116,8 @@
     }
 
     function getCurrencySymbol(db = getActiveDB()) {
-      return (db && db.settings && db.settings.currency) ? String(db.settings.currency) : '€';
+      const sym = (db && db.settings && db.settings.currency) ? String(db.settings.currency).trim() : '€';
+      return (sym === '€' || sym === '$' || sym === '£' || sym === 'CHF' || sym === '¥' || sym === 'kr') ? sym : '€';
     }
 
     function formatCurrency(amount, db = getActiveDB()) {
@@ -1072,14 +1132,24 @@
       return `${sign}${prefix}${Math.round(abs).toLocaleString('en-US')}`;
     }
 
+    function getEffectiveDeptDayRate(dept, db = getActiveDB()) {
+      if (!dept) return 0;
+      if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return 0;
+      const direct = Number(dept.dayRate);
+      if (Number.isFinite(direct) && direct > 0) return direct;
+      const def = Number(db?.settings?.defaultDayRate);
+      return (Number.isFinite(def) && def > 0) ? def : 0;
+    }
+
     function hasAnyDayRates(db = getActiveDB()) {
       if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return false;
-      return (db?.departments || []).some(d => (Number(d.dayRate) || 0) > 0);
+      return (db?.departments || []).some(d => getEffectiveDeptDayRate(d, db) > 0);
     }
 
     function getProjectTotalPlannedCost(projId, db = getActiveDB()) {
+      if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) return 0;
       const dpw = Number(db?.settings?.daysPerWeek) || 5;
-      const rateByDept = new Map((db?.departments || []).map(d => [d.id, Number(d.dayRate) || 0]));
+      const rateByDept = new Map((db?.departments || []).map(d => [d.id, getEffectiveDeptDayRate(d, db)]));
       let totalCost = 0;
       Object.entries(db?.allocations || {}).forEach(([key, fte]) => {
         const parts = key.split('::');
@@ -1495,8 +1565,8 @@
     let _undoStack = [];
     let _redoStack = [];
 
-    function captureUndoSnapshot(db = getActiveDB()) {
-      return JSON.stringify({
+    function captureUndoSnapshot(db = getActiveDB(), opts = {}) {
+      const payload = {
         departments: db.departments || [],
         projects: db.projects || [],
         allocations: db.allocations || {},
@@ -1505,7 +1575,11 @@
         milestones: db.milestones || [],
         externalCosts: db.externalCosts || [],
         allocationTasks: db.allocationTasks || [],
-      });
+      };
+      if (opts && opts.includeSnapshots) {
+        payload.snapshots = db.snapshots || [];
+      }
+      return JSON.stringify(payload);
     }
 
     function applyUndoSnapshot(snapshotJson, db = getActiveDB()) {
@@ -1518,12 +1592,20 @@
       db.milestones = parsed.milestones || [];
       db.externalCosts = Array.isArray(parsed.externalCosts) ? parsed.externalCosts : [];
       db.allocationTasks = Array.isArray(parsed.allocationTasks) ? parsed.allocationTasks : [];
+      if (Array.isArray(parsed.snapshots)) {
+        db.snapshots = parsed.snapshots;
+      }
     }
 
-    function pushUndoState(label = 'Change') {
+    function pushUndoState(label = 'Change', opts = {}) {
       const db = getActiveDB();
       if (!db) return;
-      _undoStack.push({ label: String(label || 'Change'), data: captureUndoSnapshot(db) });
+      const includeSnapshots = Boolean(opts && opts.includeSnapshots);
+      _undoStack.push({
+        label: String(label || 'Change'),
+        includeSnapshots,
+        data: captureUndoSnapshot(db, { includeSnapshots }),
+      });
       if (_undoStack.length > MAX_UNDO_STEPS) _undoStack.shift();
       _redoStack = [];
       updateUndoRedoButtons();
@@ -1565,7 +1647,8 @@
       }
       const db = getActiveDB();
       const entry = _undoStack.pop();
-      _redoStack.push({ label: entry.label, data: captureUndoSnapshot(db) });
+      const includeSnapshots = Boolean(entry && entry.includeSnapshots);
+      _redoStack.push({ label: entry.label, includeSnapshots, data: captureUndoSnapshot(db, { includeSnapshots }) });
       applyUndoSnapshot(entry.data, db);
       touchDBAndSave();
       renderAll();
@@ -1580,7 +1663,8 @@
       }
       const db = getActiveDB();
       const entry = _redoStack.pop();
-      _undoStack.push({ label: entry.label, data: captureUndoSnapshot(db) });
+      const includeSnapshots = Boolean(entry && entry.includeSnapshots);
+      _undoStack.push({ label: entry.label, includeSnapshots, data: captureUndoSnapshot(db, { includeSnapshots }) });
       applyUndoSnapshot(entry.data, db);
       touchDBAndSave();
       renderAll();

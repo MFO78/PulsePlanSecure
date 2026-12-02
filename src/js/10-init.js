@@ -151,6 +151,19 @@
       }
     }
 
+    function applyAccentTheme() {
+      const useTeal = ui.accentTheme !== 'indigo';
+      document.documentElement.classList.toggle('pp-accent-teal', useTeal);
+    }
+
+    function setAccentTheme(theme) {
+      ui.accentTheme = theme === 'indigo' ? 'indigo' : 'teal';
+      persistUIPrefs();
+      applyAccentTheme();
+      renderAll();
+      showToast(`Accent theme: ${ui.accentTheme === 'teal' ? 'Teal (PulsePlanSecure)' : 'Indigo'}`, 'info');
+    }
+
     function toggleHeaderWorkspaceMenu(event) {
       if (event) event.stopPropagation();
       closeRoadmapActionsMenu();
@@ -618,6 +631,13 @@
         );
         const anyDialogOpen = isModalOpen() || Boolean(document.querySelector('dialog[open]'));
 
+        // Global Command Palette shortcut (Ctrl+K / Cmd+K)
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (typeof openCommandPalette === 'function') openCommandPalette();
+          return;
+        }
+
         // Global Undo / Redo shortcuts (Ctrl+Z / Cmd+Z / Ctrl+Y / Cmd+Shift+Z)
         if (!isTyping && !anyDialogOpen && (e.ctrlKey || e.metaKey) && !e.altKey) {
           const k = e.key.toLowerCase();
@@ -675,6 +695,10 @@
           if (ui.activeTab === 'matrix') {
             if (ui.spotlightProjId) {
               setSpotlightProject('');
+            } else if (ui.weeklyFacilitatorMode && typeof ppToggleWeeklyFacilitator === 'function') {
+              ppToggleWeeklyFacilitator(false);
+            } else if (typeof ppIsWeeklyOpsActive === 'function' && ppIsWeeklyOpsActive() && typeof ppToggleWeeklyOps === 'function') {
+              ppToggleWeeklyOps(false);
             } else if (ui.presentMode) {
               togglePresentMode();
             }
@@ -682,25 +706,35 @@
           return;
         }
         if (ui.activeTab !== 'matrix') return;
+        if (ui.weeklyFacilitatorMode && (e.key === '[' || e.key === ']')) {
+          e.preventDefault();
+          if (typeof ppStepFacilitatorDept === 'function') ppStepFacilitatorDept(e.key === ']' ? 1 : -1);
+          return;
+        }
         if (e.key === 'ArrowLeft') {
+          if (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) return;
           e.preventDefault();
           if (e.shiftKey) shiftStartByInterval(-1);
           else shiftStartPeriod(-1);
           return;
         }
         if (e.key === 'ArrowRight') {
+          if (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) return;
           e.preventDefault();
           if (e.shiftKey) shiftStartByInterval(1);
           else shiftStartPeriod(1);
           return;
         }
+        const isWeeklyOpsOnly = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
         if (['1', '2', '3', '4'].includes(e.key)) {
+          if (isWeeklyOpsOnly) return;
           e.preventDefault();
           setHorizon(Number(e.key));
           return;
         }
         const lower = e.key.toLowerCase();
         if (lower === 't') {
+          if (isWeeklyOpsOnly) return;
           e.preventDefault();
           jumpToToday();
         } else if (lower === 'f') {
@@ -720,6 +754,15 @@
         } else if (lower === 'a') {
           e.preventDefault();
           openAllocationModal();
+        } else if (lower === 'w') {
+          if (isWeeklyOpsOnly) return;
+          e.preventDefault();
+          if (typeof ppToggleWeeklyOps === 'function') ppToggleWeeklyOps();
+          else if (typeof ppApplyMeetingPreset === 'function') ppApplyMeetingPreset('weekly');
+        } else if (lower === 'm') {
+          if (isWeeklyOpsOnly) return;
+          e.preventDefault();
+          if (typeof ppApplyMeetingPreset === 'function') ppApplyMeetingPreset('monthly');
         }
       });
 
@@ -756,6 +799,11 @@
           if (parsedUI.horizon === undefined) ui.horizon = 4;
           else ui.horizon = getActiveHorizon();
           ui.presentMode = false;
+          ui.weeklyFacilitatorMode = false;
+          ui.weeklyOpsFocusMode = false;
+          if (!['', 'weekly', 'monthly', 'timeline'].includes(ui.meetingPreset)) ui.meetingPreset = '';
+          if (!['capacity', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
+          if (ui.accentTheme !== 'indigo' && ui.accentTheme !== 'teal') ui.accentTheme = 'teal';
           if (parsedUI.mobileLayoutMode === undefined) ui.mobileLayoutMode = 'cards';
           if (!Array.isArray(ui.mobileCollapsedIds)) ui.mobileCollapsedIds = [];
           if (parsedUI.compareTargetId === undefined) ui.compareTargetId = '__CURRENT__';

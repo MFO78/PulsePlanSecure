@@ -24,6 +24,9 @@
     scroll-padding-bottom: 5rem;
     overflow-wrap: anywhere;
   }
+  dialog.mobile-sheet {
+    max-width: 100vw;
+  }
   #modalCard :where(div, section, article, form, fieldset, legend, label),
   dialog.mobile-sheet :where(div, section, article, form, fieldset, legend, label) {
     min-width: 0;
@@ -46,13 +49,15 @@
   #modalCard :where(img, video), dialog.mobile-sheet :where(img, video) { height: auto; }
 }
 @media screen and (max-width: 767px) {
-  #modalCard, dialog.mobile-sheet { width: calc(100% - 1.5rem); }
+  #modalCard { width: calc(100% - 1.5rem); }
+  dialog.mobile-sheet { width: 100%; max-width: 100vw; }
   #modalCard > div { padding: 1rem; }
   #modalCard :where(h1, h2, h3, p, label, legend),
   dialog.mobile-sheet :where(h1, h2, h3, p, label, legend) {
     overflow-wrap: anywhere;
   }
-  #modalCard .grid, dialog.mobile-sheet .grid {
+  #modalCard .grid,
+  dialog.mobile-sheet .grid:not(.grid-cols-2):not(.grid-cols-3) {
     grid-template-columns: minmax(0, 1fr);
   }
   #modalCard .flex, dialog.mobile-sheet .flex { flex-wrap: wrap; }

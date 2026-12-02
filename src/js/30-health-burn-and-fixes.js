@@ -86,6 +86,7 @@
   }
 
   function getDeptRate(dept, db) {
+    if (typeof getEffectiveDeptDayRate === 'function') return getEffectiveDeptDayRate(dept, db);
     if (!dept || !canSeeFinance()) return 0;
     const direct = Number(dept.dayRate);
     if (!isNaN(direct) && direct > 0) return direct;
@@ -171,11 +172,18 @@
     return tabs.matrix !== false;
   }
 
-  /* Resolve the user's department from existing DB data (Departments.manager match, then roleTitle match) */
+  /* Resolve the user's department: explicit defaultDeptId, Departments.manager (exact/list/unique partial), then roleTitle */
   function resolveUserDepartment(user, db) {
     if (!user || !db || !Array.isArray(db.departments)) return null;
     const depts = db.departments.filter(Boolean);
     if (!depts.length) return null;
+
+    const explicitId = String(user.defaultDeptId || '').trim();
+    if (explicitId === 'all') return null;
+    if (explicitId) {
+      const byId = depts.find(d => d.id === explicitId);
+      if (byId) return byId;
+    }
 
     const uName = String(user.name || '').trim().toLowerCase();
     if (uName) {
@@ -186,6 +194,13 @@
         return parts.includes(uName);
       });
       if (byListedMgr) return byListedMgr;
+      if (uName.length >= 2) {
+        const partialMatches = depts.filter(d => {
+          const parts = String(d.manager || '').toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
+          return parts.some(mgr => mgr.startsWith(uName + ' ') || mgr.endsWith(' ' + uName) || uName.startsWith(mgr + ' ') || uName.endsWith(' ' + mgr));
+        });
+        if (partialMatches.length === 1) return partialMatches[0];
+      }
     }
 
     const uRole = String(user.roleTitle || '').trim().toLowerCase();
@@ -232,27 +247,53 @@
       globalThis.__ppHorizonShiftedByLoad = false;
       return;
     }
+
+    const db = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
+    let userRec = null;
+    if (session.mode === 'user' && session.userId) {
+      const users = db && db.accessControl && Array.isArray(db.accessControl.users) ? db.accessControl.users : [];
+      userRec = users.find(u => u && u.id === session.userId) || null;
+      if (!userRec || (userRec.defaultDeptRoadmapView && (!Array.isArray(db?.departments) || db.departments.length === 0))) {
+        globalThis.__ppHorizonShiftedByLoad = false;
+        return;
+      }
+    }
     _lastAppliedSessionKey = sessionKey;
 
-    // 2. If named user has the Default Dept Roadmap View enabled & has Roadmap access, apply it cleanly
+    // 2. If named user has the Default Dept Weekly Ops Focus enabled & has Roadmap access, apply it cleanly
+    ui.weeklyOpsFocusMode = false;
+    ui.weeklyFacilitatorMode = false;
     let appliedPerUserView = false;
-    if (session.mode === 'user' && session.userId) {
-      const db = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
-      const users = db && db.accessControl && Array.isArray(db.accessControl.users) ? db.accessControl.users : [];
-      const userRec = users.find(u => u && u.id === session.userId);
-      if (userRec && userRec.defaultDeptRoadmapView && userHasRoadmapAccess(userRec)) {
-        const matchedDept = resolveUserDepartment(userRec, db);
-        ui.activeTab = 'matrix';
-        ui.timeUnit = 'week';
-        ui.horizon = 2;
-        ui.axis = 'department';
-        ui.filterDept = matchedDept ? matchedDept.id : 'all';
-        ui.filterProj = 'all';
-        ui.matrixSearch = '';
-        ui.spotlightProjId = '';
-        resetRoadmapToTodaySilently();
-        appliedPerUserView = true;
+    if (userRec && userRec.defaultDeptRoadmapView && userHasRoadmapAccess(userRec)) {
+      const matchedDept = resolveUserDepartment(userRec, db);
+      const curWk = typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : ui.startWeek;
+      const prevWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(curWk, -1) : curWk;
+      ui.activeTab = 'matrix';
+      ui.weeklyOpsFocusMode = true;
+      ui.meetingPreset = 'weekly';
+      ui.timeUnit = 'week';
+      ui.horizon = 2;
+      ui.axis = 'department';
+      ui.startWeek = prevWk;
+      ui.startMonth = typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : ui.startMonth;
+      ui.filterDept = matchedDept ? matchedDept.id : 'all';
+      ui.filterProj = 'all';
+      ui.matrixSearch = '';
+      ui.spotlightProjId = '';
+      ui.matrixSettingsOpen = false;
+      ui.compactRowLabels = true;
+      ui.filterOverOnly = false;
+      ui.filterAtRiskOnly = false;
+      ui.filterHasNotesOnly = false;
+      ui.hideEmptyRows = false;
+      ui.taskFilter = 'all';
+      ui.showCellComments = true;
+      ui.presentMode = false;
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove('pp-facilitator-focus');
+        document.documentElement.classList.add('pp-weekly-ops-focus');
       }
+      appliedPerUserView = true;
     }
 
     // 3. Otherwise default Roadmap to Today upon sign-in, unless syncHorizonAfterDBLoad intentionally jumped to data start
@@ -264,13 +305,83 @@
     if (typeof persistUIPrefs === 'function') persistUIPrefs();
   }
 
-  /* Inject the per-user checkbox directly inside each .pp-user-card (both Setup & Data and Team Users modal) */
+  function ppGetCurrentUserRecord() {
+    if (typeof ppGetAuthSession !== 'function') return null;
+    const session = ppGetAuthSession();
+    if (!session || session.mode !== 'user' || !session.userId) return null;
+    const db = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
+    const users = db && db.accessControl && Array.isArray(db.accessControl.users) ? db.accessControl.users : [];
+    return users.find(u => u && u.id === session.userId) || null;
+  }
+
+  function ppIsFocusedDefaultViewActive() {
+    const u = ppGetCurrentUserRecord();
+    return Boolean(u && u.defaultDeptRoadmapView && userHasRoadmapAccess(u));
+  }
+
+  function ppIsWeeklyOpsOnlyUser() {
+    if (typeof ppGetAuthSession !== 'function') return false;
+    const session = ppGetAuthSession();
+    if (!session || session.mode !== 'user' || !session.userId || session.isAdmin) return false;
+    const u = ppGetCurrentUserRecord();
+    if (!u || u.isAdmin || !u.defaultDeptRoadmapView) return false;
+    const tabs = u.permissions && u.permissions.tabs && typeof u.permissions.tabs === 'object' ? u.permissions.tabs : null;
+    if (!tabs) return false;
+    return tabs.matrix !== false && tabs.health === false && tabs.data === false && tabs.sync === false;
+  }
+
+  function ppIsSimplifiedCheckInUser() {
+    const u = ppGetCurrentUserRecord();
+    return Boolean(u && u.simplifiedCheckInPrompt);
+  }
+
+  /* Inject the per-user checkboxes directly inside each .pp-user-card (both Setup & Data and Team Users modal) */
   function injectUserDefaultViewCheckboxes() {
     if (typeof document === 'undefined') return;
     if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
     const db = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
     const users = db && db.accessControl && Array.isArray(db.accessControl.users) ? db.accessControl.users : [];
     if (!users.length) return;
+
+    const persistUserFlagChange = async (msg) => {
+      const isNonLive = Boolean(typeof ui !== 'undefined' && (ui.demoMode || ui.whatIfMode));
+      if (isNonLive) {
+        const targetDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
+        if (Array.isArray(targetDb.changeLog)) {
+          targetDb.changeLog.unshift({
+            id: typeof uid === 'function' ? uid('log') : `log_${Date.now().toString(36)}`,
+            timestamp: new Date().toISOString(),
+            user: (typeof ui !== 'undefined' && ui.userName) || 'Administrator',
+            type: 'Access',
+            summary: msg,
+          });
+        }
+        targetDb.meta = targetDb.meta || { version: 3, revision: 0 };
+        targetDb.meta.revision = (targetDb.meta.revision || 0) + 1;
+        targetDb.meta.lastModifiedAt = new Date().toISOString();
+        if (typeof ppPersistLiveDBCacheSafe === 'function') ppPersistLiveDBCacheSafe(targetDb);
+      } else if (typeof recordChange === 'function') {
+        recordChange('Access', msg);
+      } else if (typeof touchDBAndSave === 'function') {
+        touchDBAndSave();
+      }
+      if (!isNonLive && typeof linkedFileHandle !== 'undefined' && linkedFileHandle && typeof writeDBToLinkedFile === 'function') {
+        try { await writeDBToLinkedFile(); } catch (_e) {}
+      }
+      if (typeof showToast === 'function') showToast(msg, 'success');
+      injectUserDefaultViewCheckboxes();
+    };
+
+    const liveDepts = Array.isArray(db?.departments) ? db.departments.filter(Boolean) : [];
+    const activeFallbackDb = (!liveDepts.length && typeof getActiveDB === 'function') ? getActiveDB() : null;
+    const rawDepts = liveDepts.length
+      ? liveDepts
+      : (Array.isArray(activeFallbackDb?.departments) ? activeFallbackDb.departments.filter(Boolean) : []);
+    const deptLookupDb = liveDepts.length ? db : { ...db, departments: rawDepts };
+    const sortedDepts = typeof getSortedDepartments === 'function'
+      ? getSortedDepartments(deptLookupDb)
+      : rawDepts;
+    const deptSig = sortedDepts.map(d => `${d.id}:${d.code || ''}:${d.name || ''}`).join(',');
 
     document.querySelectorAll('article.pp-user-card[data-pp-user-row]').forEach(card => {
       const uidVal = card.getAttribute('data-pp-user-row');
@@ -280,29 +391,54 @@
       const isDisabled = u.enabled === false;
       const canToggle = hasRoadmap && !isDisabled;
       const checked = hasRoadmap && Boolean(u.defaultDeptRoadmapView);
-      const dept = resolveUserDepartment(u, db);
-      const deptHint = dept
-        ? `Department: ${dept.name}`
-        : 'No department matched (set user as Manager in Setup → Departments)';
+      const simpChecked = hasRoadmap && Boolean(u.simplifiedCheckInPrompt);
+      const explicitId = String(u.defaultDeptId || '').trim();
+      const explicitDept = (explicitId && explicitId !== 'all') ? sortedDepts.find(d => d.id === explicitId) : null;
+      const autoDept = resolveUserDepartment({ ...u, defaultDeptId: '' }, deptLookupDb);
+      const selectedVal = explicitId === 'all'
+        ? 'all'
+        : (explicitDept ? explicitDept.id : (autoDept ? autoDept.id : 'all'));
 
-      const sig = `${hasRoadmap}|${isDisabled}|${checked}|${dept ? dept.id : ''}`;
+      const sig = `${hasRoadmap}|${isDisabled}|${checked}|${simpChecked}|${explicitId}|${selectedVal}|${autoDept ? autoDept.id : ''}|${deptSig}`;
       let wrap = card.querySelector('.pp-user-default-view-row');
       if (wrap && wrap.getAttribute('data-pp-sig') === sig) return;
       if (!wrap) {
         wrap = document.createElement('div');
-        wrap.className = 'pp-user-default-view-row pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2';
+        wrap.className = 'pp-user-default-view-row pt-2 border-t border-slate-100 space-y-1.5';
         card.appendChild(wrap);
       }
       wrap.setAttribute('data-pp-sig', sig);
+      const needsDeptWarn = checked && !explicitId && !autoDept;
+      const deptSelCls = needsDeptWarn
+        ? 'border-amber-400 bg-amber-50/70 text-amber-900'
+        : 'border-slate-200 bg-white text-slate-700';
+      const deptOptsHtml = `<option value="all" ${selectedVal === 'all' ? 'selected' : ''}>All Departments</option>` + sortedDepts.map(d =>
+        `<option value="${esc(d.id)}" ${selectedVal === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}${autoDept && autoDept.id === d.id ? ' (User Dept)' : ''}</option>`
+      ).join('');
       wrap.innerHTML = `
-        <label class="inline-flex items-center gap-2 text-[11.5px] font-semibold ${canToggle ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'}">
-          <input type="checkbox" data-pp-udv-cb="${esc(u.id)}" ${checked ? 'checked' : ''} ${canToggle ? '' : 'disabled'}
-            class="w-4 h-4 rounded" />
-          <span>Default after login: Roadmap &middot; 2 weeks &middot; Department view (Today)</span>
-        </label>
-        <span class="text-[10.5px] ${!hasRoadmap ? 'text-amber-600 font-semibold' : (dept ? 'text-indigo-600 font-semibold' : 'text-slate-400')}">
-          ${!hasRoadmap ? 'Requires Roadmap access' : esc(deptHint)}
-        </span>`;
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-[11.5px] font-semibold ${canToggle ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'}">
+            <input type="checkbox" data-pp-udv-cb="${esc(u.id)}" ${checked ? 'checked' : ''} ${canToggle ? '' : 'disabled'}
+              class="w-4 h-4 rounded" />
+            <span>Default after login: Weekly Ops Focus (Last &amp; This Week &middot; Dept)</span>
+          </label>
+          <div class="flex items-center gap-1.5">
+            ${!hasRoadmap
+              ? '<span class="text-[10.5px] text-amber-600 font-semibold">Requires Roadmap access</span>'
+              : `<select data-pp-udv-dept="${esc(u.id)}" aria-label="Default Weekly Ops department for ${esc(u.name)}" ${canToggle ? '' : 'disabled'}
+                   class="px-2 py-1 rounded-lg border ${deptSelCls} text-[10.5px] font-semibold ${canToggle ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}">
+                   ${deptOptsHtml}
+                 </select>`}
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-[11.5px] font-semibold ${canToggle ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'}">
+            <input type="checkbox" data-pp-ucp-cb="${esc(u.id)}" ${simpChecked ? 'checked' : ''} ${canToggle ? '' : 'disabled'}
+              class="w-4 h-4 rounded" />
+            <span>Weekly Ops simplified cell prompt (Comments &amp; Tasks)</span>
+          </label>
+          <span class="text-[10.5px] text-slate-400">Streamlined Weekly Ops cell dialog; manpower stays collapsible</span>
+        </div>`;
 
       const cb = wrap.querySelector('[data-pp-udv-cb]');
       cb?.addEventListener('change', async () => {
@@ -318,36 +454,66 @@
           return;
         }
         freshUser.defaultDeptRoadmapView = Boolean(cb.checked);
+        if (freshUser.defaultDeptRoadmapView && !String(freshUser.defaultDeptId || '').trim()) {
+          const fallbackActive = typeof getActiveDB === 'function' ? getActiveDB() : null;
+          const lookupSrc = (Array.isArray(targetDb?.departments) && targetDb.departments.length)
+            ? targetDb
+            : { ...targetDb, departments: Array.isArray(fallbackActive?.departments) ? fallbackActive.departments : [] };
+          const matchedDept = resolveUserDepartment({ ...freshUser, defaultDeptId: '' }, lookupSrc);
+          if (matchedDept && matchedDept.id) freshUser.defaultDeptId = matchedDept.id;
+        }
         freshUser.updatedAt = new Date().toISOString();
-        const msg = `${freshUser.defaultDeptRoadmapView ? 'Enabled' : 'Disabled'} default 2-week Department Roadmap view on login for "${freshUser.name}"`;
+        const msg = `${freshUser.defaultDeptRoadmapView ? 'Enabled' : 'Disabled'} Weekly Ops Focus default view for "${freshUser.name}"`;
+        await persistUserFlagChange(msg);
+      });
 
-        const isNonLive = Boolean(typeof ui !== 'undefined' && (ui.demoMode || ui.whatIfMode));
-        if (isNonLive) {
-          // Persist directly to liveDB without mutating Demo/What-If sandbox
-          if (Array.isArray(targetDb.changeLog)) {
-            targetDb.changeLog.unshift({
-              id: typeof uid === 'function' ? uid('log') : `log_${Date.now().toString(36)}`,
-              timestamp: new Date().toISOString(),
-              user: (typeof ui !== 'undefined' && ui.userName) || 'Administrator',
-              type: 'Access',
-              summary: msg,
-            });
-          }
-          targetDb.meta = targetDb.meta || { version: 3, revision: 0 };
-          targetDb.meta.revision = (targetDb.meta.revision || 0) + 1;
-          targetDb.meta.lastModifiedAt = new Date().toISOString();
-          if (typeof ppPersistLiveDBCacheSafe === 'function') ppPersistLiveDBCacheSafe(targetDb);
-        } else if (typeof recordChange === 'function') {
-          // recordChange already invokes touchDBAndSave() once — avoid double revision bump
-          recordChange('Access', msg);
-        } else if (typeof touchDBAndSave === 'function') {
-          touchDBAndSave();
+      const deptSel = wrap.querySelector('[data-pp-udv-dept]');
+      deptSel?.addEventListener('change', async () => {
+        const targetDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
+        const freshList = targetDb && targetDb.accessControl && Array.isArray(targetDb.accessControl.users)
+          ? targetDb.accessControl.users
+          : [];
+        const freshUser = freshList.find(x => x && x.id === uidVal);
+        if (!freshUser) return;
+        const chosenId = String(deptSel.value || '').trim();
+        freshUser.defaultDeptId = chosenId;
+        freshUser.updatedAt = new Date().toISOString();
+        const fallbackActive = typeof getActiveDB === 'function' ? getActiveDB() : null;
+        const lookupSrc = (Array.isArray(targetDb?.departments) && targetDb.departments.length)
+          ? targetDb
+          : { ...targetDb, departments: Array.isArray(fallbackActive?.departments) ? fallbackActive.departments : [] };
+        const resolvedDept = resolveUserDepartment(freshUser, lookupSrc);
+        const sess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
+        if (sess && sess.mode === 'user' && sess.userId === freshUser.id && typeof ui !== 'undefined' && ui && ui.weeklyOpsFocusMode) {
+          ui.filterDept = chosenId === 'all' ? 'all' : (resolvedDept ? resolvedDept.id : 'all');
+          if (typeof persistUIPrefs === 'function') persistUIPrefs();
+          if (typeof renderAll === 'function') renderAll();
         }
-        if (!isNonLive && typeof linkedFileHandle !== 'undefined' && linkedFileHandle && typeof writeDBToLinkedFile === 'function') {
-          try { await writeDBToLinkedFile(); } catch (_e) {}
+        const chosenLabel = chosenId === 'all'
+          ? 'All Departments'
+          : (chosenId
+            ? ((sortedDepts.find(d => d.id === chosenId) || {}).name || chosenId)
+            : (resolvedDept ? resolvedDept.name : 'All Departments'));
+        await persistUserFlagChange(`Set Weekly Ops default department for "${freshUser.name}" to ${chosenLabel}`);
+      });
+
+      const ucpCb = wrap.querySelector('[data-pp-ucp-cb]');
+      ucpCb?.addEventListener('change', async () => {
+        const targetDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
+        const freshList = targetDb && targetDb.accessControl && Array.isArray(targetDb.accessControl.users)
+          ? targetDb.accessControl.users
+          : [];
+        const freshUser = freshList.find(x => x && x.id === uidVal);
+        if (!freshUser) return;
+        if (!userHasRoadmapAccess(freshUser) || freshUser.enabled === false) {
+          ucpCb.checked = false;
+          freshUser.simplifiedCheckInPrompt = false;
+          return;
         }
-        if (typeof showToast === 'function') showToast(msg, 'success');
-        injectUserDefaultViewCheckboxes();
+        freshUser.simplifiedCheckInPrompt = Boolean(ucpCb.checked);
+        freshUser.updatedAt = new Date().toISOString();
+        const msg = `${freshUser.simplifiedCheckInPrompt ? 'Enabled' : 'Disabled'} Weekly Ops simplified cell prompt for "${freshUser.name}"`;
+        await persistUserFlagChange(msg);
       });
     });
   }
@@ -516,7 +682,7 @@
       if (p.nonFte || p.category === 'admin') return false;
       if (filterProj && filterProj !== 'all') return p.id === filterProj;
       if (p.archived) return false;
-      if (typeof isProjectIncludedInPlan === 'function') return isProjectIncludedInPlan(p);
+      if (typeof isProjectIncludedInPlan === 'function') return isProjectIncludedInPlan(p, includeTentative);
       if (!includeTentative && p.tentative) return false;
       return true;
     });
@@ -710,6 +876,7 @@
       : `All Active Projects (${data.activeProjs.length})`;
     const sortedProjs = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || []))
       .filter(p => !p.archived || ui.filterProj === p.id);
+    const extCostProjs = sortedProjs.filter(p => !(typeof isNonFteProject === 'function' ? isNonFteProject(p) : (p.nonFte || p.category === 'admin')));
     const fmtProj = (p) => (typeof formatProjectOptionLabel === 'function'
       ? formatProjectOptionLabel(p)
       : (p.code ? `[${p.code}] ${p.name}` : p.name));
@@ -840,11 +1007,14 @@
 
     const projMap = new Map((db.projects || []).map(p => [p.id, p]));
     const extRowsHtml = data.externalCosts.length === 0
-      ? `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">No external / consultant costs recorded for this scope.</td></tr>`
+      ? `<tr><td colspan="6" class="px-3 py-3 text-center text-slate-400">No external / consultant costs recorded for this scope.</td></tr>`
       : data.externalCosts.map(c => {
           const p = projMap.get(c.projectId);
           return `
             <tr class="border-b border-slate-100 hover:bg-slate-50/70">
+              <td class="px-2 py-1.5 text-center">
+                <input type="checkbox" data-pp-sel-ext="${esc(c.id)}" class="w-3.5 h-3.5 rounded cursor-pointer" aria-label="Select consultant cost ${esc(c.label)}" />
+              </td>
               <td class="px-3 py-1.5 font-semibold text-slate-800">${esc(p ? (p.code || p.name) : c.projectId)}</td>
               <td class="px-3 py-1.5 text-slate-700">${esc(c.label)}</td>
               <td class="px-3 py-1.5 text-slate-500 tabular-nums">${esc(c.period || 'Project-wide')}</td>
@@ -865,7 +1035,7 @@
           <label class="block text-[11px] font-semibold text-slate-600">
             <span>Project</span>
             <select id="ppExtCostProj" class="mt-0.5 w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs">
-              ${sortedProjs.map(p => `<option value="${esc(p.id)}" ${ui.filterProj === p.id ? 'selected' : ''}>${esc(fmtProj(p))}</option>`).join('')}
+              ${extCostProjs.map(p => `<option value="${esc(p.id)}" ${ui.filterProj === p.id ? 'selected' : ''}>${esc(fmtProj(p))}</option>`).join('')}
             </select>
           </label>
           <label class="block text-[11px] font-semibold text-slate-600 sm:col-span-2">
@@ -887,11 +1057,21 @@
             <button type="submit" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Add</button>
           </div>
         </form>
+        <div id="ppExtBulkBar" class="hidden px-3 py-1.5 bg-indigo-50/80 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="ppExtBulkCount" class="font-bold text-indigo-900">0 selected</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="ppExtBulkDelBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">Remove Selected</button>
+            <button type="button" id="ppExtBulkClearBtn" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
+          </div>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full border-collapse text-xs">
             <caption class="sr-only">External and consultant costs for in-scope projects</caption>
             <thead>
               <tr class="bg-slate-50/60 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                <th scope="col" class="px-2 py-1.5 w-8 text-center">
+                  <input type="checkbox" id="ppExtSelectAll" class="w-3.5 h-3.5 rounded cursor-pointer" aria-label="Select all external costs" ${data.externalCosts.length === 0 ? 'disabled' : ''} />
+                </th>
                 <th scope="col" class="px-3 py-1.5 text-left">Project</th>
                 <th scope="col" class="px-3 py-1.5 text-left">Description</th>
                 <th scope="col" class="px-3 py-1.5 text-left">Period</th>
@@ -1032,7 +1212,8 @@
         if (typeof recordChange === 'function') recordChange('Finance', `Added external cost: ${label} (${fmtMoney(amount, db)})`);
         else if (typeof touchDBAndSave === 'function') touchDBAndSave();
         if (typeof showToast === 'function') showToast(`Saved external cost: ${label}`, 'success', { undoable: true });
-        renderHealthBurnBudgetFrame();
+        if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+        else renderHealthBurnBudgetFrame();
       });
 
       frame.querySelectorAll('[data-pp-del-ext]').forEach(btn => {
@@ -1052,7 +1233,8 @@
             if (typeof recordChange === 'function') recordChange('Finance', `Removed external cost: ${removed.label}`);
             else if (typeof touchDBAndSave === 'function') touchDBAndSave();
             if (typeof showToast === 'function') showToast(`Removed external cost: ${removed.label}`, 'info', { undoable: true });
-            renderHealthBurnBudgetFrame();
+            if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+            else renderHealthBurnBudgetFrame();
           };
 
           if (typeof ppConfirmAction === 'function') {
@@ -1075,22 +1257,93 @@
           }
         });
       });
+
+      const extAllCb = frame.querySelector('#ppExtSelectAll');
+      const extRowCbs = Array.from(frame.querySelectorAll('[data-pp-sel-ext]'));
+      const extBulkBar = frame.querySelector('#ppExtBulkBar');
+      const extBulkCount = frame.querySelector('#ppExtBulkCount');
+      const extBulkDelBtn = frame.querySelector('#ppExtBulkDelBtn');
+      const extBulkClearBtn = frame.querySelector('#ppExtBulkClearBtn');
+
+      const syncExtBulkUi = () => {
+        const checked = extRowCbs.filter(cb => cb.checked);
+        if (extAllCb) {
+          extAllCb.checked = extRowCbs.length > 0 && checked.length === extRowCbs.length;
+          extAllCb.indeterminate = checked.length > 0 && checked.length < extRowCbs.length;
+        }
+        if (extBulkBar) extBulkBar.classList.toggle('hidden', checked.length === 0);
+        if (extBulkCount) extBulkCount.textContent = `${checked.length} cost${checked.length === 1 ? '' : 's'} selected`;
+      };
+
+      extAllCb?.addEventListener('change', () => {
+        extRowCbs.forEach(cb => { cb.checked = Boolean(extAllCb.checked); });
+        syncExtBulkUi();
+      });
+      extRowCbs.forEach(cb => cb.addEventListener('change', syncExtBulkUi));
+      extBulkClearBtn?.addEventListener('click', () => {
+        extRowCbs.forEach(cb => { cb.checked = false; });
+        syncExtBulkUi();
+      });
+      extBulkDelBtn?.addEventListener('click', async () => {
+        if (!canSeeFinance()) return;
+        const ids = extRowCbs.filter(cb => cb.checked).map(cb => cb.getAttribute('data-pp-sel-ext')).filter(Boolean);
+        if (!ids.length) return;
+        const doBulkDelete = () => {
+          const curList = ensureExternalCosts(db);
+          const idSet = new Set(ids);
+          const matching = curList.filter(c => c && idSet.has(c.id));
+          if (!matching.length) return;
+          if (typeof pushUndoState === 'function') pushUndoState(`Remove ${matching.length} external cost${matching.length === 1 ? '' : 's'}`);
+          db.externalCosts = curList.filter(c => !c || !idSet.has(c.id));
+          if (typeof recordChange === 'function') recordChange('Finance', `Removed ${matching.length} external cost entr${matching.length === 1 ? 'y' : 'ies'}`);
+          else if (typeof touchDBAndSave === 'function') touchDBAndSave();
+          if (typeof showToast === 'function') showToast(`Removed ${matching.length} external cost${matching.length === 1 ? '' : 's'}`, 'info', { undoable: true });
+          if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+          else renderHealthBurnBudgetFrame();
+        };
+        if (typeof ppConfirmAction === 'function') {
+          const ok = await ppConfirmAction({
+            title: `Remove ${ids.length} External Cost${ids.length === 1 ? '' : 's'}?`,
+            message: `Delete ${ids.length} selected external / consultant cost entr${ids.length === 1 ? 'y' : 'ies'}? You can undo this with Ctrl+Z.`,
+            confirmLabel: `Remove (${ids.length})`,
+            tone: 'danger',
+          });
+          if (ok) doBulkDelete();
+        } else if (typeof openConfirmModal === 'function') {
+          openConfirmModal(
+            `Remove ${ids.length} External Cost${ids.length === 1 ? '' : 's'}?`,
+            `Delete ${ids.length} selected external / consultant cost entr${ids.length === 1 ? 'y' : 'ies'}?`,
+            `Remove (${ids.length})`,
+            doBulkDelete
+          );
+        } else {
+          doBulkDelete();
+        }
+      });
     }
   }
 
-  ppHooks.on('afterRenderHealth', renderHealthBurnBudgetFrame);
+  let _renderedBurnInRenderAll = false;
+
+  ppHooks.on('afterRenderHealth', () => {
+    _renderedBurnInRenderAll = true;
+    renderHealthBurnBudgetFrame();
+    if (typeof syncHealthSubTabVisibility === 'function') syncHealthSubTabVisibility();
+  });
   ppHooks.on('afterPbsCommit', () => {
     if (typeof ui !== 'undefined' && ui.activeTab === 'health') {
-      renderHealthBurnBudgetFrame();
+      if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+      else renderHealthBurnBudgetFrame();
     }
   });
   ppHooks.on('afterRenderAll', () => {
     enhanceA11yLandmarksAndTabs();
     wireDomObserver();
     injectUserDefaultViewCheckboxes();
-    if (typeof ui !== 'undefined' && ui.activeTab === 'health') {
+    if (!_renderedBurnInRenderAll && typeof ui !== 'undefined' && ui.activeTab === 'health') {
       renderHealthBurnBudgetFrame();
     }
+    if (typeof syncHealthSubTabVisibility === 'function') syncHealthSubTabVisibility();
   });
 
   if (typeof renderHealthDashboard === 'function') {
@@ -1106,6 +1359,7 @@
     const origRenderAll = renderAll;
     renderAll = function (...args) {
       applySessionStartupAndDefaultView();
+      _renderedBurnInRenderAll = false;
       const res = origRenderAll.apply(this, args);
       ppHooks.emit('afterRenderAll', getDb());
       return res;
@@ -1125,6 +1379,13 @@
     }
   }
 
+  globalThis.ppIsFocusedDefaultViewActive = ppIsFocusedDefaultViewActive;
+  globalThis.ppIsWeeklyOpsOnlyUser = ppIsWeeklyOpsOnlyUser;
+  globalThis.ppIsSimplifiedCheckInUser = ppIsSimplifiedCheckInUser;
+  globalThis.ppResolveUserDepartment = resolveUserDepartment;
+  globalThis.ppResetStartupViewSessionLatch = () => { _lastAppliedSessionKey = null; };
+  globalThis.ppEnsureStartupViewApplied = applySessionStartupAndDefaultView;
+
   globalThis.__ppHealthBurnTestApi = {
     pruneNominalCapacityOverrides,
     computePbsMaterialCost,
@@ -1133,6 +1394,9 @@
     userHasRoadmapAccess,
     resolveUserDepartment,
     applySessionStartupAndDefaultView,
+    ppIsFocusedDefaultViewActive,
+    ppIsWeeklyOpsOnlyUser,
+    ppIsSimplifiedCheckInUser,
     ppHooks,
   };
 })();

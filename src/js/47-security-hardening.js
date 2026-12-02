@@ -70,9 +70,23 @@
     return Object.keys(obj).some(isUnsafe);
   }
 
+  function findUnsafeIdsInSnapData(data) {
+    if (!data || typeof data !== 'object') return false;
+    return arrayHasUnsafe(data.departments, ['id'])
+      || arrayHasUnsafe(data.projects, ['id'])
+      || arrayHasUnsafe(data.milestones, ['id', 'projectId', 'deptId'])
+      || arrayHasUnsafe(data.allocationTasks, ['id', 'deptId', 'projectId'])
+      || arrayHasUnsafe(data.externalCosts, ['id', 'projectId'])
+      || arrayHasUnsafe(data.settings && data.settings.externalCosts, ['id', 'projectId'])
+      || keysHaveUnsafe(data.allocations)
+      || keysHaveUnsafe(data.capacityOverrides)
+      || keysHaveUnsafe(data.comments);
+  }
+
   function findUnsafeIds(db) {
     if (!db || typeof db !== 'object') return false;
-    return arrayHasUnsafe(db.departments, ['id'])
+    if (
+      arrayHasUnsafe(db.departments, ['id'])
       || arrayHasUnsafe(db.projects, ['id'])
       || arrayHasUnsafe(db.milestones, ['id', 'projectId', 'deptId'])
       || arrayHasUnsafe(db.allocationTasks, ['id', 'deptId', 'projectId'])
@@ -83,7 +97,16 @@
       || arrayHasUnsafe(db.accessControl && db.accessControl.users, ['id'])
       || keysHaveUnsafe(db.allocations)
       || keysHaveUnsafe(db.capacityOverrides)
-      || keysHaveUnsafe(db.comments);
+      || keysHaveUnsafe(db.comments)
+    ) {
+      return true;
+    }
+    if (Array.isArray(db.snapshots)) {
+      for (const snap of db.snapshots) {
+        if (snap && snap.data && findUnsafeIdsInSnapData(snap.data)) return true;
+      }
+    }
+    return false;
   }
 
   if (typeof normalizeAndMigrateDB === 'function' && !normalizeAndMigrateDB.__ppIdGuarded) {

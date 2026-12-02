@@ -10,6 +10,7 @@
   };
   const PLAINTEXT_CACHE_KEYS = [
     'pulseplan_live_db_v2',
+    'pulseplan_live_db_v2_rejected_backup',
     'pulseplan_people_dir_v1',
     'pulseplan_pbs_cache_v1',
     'pulseplan_msp_meta_v1',
@@ -76,6 +77,10 @@
     return typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8;
   }
 
+  function getFinanceKeyActive() {
+    return typeof ppFinanceVaultKey === 'string' && ppFinanceVaultKey.length >= 8;
+  }
+
   function getInitials(name) {
     if (typeof getUserInitials === 'function') return getUserInitials(name);
     const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
@@ -86,10 +91,15 @@
 
   function generateTempPassword() {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-    const bytes = new Uint8Array(12);
-    crypto.getRandomValues(bytes);
+    const maxValid = Math.floor(256 / alphabet.length) * alphabet.length;
     let raw = '';
-    for (let i = 0; i < bytes.length; i++) raw += alphabet[bytes[i] % alphabet.length];
+    while (raw.length < 12) {
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      for (let i = 0; i < bytes.length && raw.length < 12; i++) {
+        if (bytes[i] < maxValid) raw += alphabet[bytes[i] % alphabet.length];
+      }
+    }
     return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
   }
 
@@ -211,6 +221,8 @@
   }
 
   function ppApplyAuthenticatedSession(role, userRecord = null, adminNameOverride = '') {
+    const prevMode = ppAuthSession.mode;
+    const prevUserId = ppAuthSession.userId;
     const db = getDb();
     const ac = ensureAccessControl(db);
     exitLockedScreenUI();
@@ -235,6 +247,7 @@
         if (!delegatedAdmin) {
           ui.demoMode = false;
           ui.whatIfMode = false;
+          ui.weeklyFacilitatorMode = false;
           if (typeof whatIfDB !== 'undefined') whatIfDB = null;
         }
         if (!ppCanAccessTab(ui.activeTab)) {
@@ -273,6 +286,9 @@
         finance: true,
       };
     }
+    if ((prevMode !== ppAuthSession.mode || prevUserId !== ppAuthSession.userId) && typeof clearUndoHistory === 'function') {
+      clearUndoHistory();
+    }
     ppSyncAuthChromeUI();
     ppRefreshSyncHubUI();
   }
@@ -293,6 +309,13 @@
         ppSignOutAndLockSession('revoked', { skipFlush: true, skipEnvelope: true });
         toast('Your account access was disabled, removed, or requires a password reset by an Administrator.', 'warning');
         return { revoked: true };
+      }
+      const canFinNow = Boolean(fresh.isAdmin || fresh.permissions?.finance);
+      if (!canFinNow || fresh.needsFinanceKeyReset) {
+        if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = '';
+        if (typeof window !== 'undefined' && typeof window.ppLockFinanceVaultSilently === 'function') {
+          window.ppLockFinanceVaultSilently(true);
+        }
       }
       ppApplyAuthenticatedSession('user', fresh);
       return { revoked: false };
@@ -336,6 +359,7 @@
       'snapshotCompareKpis', 'snapshotCompareContent', 'changeLogTable',
       'healthSummaryCards', 'healthDeptBars', 'healthProjectBars', 'healthAlertsList',
       'dataDepartmentsBody', 'dataProjectsBody', 'dataMilestonesBody',
+      'snapshotsList', 'dumpHistoryTable', 'syncFileStatusBox', 'syncDebugLogOutput', 'dataCapacityOverridesTable',
       'changeLogContainer', 'snapshotsContainer', 'modalCard', 'toastContainer',
     ];
     clearIds.forEach(id => {
@@ -346,8 +370,13 @@
     document.getElementById('ppPeopleDirCard')?.remove();
     document.getElementById('ppHealthBurnBudgetFrame')?.remove();
     document.getElementById('ppHealthTasksCard')?.remove();
+    document.getElementById('ppHealthParetoCard')?.remove();
+    document.getElementById('ppHealthPbsLeadCard')?.remove();
     document.getElementById('ppNotesDiffCard')?.remove();
     document.getElementById('ppHealthCtrlBar')?.remove();
+    if (typeof _debugLogEntries !== 'undefined' && Array.isArray(_debugLogEntries)) {
+      _debugLogEntries.length = 0;
+    }
     const taskBarEl = document.getElementById('weeklyTaskSummaryHost');
     if (taskBarEl) taskBarEl.innerHTML = '';
     const extBanner = document.getElementById('externalUpdateBanner');
@@ -360,7 +389,7 @@
     pendingResetDraft = '';
     pendingEditUserId = '';
     if (typeof closeModal === 'function') {
-      try { closeModal(); } catch (_e) {}
+      try { closeModal(true); } catch (_e) {}
     }
     if (typeof closeHeaderWorkspaceMenu === 'function') {
       try { closeHeaderWorkspaceMenu(); } catch (_e) {}
@@ -538,6 +567,8 @@
     }
     if (typeof whatIfDB !== 'undefined') whatIfDB = null;
     if (typeof ppSyncPassphrase !== 'undefined') ppSyncPassphrase = '';
+    if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = '';
+    if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = '';
     if (typeof window !== 'undefined') {
       window.ppLockFinanceVaultSilently?.(true);
       window.ppClearPbsMemoryAndStopSync?.();
@@ -586,8 +617,12 @@
     if (isSigningOut) return;
     isSigningOut = true;
 
-    const skipFlush = Boolean(opts.skipFlush) || reason === 'connection_lost' || reason === 'revoked' || reason === 'unlinked';
-    const skipEnvelope = Boolean(opts.skipEnvelope) || reason === 'connection_lost' || reason === 'revoked' || reason === 'unlinked';
+    const skipFlush = opts.skipFlush !== undefined
+      ? Boolean(opts.skipFlush)
+      : (reason === 'connection_lost' || reason === 'revoked' || reason === 'unlinked');
+    const skipEnvelope = opts.skipEnvelope !== undefined
+      ? Boolean(opts.skipEnvelope)
+      : (reason === 'connection_lost' || reason === 'revoked' || reason === 'unlinked');
 
     try {
       const linkedName = opts.fileName
@@ -597,12 +632,15 @@
       const hadLinkedFile = Boolean((typeof linkedFileHandle !== 'undefined' && linkedFileHandle) || reason === 'connection_lost');
 
       // Wait briefly for any in-flight linked-file save to finish BEFORE clearing ppSyncPassphrase or liveDB!
-      const waitStart = Date.now();
-      while (typeof isSavingToFile !== 'undefined' && isSavingToFile && Date.now() - waitStart < 4500) {
-        await new Promise(r => setTimeout(r, 60));
+      if (!skipFlush) {
+        const waitStart = Date.now();
+        while (typeof isSavingToFile !== 'undefined' && isSavingToFile && Date.now() - waitStart < 4500) {
+          await new Promise(r => setTimeout(r, 60));
+        }
       }
 
       // Cancel any queued debounce timer immediately so it cannot fire mid-lock
+      const hadPendingDebounce = Boolean(typeof saveDebounceTimer !== 'undefined' && saveDebounceTimer);
       if (typeof saveDebounceTimer !== 'undefined' && saveDebounceTimer) {
         clearTimeout(saveDebounceTimer);
         saveDebounceTimer = null;
@@ -612,7 +650,7 @@
       if (!skipFlush && getMasterKeyActive()) {
         if (hadLinkedFile && typeof linkedFileHandle !== 'undefined' && linkedFileHandle && typeof linkedFileHandle.createWritable === 'function' && typeof writeDBToLinkedFile === 'function') {
           try {
-            if (typeof saveQueued !== 'undefined' && saveQueued) {
+            if (hadPendingDebounce || (typeof saveQueued !== 'undefined' && saveQueued)) {
               await writeDBToLinkedFile({ allowWhileSigningOut: true });
             }
           } catch (_e) {}
@@ -642,8 +680,10 @@
         try { window.ppClearMspMemoryAndStopSync?.(); } catch (_e) {}
       }
 
-      // Clear master key, inactivity timer & file polling
+      // Clear master key, finance key, admin password secret, inactivity timer & file polling
       if (typeof ppSyncPassphrase !== 'undefined') ppSyncPassphrase = '';
+      if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = '';
+      if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = '';
       if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
       if (typeof stopFilePolling === 'function') stopFilePolling();
 
@@ -771,6 +811,8 @@
     if (!normalized) return; /* rejected (e.g. unsafe record IDs); keep current liveDB, a toast was already shown */
     if (typeof liveDB !== 'undefined') liveDB = normalized;
     if (typeof ppSyncPassphrase !== 'undefined') ppSyncPassphrase = res.masterPass;
+    if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = res.financeKey || '';
+    if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = res.authRole === 'admin' ? (res.adminPass || '') : '';
     if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
     if (typeof ppMarkSecureSessionFlag === 'function') ppMarkSecureSessionFlag(sourceFileName, true);
 
@@ -830,7 +872,7 @@
 
   /* ==================== CRYPTO ACTIONS: PROVISION, EDIT, ENABLE/DISABLE, RESET, SELF-CHANGE & MAIN ADMIN CHANGE PASSWORD ==================== */
 
-  async function createOrUpdateUserAccount({ name, roleTitle = '', isAdmin = false, permissions, tempPassword, mustChangePassword = true }) {
+  async function createOrUpdateUserAccount({ name, roleTitle = '', isAdmin = false, permissions, tempPassword, mustChangePassword = true, defaultDeptRoadmapView = false, defaultDeptId = '', simplifiedCheckInPrompt = false }) {
     if (!ppHasAdminAccess()) throw new Error('Administrator privileges required.');
     if (!getMasterKeyActive()) throw new Error('Enable the Administrator encryption password first.');
     const cleanName = String(name || '').trim();
@@ -846,27 +888,34 @@
       throw new Error(`A user named "${cleanName}" already exists.`);
     }
 
+    const grantedAdmin = Boolean(isAdmin);
+    // Preserve custom base permissions even when isAdmin=true so revoking Admin genuinely restores custom permissions!
+    const basePerms = normalizeUserPermissions(permissions);
     const userId = typeof uid === 'function' ? uid('usr') : `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const keySlot = await ppWrapMasterPassphrase(ppSyncPassphrase, tempPassword, userId);
+    const shouldWrapFin = getFinanceKeyActive() && (grantedAdmin || basePerms.finance) && typeof ppWrapFinanceKey === 'function';
+    const financeKeySlot = shouldWrapFin ? await ppWrapFinanceKey(ppFinanceVaultKey, tempPassword, userId) : null;
 
     // Re-check duplicates after async PBKDF2 to guarantee zero duplicate entries on double-submit
     if (ac.users.some(u => u && u.name.toLowerCase() === cleanName.toLowerCase())) {
       throw new Error(`A user named "${cleanName}" already exists.`);
     }
 
-    const grantedAdmin = Boolean(isAdmin);
-    // Preserve custom base permissions even when isAdmin=true so revoking Admin genuinely restores custom permissions!
-    const basePerms = normalizeUserPermissions(permissions);
     const record = {
       id: userId,
       name: cleanName,
       roleTitle: String(roleTitle || '').trim(),
       enabled: true,
       isAdmin: grantedAdmin,
+      defaultDeptRoadmapView: Boolean(defaultDeptRoadmapView),
+      defaultDeptId: String(defaultDeptId || '').trim(),
+      simplifiedCheckInPrompt: Boolean(simplifiedCheckInPrompt),
       mustChangePassword: Boolean(mustChangePassword),
       needsAdminKeyReset: false,
+      needsFinanceKeyReset: false,
       permissions: basePerms,
       keySlot,
+      financeKeySlot,
       updatedAt: new Date().toISOString(),
     };
     ac.users.push(record);
@@ -947,8 +996,13 @@
     if (!user) throw new Error('User not found.');
 
     user.keySlot = await ppWrapMasterPassphrase(ppSyncPassphrase, newTempPassword, user.id);
+    const hasFinAccess = Boolean(user.isAdmin || user.permissions?.finance);
+    user.financeKeySlot = (hasFinAccess && getFinanceKeyActive() && typeof ppWrapFinanceKey === 'function')
+      ? await ppWrapFinanceKey(ppFinanceVaultKey, newTempPassword, user.id)
+      : null;
     user.mustChangePassword = Boolean(requireChange);
     user.needsAdminKeyReset = false;
+    user.needsFinanceKeyReset = false;
     user.enabled = true;
     user.updatedAt = new Date().toISOString();
 
@@ -969,21 +1023,38 @@
     if (!newPassword || newPassword.length < 8) {
       throw new Error('New password must be at least 8 characters long.');
     }
-    if (!skipCurrentVerify && currentPassword && newPassword === currentPassword) {
-      throw new Error('New password must be different from your current password.');
-    }
     const db = getDb();
     const ac = ensureAccessControl(db);
     const user = ac.users.find(u => u && u.id === ppAuthSession.userId);
     if (!user) throw new Error('User account record not found in database.');
 
+    const allowSkip = Boolean(skipCurrentVerify) && Boolean(ppAuthSession.mustChangePassword && user.mustChangePassword);
+    if (!allowSkip && currentPassword && newPassword === currentPassword) {
+      throw new Error('New password must be different from your current password.');
+    }
+
     let masterToWrap = ppSyncPassphrase;
-    if (!skipCurrentVerify) {
+    if (!allowSkip) {
       if (!currentPassword) throw new Error('Enter your current password.');
       masterToWrap = await ppUnwrapMasterPassphrase(user.keySlot, currentPassword, user.id);
     }
 
+    const hasFinAccess = Boolean(user.isAdmin || user.permissions?.finance);
+    let nextFinanceKeySlot = null;
+    if (hasFinAccess && typeof ppWrapFinanceKey === 'function') {
+      let finKeyToWrap = getFinanceKeyActive() ? ppFinanceVaultKey : '';
+      if (!allowSkip && user.financeKeySlot && typeof ppUnwrapFinanceKey === 'function') {
+        finKeyToWrap = await ppUnwrapFinanceKey(user.financeKeySlot, currentPassword, user.id);
+      }
+      if (finKeyToWrap && finKeyToWrap.length >= 8) {
+        nextFinanceKeySlot = await ppWrapFinanceKey(finKeyToWrap, newPassword, user.id);
+      }
+    }
+
     user.keySlot = await ppWrapMasterPassphrase(masterToWrap, newPassword, user.id);
+    user.financeKeySlot = nextFinanceKeySlot;
+    if (nextFinanceKeySlot) user.needsFinanceKeyReset = false;
+    else if (!hasFinAccess) user.needsFinanceKeyReset = false;
     user.mustChangePassword = false;
     user.needsAdminKeyReset = false;
     user.updatedAt = new Date().toISOString();
@@ -996,6 +1067,20 @@
     return user;
   }
 
+  async function verifyAdminPasswordForDb(ac, candidatePassword) {
+    if (!candidatePassword) return false;
+    if (ac && ac.adminKeySlot && typeof ppUnwrapAdminMainKey === 'function') {
+      try {
+        const unwrapped = await ppUnwrapAdminMainKey(ac.adminKeySlot, candidatePassword);
+        return unwrapped === ppSyncPassphrase;
+      } catch (_e) {
+        return false;
+      }
+    }
+    const expected = (typeof ppAdminSessionPass === 'string' && ppAdminSessionPass) ? ppAdminSessionPass : ppSyncPassphrase;
+    return candidatePassword === expected;
+  }
+
   async function changeMainAdminPassword({ currentPassword, newPassword }) {
     if (ppIsNamedUser()) {
       throw new Error('Only the Main Administrator can change the Main Administrator password.');
@@ -1006,7 +1091,10 @@
     if (!currentPassword) {
       throw new Error('Enter your current Administrator password.');
     }
-    if (currentPassword !== ppSyncPassphrase) {
+    const db = getDb();
+    const ac = ensureAccessControl(db);
+    const verified = await verifyAdminPasswordForDb(ac, currentPassword);
+    if (!verified) {
       throw new Error('Current Administrator password is incorrect.');
     }
     if (!newPassword || newPassword.length < 8) {
@@ -1016,21 +1104,41 @@
       throw new Error('New password must be different from your current password.');
     }
 
-    const oldPassword = currentPassword;
-    const db = getDb();
-    const ac = ensureAccessControl(db);
     const nowIso = new Date().toISOString();
+    const isSplit = Boolean(ac.adminKeySlot || (typeof ppIsSplitDekMetadata === 'function' && ppIsSplitDekMetadata(ac)));
+    let oldMainEncKey = ppSyncPassphrase;
+    let newMainEncKey = newPassword;
+    let oldFinEncKey = currentPassword;
+    let newFinEncKey = newPassword;
 
-    // Rotate master encryption password
-    ppSyncPassphrase = newPassword;
+    if (isSplit && typeof ppInitializeSplitDekOnDb === 'function') {
+      oldMainEncKey = ppSyncPassphrase;
+      if (getFinanceKeyActive()) {
+        oldFinEncKey = ppFinanceVaultKey;
+      } else if (ac.adminFinanceKeySlot && typeof ppUnwrapFinanceKey === 'function') {
+        try { oldFinEncKey = await ppUnwrapFinanceKey(ac.adminFinanceKeySlot, currentPassword, '__ADMIN__'); } catch (_e) {}
+      }
+      const nextKeys = await ppInitializeSplitDekOnDb(newPassword, db);
+      newMainEncKey = nextKeys.mainDek;
+      newFinEncKey = nextKeys.financeDek;
+      ppSyncPassphrase = newMainEncKey;
+      if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = newFinEncKey;
+      if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = newPassword;
+    } else {
+      ppSyncPassphrase = newPassword;
+      if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = '';
+      if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = newPassword;
+    }
     if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
 
-    // Scrub old wrapped key slots (encrypted against previous Admin key) and flag users for reset
+    // Scrub old wrapped key slots (encrypted against previous Admin key / DEKs) and flag users for reset
     let resetUserCount = 0;
     ac.users.forEach(u => {
       if (!u) return;
       u.keySlot = null;
+      u.financeKeySlot = null;
       u.needsAdminKeyReset = true;
+      u.needsFinanceKeyReset = false;
       u.mustChangePassword = true;
       u.updatedAt = nowIso;
       if (u.enabled !== false) resetUserCount++;
@@ -1044,11 +1152,11 @@
     });
     const mainFileReencrypted = Boolean(diskRes.savedToDisk);
 
-    // Re-encrypt separate Finance Vault (even attempting seamless unlock with oldPassword if locked)
+    // Re-encrypt separate Finance Vault (even attempting seamless unlock with oldFinEncKey if locked)
     let financeResult = { unlocked: false, reencryptedOnDisk: false, needsManualDownload: false, needsAttention: false };
     if (typeof window !== 'undefined' && typeof window.ppReencryptFinanceVaultNow === 'function') {
       try {
-        financeResult = await window.ppReencryptFinanceVaultNow(newPassword, oldPassword);
+        financeResult = await window.ppReencryptFinanceVaultNow(newFinEncKey, oldFinEncKey);
       } catch (_e) {
         financeResult = { unlocked: false, reencryptedOnDisk: false, needsManualDownload: false, needsAttention: true };
       }
@@ -1058,7 +1166,7 @@
     let pbsResult = { attempted: false, rotatedCount: 0, failedFiles: [], needsAttention: false };
     if (typeof window !== 'undefined' && typeof window.ppReencryptAllPbsFilesInFolder === 'function') {
       try {
-        pbsResult = await window.ppReencryptAllPbsFilesInFolder(oldPassword, newPassword);
+        pbsResult = await window.ppReencryptAllPbsFilesInFolder(oldMainEncKey, newMainEncKey);
       } catch (_e) {
         pbsResult = { attempted: true, rotatedCount: 0, failedFiles: ['(error)'], needsAttention: true };
       }
@@ -1071,16 +1179,184 @@
     return { resetUserCount, mainFileReencrypted, financeResult, pbsResult };
   }
 
+  async function upgradeToSplitDek({ currentPassword = '', silent = false } = {}) {
+    if (ppIsNamedUser()) {
+      throw new Error('Only the Main Administrator can upgrade workspace key architecture.');
+    }
+    if (!getMasterKeyActive()) {
+      throw new Error('Administrator encryption must be enabled first.');
+    }
+    const db = getDb();
+    const ac = ensureAccessControl(db);
+    if (ac.adminKeySlot && ac.adminFinanceKeySlot) {
+      return { alreadySplit: true };
+    }
+    const adminPass = currentPassword
+      || (typeof ppAdminSessionPass === 'string' && ppAdminSessionPass.length >= 8 ? ppAdminSessionPass : ppSyncPassphrase);
+    if (!adminPass || adminPass.length < 8) {
+      throw new Error('Administrator password is required.');
+    }
+    const verified = await verifyAdminPasswordForDb(ac, adminPass);
+    if (!verified) {
+      throw new Error('Current Administrator password is incorrect.');
+    }
+
+    const oldKey = ppSyncPassphrase;
+    const init = await ppInitializeSplitDekOnDb(adminPass, db);
+    ppSyncPassphrase = init.mainDek;
+    if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = init.financeDek;
+    if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = adminPass;
+    if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
+
+    const nowIso = new Date().toISOString();
+    let resetUserCount = 0;
+    ac.users.forEach(u => {
+      if (!u) return;
+      u.keySlot = null;
+      u.financeKeySlot = null;
+      u.needsAdminKeyReset = true;
+      u.needsFinanceKeyReset = false;
+      u.mustChangePassword = true;
+      u.updatedAt = nowIso;
+      if (u.enabled !== false) resetUserCount++;
+    });
+
+    const diskRes = await persistAuthChangeToDisk({
+      logType: 'Security',
+      logSummary: 'Upgraded workspace to Split-DEK cryptographic key isolation',
+      forceOverwrite: true,
+    });
+
+    let financeResult = { unlocked: false, reencryptedOnDisk: false };
+    if (typeof window !== 'undefined' && typeof window.ppReencryptFinanceVaultNow === 'function') {
+      try {
+        financeResult = await window.ppReencryptFinanceVaultNow(init.financeDek, oldKey);
+      } catch (_e) {}
+    }
+
+    let pbsResult = { attempted: false, rotatedCount: 0, failedFiles: [], needsAttention: false };
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllPbsFilesInFolder === 'function') {
+      try {
+        pbsResult = await window.ppReencryptAllPbsFilesInFolder(oldKey, init.mainDek);
+      } catch (_e) {}
+    }
+
+    if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
+    if (!silent) toast('Upgraded workspace to Split-DEK isolation (Main DB vs Finance Vault).', 'success');
+    return { upgraded: true, resetUserCount, mainFileReencrypted: Boolean(diskRes.savedToDisk), financeResult, pbsResult };
+  }
+
+  async function rotateFinanceVaultKey({ currentPassword = '' } = {}) {
+    if (ppIsNamedUser()) {
+      throw new Error('Only the Main Administrator can rotate the Finance Vault key.');
+    }
+    if (!getMasterKeyActive()) {
+      throw new Error('Administrator encryption must be enabled first.');
+    }
+    const db = getDb();
+    const ac = ensureAccessControl(db);
+    const adminPass = currentPassword
+      || (typeof ppAdminSessionPass === 'string' && ppAdminSessionPass.length >= 8 ? ppAdminSessionPass : '');
+    if (!adminPass) {
+      throw new Error('Enter the Main Administrator password.');
+    }
+    const verified = await verifyAdminPasswordForDb(ac, adminPass);
+    if (!verified) {
+      throw new Error('Current Administrator password is incorrect.');
+    }
+
+    let oldFinanceKey = '';
+    if (getFinanceKeyActive()) {
+      oldFinanceKey = ppFinanceVaultKey;
+    } else if (ac.adminFinanceKeySlot && typeof ppUnwrapFinanceKey === 'function') {
+      try {
+        oldFinanceKey = await ppUnwrapFinanceKey(ac.adminFinanceKeySlot, adminPass, '__ADMIN__');
+      } catch (_e) {}
+    }
+    if (!oldFinanceKey) oldFinanceKey = ppSyncPassphrase;
+
+    const newFinanceDek = ppGenerateRandomDek();
+    if (!ac.adminKeySlot && typeof ppWrapAdminMainKey === 'function') {
+      ac.keyArchitecture = 'split-dek-v2';
+      ac.adminKeySlot = await ppWrapAdminMainKey(ppSyncPassphrase, adminPass);
+      if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = adminPass;
+    }
+    ac.adminFinanceKeySlot = await ppWrapFinanceKey(newFinanceDek, adminPass, '__ADMIN__');
+    if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = newFinanceDek;
+
+    const nowIso = new Date().toISOString();
+    let financeUsersNeedingReset = 0;
+    ac.users.forEach(u => {
+      if (!u) return;
+      u.financeKeySlot = null;
+      if (u.enabled !== false && (u.isAdmin || u.permissions?.finance)) {
+        u.needsFinanceKeyReset = true;
+        financeUsersNeedingReset++;
+      } else {
+        u.needsFinanceKeyReset = false;
+      }
+      u.updatedAt = nowIso;
+    });
+
+    let financeResult = { unlocked: false, reencryptedOnDisk: false, needsManualDownload: false, needsAttention: false };
+    if (typeof window !== 'undefined' && typeof window.ppReencryptFinanceVaultNow === 'function') {
+      try {
+        financeResult = await window.ppReencryptFinanceVaultNow(newFinanceDek, oldFinanceKey);
+      } catch (_e) {
+        financeResult = { unlocked: false, reencryptedOnDisk: false, needsManualDownload: false, needsAttention: true };
+      }
+    }
+
+    await persistAuthChangeToDisk({
+      logType: 'Security',
+      logSummary: `Main Administrator rotated Finance Vault key (${financeUsersNeedingReset} Finance user(s) flagged for key reset)`,
+      forceOverwrite: true,
+    });
+    if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
+    if (typeof renderAll === 'function') renderAll();
+
+    return { rotated: true, financeUsersNeedingReset, financeResult };
+  }
+
   async function authenticateInMemoryAccount(accountId, password) {
     if (!password) throw new Error('Please enter your password.');
     const db = getDb();
     const ac = ensureAccessControl(db);
 
     if (accountId === '__ADMIN__') {
+      if (ac.adminKeySlot && typeof ppUnwrapAdminMainKey === 'function') {
+        let unwrappedMain;
+        try {
+          unwrappedMain = await ppUnwrapAdminMainKey(ac.adminKeySlot, password);
+        } catch (_e) {
+          throw new Error('Incorrect Administrator password.');
+        }
+        if (getMasterKeyActive() && unwrappedMain !== ppSyncPassphrase) {
+          throw new Error('Incorrect Administrator password.');
+        }
+        let unwrappedFin = '';
+        if (ac.adminFinanceKeySlot && typeof ppUnwrapFinanceKey === 'function') {
+          try {
+            unwrappedFin = await ppUnwrapFinanceKey(ac.adminFinanceKeySlot, password, '__ADMIN__');
+          } catch (_e) {
+            unwrappedFin = '';
+          }
+        }
+        ppSyncPassphrase = unwrappedMain;
+        if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = unwrappedFin;
+        if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = password;
+        ppApplyAuthenticatedSession('admin', null, ac.adminName);
+        if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
+        if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
+        return { authRole: 'admin', userRecord: null };
+      }
+
       if (getMasterKeyActive()) {
         if (password !== ppSyncPassphrase) {
           throw new Error('Incorrect Administrator password.');
         }
+        if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = '';
+        if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = password;
         ppApplyAuthenticatedSession('admin', null, ac.adminName);
         if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
         if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
@@ -1091,6 +1367,8 @@
       }
       if (password.length < 8) throw new Error('Administrator password must be at least 8 characters.');
       ppSyncPassphrase = password;
+      if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = '';
+      if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = password;
       ppApplyAuthenticatedSession('admin', null, ac.adminName);
       if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
       if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
@@ -1108,7 +1386,18 @@
     if (getMasterKeyActive() && unwrappedMaster !== ppSyncPassphrase) {
       throw new Error('This account key is outdated. Ask your Administrator to reset your password.');
     }
+    const canFin = Boolean(user.isAdmin || user.permissions?.finance);
+    let unwrappedFin = '';
+    if (canFin && user.financeKeySlot && !user.needsFinanceKeyReset && typeof ppUnwrapFinanceKey === 'function') {
+      try {
+        unwrappedFin = await ppUnwrapFinanceKey(user.financeKeySlot, password, user.id);
+      } catch (_e) {
+        unwrappedFin = '';
+      }
+    }
     ppSyncPassphrase = unwrappedMaster;
+    if (typeof ppFinanceVaultKey !== 'undefined') ppFinanceVaultKey = unwrappedFin;
+    if (typeof ppAdminSessionPass !== 'undefined') ppAdminSessionPass = '';
     if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
     ppApplyAuthenticatedSession('user', user);
     if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
@@ -1132,6 +1421,7 @@
     const overlay = document.createElement('div');
     overlay.id = 'ppAuthOverlay';
     overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center p-4';
+    overlay.style.zIndex = '9999';
     overlay.style.background = 'rgba(15, 23, 42, 0.58)';
     overlay.style.backdropFilter = 'blur(4px)';
 
@@ -1573,25 +1863,26 @@
       ppOpenChangeAdminPasswordModal();
       return;
     }
+    const forced = Boolean(isForced) && Boolean(ppAuthSession.mustChangePassword);
     const userName = ppAuthSession.userName || 'Team Member';
     showModal(`
-      <form id="ppChangeMyPwForm" ${isForced ? 'data-forced="1"' : ''} class="p-5 space-y-4 text-xs" onsubmit="return false;">
+      <form id="ppChangeMyPwForm" ${forced ? 'data-forced="1"' : ''} class="p-5 space-y-4 text-xs" onsubmit="return false;">
         <div class="flex items-start justify-between gap-3 pp-modal-header-row">
           <div class="flex items-start gap-2.5 min-w-0">
             <span class="pp-auth-avatar ${ppIsDelegatedAdmin() ? 'pp-auth-avatar-admin' : ''}">${esc(getInitials(userName))}</span>
             <div class="min-w-0">
-              <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">${isForced ? 'Choose Your Personal Password' : 'Change My Password'}</h3>
+              <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">${forced ? 'Choose Your Personal Password' : 'Change My Password'}</h3>
               <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                ${isForced
+                ${forced
                   ? 'Your Administrator assigned a temporary password. Set your own private password now — only you will know it.'
                   : 'Update your personal sign-in password. Workspace encryption remains protected seamlessly under the hood.'}
               </p>
             </div>
           </div>
-          ${isForced ? '' : '<button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg font-bold shrink-0 cursor-pointer">&times;</button>'}
+          ${forced ? '' : '<button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg font-bold shrink-0 cursor-pointer">&times;</button>'}
         </div>
 
-        ${isForced ? '' : `
+        ${forced ? '' : `
         <div class="space-y-1">
           <label for="ppCurUserPw" class="block font-semibold text-slate-700">Current Password</label>
           <input id="ppCurUserPw" type="password" autocomplete="current-password" placeholder="Enter your current password..."
@@ -1622,7 +1913,7 @@
         <div id="ppChangeMyPwErr" role="alert" class="hidden rounded-xl px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200 font-semibold"></div>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          ${isForced ? '<button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">Later</button>' : '<button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer">Cancel</button>'}
+          ${forced ? '' : '<button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer">Cancel</button>'}
           <button type="submit" id="ppChangeMyPwSubmit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">Save Personal Password</button>
         </div>
       </form>`, 'max-w-md');
@@ -1665,7 +1956,7 @@
         errEl.classList.remove('hidden');
         return;
       }
-      if (!isForced && curPw && nextPw === curPw) {
+      if (!forced && curPw && nextPw === curPw) {
         errEl.textContent = 'New password must be different from your current password.';
         errEl.classList.remove('hidden');
         return;
@@ -1682,9 +1973,9 @@
         await changeCurrentUserPassword({
           currentPassword: curPw,
           newPassword: nextPw,
-          skipCurrentVerify: isForced,
+          skipCurrentVerify: forced,
         });
-        closeModal();
+        closeModal(true);
         if (typeof renderAll === 'function') renderAll();
         toast('Personal password updated and encrypted key slot saved.', 'success');
       } catch (err) {
@@ -1715,7 +2006,22 @@
         </div>`;
     }
 
+    const removableCount = ac.users.filter(u => !(ppIsNamedUser() && ppAuthSession.userId === u.id)).length;
+    const usersBulkHeaderHtml = removableCount > 0 ? `
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 mb-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+        <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" data-pp-users-select-all class="w-4 h-4 rounded cursor-pointer" />
+          <span>Select all removable users (${removableCount})</span>
+        </label>
+        <div data-pp-users-bulk-bar class="hidden flex items-center gap-1.5">
+          <span data-pp-users-bulk-count class="font-bold text-indigo-900">0 selected</span>
+          <button type="button" data-pp-users-bulk-del class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">Remove Selected</button>
+          <button type="button" data-pp-users-bulk-clear class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
+        </div>
+      </div>` : '';
+
     return `
+      ${usersBulkHeaderHtml}
       <div class="pp-user-list">
         ${ac.users.map(u => {
           const perms = normalizeUserPermissions(u.permissions);
@@ -1729,14 +2035,17 @@
             ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold whitespace-nowrap">Disabled</span>'
             : (u.needsAdminKeyReset
                 ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold whitespace-nowrap">Key Reset Needed</span>'
-                : (u.mustChangePassword
-                    ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">Temp Password</span>'
-                    : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold whitespace-nowrap">Personal Key Active</span>'));
+                : (u.needsFinanceKeyReset && (isUserAdmin || perms.finance)
+                    ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">Finance Key Reset</span>'
+                    : (u.mustChangePassword
+                        ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">Temp Password</span>'
+                        : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold whitespace-nowrap">Personal Key Active</span>')));
 
           return `
             <article class="pp-user-card ${isUserAdmin ? 'is-delegated-admin' : ''} ${isDisabled ? 'is-disabled' : ''}" data-pp-user-row="${esc(u.id)}">
               <div class="pp-user-card-head">
                 <div class="pp-user-card-id">
+                  <input type="checkbox" data-pp-sel-user="${esc(u.id)}" ${isSelf ? 'disabled title="Cannot select your currently signed-in account"' : ''} class="w-4 h-4 rounded cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Select user ${esc(u.name)}" />
                   <span class="pp-auth-avatar ${isUserAdmin ? 'pp-auth-avatar-admin' : ''}">${esc(getInitials(u.name))}</span>
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -1851,6 +2160,15 @@
       : (Array.isArray(db?.peopleDirectory) ? db.peopleDirectory : []);
     const existingNames = new Set(ac.users.map(u => u.name.toLowerCase()));
     const availablePeople = people.filter(p => p && p.name && !existingNames.has(p.name.toLowerCase()));
+    const liveDepts = Array.isArray(db?.departments) ? db.departments.filter(Boolean) : [];
+    const activeFallbackDb = (!liveDepts.length && typeof getActiveDB === 'function') ? getActiveDB() : null;
+    const rawDepts = liveDepts.length
+      ? liveDepts
+      : (Array.isArray(activeFallbackDb?.departments) ? activeFallbackDb.departments.filter(Boolean) : []);
+    const deptSourceDb = liveDepts.length ? db : { ...db, departments: rawDepts };
+    const deptList = typeof getSortedDepartments === 'function'
+      ? getSortedDepartments(deptSourceDb)
+      : rawDepts;
 
     return `
       <div class="space-y-4 text-xs">
@@ -1915,6 +2233,15 @@
             </div>
 
             <div class="space-y-2 pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="pp-perm-group-label">Quick Role Preset</div>
+                <div class="flex flex-wrap items-center gap-1">
+                  <button type="button" data-pp-role-preset="contributor" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-[10.5px] font-semibold text-slate-700 cursor-pointer">Dept Contributor</button>
+                  <button type="button" data-pp-role-preset="lead" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-[10.5px] font-semibold text-slate-700 cursor-pointer">Project / PBS Lead</button>
+                  <button type="button" data-pp-role-preset="exec" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-[10.5px] font-semibold text-slate-700 cursor-pointer">Executive / Finance</button>
+                  <button type="button" data-pp-role-preset="admin" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-[10.5px] font-semibold text-slate-700 cursor-pointer">Delegated Admin</button>
+                </div>
+              </div>
               <div class="pp-perm-group-label">Initial Permissions</div>
               <div class="pp-perm-pills-row">
                 <button type="button" data-pp-new-tab="matrix" aria-pressed="true" class="pp-perm-pill is-on">&#10003; Roadmap</button>
@@ -1930,10 +2257,25 @@
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
-                <input type="checkbox" data-pp-new-must-change checked class="rounded text-indigo-600" />
-                <span>Prompt user to choose their personal password on first sign-in</span>
-              </label>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" data-pp-new-must-change checked class="rounded text-indigo-600" />
+                  <span>Prompt for personal password on first sign-in</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" data-pp-new-default-view class="rounded text-indigo-600" />
+                  <span>Default: Weekly Ops Focus</span>
+                </label>
+                <select data-pp-new-default-dept aria-label="Default Weekly Ops department" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700">
+                  <option value="">User&apos;s Dept (Auto)</option>
+                  <option value="all">All Departments</option>
+                  ${deptList.map(d => `<option value="${esc(d.id)}">[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
+                </select>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" data-pp-new-simplified class="rounded text-indigo-600" />
+                  <span>Weekly Ops simplified cell prompt</span>
+                </label>
+              </div>
               <button type="submit" data-pp-add-submit class="w-full sm:w-auto px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer">+ Add User Login</button>
             </div>
           </form>
@@ -1982,11 +2324,23 @@
         const user = ac.users.find(u => u.id === uidVal);
         if (!user || user.isAdmin || user.enabled === false) return;
         const perms = normalizeUserPermissions(user.permissions);
+        const hadFin = Boolean(user.isAdmin || perms.finance);
         perms.finance = !perms.finance;
         user.permissions = perms;
+        const hasFin = Boolean(user.isAdmin || perms.finance);
+        const splitActive = Boolean(ac.adminKeySlot || (typeof ppIsSplitDekMetadata === 'function' && ppIsSplitDekMetadata(ac)));
+        if (hadFin && !hasFin) {
+          user.financeKeySlot = null;
+          user.needsFinanceKeyReset = false;
+        } else if (!hadFin && hasFin && splitActive && !user.financeKeySlot) {
+          user.needsFinanceKeyReset = true;
+        }
         user.updatedAt = new Date().toISOString();
         onUsersChanged();
-        toast(`${user.name}: Financial data ${perms.finance ? 'enabled' : 'restricted'}.`, 'info');
+        const extraHint = (hadFin && !hasFin && splitActive)
+          ? ' Finance key slot removed (use Rotate Finance Key in Finance Vault to invalidate offline copies).'
+          : (!hadFin && hasFin && splitActive && user.needsFinanceKeyReset ? ' Reset password to issue their Finance Vault key.' : '');
+        toast(`${user.name}: Financial data ${perms.finance ? 'enabled' : 'restricted'}.${extraHint}`, 'info');
         await persistAuthChangeToDisk({
           logType: 'Access',
           logSummary: `${perms.finance ? 'Enabled' : 'Restricted'} Financial Data for "${user.name}"`,
@@ -2005,12 +2359,21 @@
           toast('You cannot revoke your own Admin rights while signed in.', 'warning');
           return;
         }
+        const hadFin = Boolean(user.isAdmin || user.permissions?.finance);
         user.isAdmin = !Boolean(user.isAdmin);
+        const hasFin = Boolean(user.isAdmin || user.permissions?.finance);
+        const splitActive = Boolean(ac.adminKeySlot || (typeof ppIsSplitDekMetadata === 'function' && ppIsSplitDekMetadata(ac)));
+        if (hadFin && !hasFin) {
+          user.financeKeySlot = null;
+          user.needsFinanceKeyReset = false;
+        } else if (!hadFin && hasFin && splitActive && !user.financeKeySlot) {
+          user.needsFinanceKeyReset = true;
+        }
         user.updatedAt = new Date().toISOString();
         onUsersChanged();
         toast(
           user.isAdmin
-            ? `Granted Administrator rights to "${user.name}".`
+            ? `Granted Administrator rights to "${user.name}".${splitActive && user.needsFinanceKeyReset ? ' Reset password to issue Finance Vault key.' : ''}`
             : `Revoked Administrator rights from "${user.name}". Custom tab & finance permissions restored.`,
           'info'
         );
@@ -2221,6 +2584,66 @@
         toast(`Removed user login for "${target.name}".`, 'info');
       });
     });
+
+    const userAllCb = listHost.querySelector('[data-pp-users-select-all]');
+    const userRowCbs = Array.from(listHost.querySelectorAll('[data-pp-sel-user]:not(:disabled)'));
+    const userBulkBar = listHost.querySelector('[data-pp-users-bulk-bar]');
+    const userBulkCount = listHost.querySelector('[data-pp-users-bulk-count]');
+    const userBulkDelBtn = listHost.querySelector('[data-pp-users-bulk-del]');
+    const userBulkClearBtn = listHost.querySelector('[data-pp-users-bulk-clear]');
+
+    const syncUserBulkUi = () => {
+      const checked = userRowCbs.filter(cb => cb.checked);
+      if (userAllCb) {
+        userAllCb.checked = userRowCbs.length > 0 && checked.length === userRowCbs.length;
+        userAllCb.indeterminate = checked.length > 0 && checked.length < userRowCbs.length;
+      }
+      if (userBulkBar) userBulkBar.classList.toggle('hidden', checked.length === 0);
+      if (userBulkCount) userBulkCount.textContent = `${checked.length} selected`;
+    };
+
+    userAllCb?.addEventListener('change', () => {
+      userRowCbs.forEach(cb => { cb.checked = Boolean(userAllCb.checked); });
+      syncUserBulkUi();
+    });
+    userRowCbs.forEach(cb => cb.addEventListener('change', syncUserBulkUi));
+    userBulkClearBtn?.addEventListener('click', () => {
+      userRowCbs.forEach(cb => { cb.checked = false; });
+      syncUserBulkUi();
+    });
+    userBulkDelBtn?.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      if (!ppHasAdminAccess()) return toast('Administrator privileges required.', 'warning');
+      const ids = userRowCbs
+        .filter(cb => cb.checked)
+        .map(cb => cb.getAttribute('data-pp-sel-user'))
+        .filter(id => id && !(ppIsNamedUser() && ppAuthSession.userId === id));
+      if (!ids.length) return;
+      const idSet = new Set(ids);
+      const targets = ac.users.filter(u => u && idSet.has(u.id));
+      if (!targets.length) return;
+      if (typeof ppConfirmAction === 'function') {
+        const ok = await ppConfirmAction({
+          title: `Remove ${targets.length} User Login${targets.length === 1 ? '' : 's'}?`,
+          message: `Permanently remove ${targets.length} selected team user login${targets.length === 1 ? '' : 's'} (${targets.map(t => t.name).join(', ')})? They will no longer be able to sign in to this database.`,
+          confirmLabel: `Remove (${targets.length})`,
+          tone: 'danger',
+        });
+        if (!ok) return;
+      }
+      ac.users = ac.users.filter(u => !u || !idSet.has(u.id));
+      if (idSet.has(pendingResetUserId)) { pendingResetUserId = ''; pendingResetDraft = ''; }
+      if (idSet.has(pendingEditUserId)) pendingEditUserId = '';
+      await persistAuthChangeToDisk({
+        logType: 'Access',
+        logSummary: `Bulk removed ${targets.length} user login(s): ${targets.map(t => t.name).join(', ')}`,
+      });
+      if (typeof onFullRerender === 'function') onFullRerender();
+      else onUsersChanged();
+      ppSyncAuthChromeUI();
+      ppRefreshSyncHubUI();
+      toast(`Removed ${targets.length} user login${targets.length === 1 ? '' : 's'}.`, 'info');
+    });
   }
 
   function wireTeamAccessContainer(container, onFullRerender, onUsersOnlyRerender) {
@@ -2267,11 +2690,50 @@
       const adminHint = form.querySelector('[data-pp-new-admin-hint]');
       const submitBtn = form.querySelector('[data-pp-add-submit]');
       const tabBtns = Array.from(form.querySelectorAll('[data-pp-new-tab]'));
+      const defViewCb = form.querySelector('[data-pp-new-default-view]');
+      const defDeptSel = form.querySelector('[data-pp-new-default-dept]');
+      const simpCb = form.querySelector('[data-pp-new-simplified]');
+      const presetBtns = Array.from(form.querySelectorAll('[data-pp-role-preset]'));
       let pickedRole = '';
+      let manualDeptChoice = false;
+
+      const getDeptLookupDb = () => {
+        const liveDepts = Array.isArray(db?.departments) ? db.departments.filter(Boolean) : [];
+        if (liveDepts.length) return db;
+        const fallbackActive = typeof getActiveDB === 'function' ? getActiveDB() : null;
+        return { ...db, departments: Array.isArray(fallbackActive?.departments) ? fallbackActive.departments.filter(Boolean) : [] };
+      };
+
+      const syncAutoDeptForNewUser = () => {
+        if (!defDeptSel || manualDeptChoice || typeof ppResolveUserDepartment !== 'function') return;
+        const matched = ppResolveUserDepartment(
+          { name: (nameInp?.value || '').trim(), roleTitle: pickedRole || '', defaultDeptId: '' },
+          getDeptLookupDb()
+        );
+        if (matched && matched.id && Array.from(defDeptSel.options || []).some(o => o.value === matched.id)) {
+          defDeptSel.value = matched.id;
+        } else {
+          defDeptSel.value = '';
+        }
+      };
+
+      defDeptSel?.addEventListener('change', () => {
+        manualDeptChoice = true;
+      });
+      defViewCb?.addEventListener('change', () => {
+        syncAutoDeptForNewUser();
+      });
 
       const newTabsState = { matrix: true, health: true, data: false, sync: false };
       let newFinState = false;
       let newAdminState = false;
+
+      const ROLE_PRESETS = {
+        contributor: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false, isAdmin: false, defaultView: true, simplified: true, role: 'Department Contributor' },
+        lead: { tabs: { matrix: true, health: true, data: true, sync: false }, finance: false, isAdmin: false, defaultView: false, simplified: false, role: 'Project / PBS Lead' },
+        exec: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: true, isAdmin: false, defaultView: false, simplified: false, role: 'Executive / Finance' },
+        admin: { tabs: { matrix: true, health: true, data: true, sync: true }, finance: true, isAdmin: true, defaultView: false, simplified: false, role: 'Delegated Administrator' },
+      };
 
       const syncNewPermButtons = () => {
         tabBtns.forEach(btn => {
@@ -2328,6 +2790,29 @@
 
       syncNewPermButtons();
 
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const pKey = btn.getAttribute('data-pp-role-preset');
+          const cfg = ROLE_PRESETS[pKey];
+          if (!cfg) return;
+          Object.assign(newTabsState, cfg.tabs);
+          newFinState = cfg.finance;
+          newAdminState = cfg.isAdmin;
+          if (defViewCb) defViewCb.checked = cfg.defaultView;
+          if (simpCb) simpCb.checked = cfg.simplified;
+          if (!pickedRole) pickedRole = cfg.role;
+          presetBtns.forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'px-2 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-[10.5px] font-bold text-indigo-700 cursor-pointer'
+              : 'px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-[10.5px] font-semibold text-slate-700 cursor-pointer';
+          });
+          syncNewPermButtons();
+          syncAutoDeptForNewUser();
+        });
+      });
+
       pickSel?.addEventListener('change', () => {
         const opt = pickSel.options[pickSel.selectedIndex];
         if (pickSel.value) {
@@ -2336,6 +2821,7 @@
         } else {
           pickedRole = '';
         }
+        syncAutoDeptForNewUser();
       });
 
       nameInp?.addEventListener('input', () => {
@@ -2343,6 +2829,7 @@
           pickSel.value = '';
           pickedRole = '';
         }
+        syncAutoDeptForNewUser();
       });
 
       form.querySelector('[data-pp-gen-pw]')?.addEventListener('click', () => {
@@ -2372,6 +2859,11 @@
           submitBtn.textContent = 'Creating...';
         }
         try {
+          let chosenDefaultDeptId = String(defDeptSel?.value || '').trim();
+          if (defViewCb?.checked && !chosenDefaultDeptId && typeof ppResolveUserDepartment === 'function') {
+            const matchedDept = ppResolveUserDepartment({ name: nm, roleTitle: pickedRole || '', defaultDeptId: '' }, getDeptLookupDb());
+            if (matchedDept && matchedDept.id) chosenDefaultDeptId = matchedDept.id;
+          }
           await createOrUpdateUserAccount({
             name: nm,
             roleTitle: pickedRole || (newAdminState ? 'Administrator' : 'Team Member'),
@@ -2379,6 +2871,9 @@
             permissions: { tabs: { ...newTabsState }, finance: newFinState },
             tempPassword: pw,
             mustChangePassword,
+            defaultDeptRoadmapView: Boolean(defViewCb?.checked),
+            defaultDeptId: chosenDefaultDeptId,
+            simplifiedCheckInPrompt: Boolean(simpCb?.checked),
           });
           toast(`Created login for "${nm}". Share their temporary password securely.`, 'success');
           onFullRerender();
@@ -2757,8 +3252,10 @@
     // Tile 1: Sync Connection
     const connTitle = document.getElementById('syncHeroConnTitle');
     const connSub = document.getElementById('syncHeroConnSub');
+    const heroUnlinkBtn = document.getElementById('syncHeroUnlinkBtn');
+    const hasLinked = typeof linkedFileHandle !== 'undefined' && Boolean(linkedFileHandle);
+    if (heroUnlinkBtn) heroUnlinkBtn.classList.toggle('hidden', !hasLinked);
     if (connTitle && connSub) {
-      const hasLinked = typeof linkedFileHandle !== 'undefined' && Boolean(linkedFileHandle);
       const isMissing = typeof syncWarningState !== 'undefined' && syncWarningState?.type === 'missing';
       const dotCls = hasLinked ? 'pp-status-dot-ok' : (isMissing ? 'pp-status-dot-err' : 'pp-status-dot-warn');
       const label = hasLinked ? linkedFileHandle.name : (isMissing ? 'Linked File Missing' : 'Browser Storage Only');
@@ -2841,9 +3338,49 @@
       }
     }
 
+    // Tile 4: PBS Folder
+    const pbsTile = document.getElementById('syncHeroPbsTile');
+    const pbsBadge = document.getElementById('syncHeroPbsBadge');
+    const pbsTitle = document.getElementById('syncHeroPbsTitle');
+    const pbsSub = document.getElementById('syncHeroPbsSub');
+    const pbsBtn = document.getElementById('syncHeroPbsBtn');
+    const canData = ppCanAccessTab('data');
+    if (pbsTile) pbsTile.classList.toggle('hidden', !canData);
+    if (canData && pbsTitle && pbsSub) {
+      const pbsCore = typeof globalThis !== 'undefined' ? globalThis.__ppPbsV2?.core : null;
+      const ps = pbsCore?.state || {};
+      const dirName = ps.dirHandle?.name || '';
+      const remName = ps.rememberedDirHandle?.name || '';
+      const dotCls = dirName ? 'pp-status-dot-ok' : (remName ? 'pp-status-dot-warn' : 'pp-status-dot-neutral');
+      pbsTitle.innerHTML = `<span id="syncHeroPbsDot" class="pp-status-dot ${dotCls}" aria-hidden="true"></span><span class="truncate">${esc(dirName || remName || 'Not Linked')}</span>`;
+      if (pbsBadge) {
+        pbsBadge.textContent = dirName ? 'Synced' : (remName ? 'Reconnect' : 'Browser Only');
+        pbsBadge.className = dirName
+          ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase whitespace-nowrap'
+          : (remName
+              ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 uppercase whitespace-nowrap'
+              : 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap');
+      }
+      pbsSub.textContent = dirName
+        ? `Auto-syncing encrypted PBS deliverable files in "${dirName}".`
+        : (remName
+            ? `Remembered PBS folder "${remName}" — click once to grant access & resume sync.`
+            : 'Link a shared folder to auto-sync per-project encrypted PBS deliverables.');
+      if (pbsBtn) {
+        pbsBtn.textContent = dirName ? 'Change Folder' : (remName ? 'Reconnect PBS Folder' : 'Link PBS Folder');
+        pbsBtn.onclick = async () => {
+          if (!pbsCore) return;
+          if (!dirName && remName && typeof pbsCore.reconnectFolder === 'function') await pbsCore.reconnectFolder();
+          else if (typeof pbsCore.linkFolder === 'function') await pbsCore.linkFolder();
+          ppRefreshSyncHubUI();
+        };
+      }
+    }
+
     const strip = document.querySelector('.pp-sync-strip');
     if (strip) {
-      strip.style.gridTemplateColumns = canFin ? '' : 'repeat(2, minmax(0, 1fr))';
+      const visibleCols = 2 + (canFin ? 1 : 0) + (canData ? 1 : 0);
+      strip.style.gridTemplateColumns = visibleCols === 4 ? '' : `repeat(${visibleCols}, minmax(0, 1fr))`;
     }
   }
 
@@ -2884,6 +3421,10 @@
     pendingEditUserId = '';
   }
 
+  if (typeof _ppApplyAuthSessionInternal !== 'undefined') {
+    _ppApplyAuthSessionInternal = ppApplyAuthenticatedSession;
+  }
+
   const exportsMap = {
     ppGetAuthSession,
     ppIsSessionLocked,
@@ -2896,7 +3437,6 @@
     ppCanAccessTab,
     ppCanAccessFinance,
     ppGetFirstAllowedTab,
-    ppApplyAuthenticatedSession,
     ppSyncAuthAfterDbLoad,
     ppOnSessionLocked,
     ppSignOutAndLockSession,
@@ -2910,6 +3450,8 @@
     ppOpenPasswordActionModal,
     ppOpenChangeAdminPasswordModal,
     ppChangeMainAdminPassword: changeMainAdminPassword,
+    ppUpgradeToSplitDek: upgradeToSplitDek,
+    ppRotateFinanceVaultKey: rotateFinanceVaultKey,
     ppOpenChangeMyPasswordModal,
     ppOpenTeamAccessModal,
     ppRefreshTeamAccessSetupCard: renderAdminAccessCardInSetup,
@@ -2924,19 +3466,30 @@
   }
   if (typeof globalThis !== 'undefined') {
     Object.assign(globalThis, exportsMap);
-    globalThis.__ppAuthRbacTestApi = {
-      ...exportsMap,
-      createOrUpdateUserAccount,
-      updateUserAccountDetails,
-      toggleUserAccountEnabled,
-      adminResetUserPassword,
-      changeCurrentUserPassword,
-      changeMainAdminPassword,
-      authenticateInMemoryAccount,
-      normalizeUserPermissions,
-      generateTempPassword,
-      nativeOpenUserSwitcherModal,
-      getLockedState: () => ppLockedState,
-    };
+    if (globalThis.__PP_TEST_MODE__) {
+      globalThis.__ppAuthRbacTestApi = {
+        ...exportsMap,
+        ppApplyAuthenticatedSession,
+        createOrUpdateUserAccount,
+        updateUserAccountDetails,
+        toggleUserAccountEnabled,
+        adminResetUserPassword,
+        changeCurrentUserPassword,
+        changeMainAdminPassword,
+        upgradeToSplitDek,
+        rotateFinanceVaultKey,
+        authenticateInMemoryAccount,
+        normalizeUserPermissions,
+        generateTempPassword,
+        nativeOpenUserSwitcherModal,
+        getLockedState: () => ppLockedState,
+        getKeyStateForTest: () => ({
+          hasMainKey: Boolean(typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8),
+          hasFinanceKey: Boolean(typeof ppFinanceVaultKey === 'string' && ppFinanceVaultKey.length >= 8),
+          hasAdminSecret: Boolean(typeof ppAdminSessionPass === 'string' && ppAdminSessionPass.length >= 8),
+          mainKeyEqualsFinanceKey: Boolean(typeof ppSyncPassphrase === 'string' && ppSyncPassphrase && ppSyncPassphrase === ppFinanceVaultKey),
+        }),
+      };
+    }
   }
 })();

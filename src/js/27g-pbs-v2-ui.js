@@ -7,6 +7,7 @@
   const PDF_FIELDS_PREF_KEY = 'pulseplan_pbs_pdf_fields_v1';
   const PDF_PARETO_PREF_KEY = 'pulseplan_pbs_pdf_pareto_v1';
   const MAX_UNDO = 40;
+  let openSeq = 0;
   const emptyFilter = () => ({ search: '', deptId: '', maturity: '', milestoneId: '', heritage: '', procStatus: '', flag: '' });
   const ui = {
     dialog: null, wired: false, filter: emptyFilter(),
@@ -15,7 +16,7 @@
     pdfPanelOpen: false, pdfSelectedFields: null, pdfApplyFilters: true,
     pdfIncludePareto: false, pdfParetoMetrics: null, pdfParetoGroupBy: 'leaves', pdfParetoLoaded: false,
     paretoOpen: false, paretoMetric: '', paretoGroupBy: 'leaves', paretoMaxBars: 12, paretoApplyFilters: true,
-    collapsedIds: new Set(), edit: null, editSeq: 0, draft: null, pasteOpen: false,
+    collapsedIds: new Set(), selectedIds: new Set(), edit: null, editSeq: 0, draft: null, pasteOpen: false,
     undoStack: [], redoStack: [], notices: [], badgeRefresh: null,
   };
   const C = () => P.core;
@@ -302,6 +303,8 @@
     const S = core.state;
     const db = core.getDb();
     const d = S.activeDoc;
+    const itemIdSet = new Set((d.items || []).map(i => i.id));
+    Array.from(ui.selectedIds).forEach(id => { if (!itemIdSet.has(id)) ui.selectedIds.delete(id); });
     const edit = ui.edit ? buildEdit() : null;
     if (ui.edit && !edit) ui.edit = null;
     const summary = T().computeMaturitySummary(d, db.milestones || [], todayIso());
@@ -360,7 +363,7 @@
     return {
       doc: d, db, project: core.getProject(S.activeProjectId),
       summary, rollups, filteredRollups, isFiltered, matchedCount: matchedIds ? matchedIds.size : d.items.length,
-      rows, collapsedIds: ui.collapsedIds, colGroups: ui.colGroups,
+      rows, collapsedIds: ui.collapsedIds, selectedIds: ui.selectedIds, colGroups: ui.colGroups,
       filter: ui.filter, edit, pasteOpen: ui.pasteOpen,
       isExpanded: ui.expanded, isDark: isDarkThemeActive(), pdfExport, pareto,
       canUndo: Boolean(lastUndo), canRedo: Boolean(lastRedo),
@@ -385,7 +388,7 @@
     if (el.id) sel = `#${CSS.escape(el.id)}`;
     else if (el.hasAttribute('data-pbs-move')) sel = `${attr('data-pbs-move', el.getAttribute('data-pbs-move'))}${attr('data-pbs-id', el.getAttribute('data-pbs-id'))}`;
     else {
-      const name = ['data-pbs-toggle', 'data-pbs-col-group', 'data-pbs-flag-pill', 'data-pbs-pareto-metric', 'data-pbs-pdf-pareto', 'data-pbs-pdf-field', 'data-pbs-pdf-preset', 'data-pbs-pdf-group-toggle', 'data-pbs-edit', 'data-pbs-del', 'data-pbs-add-child', 'data-pbs-row'].find(a => el.hasAttribute(a));
+      const name = ['data-pbs-sel', 'data-pbs-toggle', 'data-pbs-col-group', 'data-pbs-flag-pill', 'data-pbs-pareto-metric', 'data-pbs-pdf-pareto', 'data-pbs-pdf-field', 'data-pbs-pdf-preset', 'data-pbs-pdf-group-toggle', 'data-pbs-edit', 'data-pbs-del', 'data-pbs-add-child', 'data-pbs-row'].find(a => el.hasAttribute(a));
       if (name) sel = attr(name, el.getAttribute(name));
     }
     const row = el.closest('[data-pbs-row]');
@@ -427,12 +430,16 @@
     const body = q('.pp-pbs-body');
     const scrollTop = body ? body.scrollTop : 0;
     const tblWrap = q('.pp-pbs-table-wrap');
+    const tblScrollTop = tblWrap ? tblWrap.scrollTop : 0;
     const scrollLeft = tblWrap ? tblWrap.scrollLeft : 0;
     ui.dialog.innerHTML = V().buildDialogHtml(buildCtx());
     const newBody = q('.pp-pbs-body');
     if (newBody) newBody.scrollTop = scrollTop;
     const newTblWrap = q('.pp-pbs-table-wrap');
-    if (newTblWrap) newTblWrap.scrollLeft = scrollLeft;
+    if (newTblWrap) {
+      newTblWrap.scrollTop = tblScrollTop;
+      newTblWrap.scrollLeft = scrollLeft;
+    }
     if (draft && ui.edit && draft.seq === ui.edit.seq && q('#ppPbsItemForm')) {
       Object.keys(draft.values).forEach(id => { const el = q(`#${id}`); if (el) el.value = draft.values[id]; });
     }
@@ -608,9 +615,43 @@
     if (!ok) return;
     pushUndo(`Delete ${item.code} ${item.name}`);
     d.items = d.items.filter(i => !ids.has(i.id));
-    ids.forEach(x => ui.collapsedIds.delete(x));
+    ids.forEach(x => { ui.collapsedIds.delete(x); ui.selectedIds.delete(x); });
     if (ui.edit && ids.has(ui.edit.itemId)) ui.edit = null;
     commit(`Deleted PBS item ${item.code} ${item.name}${n ? ` (+${n} sub-items)` : ''}`, '#ppPbsAddRootBtn');
+  }
+
+  async function bulkDeleteSelected() {
+    const d = doc();
+    if (!d || !Array.isArray(d.items)) return;
+    const validSet = new Set(d.items.map(i => i.id));
+    const selected = Array.from(ui.selectedIds).filter(id => validSet.has(id));
+    if (!selected.length) return;
+    const allIds = new Set(selected);
+    const walk = (pid) => {
+      T().getChildren(d, pid).forEach(c => {
+        if (!allIds.has(c.id)) {
+          allIds.add(c.id);
+          walk(c.id);
+        } else {
+          walk(c.id);
+        }
+      });
+    };
+    selected.forEach(walk);
+    const directCount = selected.length;
+    const extraChildren = allIds.size - directCount;
+    const ok = await askConfirm({
+      title: `Delete ${directCount} PBS Deliverable${directCount === 1 ? '' : 's'}?`,
+      message: `Delete ${directCount} selected PBS item${directCount === 1 ? '' : 's'}${extraChildren > 0 ? ` (and ${extraChildren} nested sub-item${extraChildren === 1 ? '' : 's'})` : ''}? You can undo this with Ctrl+Z.`,
+      confirmLabel: `Delete ${allIds.size}`,
+      tone: 'danger',
+    });
+    if (!ok) return;
+    pushUndo(`Delete ${allIds.size} PBS item${allIds.size === 1 ? '' : 's'}`);
+    d.items = d.items.filter(i => !allIds.has(i.id));
+    allIds.forEach(x => { ui.collapsedIds.delete(x); ui.selectedIds.delete(x); });
+    if (ui.edit && allIds.has(ui.edit.itemId)) ui.edit = null;
+    commit(`Bulk deleted ${allIds.size} PBS item${allIds.size === 1 ? '' : 's'}`, '#ppPbsAddRootBtn');
   }
 
   function moveItem(id, action) {
@@ -815,9 +856,21 @@
     return file.text();
   }
 
+  function canAccessPbsCost() {
+    if (typeof globalThis.ppCanAccessPbsCost === 'function') return globalThis.ppCanAccessPbsCost();
+    return typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+  }
+
   async function saveJson() {
     try {
-      const { text } = await D().encodePbsForDisk(doc(), C().state.activeWasEncrypted);
+      let targetDoc = doc();
+      if (!canAccessPbsCost()) {
+        targetDoc = JSON.parse(JSON.stringify(targetDoc));
+        if (Array.isArray(targetDoc.items)) {
+          targetDoc.items.forEach((it) => { if (it && typeof it === 'object') it.unitCost = null; });
+        }
+      }
+      const { text } = await D().encodePbsForDisk(targetDoc, C().state.activeWasEncrypted);
       C().downloadText(C().fileNameFor(), text, 'application/json');
       C().toast('PBS JSON saved.', 'success');
     } catch (err) {
@@ -1086,6 +1139,8 @@
     ppPbsPdfRunBtn: safe(exportPdfCustom),
     ppPbsExportPdfViewBtn: safe(() => exportPdf(true)),
     ppPbsClearFiltersBtn: () => { ui.filter = emptyFilter(); render('#ppPbsFilterSearch'); },
+    ppPbsBulkDeleteBtn: safe(bulkDeleteSelected),
+    ppPbsBulkClearBtn: () => { ui.selectedIds.clear(); render(); },
     ppPbsFormCancel: () => closeForm(ui.edit ? ui.edit.itemId : null),
     ppPbsConflictMerge: safe(conflictMerge),
     ppPbsConflictLoad: safe(conflictLoad),
@@ -1125,7 +1180,20 @@
   function onChange(e) {
     const t = e.target;
     const files = t.files;
-    if (t.hasAttribute && t.hasAttribute('data-pbs-pdf-field')) {
+    if (t.id === 'ppPbsSelectAllCb') {
+      const ctx = buildCtx();
+      const visibleIds = (ctx.rows || []).map(r => r.item && r.item.id).filter(Boolean);
+      if (t.checked) visibleIds.forEach(id => ui.selectedIds.add(id));
+      else visibleIds.forEach(id => ui.selectedIds.delete(id));
+      render();
+    } else if (t.hasAttribute && t.hasAttribute('data-pbs-sel')) {
+      const selId = t.getAttribute('data-pbs-sel');
+      if (selId) {
+        if (t.checked) ui.selectedIds.add(selId);
+        else ui.selectedIds.delete(selId);
+      }
+      render();
+    } else if (t.hasAttribute && t.hasAttribute('data-pbs-pdf-field')) {
       togglePdfField(t.getAttribute('data-pbs-pdf-field'), Boolean(t.checked));
     } else if (t.hasAttribute && t.hasAttribute('data-pbs-pdf-pareto')) {
       togglePdfParetoMetric(t.getAttribute('data-pbs-pdf-pareto'), Boolean(t.checked));
@@ -1250,12 +1318,17 @@
 
   async function open(projectId) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
+      C().toast('Setup & Data permission is required to open the PBS editor.', 'warning');
+      return;
+    }
+    const mySeq = ++openSeq;
     const core = C();
     if (!core.openSession(projectId)) { core.toast('Project not found.', 'error'); return; }
     ensureDialog();
     V().injectStyles();
     ui.filter = emptyFilter();
-    ui.collapsedIds = new Set(); ui.edit = null; ui.pasteOpen = false; ui.pdfPanelOpen = false; ui.pdfSelectedFields = null; ui.paretoOpen = false; ui.paretoMetric = ''; ui.pdfParetoLoaded = false;
+    ui.collapsedIds = new Set(); ui.selectedIds = new Set(); ui.edit = null; ui.pasteOpen = false; ui.pdfPanelOpen = false; ui.pdfSelectedFields = null; ui.paretoOpen = false; ui.paretoMetric = ''; ui.pdfParetoLoaded = false;
     ui.expanded = loadExpandPref();
     applyExpandedClass();
     ui.undoStack = []; ui.redoStack = []; ui.notices = [];
@@ -1268,12 +1341,24 @@
     if (!ui.dialog.open) ui.dialog.showModal();
     render();
     await core.initFolder({ allowPrompt: true });
+    if (mySeq !== openSeq || !isOpen() || C().state.activeProjectId !== projectId) return;
     syncPopulatedColGroups(true);
     render();
   }
 
   P.ui = {
-    open, close: closeDialog, isOpen, render,
+    open, close: closeDialog, isOpen, render, bulkDeleteSelected,
+    getSelectedIds: () => Array.from(ui.selectedIds),
+    toggleSelectId: (id, checked = true) => {
+      if (!id) return;
+      if (checked) ui.selectedIds.add(id);
+      else ui.selectedIds.delete(id);
+    },
+    refreshStatus() {
+      if (!isOpen()) return;
+      const st = C() && C().state && C().state.status;
+      if (st) updateStatusPill(st.text, st.tone);
+    },
     setBadgeRefresh(fn) {
       ui.badgeRefresh = fn;
       if (C() && C().state && C().state.hooks) {

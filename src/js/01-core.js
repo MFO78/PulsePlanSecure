@@ -168,11 +168,21 @@
       try { return localStorage.getItem(key); } catch (e) { return null; }
     }
 
+    let _lastQuotaWarnAt = 0;
     function safeSetStorage(key, val) {
       try {
         localStorage.setItem(key, val);
       } catch (e) {
         ppDebug('WARN', 'localStorage.setItem failed', { key, bytes: String(val || '').length, name: e?.name, message: e?.message });
+        if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) {
+          const now = Date.now();
+          if (now - _lastQuotaWarnAt > 15000) {
+            _lastQuotaWarnAt = now;
+            if (typeof showToast === 'function') {
+              showToast('Browser storage is full — export a JSON backup or link a shared file so changes are not lost.', 'warning');
+            }
+          }
+        }
       }
     }
 
@@ -188,6 +198,14 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+    }
+
+    function csvCell(val) {
+      let s = val === null || val === undefined ? '' : String(val);
+      if (/^[\t\r\n]|^\s*[=+@]|^\s*-(?!\d+(?:\.\d+)?$)/.test(s)) {
+        s = `'${s}`;
+      }
+      return `"${s.replace(/"/g, '""')}"`;
     }
 
     function formatBytes(bytes) {
@@ -609,7 +627,7 @@
         const mon = isoWeekKeyToMonday(periodKey);
         const sun = new Date(mon);
         sun.setUTCDate(mon.getUTCDate() + 6);
-        const wkNum = periodKey.split('-')[1];
+        const [isoYearStr, wkNum] = periodKey.split('-');
         const m1 = monthNames[mon.getUTCMonth()];
         const m2 = monthNames[sun.getUTCMonth()];
         const y1 = mon.getUTCFullYear();
@@ -623,8 +641,8 @@
           dateRange = `${mon.getUTCDate()}–${sun.getUTCDate()} ${m1}`;
         }
         return {
-          title: `${wkNum} '${String(y1).slice(2)}`,
-          shortTitle: `${wkNum} '${String(y1).slice(2)}`,
+          title: `${wkNum} '${String(isoYearStr || y1).slice(2)}`,
+          shortTitle: `${wkNum} '${String(isoYearStr || y1).slice(2)}`,
           sub: `${mon.getUTCDate()} ${m1}`,
           dateRange
         };

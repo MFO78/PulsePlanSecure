@@ -22,8 +22,12 @@
     return { departments: [], projects: [], milestones: [], holidays: [] };
   }
 
-  function toast(msg, type) {
-    if (typeof showToast === 'function') showToast(msg, type || 'info');
+  function toast(msg, type, opts) {
+    if (typeof showToast === 'function') showToast(msg, type || 'info', opts);
+  }
+
+  function isNonLiveMode() {
+    return Boolean(typeof ui !== 'undefined' && ui && (ui.demoMode || ui.whatIfMode));
   }
 
   function makeId(prefix) {
@@ -53,7 +57,7 @@
       const suppressPlain = typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage();
       if (suppressPlain) {
         try { localStorage.removeItem(PEOPLE_KEY); } catch (_e) {}
-      } else {
+      } else if (!isNonLiveMode()) {
         const raw = JSON.stringify(peopleList);
         if (typeof safeSetStorage === 'function') safeSetStorage(PEOPLE_KEY, raw);
         else localStorage.setItem(PEOPLE_KEY, raw);
@@ -70,21 +74,22 @@
   function seedPeopleFromProjects() {
     const db = getDb();
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
-    const existingNames = new Map(peopleList.map(p => [p.name.trim().toLowerCase(), p]));
-    let changed = false;
+    let nextList = [];
     if (db && Array.isArray(db.peopleDirectory) && db.peopleDirectory.length > 0) {
-      db.peopleDirectory.forEach(dp => {
-        const nm = String(dp?.name || '').trim();
-        if (!nm) return;
-        const key = nm.toLowerCase();
-        if (!existingNames.has(key)) {
-          const rec = { id: dp.id || makeId('ppl'), name: nm, role: ROLES.includes(dp.role) ? dp.role : 'Both' };
-          peopleList.push(rec);
-          existingNames.set(key, rec);
-          changed = true;
-        }
-      });
+      nextList = db.peopleDirectory
+        .filter(dp => dp && String(dp.name || '').trim())
+        .map(dp => ({
+          id: dp.id || makeId('ppl'),
+          name: String(dp.name).trim(),
+          role: ROLES.includes(dp.role) ? dp.role : 'Both',
+        }));
+    } else if (!isNonLiveMode()) {
+      nextList = loadPeople();
     }
+    const prevSerialized = JSON.stringify(peopleList);
+    peopleList = nextList;
+    const existingNames = new Map(peopleList.map(p => [p.name.trim().toLowerCase(), p]));
+    let addedFromProjs = false;
     (db.projects || []).forEach(p => {
       const owner = String(p.owner || p.projectOwner || '').trim();
       const lead = String(p.techLead || p.technicalLead || p.lead || '').trim();
@@ -94,7 +99,7 @@
           const rec = { id: makeId('ppl'), name: owner, role: lead.toLowerCase() === key ? 'Both' : 'Project Owner' };
           peopleList.push(rec);
           existingNames.set(key, rec);
-          changed = true;
+          addedFromProjs = true;
         }
       }
       if (lead) {
@@ -103,14 +108,14 @@
           const rec = { id: makeId('ppl'), name: lead, role: 'Technical Lead' };
           peopleList.push(rec);
           existingNames.set(key, rec);
-          changed = true;
+          addedFromProjs = true;
         } else if (existingNames.get(key).role === 'Project Owner') {
           existingNames.get(key).role = 'Both';
-          changed = true;
+          addedFromProjs = true;
         }
       }
     });
-    if (changed) savePeople(false);
+    if (addedFromProjs || JSON.stringify(peopleList) !== prevSerialized) savePeople(false);
   }
 
   if (typeof window !== 'undefined') {
@@ -499,6 +504,12 @@
           }
           if (Array.isArray(db.allocationTasks)) {
             db.allocationTasks = db.allocationTasks.filter(t => t && !ids.has(String(t.projectId)));
+          }
+          if (Array.isArray(db.externalCosts)) {
+            db.externalCosts = db.externalCosts.filter(c => c && !ids.has(String(c.projectId)));
+          }
+          if (db.settings && Array.isArray(db.settings.externalCosts)) {
+            db.settings.externalCosts = db.settings.externalCosts.filter(c => c && !ids.has(String(c.projectId)));
           }
           if (typeof ui !== 'undefined' && ids.has(String(ui.filterProj))) ui.filterProj = 'all';
           if (typeof ui !== 'undefined' && ids.has(String(ui.spotlightProjId))) ui.spotlightProjId = '';

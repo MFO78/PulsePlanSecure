@@ -28,11 +28,17 @@
       }, 25);
     }
 
-    function closeModal() {
+    function closeModal(force = false) {
+      if (force !== true && typeof document !== 'undefined' && document.querySelector && document.querySelector('#ppChangeMyPwForm[data-forced="1"]')) {
+        if (typeof showToast === 'function') showToast('Please set your personal password before continuing.', 'warning');
+        return;
+      }
       const overlay = document.getElementById('modalOverlay');
       const card = document.getElementById('modalCard');
       if (overlay) overlay.classList.add('hidden');
       if (card) card.innerHTML = '';
+      if (typeof _weeklyCheckInDrafts !== 'undefined') _weeklyCheckInDrafts = {};
+      if (typeof _weeklyCheckInExtraProjs !== 'undefined') _weeklyCheckInExtraProjs = [];
       if (typeof window !== 'undefined' && typeof window.ppOnModalClosed === 'function') {
         try { window.ppOnModalClosed(); } catch (_e) {}
       }
@@ -968,7 +974,7 @@
 
     /* ---------- Allocation Modal (Touch-Ready Numeric Keypad & Steppers) ---------- */
 
-    function openAllocationModal(preDept = '', preProj = '', prePeriod = '') {
+    function openAllocationModal(preDept = '', preProj = '', prePeriod = '', opts = {}) {
       const db = getActiveDB();
       if (db.departments.length === 0 || db.projects.length === 0) {
         showToast('Please add at least one Department and one Project in Setup first.', 'warning');
@@ -996,6 +1002,119 @@
       const existingComment = (db.comments && db.comments[getCommentKey(selDept, selProj, selPeriod)]) || '';
       const selProjObj = db.projects.find(p => p.id === selProj);
       const initIsAdmin = isNonFteProject(selProjObj);
+      const simplified = !initIsAdmin && !opts?.forceFull && (typeof ppIsSimplifiedCheckInUser === 'function' && ppIsSimplifiedCheckInUser());
+
+      if (simplified) {
+        const currentAllocText = dispVal !== ''
+          ? `${dispVal} ${unitShortLabel()}`
+          : 'None';
+        showModal(`
+          <div data-pp-simplified-modal="1" class="p-5 space-y-4 text-xs">
+            <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Ops &mdash; Comments &amp; Tasks</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Add comments or manage weekly tasks. Manpower allocation is optional below.</p>
+              </div>
+              <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label for="mAllocDept" class="block font-semibold text-slate-700 mb-1">Department</label>
+                <select id="mAllocDept" onchange="onAllocModalContextChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                  ${sortedDepts.map(d => `<option value="${d.id}" ${d.id === selDept ? 'selected' : ''}>${escapeHtml(d.name)} [${escapeHtml(d.code)}]</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="mAllocProj" class="block font-semibold text-slate-700">Project</label>
+                  <span id="mAllocProjCodeBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
+                </div>
+                <select id="mAllocProj" onchange="onAllocModalContextChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                  ${sortedProjs.map(p => `<option value="${p.id}" ${p.id === selProj ? 'selected' : ''}>${escapeHtml(formatProjectOptionLabel(p))}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label for="mAllocPeriod" class="block font-semibold text-slate-700 mb-1">${ui.timeUnit === 'month' ? 'Month' : 'ISO Week'}</label>
+                <select id="mAllocPeriod" onchange="onAllocModalContextChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                  ${modalPeriods.map(pk => `<option value="${pk}" ${pk === selPeriod ? 'selected' : ''}>${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)} (${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).dateRange || formatPeriodHeader(pk, ui.timeUnit).sub)})</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label id="mAllocCommentLabel" for="mAllocComment" class="block font-semibold text-slate-700">Comments / Progress Notes</label>
+                <span class="text-[10px] text-slate-400 font-medium hidden sm:inline">Start a line with <code class="px-1 rounded bg-slate-100 font-mono">- </code> for bullets</span>
+              </div>
+              <textarea id="mAllocComment" data-bullet-notes="true" rows="3" autofocus placeholder="Share updates, blockers, or key deliverables... (start with &quot;- &quot; for bullets)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs leading-relaxed">${escapeHtml(existingComment)}</textarea>
+            </div>
+
+            <div id="mAllocTasksWrap"></div>
+
+            <details id="mAllocOptionalManpower" class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+              <summary class="cursor-pointer font-semibold text-slate-700 flex items-center justify-between gap-2 list-none">
+                <span>Allocate Manpower (Optional)</span>
+                <span id="mAllocOptionalSummaryBadge" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10.5px] font-bold text-slate-600">${escapeHtml(currentAllocText)}</span>
+              </summary>
+              <div class="pt-2 border-t border-slate-200/80 space-y-3">
+                <div id="mAllocFteFieldWrap">
+                  <label for="mAllocValue" class="block font-semibold text-slate-700 mb-1">Allocation (${unitShortLabel()})</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" aria-label="Decrease allocation" onclick="stepAllocModalValue(-1)" title="Decrease allocation"
+                      class="w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-base transition shrink-0">&minus;</button>
+                    <input id="mAllocValue" type="number" inputmode="decimal" step="0.1" min="0" value="${dispVal}" placeholder="Leave blank to keep unchanged" oninput="refreshAllocModalPreview()"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-900 text-center" />
+                    <button type="button" aria-label="Increase allocation" onclick="stepAllocModalValue(1)" title="Increase allocation"
+                      class="w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-base transition shrink-0">+</button>
+                  </div>
+                </div>
+                <div id="mAllocAdminBadgeWrap" class="hidden flex-col justify-end">
+                  <div class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-semibold text-[11px] leading-snug">
+                    <span class="font-extrabold text-sky-700 uppercase text-[10px]">Admin &middot; Non-FTE</span>
+                    <div class="mt-0.5">No FTE required &mdash; zero impact on utilisation or cost.</div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="mAllocRepeat" class="block font-semibold text-slate-700 mb-1">Repeat across ${ui.timeUnit}s</label>
+                    <div class="inline-flex items-center gap-1.5">
+                      <button type="button" aria-label="Decrease repeat count" onclick="stepNumericInput('mAllocRepeat', -1, 1, 24, 0, syncAllocEndPeriodFromRepeat)"
+                        class="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-base transition">&minus;</button>
+                      <input id="mAllocRepeat" type="number" inputmode="numeric" min="1" max="24" value="1" oninput="syncAllocEndPeriodFromRepeat()" class="w-16 px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-center" />
+                      <button type="button" aria-label="Increase repeat count" onclick="stepNumericInput('mAllocRepeat', 1, 1, 24, 0, syncAllocEndPeriodFromRepeat)"
+                        class="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-base transition">+</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="mAllocEndPeriod" class="block font-semibold text-slate-700 mb-1">Through ${ui.timeUnit === 'month' ? 'End Month' : 'End Week'}</label>
+                    <select id="mAllocEndPeriod" onchange="syncAllocRepeatFromEndPeriod()" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium"></select>
+                  </div>
+                </div>
+                <div id="mAllocConversionPreview" class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-950 space-y-1"></div>
+              </div>
+            </details>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div class="flex items-center gap-2">
+                <button id="mAllocDeleteBtn" type="button" onclick="deleteAllocationFromModal()" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold transition">Remove</button>
+                <button type="button" onclick="openAllocationModal(document.getElementById('mAllocDept').value, document.getElementById('mAllocProj').value, document.getElementById('mAllocPeriod').value, { forceFull: true })"
+                  class="text-[11px] font-semibold text-slate-500 hover:text-indigo-600 hover:underline transition">Full editor</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold transition">Cancel</button>
+                <button id="mAllocSaveBtn" type="button" onclick="saveAllocationModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Update</button>
+              </div>
+            </div>
+          </div>`);
+
+        rebuildAllocEndPeriodOptions();
+        refreshAllocModalPreview();
+        if (typeof ppRenderAllocModalTasks === 'function') ppRenderAllocModalTasks();
+        return;
+      }
 
       showModal(`
         <div class="p-5 space-y-4 text-xs">
@@ -1166,22 +1285,28 @@
       const isAdminProj = isNonFteProject(proj);
 
       const titleEl = document.getElementById('modalTitle');
+      const isSimplified = Boolean(document.querySelector('[data-pp-simplified-modal="1"]'));
       const fteWrap = document.getElementById('mAllocFteFieldWrap');
       const adminWrap = document.getElementById('mAllocAdminBadgeWrap');
       const cmtLbl = document.getElementById('mAllocCommentLabel');
       const cmtEl = document.getElementById('mAllocComment');
       const delBtn = document.getElementById('mAllocDeleteBtn');
       const saveBtn = document.getElementById('mAllocSaveBtn');
-      if (titleEl) titleEl.textContent = isAdminProj ? 'Admin — Issues & Meetings' : 'Allocate Manpower';
+      const optSummaryBadge = document.getElementById('mAllocOptionalSummaryBadge');
+      if (titleEl) titleEl.textContent = isAdminProj ? 'Admin — Issues & Meetings' : (isSimplified ? 'Weekly Ops — Comments & Tasks' : 'Allocate Manpower');
       if (fteWrap) fteWrap.classList.toggle('hidden', isAdminProj);
       if (adminWrap) {
         adminWrap.classList.toggle('hidden', !isAdminProj);
         adminWrap.classList.toggle('flex', isAdminProj);
       }
-      if (cmtLbl) cmtLbl.textContent = isAdminProj ? 'Expected Departmental Issues & Requested Meetings (shown inside cell)' : 'Cell Comments / Notes (optional, shown inside cell)';
+      if (cmtLbl) cmtLbl.textContent = isAdminProj ? 'Expected Departmental Issues & Requested Meetings (shown inside cell)' : (isSimplified ? 'Comments / Progress Notes' : 'Cell Comments / Notes (optional, shown inside cell)');
       if (cmtEl) cmtEl.placeholder = isAdminProj ? 'List expected departmental issues, risks, or requested meetings for this period...' : 'Add context, blockers, or key deliverables for this period...';
       if (delBtn) delBtn.textContent = isAdminProj ? 'Remove Note' : 'Remove';
-      if (saveBtn) saveBtn.textContent = isAdminProj ? 'Save Admin Note' : 'Save';
+      if (saveBtn) saveBtn.textContent = isAdminProj ? 'Save Admin Note' : (isSimplified ? 'Save Update' : 'Save');
+      if (optSummaryBadge) {
+        const rawStr = String(document.getElementById('mAllocValue')?.value ?? '').trim();
+        optSummaryBadge.textContent = isAdminProj ? 'Non-FTE' : (rawStr !== '' && !isNaN(rawVal) ? `${rawVal} ${unitShortLabel()}` : 'None');
+      }
 
       if (codeBadge && proj) {
         codeBadge.textContent = isAdminProj ? `Admin: ${proj.code}` : `Code: ${proj.code}`;
@@ -1221,9 +1346,11 @@
       const deptId = document.getElementById('mAllocDept').value;
       const projId = document.getElementById('mAllocProj').value;
       const startPk = document.getElementById('mAllocPeriod').value;
-      const rawVal = parseFloat(document.getElementById('mAllocValue').value);
+      const rawValStr = String(document.getElementById('mAllocValue')?.value ?? '').trim();
+      const rawVal = parseFloat(rawValStr);
       const commentTxt = document.getElementById('mAllocComment')?.value || '';
-      const repeat = Math.max(1, Math.min(24, parseInt(document.getElementById('mAllocRepeat').value, 10) || 1));
+      const repeat = Math.max(1, Math.min(24, parseInt(document.getElementById('mAllocRepeat')?.value, 10) || 1));
+      const isSimplified = Boolean(document.querySelector('[data-pp-simplified-modal="1"]'));
 
       if (typeof ppFlushPendingModalTask === 'function') {
         ppFlushPendingModalTask(deptId, projId, startPk);
@@ -1252,6 +1379,18 @@
         closeModal();
         renderAll();
         showToast('Admin entry saved', 'success', { undoable: true });
+        return;
+      }
+
+      // Simplified check-in users may save comments/tasks without touching or specifying manpower allocation
+      if (isSimplified && rawValStr === '') {
+        pushUndoState(`Update check-in notes [${dCode} -> ${pCode}]`);
+        setCellProjectComment(deptId, projId, startPk, commentTxt, db);
+        recordChange('Comment', `Updated check-in comments/tasks [${dCode} -> ${pCode}] in ${startPk}`);
+        triggerHaptic(10);
+        closeModal();
+        renderAll();
+        showToast('Check-in updated', 'success', { undoable: true });
         return;
       }
 
@@ -1334,6 +1473,471 @@
           showToast('Allocation removed', 'info', { undoable: true });
         }
       );
+    }
+
+    /* ---------- One-Screen Weekly Check-In Drawer (Colorful Monday & Contributor Flow) ---------- */
+
+    let _weeklyCheckInExtraProjs = [];
+    let _weeklyCheckInDrafts = {};
+    let _weeklyCheckInDeptId = '';
+    let _weeklyCheckInMode = 'monday';
+
+    function captureWeeklyCheckInDraftsFromDOM() {
+      if (typeof document === 'undefined' || !document.querySelectorAll) return;
+      const cells = Array.from(document.querySelectorAll('[data-wc-cell]'));
+      cells.forEach(cell => {
+        const dId = cell.getAttribute('data-wc-dept');
+        const pId = cell.getAttribute('data-wc-proj');
+        const wk = cell.getAttribute('data-wc-wk');
+        if (!dId || !pId || !wk) return;
+        const key = `${dId}::${pId}::${wk}`;
+        const prevDraft = _weeklyCheckInDrafts[key] || {};
+        const cmtEl = cell.querySelector('[data-wc-comment]');
+        const fteEl = cell.querySelector('[data-wc-fte]');
+        const newInpEl = cell.querySelector('[data-wc-new-task]');
+        const taskChecks = { ...(prevDraft.taskChecks || {}) };
+        cell.querySelectorAll('[data-wc-task-id]').forEach(cb => {
+          const tId = cb.getAttribute('data-wc-task-id');
+          if (tId) taskChecks[tId] = Boolean(cb.checked);
+        });
+        _weeklyCheckInDrafts[key] = {
+          comment: cmtEl ? String(cmtEl.value || '') : prevDraft.comment,
+          fte: fteEl ? String(fteEl.value ?? '') : prevDraft.fte,
+          pendingInput: newInpEl ? String(newInpEl.value || '') : (prevDraft.pendingInput || ''),
+          taskChecks,
+          queuedTasks: Array.isArray(prevDraft.queuedTasks) ? [...prevDraft.queuedTasks] : [],
+        };
+      });
+    }
+
+    function ppWcQueueNewTask(cellKey) {
+      captureWeeklyCheckInDraftsFromDOM();
+      const draft = _weeklyCheckInDrafts[cellKey];
+      if (!draft) return;
+      const txt = String(draft.pendingInput || '').trim().slice(0, 300);
+      if (!txt) return;
+      draft.queuedTasks = Array.isArray(draft.queuedTasks) ? draft.queuedTasks : [];
+      draft.queuedTasks.push({ text: txt, done: false });
+      draft.pendingInput = '';
+      openWeeklyCheckInModal(_weeklyCheckInDeptId, false, _weeklyCheckInMode, false);
+    }
+
+    function ppWcToggleQueuedTask(cellKey, idx) {
+      captureWeeklyCheckInDraftsFromDOM();
+      const draft = _weeklyCheckInDrafts[cellKey];
+      if (!draft || !Array.isArray(draft.queuedTasks) || !draft.queuedTasks[idx]) return;
+      draft.queuedTasks[idx].done = !draft.queuedTasks[idx].done;
+      openWeeklyCheckInModal(_weeklyCheckInDeptId, false, _weeklyCheckInMode, false);
+    }
+
+    function ppWcRemoveQueuedTask(cellKey, idx) {
+      captureWeeklyCheckInDraftsFromDOM();
+      const draft = _weeklyCheckInDrafts[cellKey];
+      if (!draft || !Array.isArray(draft.queuedTasks)) return;
+      draft.queuedTasks.splice(idx, 1);
+      openWeeklyCheckInModal(_weeklyCheckInDeptId, false, _weeklyCheckInMode, false);
+    }
+
+    function ppWcSwitchWindowMode(nextMode) {
+      captureWeeklyCheckInDraftsFromDOM();
+      openWeeklyCheckInModal(_weeklyCheckInDeptId, false, nextMode, false);
+    }
+
+    function ppWcAddExtraProject() {
+      captureWeeklyCheckInDraftsFromDOM();
+      const sel = document.getElementById('mWcAddProjSelect');
+      const v = sel ? sel.value : '';
+      if (!v) return;
+      if (!_weeklyCheckInExtraProjs.includes(v)) _weeklyCheckInExtraProjs.push(v);
+      openWeeklyCheckInModal(_weeklyCheckInDeptId, false, _weeklyCheckInMode, false);
+    }
+
+    function resolveWeeklyCheckInDeptId(db, preDeptId = '') {
+      const sortedDepts = getSortedDepartments(db);
+      if (!sortedDepts.length) return '';
+      if (preDeptId && sortedDepts.some(d => d.id === preDeptId)) return preDeptId;
+      if (typeof ppGetAuthSession === 'function' && globalThis.__ppHealthBurnTestApi?.resolveUserDepartment) {
+        const sess = ppGetAuthSession();
+        if (sess && sess.mode === 'user' && sess.userId) {
+          const userRec = (db.accessControl?.users || []).find(u => u && u.id === sess.userId);
+          const matched = userRec ? globalThis.__ppHealthBurnTestApi.resolveUserDepartment(userRec, db) : null;
+          if (matched && sortedDepts.some(d => d.id === matched.id)) return matched.id;
+        }
+      }
+      if (ui.filterDept && ui.filterDept !== 'all' && sortedDepts.some(d => d.id === ui.filterDept)) {
+        return ui.filterDept;
+      }
+      return sortedDepts[0].id;
+    }
+
+    function openWeeklyCheckInModal(preDeptId = '', resetExtras = true, windowMode = 'monday', resetDrafts = null) {
+      const db = getActiveDB();
+      const sortedDepts = getSortedDepartments(db);
+      const activeProjs = getSortedProjects(db).filter(p => !p.archived);
+      if (!sortedDepts.length || !activeProjs.length) {
+        showToast('Please add at least one Department and active Project in Setup first.', 'warning');
+        return;
+      }
+      const shouldResetDrafts = resetDrafts !== null ? Boolean(resetDrafts) : Boolean(resetExtras);
+      if (resetExtras) _weeklyCheckInExtraProjs = [];
+      if (shouldResetDrafts) _weeklyCheckInDrafts = {};
+
+      const deptId = resolveWeeklyCheckInDeptId(db, preDeptId);
+      const deptObj = sortedDepts.find(d => d.id === deptId) || sortedDepts[0];
+      const useForward = windowMode === 'forward';
+      const modeArg = useForward ? 'forward' : 'monday';
+      _weeklyCheckInDeptId = deptId;
+      _weeklyCheckInMode = modeArg;
+
+      const curWk = getCurrentWeekKey();
+      const prevWk = addWeeksToWeekKey(curWk, -1);
+      const nextWk = addWeeksToWeekKey(curWk, 1);
+      const weeks = useForward ? [curWk, nextWk] : [prevWk, curWk];
+      const weekLabels = useForward ? ['This Week', 'Next Week'] : ['Last Week', 'This Week'];
+
+      const deptTheme = getFilledCardTheme(deptObj.color || '#0d9488');
+      const readinessHtml = typeof ppRenderDeptReadinessDotHtml === 'function'
+        ? ppRenderDeptReadinessDotHtml(deptObj, db, false)
+        : '';
+
+      const hasActivity = (pId) => weeks.some(wk => {
+        const al = getAllocationForPeriod(deptId, pId, wk, 'week', db.allocations);
+        const cmt = (db.comments && db.comments[getCommentKey(deptId, pId, wk)]) || '';
+        const tks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(deptId, pId, wk, 'week', db) : [];
+        const dKey = `${deptId}::${pId}::${wk}`;
+        const hasDraft = Boolean(_weeklyCheckInDrafts[dKey] && (_weeklyCheckInDrafts[dKey].queuedTasks?.length || _weeklyCheckInDrafts[dKey].comment || _weeklyCheckInDrafts[dKey].fte));
+        return al.hasData || String(cmt).trim().length > 0 || tks.length > 0 || hasDraft;
+      });
+
+      const includedIds = new Set(activeProjs.filter(p => hasActivity(p.id) || _weeklyCheckInExtraProjs.includes(p.id)).map(p => p.id));
+      if (includedIds.size === 0 && activeProjs.length > 0) {
+        activeProjs.slice(0, Math.min(2, activeProjs.length)).forEach(p => includedIds.add(p.id));
+      }
+      const listedProjs = activeProjs.filter(p => includedIds.has(p.id));
+      const remainingProjs = activeProjs.filter(p => !includedIds.has(p.id));
+
+      const cardsHtml = listedProjs.map(p => {
+        const isAdm = isNonFteProject(p);
+        const projColor = /^#[0-9a-fA-F]{6}$/.test(String(p.color || '')) ? p.color : '#0d9488';
+        const projTheme = getFilledCardTheme(projColor);
+        const weekColsHtml = weeks.map((wk, idx) => {
+          const hdr = formatPeriodHeader(wk, 'week');
+          const cellKey = `${deptId}::${p.id}::${wk}`;
+          const draft = _weeklyCheckInDrafts[cellKey] || null;
+          const al = getAllocationForPeriod(deptId, p.id, wk, 'week', db.allocations);
+          const origFteStr = al.hasData ? String(Math.round(fteToDisplayValue(al.avgFte, wk, 'week') * 100) / 100) : '';
+          const fteVal = draft && draft.fte !== undefined ? draft.fte : origFteStr;
+          const origCmt = (db.comments && db.comments[getCommentKey(deptId, p.id, wk)]) || '';
+          const cmtVal = draft && draft.comment !== undefined ? draft.comment : origCmt;
+          const pendingNewVal = draft && draft.pendingInput !== undefined ? draft.pendingInput : '';
+
+          const allCellTasks = typeof ppGetCellTasks === 'function'
+            ? ppGetCellTasks(deptId, p.id, wk, 'week', db).filter(t => !t.dropped)
+            : [];
+          const liveTasks = allCellTasks.filter(t => !t.isMissedTrace);
+          const missedTraces = allCellTasks.filter(t => t.isMissedTrace);
+
+          const tasksHtml = liveTasks.map(t => {
+            const isChecked = (draft && draft.taskChecks && Object.prototype.hasOwnProperty.call(draft.taskChecks, t.id))
+              ? Boolean(draft.taskChecks[t.id])
+              : Boolean(t.done);
+            const rollBadge = Number(t.rollCount) > 0
+              ? `<span class="pp-task-roll ${t.rollCount >= 2 ? 'pp-task-roll-2' : 'pp-task-roll-1'}">&#8635;${t.rollCount}</span>`
+              : '';
+            const blkBadge = t.blocked && !isChecked
+              ? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote || 'Blocked')}">Blocked</span>`
+              : '';
+            const ownerBadge = t.owner
+              ? `<span class="pp-task-owner-pill">@${escapeHtml(t.owner)}</span>`
+              : '';
+            return `
+              <label class="flex items-start gap-1.5 text-[11px] text-slate-700 cursor-pointer">
+                <input type="checkbox" data-wc-task-id="${escapeHtml(t.id)}" ${isChecked ? 'checked' : ''} class="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
+                <span class="${isChecked ? 'line-through opacity-60' : 'font-medium'} flex-1 min-w-0 break-words">${escapeHtml(t.text)}</span>
+                <span class="inline-flex items-center gap-1 shrink-0">${blkBadge}${ownerBadge}${rollBadge}</span>
+              </label>`;
+          }).join('');
+
+          const tracesHtml = missedTraces.map(t => {
+            const destShort = String(t.rolledToWeek || t.currentWeek || '').split('-')[1] || t.currentWeek || '';
+            return `<div class="flex items-center justify-between gap-1.5 text-[10.5px] text-rose-700/80 italic opacity-85">
+              <span class="truncate">&#8618; ${escapeHtml(t.text)}</span>
+              <span class="pp-task-missed-badge shrink-0">Missed &rarr; ${escapeHtml(destShort)}</span>
+            </div>`;
+          }).join('');
+
+          const queuedTasks = (draft && Array.isArray(draft.queuedTasks)) ? draft.queuedTasks : [];
+          const queuedHtml = queuedTasks.map((qt, qIdx) => `
+            <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-teal-50/90 border border-teal-200 text-[11px] text-teal-950">
+              <input type="checkbox" ${qt.done ? 'checked' : ''} onchange="ppWcToggleQueuedTask('${escapeHtml(cellKey)}', ${qIdx})"
+                aria-label="Mark queued task completed" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
+              <span class="${qt.done ? 'line-through opacity-65' : 'font-semibold'} flex-1 min-w-0 break-words">${escapeHtml(qt.text)}</span>
+              <span class="px-1 rounded bg-teal-600 text-white text-[9px] font-bold">New</span>
+              <button type="button" onclick="ppWcRemoveQueuedTask('${escapeHtml(cellKey)}', ${qIdx})" aria-label="Remove queued task"
+                class="w-4 h-4 rounded text-rose-600 hover:bg-rose-100 font-bold leading-none flex items-center justify-center shrink-0">&times;</button>
+            </div>`).join('');
+
+          const isCurrentWkCol = wk === curWk;
+          const isPastWkCol = !isCurrentWkCol && wk < curWk;
+          const colToneCls = isCurrentWkCol ? 'pp-wc-col-now' : (isPastWkCol ? 'pp-wc-col-past' : 'pp-wc-col-next');
+          const badgeToneCls = isCurrentWkCol
+            ? 'bg-teal-600 text-white'
+            : (isPastWkCol ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-violet-100 text-violet-900 border border-violet-300');
+
+          return `
+            <div class="p-3 rounded-xl border ${colToneCls} space-y-2" data-wc-cell data-wc-dept="${escapeHtml(deptId)}" data-wc-proj="${escapeHtml(p.id)}" data-wc-wk="${escapeHtml(wk)}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold ${badgeToneCls}">${weekLabels[idx]} &middot; ${escapeHtml(hdr.title)}</span>
+                  <span class="font-medium text-[10.5px] text-slate-500">(${escapeHtml(hdr.dateRange)})</span>
+                </div>
+                ${isAdm ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[9.5px] font-bold shrink-0">Non-FTE</span>' : `
+                  <label class="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-700 shrink-0">
+                    <span>${unitShortLabel()}:</span>
+                    <input type="number" step="0.1" min="0" data-wc-fte="1" data-wc-orig="${escapeHtml(origFteStr)}" value="${escapeHtml(String(fteVal))}" placeholder="0"
+                      class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-center shadow-2xs" />
+                  </label>`}
+              </div>
+              <textarea data-wc-comment="1" data-wc-orig="${escapeHtml(origCmt)}" data-bullet-notes="true" rows="2" placeholder="Comments / progress notes for ${escapeHtml(hdr.title)}..."
+                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/90 bg-white/95 text-xs leading-relaxed">${escapeHtml(cmtVal)}</textarea>
+              ${(tasksHtml || tracesHtml || queuedHtml) ? `<div class="space-y-1 pt-0.5">${tasksHtml}${queuedHtml}${tracesHtml}</div>` : ''}
+              <div class="flex items-center gap-1.5">
+                <input type="text" data-wc-new-task="1" value="${escapeHtml(pendingNewVal)}" maxlength="300"
+                  placeholder="+ Add weekly task (Enter or +)..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();ppWcQueueNewTask('${escapeHtml(cellKey)}');}"
+                  class="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-slate-200/90 bg-white/95 text-[11px]" />
+                <button type="button" onclick="ppWcQueueNewTask('${escapeHtml(cellKey)}')" title="Queue task into this week"
+                  class="px-2 py-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-extrabold shrink-0">+</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        const statusCls = p.status === 'At Risk'
+          ? 'bg-rose-100 text-rose-800 border-rose-200'
+          : (p.status === 'Active' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200');
+
+        return `
+          <div class="pp-wc-proj-card rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs" style="border-left:5px solid ${escapeHtml(projColor)}">
+            <div class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100"
+              style="background:linear-gradient(90deg, ${escapeHtml(projColor)}1c 0%, rgba(248,250,252,0.4) 85%);">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-md font-mono text-[10.5px] font-extrabold shadow-2xs shrink-0"
+                  style="background:${escapeHtml(projTheme.bg)}; color:${escapeHtml(projTheme.text)};">${escapeHtml(p.code)}</span>
+                <span class="font-extrabold text-slate-900 text-xs truncate">${escapeHtml(p.name)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${p.status && !isAdm ? `<span class="px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold ${statusCls}">${escapeHtml(p.status)}</span>` : ''}
+                ${p.tentative ? '<span class="px-1.5 py-0.5 rounded-full bg-violet-100 border border-violet-200 text-violet-800 text-[9.5px] font-bold">Pipeline</span>' : ''}
+                ${isAdm ? '<span class="px-1.5 py-0.5 rounded-full bg-sky-100 border border-sky-200 text-sky-800 text-[9.5px] font-bold">Admin &middot; Non-FTE</span>' : ''}
+              </div>
+            </div>
+            <div class="p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">${weekColsHtml}</div>
+          </div>`;
+      }).join('');
+
+      const addProjSelectHtml = remainingProjs.length > 0 ? `
+        <div class="flex items-center gap-2">
+          <label for="mWcAddProjSelect" class="sr-only">Add project to weekly check-in</label>
+          <select id="mWcAddProjSelect" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium">
+            <option value="">+ Add another project to this check-in...</option>
+            ${remainingProjs.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(formatProjectOptionLabel(p))}</option>`).join('')}
+          </select>
+          <button type="button" onclick="ppWcAddExtraProject()"
+            class="px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">+ Add Project</button>
+        </div>` : '';
+
+      const deptTintColor = /^#[0-9a-fA-F]{6}$/.test(String(deptObj.color || '')) ? deptObj.color : '#0d9488';
+
+      showModal(`
+        <div data-pp-weekly-checkin-modal="1" class="text-xs overflow-hidden rounded-2xl">
+          <div class="pp-wc-header px-5 pt-4 pb-3.5 border-b border-slate-200/80 space-y-3"
+            style="background:linear-gradient(135deg, ${escapeHtml(deptTintColor)}22 0%, rgba(13, 148, 136, 0.08) 55%, rgba(99, 102, 241, 0.08) 100%);">
+            <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="px-2.5 py-1 rounded-xl font-mono text-xs font-extrabold shadow-xs shrink-0"
+                  style="background:${escapeHtml(deptTheme.bg)}; color:${escapeHtml(deptTheme.text)};">${escapeHtml(deptObj.code)}</span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">Weekly Check-In &mdash; ${escapeHtml(deptObj.name)}</h3>
+                    ${readinessHtml}
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-0.5">${deptObj.manager ? `Lead: <strong>${escapeHtml(deptObj.manager)}</strong> &middot; ` : ''}Comments, deliverables &amp; optional ${unitShortLabel()} across ${useForward ? 'This Week & Next Week' : 'Last Week & This Week'}.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div role="group" aria-label="Check-in week window" class="inline-flex rounded-xl bg-white/85 p-0.5 border border-slate-200/90 shadow-2xs">
+                  <button type="button" onclick="ppWcSwitchWindowMode('monday')" aria-pressed="${!useForward ? 'true' : 'false'}"
+                    class="px-2.5 py-1 rounded-lg text-[11px] ${!useForward ? 'font-extrabold bg-indigo-600 text-white shadow-2xs' : 'font-semibold text-slate-600 hover:text-slate-900'}">Last &amp; This Wk</button>
+                  <button type="button" onclick="ppWcSwitchWindowMode('forward')" aria-pressed="${useForward ? 'true' : 'false'}"
+                    class="px-2.5 py-1 rounded-lg text-[11px] ${useForward ? 'font-extrabold bg-indigo-600 text-white shadow-2xs' : 'font-semibold text-slate-600 hover:text-slate-900'}">This &amp; Next Wk</button>
+                </div>
+                <select id="mWcDeptSelect" aria-label="Department" onchange="openWeeklyCheckInModal(this.value, true, '${modeArg}', true)"
+                  class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shadow-2xs">
+                  ${sortedDepts.map(d => `<option value="${escapeHtml(d.id)}" ${d.id === deptId ? 'selected' : ''}>${escapeHtml(d.name)} [${escapeHtml(d.code)}]</option>`).join('')}
+                </select>
+                <button type="button" aria-label="Close dialog" onclick="_weeklyCheckInDrafts={}; closeModal();" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-white/80 text-xl font-bold leading-none">&times;</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5 space-y-3.5">
+            <div class="space-y-3 max-h-[56dvh] overflow-y-auto pr-1">${cardsHtml}</div>
+            ${addProjSelectHtml}
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="_weeklyCheckInDrafts={}; closeModal();" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold transition">Cancel</button>
+              <button type="button" onclick="saveWeeklyCheckInModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition">Save Check-In Updates</button>
+            </div>
+          </div>
+        </div>`, 'max-w-4xl');
+    }
+
+    function saveWeeklyCheckInModal() {
+      const db = getActiveDB();
+      const cells = Array.from(document.querySelectorAll('[data-wc-cell]'));
+      if (!cells.length) {
+        _weeklyCheckInDrafts = {};
+        closeModal();
+        return;
+      }
+
+      const commentChanges = [];
+      const newTasks = [];
+      const allocChanges = [];
+      const taskToggles = [];
+      const seenNewTaskKeys = new Set();
+
+      cells.forEach(cell => {
+        const deptId = cell.getAttribute('data-wc-dept');
+        const projId = cell.getAttribute('data-wc-proj');
+        const wk = cell.getAttribute('data-wc-wk');
+        if (!deptId || !projId || !wk) return;
+        const cellKey = `${deptId}::${projId}::${wk}`;
+
+        const cmtEl = cell.querySelector('[data-wc-comment]');
+        if (cmtEl) {
+          const prevCmt = cmtEl.getAttribute('data-wc-orig') || '';
+          const nextCmt = String(cmtEl.value || '');
+          if (nextCmt !== prevCmt) commentChanges.push({ deptId, projId, wk, nextCmt });
+        }
+
+        const draft = _weeklyCheckInDrafts[cellKey];
+        if (draft && Array.isArray(draft.queuedTasks)) {
+          draft.queuedTasks.forEach(qt => {
+            const clean = String(qt?.text || '').trim().slice(0, 300);
+            if (!clean) return;
+            const dupKey = `${cellKey}::${clean}`;
+            seenNewTaskKeys.add(dupKey);
+            newTasks.push({ deptId, projId, wk, txt: clean, done: Boolean(qt.done) });
+          });
+        }
+
+        const newTaskEl = cell.querySelector('[data-wc-new-task]');
+        if (newTaskEl) {
+          const txt = String(newTaskEl.value || '').trim().slice(0, 300);
+          if (txt && !seenNewTaskKeys.has(`${cellKey}::${txt}`)) {
+            newTasks.push({ deptId, projId, wk, txt, done: false });
+          }
+        }
+
+        cell.querySelectorAll('[data-wc-task-id]').forEach(cb => {
+          const tId = cb.getAttribute('data-wc-task-id');
+          const taskRec = (db.allocationTasks || []).find(t => t && t.id === tId);
+          if (taskRec && Boolean(cb.checked) !== Boolean(taskRec.done)) {
+            taskToggles.push(tId);
+          }
+        });
+
+        const fteEl = cell.querySelector('[data-wc-fte]');
+        if (fteEl) {
+          const origStr = String(fteEl.getAttribute('data-wc-orig') || '').trim();
+          const curStr = String(fteEl.value ?? '').trim();
+          if (curStr !== origStr) {
+            if (curStr === '' && origStr !== '') {
+              allocChanges.push({ deptId, projId, wk, rawVal: 0 });
+            } else if (curStr !== '') {
+              const num = parseFloat(curStr);
+              if (!isNaN(num) && num >= 0) {
+                allocChanges.push({ deptId, projId, wk, rawVal: num });
+              }
+            }
+          }
+        }
+      });
+
+      const touchedDepts = new Set();
+      [...commentChanges, ...newTasks, ...allocChanges].forEach(x => { if (x && x.deptId) touchedDepts.add(x.deptId); });
+      cells.forEach(c => { const dId = c.getAttribute('data-wc-dept'); if (dId) touchedDepts.add(dId); });
+
+      const totalEdits = commentChanges.length + newTasks.length + allocChanges.length + taskToggles.length;
+      if (totalEdits === 0) {
+        if (typeof ppRecordDeptCheckIn === 'function') touchedDepts.forEach(dId => ppRecordDeptCheckIn(dId, db));
+        _weeklyCheckInDrafts = {};
+        if (typeof touchDBAndSave === 'function') touchDBAndSave();
+        closeModal();
+        renderAll();
+        showToast('Check-In confirmed (no changes)', 'info');
+        return;
+      }
+
+      pushUndoState('Weekly Check-In update');
+      commentChanges.forEach(c => setCellProjectComment(c.deptId, c.projId, c.wk, c.nextCmt, db));
+      allocChanges.forEach(a => {
+        const fte = displayValueToFte(a.rawVal, a.wk, 'week', ui.manpowerUnit);
+        setAllocationForPeriod(a.deptId, a.projId, a.wk, 'week', fte, db);
+      });
+
+      if (newTasks.length > 0 || taskToggles.length > 0) {
+        if (!Array.isArray(db.allocationTasks)) db.allocationTasks = [];
+        const nowIso = new Date().toISOString();
+        const curNowWk = getCurrentWeekKey();
+
+        newTasks.forEach(nt => {
+          const isDone = Boolean(nt.done);
+          db.allocationTasks.push({
+            id: typeof uid === 'function' ? uid('tsk') : `tsk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            deptId: String(nt.deptId),
+            projectId: String(nt.projId),
+            originWeek: nt.wk,
+            currentWeek: nt.wk,
+            text: nt.txt,
+            done: isDone,
+            doneAt: isDone ? nowIso : '',
+            doneWeek: isDone ? nt.wk : '',
+            rollCount: 0,
+            dropped: false,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+        });
+
+        taskToggles.forEach(tId => {
+          const taskRec = db.allocationTasks.find(t => t && t.id === tId);
+          if (!taskRec) return;
+          taskRec.done = !taskRec.done;
+          taskRec.dropped = false;
+          taskRec.updatedAt = nowIso;
+          if (taskRec.done) {
+            taskRec.doneAt = nowIso;
+            taskRec.doneWeek = curNowWk;
+          } else {
+            taskRec.doneAt = '';
+            taskRec.doneWeek = '';
+          }
+        });
+
+        if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
+      }
+
+      if (typeof ppRecordDeptCheckIn === 'function') touchedDepts.forEach(dId => ppRecordDeptCheckIn(dId, db));
+
+      _weeklyCheckInDrafts = {};
+      recordChange('Comment', `Weekly Check-In saved (${commentChanges.length} note(s), ${newTasks.length + taskToggles.length} task update(s), ${allocChanges.length} allocation(s))`);
+      triggerHaptic(10);
+      closeModal();
+      renderAll();
+      showToast('Weekly Check-In saved', 'success', { undoable: true });
     }
 
     /* ---------- Variable Capacity Modal (Single or Date Range with Start & End) ---------- */
@@ -2128,18 +2732,75 @@
       const db = getActiveDB();
       const snap = db.snapshots.find(s => s.id === id);
       if (!snap) return;
-      const pinnedWarn = snap.pinned ? ' This snapshot is PINNED as a protected baseline and cannot be undone once deleted.' : ' This cannot be undone.';
+      const pinnedWarn = snap.pinned ? ' This snapshot is PINNED as a protected baseline.' : '';
       openConfirmModal(
         snap.pinned ? 'Delete Pinned Baseline Snapshot?' : 'Delete Snapshot',
-        `Permanently delete snapshot "${snap.name}"?${pinnedWarn}`,
+        `Delete snapshot "${snap.name}"?${pinnedWarn} You can undo this with Ctrl+Z.`,
         'Delete Snapshot',
         () => {
+          pushUndoState(`Delete snapshot "${snap.name}"`, { includeSnapshots: true });
           db.snapshots = db.snapshots.filter(s => s.id !== id);
           if (ui.compareSnapshotId === id) ui.compareSnapshotId = '';
           if (ui.compareTargetId === id) ui.compareTargetId = '__CURRENT__';
           touchDBAndSave();
           renderAll();
-          showToast(`Snapshot "${snap.name}" deleted`, 'info');
+          showToast(`Snapshot "${snap.name}" deleted`, 'info', { undoable: true });
+        }
+      );
+    }
+
+    function syncSnapshotBulkBar() {
+      const listEl = document.getElementById('snapshotsList');
+      if (!listEl) return;
+      const allCb = listEl.querySelector('#ppSnapSelectAll');
+      const rowCbs = Array.from(listEl.querySelectorAll('[data-pp-sel-snap]'));
+      const checked = rowCbs.filter(cb => cb.checked);
+      if (allCb) {
+        allCb.checked = rowCbs.length > 0 && checked.length === rowCbs.length;
+        allCb.indeterminate = checked.length > 0 && checked.length < rowCbs.length;
+      }
+      const actions = listEl.querySelector('#ppSnapBulkActions');
+      const cnt = listEl.querySelector('#ppSnapBulkCount');
+      if (actions) actions.classList.toggle('hidden', checked.length === 0);
+      if (cnt) cnt.textContent = `${checked.length} selected`;
+    }
+
+    function toggleSelectAllSnapshots(checked) {
+      const listEl = document.getElementById('snapshotsList');
+      if (!listEl) return;
+      listEl.querySelectorAll('[data-pp-sel-snap]').forEach(cb => { cb.checked = Boolean(checked); });
+      syncSnapshotBulkBar();
+    }
+
+    function clearSnapshotSelection() {
+      toggleSelectAllSnapshots(false);
+    }
+
+    function confirmBulkDeleteSnapshots() {
+      const listEl = document.getElementById('snapshotsList');
+      if (!listEl) return;
+      const ids = Array.from(listEl.querySelectorAll('[data-pp-sel-snap]:checked'))
+        .map(cb => cb.getAttribute('data-pp-sel-snap'))
+        .filter(Boolean);
+      if (!ids.length) return;
+      const db = getActiveDB();
+      const idSet = new Set(ids);
+      const targets = (db.snapshots || []).filter(s => idSet.has(s.id));
+      if (!targets.length) return;
+      const pinnedCount = targets.filter(s => s.pinned).length;
+      const pinnedWarn = pinnedCount > 0 ? ` Includes ${pinnedCount} PINNED baseline snapshot${pinnedCount === 1 ? '' : 's'}.` : '';
+      openConfirmModal(
+        `Delete ${targets.length} Snapshot${targets.length === 1 ? '' : 's'}?`,
+        `Delete ${targets.length} selected snapshot${targets.length === 1 ? '' : 's'}?${pinnedWarn} You can undo this with Ctrl+Z.`,
+        `Delete Selected (${targets.length})`,
+        () => {
+          pushUndoState(`Delete ${targets.length} snapshot${targets.length === 1 ? '' : 's'}`, { includeSnapshots: true });
+          db.snapshots = (db.snapshots || []).filter(s => !idSet.has(s.id));
+          if (idSet.has(ui.compareSnapshotId)) ui.compareSnapshotId = '';
+          if (idSet.has(ui.compareTargetId)) ui.compareTargetId = '__CURRENT__';
+          recordChange('Snapshot', `Bulk deleted ${targets.length} snapshot(s)`);
+          renderAll();
+          showToast(`Deleted ${targets.length} snapshot${targets.length === 1 ? '' : 's'}`, 'info', { undoable: true });
         }
       );
     }

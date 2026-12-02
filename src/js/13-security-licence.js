@@ -46,12 +46,17 @@
 
     const PP_ENC_FORMAT = 'pulseplan-encrypted-v1';
     const PP_PBKDF2_ITERATIONS = 250000;
+    const PP_PBKDF2_MIN_ITERATIONS = 100000;
+    const PP_PBKDF2_MAX_ITERATIONS = 2000000;
     let ppSyncPassphrase = '';
+    let ppFinanceVaultKey = '';
+    let ppAdminSessionPass = '';
     let ppPassphraseResolver = null;
     let ppAutoLockMinutes = 30;
     let ppAutoLockTimer = null;
     let ppLastActivityAt = Date.now();
     let ppOrigFileText = null;
+    let _ppApplyAuthSessionInternal = null;
 
     function ppBytesToBase64(bytes) {
       let binary = '';
@@ -67,6 +72,13 @@
     }
 
     async function ppDeriveAesKey(passphrase, saltBytes, iterations = PP_PBKDF2_ITERATIONS) {
+      const it = Number(iterations || PP_PBKDF2_ITERATIONS);
+      if (!Number.isInteger(it) || it < PP_PBKDF2_MIN_ITERATIONS || it > PP_PBKDF2_MAX_ITERATIONS) {
+        throw new Error(`Unsupported PBKDF2 iteration count (${String(iterations)}).`);
+      }
+      if (!(saltBytes instanceof Uint8Array) || saltBytes.length !== 16) {
+        throw new Error('Invalid PBKDF2 salt length.');
+      }
       const enc = new TextEncoder();
       const baseKey = await crypto.subtle.importKey(
         'raw',
@@ -76,7 +88,7 @@
         ['deriveKey']
       );
       return crypto.subtle.deriveKey(
-        { name: 'PBKDF2', salt: saltBytes, iterations: Number(iterations) || PP_PBKDF2_ITERATIONS, hash: 'SHA-256' },
+        { name: 'PBKDF2', salt: saltBytes, iterations: it, hash: 'SHA-256' },
         baseKey,
         { name: 'AES-GCM', length: 256 },
         false,
@@ -119,6 +131,9 @@
       const salt = ppBase64ToBytes(keySlot.salt);
       const iv = ppBase64ToBytes(keySlot.iv);
       const wrappedBytes = ppBase64ToBytes(keySlot.wrapped);
+      if (salt.length !== 16 || iv.length !== 12) {
+        throw new Error('Corrupted user key slot parameters.');
+      }
       const key = await ppDeriveAesKey(userPassword, salt, keySlot.iterations || PP_PBKDF2_ITERATIONS);
       let decoded;
       try {
@@ -130,10 +145,148 @@
       if (!decoded || decoded.v !== 1 || typeof decoded.masterPass !== 'string' || decoded.masterPass.length < 8) {
         throw new Error('Corrupted user key slot. Ask your Administrator to reset your password.');
       }
-      if (expectedUserId && decoded.userId && decoded.userId !== expectedUserId) {
+      if (expectedUserId && decoded.userId !== expectedUserId) {
         throw new Error('Key slot identity mismatch.');
       }
       return decoded.masterPass;
+    }
+
+    function ppGenerateRandomDek() {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      return ppBytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function ppIsSplitDekMetadata(acOrAuth) {
+      return Boolean(acOrAuth && typeof acOrAuth === 'object' && (
+        acOrAuth.keyArchitecture === 'split-dek-v2'
+        || (acOrAuth.adminKeySlot && acOrAuth.adminKeySlot.salt)
+        || (acOrAuth.adminFinanceKeySlot && acOrAuth.adminFinanceKeySlot.salt)
+      ));
+    }
+
+    async function ppWrapScopedSecret(secretValue, wrappingPassword, userId, keyType) {
+      if (!secretValue || typeof secretValue !== 'string' || secretValue.length < 8) {
+        throw new Error('Target encryption key must be at least 8 characters.');
+      }
+      if (!wrappingPassword || typeof wrappingPassword !== 'string' || wrappingPassword.length < 8) {
+        throw new Error('Password must be at least 8 characters long.');
+      }
+      const cleanUserId = String(userId || '').trim();
+      const cleanKeyType = String(keyType || '').trim();
+      if (!cleanUserId || !cleanKeyType) {
+        throw new Error('Scoped key slot requires non-empty userId and keyType.');
+      }
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await ppDeriveAesKey(wrappingPassword, salt, PP_PBKDF2_ITERATIONS);
+      const aad = new TextEncoder().encode(`pp-slot-v2:${cleanKeyType}:${cleanUserId}`);
+      const payload = JSON.stringify({
+        v: 2,
+        keyType: cleanKeyType,
+        userId: cleanUserId,
+        secret: secretValue,
+      });
+      const cipherBuf = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv, additionalData: aad },
+        key,
+        new TextEncoder().encode(payload)
+      );
+      return {
+        v: 2,
+        kdf: 'PBKDF2-SHA256',
+        iterations: PP_PBKDF2_ITERATIONS,
+        salt: ppBytesToBase64(salt),
+        iv: ppBytesToBase64(iv),
+        wrapped: ppBytesToBase64(new Uint8Array(cipherBuf)),
+      };
+    }
+
+    async function ppUnwrapScopedSecret(keySlot, wrappingPassword, expectedUserId, expectedKeyType) {
+      if (!keySlot || !keySlot.salt || !keySlot.iv || !keySlot.wrapped) {
+        throw new Error('Key slot is missing or requires an Administrator reset.');
+      }
+      if (!wrappingPassword) {
+        throw new Error('Password is required.');
+      }
+      const cleanUserId = String(expectedUserId || '').trim();
+      const cleanKeyType = String(expectedKeyType || '').trim();
+      const salt = ppBase64ToBytes(keySlot.salt);
+      const iv = ppBase64ToBytes(keySlot.iv);
+      const wrappedBytes = ppBase64ToBytes(keySlot.wrapped);
+      if (salt.length !== 16 || iv.length !== 12) {
+        throw new Error('Corrupted key slot parameters.');
+      }
+      const key = await ppDeriveAesKey(wrappingPassword, salt, keySlot.iterations || PP_PBKDF2_ITERATIONS);
+      const aad = new TextEncoder().encode(`pp-slot-v2:${cleanKeyType}:${cleanUserId}`);
+      let decoded;
+      try {
+        const plainBuf = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv, additionalData: aad },
+          key,
+          wrappedBytes
+        );
+        decoded = JSON.parse(new TextDecoder().decode(plainBuf));
+      } catch (_err) {
+        throw new Error('Incorrect password. Please try again.');
+      }
+      if (
+        !decoded
+        || decoded.v !== 2
+        || decoded.keyType !== cleanKeyType
+        || decoded.userId !== cleanUserId
+        || typeof decoded.secret !== 'string'
+        || decoded.secret.length < 8
+      ) {
+        throw new Error('Key slot domain or identity mismatch.');
+      }
+      return decoded.secret;
+    }
+
+    async function ppWrapAdminMainKey(mainDek, adminPass) {
+      return ppWrapScopedSecret(mainDek, adminPass, '__ADMIN__', 'admin-main-dek');
+    }
+
+    async function ppUnwrapAdminMainKey(keySlot, adminPass) {
+      return ppUnwrapScopedSecret(keySlot, adminPass, '__ADMIN__', 'admin-main-dek');
+    }
+
+    async function ppWrapFinanceKey(financeDek, password, userId) {
+      return ppWrapScopedSecret(financeDek, password, userId, 'finance-dek');
+    }
+
+    async function ppUnwrapFinanceKey(keySlot, password, expectedUserId) {
+      return ppUnwrapScopedSecret(keySlot, password, expectedUserId, 'finance-dek');
+    }
+
+    async function ppInitializeSplitDekOnDb(adminPassword, dbObj) {
+      if (!adminPassword || typeof adminPassword !== 'string' || adminPassword.length < 8) {
+        throw new Error('Administrator password must be at least 8 characters long.');
+      }
+      const mainDek = ppGenerateRandomDek();
+      const financeDek = ppGenerateRandomDek();
+      const adminKeySlot = await ppWrapAdminMainKey(mainDek, adminPassword);
+      const adminFinanceKeySlot = await ppWrapFinanceKey(financeDek, adminPassword, '__ADMIN__');
+      if (dbObj && typeof dbObj === 'object') {
+        if (!dbObj.accessControl || typeof dbObj.accessControl !== 'object') {
+          dbObj.accessControl = { version: 1, adminName: 'Administrator', users: [] };
+        }
+        dbObj.accessControl.keyArchitecture = 'split-dek-v2';
+        dbObj.accessControl.adminKeySlot = adminKeySlot;
+        dbObj.accessControl.adminFinanceKeySlot = adminFinanceKeySlot;
+      }
+      return { mainDek, financeDek, adminKeySlot, adminFinanceKeySlot };
+    }
+
+    function ppSanitizeOuterKeySlot(slot) {
+      if (!slot || !slot.salt || !slot.iv || !slot.wrapped) return null;
+      return {
+        ...(slot.v ? { v: Number(slot.v) } : {}),
+        kdf: String(slot.kdf || 'PBKDF2-SHA256'),
+        iterations: Number(slot.iterations) || PP_PBKDF2_ITERATIONS,
+        salt: String(slot.salt),
+        iv: String(slot.iv),
+        wrapped: String(slot.wrapped),
+      };
     }
 
     function ppBuildOuterAuthMetadata(dbObj) {
@@ -141,6 +294,9 @@
       if (!ac || typeof ac !== 'object') return null;
       const allUsers = Array.isArray(ac.users) ? ac.users : [];
       const adminName = String(ac.adminName || 'Administrator').trim() || 'Administrator';
+      const adminKeySlot = ppSanitizeOuterKeySlot(ac.adminKeySlot);
+      const adminFinanceKeySlot = ppSanitizeOuterKeySlot(ac.adminFinanceKeySlot);
+      const hasSplitAdmin = Boolean(adminKeySlot);
       const activeUsers = allUsers.filter(u =>
         u && u.id && u.name && u.enabled !== false && !u.needsAdminKeyReset &&
         u.keySlot && u.keySlot.salt && u.keySlot.iv && u.keySlot.wrapped
@@ -148,26 +304,25 @@
       const resetRequiredUsers = allUsers.filter(u =>
         u && u.id && u.name && u.enabled !== false && (u.needsAdminKeyReset || !u.keySlot)
       );
-      if (activeUsers.length === 0) {
+      if (activeUsers.length === 0 && !hasSplitAdmin) {
         return null;
       }
-      return {
-        version: 1,
+      const out = {
+        version: hasSplitAdmin ? 2 : 1,
         adminName,
-        users: activeUsers.map(u => ({
-          id: String(u.id),
-          name: String(u.name),
-          roleTitle: String(u.roleTitle || ''),
-          isAdmin: Boolean(u.isAdmin),
-          mustChangePassword: Boolean(u.mustChangePassword),
-          keySlot: {
-            kdf: String(u.keySlot.kdf || 'PBKDF2-SHA256'),
-            iterations: Number(u.keySlot.iterations) || PP_PBKDF2_ITERATIONS,
-            salt: String(u.keySlot.salt),
-            iv: String(u.keySlot.iv),
-            wrapped: String(u.keySlot.wrapped),
-          },
-        })),
+        users: activeUsers.map(u => {
+          const canFin = Boolean(u.isAdmin || u.permissions?.finance === true);
+          const fks = canFin ? ppSanitizeOuterKeySlot(u.financeKeySlot) : null;
+          return {
+            id: String(u.id),
+            name: String(u.name),
+            roleTitle: String(u.roleTitle || ''),
+            isAdmin: Boolean(u.isAdmin),
+            mustChangePassword: Boolean(u.mustChangePassword),
+            keySlot: ppSanitizeOuterKeySlot(u.keySlot),
+            ...(fks ? { financeKeySlot: fks } : {}),
+          };
+        }),
         resetRequiredUsers: resetRequiredUsers.map(u => ({
           id: String(u.id),
           name: String(u.name),
@@ -175,6 +330,12 @@
           isAdmin: Boolean(u.isAdmin),
         })),
       };
+      if (hasSplitAdmin) {
+        out.keyArchitecture = 'split-dek-v2';
+        out.adminKeySlot = adminKeySlot;
+        if (adminFinanceKeySlot) out.adminFinanceKeySlot = adminFinanceKeySlot;
+      }
+      return out;
     }
 
     async function encryptPulsePlanData(dbObj, passphrase) {
@@ -211,6 +372,9 @@
       const salt = ppBase64ToBytes(envelope.salt);
       const iv = ppBase64ToBytes(envelope.iv);
       const ciphertext = ppBase64ToBytes(envelope.ciphertext);
+      if (salt.length !== 16 || iv.length !== 12) {
+        throw new Error('Invalid encrypted envelope salt or IV length.');
+      }
       const key = await ppDeriveAesKey(passphrase, salt, envelope.iterations || PP_PBKDF2_ITERATIONS);
       try {
         const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
@@ -228,8 +392,32 @@
         throw new Error('Please enter your password.');
       }
       if (!accountId || accountId === '__ADMIN__') {
-        const plainJson = await decryptPulsePlanData(envelope, password);
-        return { plainJson, masterPass: password, authRole: 'admin', userRecord: null };
+        const outerAdminSlot = envelope.auth && envelope.auth.adminKeySlot;
+        let masterPass = password;
+        if (outerAdminSlot) {
+          try {
+            masterPass = await ppUnwrapAdminMainKey(outerAdminSlot, password);
+          } catch (_err) {
+            throw new Error('Decryption failed. Check your passphrase or verify the JSON file was not altered.');
+          }
+        }
+        const plainJson = await decryptPulsePlanData(envelope, masterPass);
+        let parsedAdminDb = null;
+        try {
+          parsedAdminDb = JSON.parse(plainJson);
+        } catch (_e) {}
+        let financeKey = '';
+        const adminFinSlot = (parsedAdminDb && parsedAdminDb.accessControl && parsedAdminDb.accessControl.adminFinanceKeySlot)
+          || (envelope.auth && envelope.auth.adminFinanceKeySlot)
+          || null;
+        if (adminFinSlot) {
+          try {
+            financeKey = await ppUnwrapFinanceKey(adminFinSlot, password, '__ADMIN__');
+          } catch (_e) {
+            financeKey = '';
+          }
+        }
+        return { plainJson, masterPass, financeKey, adminPass: password, authRole: 'admin', userRecord: null };
       }
       const authUsers = Array.isArray(envelope.auth?.users) ? envelope.auth.users : [];
       const slotEntry = authUsers.find(u => u && u.id === accountId);
@@ -253,7 +441,17 @@
       if (authUser.needsAdminKeyReset) {
         throw new Error('Administrator reset your workspace key. Ask your Administrator for a new temporary password.');
       }
-      return { plainJson, masterPass, authRole: 'user', userRecord: authUser };
+      // Determine Finance key authority strictly from authenticated decrypted DB (never trust outer metadata)
+      const canFin = Boolean(authUser.isAdmin || (authUser.permissions && authUser.permissions.finance === true));
+      let financeKey = '';
+      if (canFin && authUser.financeKeySlot && !authUser.needsFinanceKeyReset) {
+        try {
+          financeKey = await ppUnwrapFinanceKey(authUser.financeKeySlot, password, accountId);
+        } catch (_e) {
+          financeKey = '';
+        }
+      }
+      return { plainJson, masterPass, financeKey, adminPass: '', authRole: 'user', userRecord: authUser };
     }
 
     function ppEvaluatePassphraseStrength(pass) {
@@ -293,6 +491,8 @@
         return;
       }
       ppSyncPassphrase = '';
+      ppFinanceVaultKey = '';
+      ppAdminSessionPass = '';
       if (typeof ppOnSessionLocked === 'function') ppOnSessionLocked('inactivity');
       updateSyncEncryptionBadges();
       if (typeof showToast === 'function') {
@@ -555,8 +755,12 @@
           throw new Error('Sign-in cancelled.');
         }
         ppSyncPassphrase = res.masterPass;
+        ppFinanceVaultKey = res.financeKey || '';
+        ppAdminSessionPass = res.authRole === 'admin' ? (res.adminPass || '') : '';
         resetPassphraseAutoLock();
-        if (typeof ppApplyAuthenticatedSession === 'function') {
+        if (typeof _ppApplyAuthSessionInternal === 'function') {
+          _ppApplyAuthSessionInternal(res.authRole, res.userRecord, parsed.auth?.adminName);
+        } else if (typeof ppApplyAuthenticatedSession === 'function') {
           ppApplyAuthenticatedSession(res.authRole, res.userRecord, parsed.auth?.adminName);
         }
         updateSyncEncryptionBadges();
@@ -568,10 +772,23 @@
       if (!pass) {
         throw new Error('Decryption cancelled: no passphrase provided.');
       }
-      const plainJson = await decryptPulsePlanData(parsed, pass);
-      ppSyncPassphrase = pass;
+      let plainJson = '';
+      if (parsed.auth && parsed.auth.adminKeySlot) {
+        const res = await ppDecryptWithUserCredentials(parsed, '__ADMIN__', pass);
+        plainJson = res.plainJson;
+        ppSyncPassphrase = res.masterPass;
+        ppFinanceVaultKey = res.financeKey || '';
+        ppAdminSessionPass = pass;
+      } else {
+        plainJson = await decryptPulsePlanData(parsed, pass);
+        ppSyncPassphrase = pass;
+        ppFinanceVaultKey = '';
+        ppAdminSessionPass = pass;
+      }
       resetPassphraseAutoLock();
-      if (typeof ppApplyAuthenticatedSession === 'function') {
+      if (typeof _ppApplyAuthSessionInternal === 'function') {
+        _ppApplyAuthSessionInternal('admin', null, parsed.auth?.adminName);
+      } else if (typeof ppApplyAuthenticatedSession === 'function') {
         ppApplyAuthenticatedSession('admin', null, parsed.auth?.adminName);
       }
       updateSyncEncryptionBadges();
@@ -919,16 +1136,27 @@
 
           try {
             const prevPass = ppSyncPassphrase;
+            const curDb = ppGetCurrentDbRef();
             if (prevPass) {
               if (!curVal) {
                 setEncryptStatus('Enter your current Administrator password to change it.', true);
                 return;
               }
-              if (curVal !== prevPass) {
+              const expectedAdminPass = ppAdminSessionPass || prevPass;
+              let curVerified = curVal === expectedAdminPass;
+              if (!curVerified && curDb?.accessControl?.adminKeySlot) {
+                try {
+                  const unwrappedMain = await ppUnwrapAdminMainKey(curDb.accessControl.adminKeySlot, curVal);
+                  curVerified = unwrappedMain === prevPass;
+                } catch (_e) {
+                  curVerified = false;
+                }
+              }
+              if (!curVerified) {
                 setEncryptStatus('Current Administrator password is incorrect.', true);
                 return;
               }
-              if (val === prevPass) {
+              if (val === curVal) {
                 setEncryptStatus('New Administrator password must be different from your current password.', true);
                 return;
               }
@@ -952,9 +1180,11 @@
               }
             }
 
-            ppSyncPassphrase = val;
+            const initKeys = await ppInitializeSplitDekOnDb(val, curDb);
+            ppSyncPassphrase = initKeys.mainDek;
+            ppFinanceVaultKey = initKeys.financeDek;
+            ppAdminSessionPass = val;
             resetPassphraseAutoLock();
-            const curDb = ppGetCurrentDbRef();
             // If re-enabling encryption on a DB that already has team users, flag existing user keySlots for reset so stale slots never masquerade as active (H2)
             if (Array.isArray(curDb?.accessControl?.users) && curDb.accessControl.users.length > 0) {
               curDb.accessControl.users.forEach(u => {
@@ -976,7 +1206,9 @@
                 curDb.accessControl.adminName = curUiName;
               }
             }
-            if (typeof ppApplyAuthenticatedSession === 'function') {
+            if (typeof _ppApplyAuthSessionInternal === 'function') {
+              _ppApplyAuthSessionInternal('admin', null, curDb?.accessControl?.adminName);
+            } else if (typeof ppApplyAuthenticatedSession === 'function') {
               ppApplyAuthenticatedSession('admin', null, curDb?.accessControl?.adminName);
             }
             if (typeof ppMarkSecureSessionFlag === 'function') {
@@ -1010,7 +1242,7 @@
         });
 
         document.getElementById('ppEncryptDisableBtn')?.addEventListener('click', async () => {
-          const curPass = ppSyncPassphrase;
+          const curPass = ppAdminSessionPass || ppSyncPassphrase;
           const ok = typeof ppConfirmWithPassword === 'function'
             ? await ppConfirmWithPassword({
                 title: 'Disable AES-256-GCM Encryption?',
@@ -1028,6 +1260,8 @@
                 : true);
           if (!ok) return;
           ppSyncPassphrase = '';
+          ppFinanceVaultKey = '';
+          ppAdminSessionPass = '';
           resetPassphraseAutoLock();
           if (typeof ppClearSecureSessionFlag === 'function') ppClearSecureSessionFlag();
           if (typeof ppOnSessionLocked === 'function') ppOnSessionLocked('disabled');

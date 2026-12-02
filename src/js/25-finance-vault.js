@@ -5,13 +5,14 @@
   if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') return;
 
   const VAULT_VERSION = 3;
+  const VAULT_VERSION_SPLIT = 4;
   const PBKDF2_ITERS = 250000;
   const SPLIT_FLAG_KEY = 'pulseplan_finance_split_enabled_v1';
   const FIN_HANDLE_KEY = 'finance_vault_handle';
   const FIN_DIR_KEY = 'finance_dir_handle';
   const FIN_POLL_MS = 15000;
   const FIN_IO_TIMEOUT_MS = 10000;
-  const FIN_LOG_RE = /(€|\$|£|day\s*rate|dayrate|budget\s*cost|budgetcost|cost\s*budget|\brate\b|\bcost\b|\bbudget\b)/i;
+  const FIN_LOG_RE = /(€|\$|£|¥|\bCHF\b|\bkr\b|day\s*rate|dayrate|budget\s*cost|budgetcost|cost\s*budget|external\s*cost|\/d\b|\brate\b|\bcost\b|\bbudget\b|\bfinance\b)/i;
 
   const state = {
     unlocked: false,
@@ -68,7 +69,20 @@
     return typeof ppIsSigningOut === 'function' && ppIsSigningOut();
   }
 
-  function getSessionMasterKey() {
+  function isSplitDekActive(db = getLiveDbRef()) {
+    return Boolean(
+      (typeof ppFinanceVaultKey === 'string' && ppFinanceVaultKey.length >= 8)
+      || (typeof ppIsSplitDekMetadata === 'function' && ppIsSplitDekMetadata(db && db.accessControl))
+    );
+  }
+
+  function getSessionFinanceKey() {
+    if (!canAccessFinance() || isSessionLocked()) return '';
+    if (typeof ppFinanceVaultKey === 'string' && ppFinanceVaultKey.length >= 8) {
+      return ppFinanceVaultKey;
+    }
+    // In split-dek-v2 mode, NEVER fall back to Main DB key (ppSyncPassphrase)
+    if (isSplitDekActive()) return '';
     return (typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8) ? ppSyncPassphrase : '';
   }
 
@@ -260,10 +274,17 @@
   }
 
   async function deriveAesKey(password, saltBytes, iterations = PBKDF2_ITERS) {
+    const it = Number(iterations || PBKDF2_ITERS);
+    if (!Number.isInteger(it) || it < 100000 || it > 2000000) {
+      throw new Error(`Unsupported Finance Vault PBKDF2 iteration count (${String(iterations)}).`);
+    }
+    if (!(saltBytes instanceof Uint8Array) || saltBytes.length !== 16) {
+      throw new Error('Invalid Finance Vault PBKDF2 salt length.');
+    }
     const enc = new TextEncoder();
     const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: saltBytes, iterations: Number(iterations) || PBKDF2_ITERS, hash: 'SHA-256' },
+      { name: 'PBKDF2', salt: saltBytes, iterations: it, hash: 'SHA-256' },
       baseKey,
       { name: 'AES-GCM', length: 256 },
       false,
@@ -271,10 +292,13 @@
     );
   }
 
-  async function encryptFinancePayload(payload, password, writeId = '') {
+  async function encryptFinancePayload(payload, password, writeId = '', opts = {}) {
     if (!password || password.length < 6) {
       throw new Error('Active encryption key is required to encrypt the Finance Vault.');
     }
+    const isSplit = opts && opts.splitFinanceKey !== undefined
+      ? Boolean(opts.splitFinanceKey)
+      : Boolean(typeof ppFinanceVaultKey === 'string' && ppFinanceVaultKey.length >= 8 && password === ppFinanceVaultKey);
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await deriveAesKey(password, salt, PBKDF2_ITERS);
@@ -282,8 +306,9 @@
     const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes);
     const envelope = {
       type: 'pulseplan-finance-vault',
-      version: VAULT_VERSION,
-      unifiedMasterKey: true,
+      version: isSplit ? VAULT_VERSION_SPLIT : VAULT_VERSION,
+      splitFinanceKey: isSplit,
+      unifiedMasterKey: !isSplit,
       kdf: 'PBKDF2-SHA256',
       iterations: PBKDF2_ITERS,
       cipher: 'AES-256-GCM',
@@ -296,6 +321,37 @@
     return JSON.stringify(envelope, null, 2);
   }
 
+  async function decryptFinancePayloadWithMigration(rawJson, activeKey) {
+    try {
+      const payload = await decryptFinancePayload(rawJson, activeKey);
+      return { payload, migratedFromLegacy: false };
+    } catch (primaryErr) {
+      let env = null;
+      try { env = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson; } catch (_e) {}
+      if (
+        env
+        && env.type === 'pulseplan-finance-vault'
+        && env.unifiedMasterKey === true
+        && !env.splitFinanceKey
+        && typeof ppFinanceVaultKey === 'string'
+        && ppFinanceVaultKey.length >= 8
+        && activeKey === ppFinanceVaultKey
+      ) {
+        const candidates = [
+          typeof ppAdminSessionPass === 'string' ? ppAdminSessionPass : '',
+          typeof ppSyncPassphrase === 'string' ? ppSyncPassphrase : '',
+        ].filter((k, i, arr) => k.length >= 8 && k !== activeKey && arr.indexOf(k) === i);
+        for (const legacyKey of candidates) {
+          try {
+            const payload = await decryptFinancePayload(rawJson, legacyKey);
+            return { payload, migratedFromLegacy: true };
+          } catch (_e) {}
+        }
+      }
+      throw primaryErr;
+    }
+  }
+
   async function decryptFinancePayload(rawJson, password) {
     const env = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
     if (!env || env.type !== 'pulseplan-finance-vault' || !env.salt || !env.iv || !env.data) {
@@ -304,6 +360,9 @@
     const salt = fromBase64(env.salt);
     const iv = fromBase64(env.iv);
     const cipherBytes = fromBase64(env.data);
+    if (salt.length !== 16 || iv.length !== 12) {
+      throw new Error('Invalid Finance Vault salt or IV length.');
+    }
     const key = await deriveAesKey(password, salt, env.iterations || PBKDF2_ITERS);
     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
     return JSON.parse(new TextDecoder().decode(plainBuf));
@@ -631,8 +690,8 @@
   }
 
   async function autoSyncFinanceFile({ immediate = false, allowWhileSigningOut = false } = {}) {
-    const masterKey = getSessionMasterKey();
-    if (!state.unlocked || !masterKey || !state.fileHandle || !canAccessFinance()) {
+    const finKey = getSessionFinanceKey();
+    if (!state.unlocked || !finKey || !state.fileHandle || !canAccessFinance()) {
       return { ok: false, skipped: true };
     }
     if (!allowWhileSigningOut && (isSessionLocked() || isSigningOut() || isNonLiveMode())) {
@@ -675,7 +734,7 @@
           } else {
             let diskPayload;
             try {
-              diskPayload = await decryptFinancePayload(diskInfo.text, masterKey);
+              diskPayload = await decryptFinancePayload(diskInfo.text, finKey);
             } catch (decErr) {
               handleFinanceConnectionLost('key_changed', decErr);
               return { ok: false, error: decErr };
@@ -695,7 +754,7 @@
       }
 
       const writeId = generateFinWriteId();
-      const encText = await encryptFinancePayload(payloadToWrite, masterKey, writeId);
+      const encText = await encryptFinancePayload(payloadToWrite, finKey, writeId);
       const writable = await withFinTimeout(state.fileHandle.createWritable(), FIN_IO_TIMEOUT_MS, 'Finance Vault write timed out');
       await writable.write(encText);
       await writable.close();
@@ -749,8 +808,8 @@
   }
 
   async function pollFinanceVaultNow({ forceRead = false, silent = true } = {}) {
-    const masterKey = getSessionMasterKey();
-    if (!state.unlocked || !masterKey || !state.fileHandle || !canAccessFinance()) return { updated: false };
+    const finKey = getSessionFinanceKey();
+    if (!state.unlocked || !finKey || !state.fileHandle || !canAccessFinance()) return { updated: false };
     if (isSessionLocked() || isSigningOut() || isNonLiveMode()) return { updated: false };
     if (state.isPolling || state.isSaving || state.saveQueued || (!forceRead && state.autoSaveTimer)) {
       return { updated: false };
@@ -772,14 +831,14 @@
 
       let diskPayload;
       try {
-        diskPayload = await decryptFinancePayload(diskInfo.text, masterKey);
+        diskPayload = await decryptFinancePayload(diskInfo.text, finKey);
       } catch (decErr) {
         handleFinanceConnectionLost('key_changed', decErr);
         return { updated: false, error: decErr };
       }
 
       // Re-check auth & lock state after async decryption
-      if (isSessionLocked() || !state.unlocked || !canAccessFinance() || getSessionMasterKey() !== masterKey) {
+      if (isSessionLocked() || !state.unlocked || !canAccessFinance() || getSessionFinanceKey() !== finKey) {
         return { updated: false };
       }
 
@@ -939,7 +998,7 @@
 
   async function unlockFromResolvedHandle(handle, key, { silent = true } = {}) {
     const info = await readRawFileInfoFromHandle(handle);
-    const payload = await decryptFinancePayload(info.text, key);
+    const { payload, migratedFromLegacy } = await decryptFinancePayloadWithMigration(info.text, key);
     // Re-check auth/lock after async crypto so a mid-decrypt sign-out cannot re-populate liveDB!
     if (isSessionLocked() || !canAccessFinance()) {
       return { opened: false, aborted: true };
@@ -959,11 +1018,28 @@
     state.lastError = '';
     state.legacyPendingRaw = null;
     await saveHandleInIDB(FIN_HANDLE_KEY, handle);
+    if (migratedFromLegacy && typeof handle.createWritable === 'function') {
+      try {
+        const writeId = generateFinWriteId();
+        const v4Text = await encryptFinancePayload(payload, key, writeId, { splitFinanceKey: true });
+        const writable = await withFinTimeout(handle.createWritable(), FIN_IO_TIMEOUT_MS, 'Finance Vault migration timed out');
+        await writable.write(v4Text);
+        await writable.close();
+        state.lastWriteId = writeId;
+        try {
+          const postFile = await handle.getFile();
+          state.lastKnownModified = Number(postFile?.lastModified || Date.now());
+        } catch (_e) {
+          state.lastKnownModified = Date.now();
+        }
+        toast(`Migrated legacy Finance Vault to Split-Key v4 encryption (${state.fileName}).`, 'info');
+      } catch (_e) {}
+    }
     startFinancePolling();
     if (typeof renderAll === 'function') renderAll();
     updateHeaderPill();
     if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
-    if (!silent) {
+    if (!silent && !migratedFromLegacy) {
       toast(`Finance Vault auto-opened (${state.fileName}).`, 'success');
     }
     return { opened: true, fileName: state.fileName };
@@ -989,7 +1065,7 @@
   }
 
   async function tryAutoOpenFinanceVault({ allowPermissionPrompt = false, silent = true, explicitKey = '' } = {}) {
-    const key = (typeof explicitKey === 'string' && explicitKey.length >= 8) ? explicitKey : getSessionMasterKey();
+    const key = (typeof explicitKey === 'string' && explicitKey.length >= 8) ? explicitKey : getSessionFinanceKey();
     if (!key || !canAccessFinance() || isSessionLocked()) {
       return { opened: false, needsPermission: false };
     }
@@ -1076,6 +1152,7 @@
     if (stripInMemory && db && (wasUnlocked || state.splitMode || getMainDbFinanceMeta(db).enabled)) {
       stripFinancialsFromDb(db);
       if (typeof whatIfDB !== 'undefined' && whatIfDB) stripFinancialsFromDb(whatIfDB);
+      if (typeof clearUndoHistory === 'function') clearUndoHistory();
     }
     closeFinanceVaultModal();
     updateHeaderPill();
@@ -1139,7 +1216,7 @@
       btn.id = 'ppFinanceVaultBtn';
       btn.type = 'button';
       btn.addEventListener('click', () => {
-        if (!state.unlocked && state.pendingReconnectHandle && getSessionMasterKey()) {
+        if (!state.unlocked && state.pendingReconnectHandle && getSessionFinanceKey()) {
           reconnectFinanceVault();
         } else {
           openFinanceVaultModal();
@@ -1175,12 +1252,15 @@
     }
     closeFinanceVaultModal();
     injectStyles();
-    const masterKey = getSessionMasterKey();
+    const db = getLiveDbRef();
+    const meta = getMainDbFinanceMeta(db);
+    const finKey = getSessionFinanceKey();
+    const splitActive = isSplitDekActive(db);
+    const hasMainKey = typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8;
+    const isMainAdmin = typeof ppIsMainAdmin === 'function' ? ppIsMainAdmin() : false;
     const isAdmin = typeof ppHasAdminAccess === 'function'
       ? ppHasAdminAccess()
       : (typeof ppIsStandardUser !== 'function' || !ppIsStandardUser());
-    const db = getLiveDbRef();
-    const meta = getMainDbFinanceMeta(db);
     if (meta.fileName) state.fileName = meta.fileName;
     if (meta.filePath) state.filePath = meta.filePath;
     const displayPath = meta.filePath || state.filePath || state.fileName;
@@ -1210,18 +1290,24 @@
 
         ${nonLiveNotice}
 
-        ${masterKey ? `
+        ${finKey ? `
           <div class="pp-fin-banner pp-fin-ok">
-            <strong>Unified Session Key Active:</strong> Protected automatically with the Administrator AES-256-GCM encryption key — no separate finance password needed.
+            <strong>${splitActive ? 'Split-Key Isolated Encryption Active:' : 'Unified Session Key Active:'}</strong> ${splitActive
+              ? 'Protected by a dedicated Finance Vault DEK — strictly isolated from non-finance users.'
+              : 'Protected with your active session key (Split-Key isolation activates automatically when splitting or rotating).'}
             ${state.unlocked
               ? `<div style="margin-top:.25rem">Active live financial records: <strong>${rateCount}</strong> dept rate${rateCount === 1 ? '' : 's'}, <strong>${costCount}</strong> project cost budget${costCount === 1 ? '' : 's'}${state.fileHandle ? ' · Live sync &amp; polling active' : ' · Manual file export'}.</div>`
               : `<div style="margin-top:.25rem">File stays separate from the main roadmap database (${meta.enabled || state.splitMode ? 'linked in Main DB' : 'ready to split'}).</div>`}
           </div>
+        ` : (splitActive && hasMainKey ? `
+          <div class="pp-fin-banner pp-fin-warn">
+            <strong>Finance Vault Key Reset Needed:</strong> Your Main DB is unlocked, but this account needs an Administrator password reset in Team Access to issue its isolated Finance Vault key.
+          </div>
         ` : `
           <div class="pp-fin-banner pp-fin-warn">
-            <strong>Administrator Encryption Key Not Active:</strong> Set the workspace Administrator password first so both the main database and the separate Finance Vault encrypt seamlessly with the same master key.
+            <strong>Administrator Encryption Key Not Active:</strong> Set the workspace Administrator password first so both the main database and the separate Finance Vault encrypt securely.
           </div>
-        `}
+        `)}
 
         ${state.lastError ? `
           <div class="pp-fin-banner pp-fin-warn">
@@ -1258,14 +1344,17 @@
         </div>
 
         <div class="pp-fin-row">
-          ${!masterKey
-            ? `${isAdmin ? `<button type="button" id="ppFinSetupKeyBtn" class="pp-fin-btn pp-fin-btn-emerald">Set Administrator Encryption Key</button>` : ''}`
+          ${!finKey
+            ? `${!hasMainKey && isAdmin ? `<button type="button" id="ppFinSetupKeyBtn" class="pp-fin-btn pp-fin-btn-emerald">Set Administrator Encryption Key</button>` : ''}`
             : (!state.unlocked
                 ? `${hasReconnect ? `<button type="button" id="ppFinReconnectBtn" class="pp-fin-btn pp-fin-btn-emerald">Reconnect Remembered File</button>` : ''}
                    <button type="button" id="ppFinUnlockBtn" class="pp-fin-btn ${hasReconnect ? '' : 'pp-fin-btn-emerald'}">Open &amp; Unlock Finance File</button>
                    ${isAdmin && !isNonLiveMode() ? `<button type="button" id="ppFinSplitBtn" class="pp-fin-btn pp-fin-btn-primary">Create Separate File &amp; Strip Main DB</button>` : ''}`
                 : `${!isNonLiveMode() ? `<button type="button" id="ppFinSaveBtn" class="pp-fin-btn pp-fin-btn-primary">Sync Finance File Now</button>` : ''}
                    <button type="button" id="ppFinLockBtn" class="pp-fin-btn pp-fin-btn-rose">Lock &amp; Clear Financials</button>`)}
+          ${isMainAdmin && finKey && (meta.enabled || state.unlocked) && !isNonLiveMode()
+            ? `<button type="button" id="ppFinRotateKeyBtn" class="pp-fin-btn">Rotate Finance Key</button>`
+            : ''}
           <button type="button" id="ppFinCloseBtn" class="pp-fin-btn" style="margin-left:auto">Close</button>
         </div>
       </div>`;
@@ -1300,7 +1389,7 @@
           await deleteHandleFromIDB(FIN_HANDLE_KEY);
         }
         toast(`Linked shared folder "${dirHandle.name}" for automatic Finance Vault lookup.`, 'success');
-        if (!state.unlocked && getSessionMasterKey()) {
+        if (!state.unlocked && getSessionFinanceKey()) {
           const res = await tryAutoOpenFinanceVault({ allowPermissionPrompt: true, silent: false });
           if (res.opened) {
             closeFinanceVaultModal();
@@ -1326,13 +1415,12 @@
     });
 
     bg.querySelector('#ppFinSplitBtn')?.addEventListener('click', async () => {
-      const key = getSessionMasterKey();
-      if (!key) return toast('Enable Administrator encryption first.', 'warning');
+      if (!getSessionFinanceKey()) return toast('Enable Administrator encryption first.', 'warning');
       if (isNonLiveMode()) return toast('Exit Demo/What-If mode before splitting the Finance Vault.', 'warning');
       if (typeof ppConfirmAction === 'function') {
         const ok = await ppConfirmAction({
           title: 'Create Separate Finance Vault & Strip Main DB?',
-          message: 'Department Day Rates and Project Cost Budgets will be written to a separate encrypted Finance Vault file and stripped from the main roadmap database on disk.',
+          message: 'Department Day Rates and Project Cost Budgets will be written to a separate Finance Vault file encrypted with its own isolated key and stripped from the main roadmap database on disk.',
           confirmLabel: 'Split & Strip Main DB',
           tone: 'warning',
         });
@@ -1340,6 +1428,11 @@
       }
       try {
         const curDb = getLiveDbRef();
+        if (isMainAdmin && !isSplitDekActive(curDb) && typeof window.ppUpgradeToSplitDek === 'function') {
+          await window.ppUpgradeToSplitDek({ silent: true });
+        }
+        const key = getSessionFinanceKey();
+        if (!key) return toast('Active Finance Vault encryption key required.', 'warning');
         const payload = extractFinancialsFromDb(curDb);
         const writeId = generateFinWriteId();
         const encText = await encryptFinancePayload(payload, key, writeId);
@@ -1370,12 +1463,12 @@
     });
 
     bg.querySelector('#ppFinUnlockBtn')?.addEventListener('click', async () => {
-      const key = getSessionMasterKey();
-      if (!key) return toast('Sign in with an encrypted session first.', 'warning');
+      const key = getSessionFinanceKey();
+      if (!key) return toast('Sign in with a Finance-authorized encrypted session first.', 'warning');
       try {
         const picked = await pickAndReadFinanceFile();
         try {
-          const payload = await decryptFinancePayload(picked.raw, key);
+          const { payload, migratedFromLegacy } = await decryptFinancePayloadWithMigration(picked.raw, key);
           if (isSessionLocked() || !canAccessFinance()) return;
           const curDb = getLiveDbRef();
           mergeFinancialsIntoDb(curDb, payload);
@@ -1392,6 +1485,22 @@
           state.lastError = '';
           state.legacyPendingRaw = null;
           if (picked.handle) await saveHandleInIDB(FIN_HANDLE_KEY, picked.handle);
+          if (migratedFromLegacy && picked.handle && typeof picked.handle.createWritable === 'function') {
+            try {
+              const writeId = generateFinWriteId();
+              const v4Text = await encryptFinancePayload(payload, key, writeId, { splitFinanceKey: true });
+              const writable = await withFinTimeout(picked.handle.createWritable(), FIN_IO_TIMEOUT_MS, 'Finance Vault migration timed out');
+              await writable.write(v4Text);
+              await writable.close();
+              state.lastWriteId = writeId;
+              try {
+                const postFile = await picked.handle.getFile();
+                state.lastKnownModified = Number(postFile?.lastModified || Date.now());
+              } catch (_e) {
+                state.lastKnownModified = Date.now();
+              }
+            } catch (_e) {}
+          }
           if (isAdmin) {
             syncFinanceMetaToMainDb(state.fileName, '');
             if (typeof linkedFileHandle !== 'undefined' && linkedFileHandle && typeof writeDBToLinkedFile === 'function') {
@@ -1403,7 +1512,12 @@
           updateHeaderPill();
           if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
           closeFinanceVaultModal();
-          toast(`Finance Vault unlocked & remembered for auto-open (${state.fileName}).`, 'success');
+          toast(
+            migratedFromLegacy
+              ? `Finance Vault unlocked & migrated to Split-Key v4 (${state.fileName}).`
+              : `Finance Vault unlocked & remembered for auto-open (${state.fileName}).`,
+            'success'
+          );
         } catch (_decErr) {
           let parsedEnv = null;
           try { parsedEnv = JSON.parse(picked.raw); } catch (_e) {}
@@ -1425,7 +1539,7 @@
 
     bg.querySelector('#ppFinLegacyUnlockBtn')?.addEventListener('click', async () => {
       const legacyPw = (bg.querySelector('#ppFinLegacyPwInput')?.value || '').trim();
-      const key = getSessionMasterKey();
+      const key = getSessionFinanceKey();
       if (!legacyPw || !state.legacyPendingRaw || !key) return;
       try {
         const payload = await decryptFinancePayload(state.legacyPendingRaw, legacyPw);
@@ -1467,15 +1581,15 @@
         updateHeaderPill();
         if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
         closeFinanceVaultModal();
-        toast(`Legacy Finance Vault unlocked & migrated to unified encryption (${state.fileName}).`, 'success');
+        toast(`Legacy Finance Vault unlocked & migrated to ${isSplitDekActive(curDb) ? 'Split-Key v4' : 'unified encryption'} (${state.fileName}).`, 'success');
       } catch (_err) {
-        toast('Legacy Password B did not match this file.', 'error');
+        toast('Legacy password did not match this file.', 'error');
       }
     });
 
     bg.querySelector('#ppFinSaveBtn')?.addEventListener('click', async () => {
-      const key = getSessionMasterKey();
-      if (!key) return toast('Active encryption key required to save.', 'error');
+      const key = getSessionFinanceKey();
+      if (!key) return toast('Active Finance Vault encryption key required to save.', 'error');
       if (isNonLiveMode()) return toast('Exit Demo/What-If mode before saving the Finance Vault.', 'warning');
       try {
         if (state.fileHandle) {
@@ -1502,6 +1616,40 @@
       } catch (err) {
         if (err && err.name === 'AbortError') return;
         toast(`Save failed: ${err.message || err}`, 'error');
+      }
+    });
+
+    bg.querySelector('#ppFinRotateKeyBtn')?.addEventListener('click', async () => {
+      if (typeof window.ppRotateFinanceVaultKey !== 'function') return;
+      const expectedAdminPass = typeof ppAdminSessionPass === 'string' && ppAdminSessionPass
+        ? ppAdminSessionPass
+        : ((typeof ppSyncPassphrase === 'string') ? ppSyncPassphrase : '');
+      const ok = typeof ppConfirmWithPassword === 'function'
+        ? await ppConfirmWithPassword({
+            title: 'Rotate Finance Vault Encryption Key?',
+            message: 'Generates a brand-new Finance Vault DEK, re-encrypts the Finance Vault on disk, and requires Finance-authorized team members to receive a password reset. Non-finance team logins stay active. Enter the Main Administrator password to confirm.',
+            confirmLabel: 'Rotate Finance Key',
+            expectedPassword: expectedAdminPass,
+            tone: 'warning',
+          })
+        : (typeof ppConfirmAction === 'function'
+            ? await ppConfirmAction({
+                title: 'Rotate Finance Vault Encryption Key?',
+                message: 'Re-encrypts the Finance Vault with a fresh key and flags Finance users for key reset.',
+                confirmLabel: 'Rotate Finance Key',
+                tone: 'warning',
+              })
+            : true);
+      if (!ok) return;
+      try {
+        const res = await window.ppRotateFinanceVaultKey({ currentPassword: expectedAdminPass });
+        closeFinanceVaultModal();
+        const msg = res.financeUsersNeedingReset > 0
+          ? `Rotated Finance Vault key. Reset passwords for ${res.financeUsersNeedingReset} Finance-authorized user(s) in Team Access.`
+          : 'Rotated Finance Vault encryption key successfully.';
+        toast(msg, 'success');
+      } catch (err) {
+        toast(err?.message || 'Could not rotate Finance Vault key.', 'error');
       }
     });
 
@@ -1532,7 +1680,7 @@
   }
 
   async function reencryptFinanceVaultNow(explicitKey, previousKey = '') {
-    const key = (typeof explicitKey === 'string' && explicitKey.length >= 8) ? explicitKey : getSessionMasterKey();
+    const key = (typeof explicitKey === 'string' && explicitKey.length >= 8) ? explicitKey : getSessionFinanceKey();
     const meta = getMainDbFinanceMeta(getLiveDbRef());
     if (!key) {
       return { unlocked: state.unlocked, reencryptedOnDisk: false, needsManualDownload: false, needsAttention: Boolean(meta.enabled), fileName: state.fileName };
@@ -1579,13 +1727,14 @@
     return {
       unlocked: state.unlocked,
       splitMode: state.splitMode || meta.enabled,
+      splitDekIsolated: isSplitDekActive(),
       fileName: resolvedName,
       filePath: resolvedPath,
       linkedInMainDb: meta.enabled,
       hasFileHandle: Boolean(state.fileHandle),
       hasDirHandle: Boolean(state.dirHandle),
       hasPendingReconnect: Boolean(!state.unlocked && state.pendingReconnectHandle),
-      hasSessionKey: Boolean(getSessionMasterKey()),
+      hasSessionKey: Boolean(getSessionFinanceKey()),
       canAccess: canAccessFinance(),
       isPolling: Boolean(state.pollTimer),
       lastError: state.lastError,
@@ -1617,7 +1766,7 @@
     window.ppPollFinanceVaultNow = pollFinanceVaultNow;
   }
 
-  if (typeof globalThis !== 'undefined') {
+  if (typeof globalThis !== 'undefined' && globalThis.__PP_TEST_MODE__) {
     globalThis.__ppFinanceVaultTestApi = {
       encryptFinancePayload,
       decryptFinancePayload,

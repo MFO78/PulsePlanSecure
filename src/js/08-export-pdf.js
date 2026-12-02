@@ -2,7 +2,8 @@
      * 9. UNIVERSAL EXPORT / IMPORT (WEB SHARE API + COLORFUL ZERO-OVERFLOW PDF)
      * ============================================================================ */
 
-    async function downloadJsonBackup() {
+    async function downloadJsonBackup(opts = {}) {
+      const silent = Boolean(opts && opts.silent);
       const db = getActiveDB();
       if (getRetentionSettings(db).autoPruneOnSave) {
         enforceRollingHistory(db);
@@ -19,19 +20,26 @@
         jsonStr = JSON.stringify(envelope, null, 2);
         fname = `pulseplan_encrypted_${new Date().toISOString().slice(0, 10)}.json`;
       } else {
-        jsonStr = JSON.stringify(exportPayload, null, 2);
+        const toExport = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+          ? window.ppGetStrippedCloneForMainSync(exportPayload)
+          : exportPayload;
+        jsonStr = JSON.stringify(toExport, null, 2);
       }
 
-      const outcome = await shareOrDownloadFile(new Blob([jsonStr], { type: 'application/json' }), fname, 'application/json', hasEncKey ? 'PulsePlan Encrypted Roadmap Database' : 'PulsePlan Roadmap Database');
-      if (outcome === 'cancelled') return;
+      const shareOpts = silent ? { mode: 'download' } : (opts && opts.mode ? { mode: opts.mode } : {});
+      const outcome = await shareOrDownloadFile(new Blob([jsonStr], { type: 'application/json' }), fname, 'application/json', hasEncKey ? 'PulsePlan Encrypted Roadmap Database' : 'PulsePlan Roadmap Database', shareOpts);
+      if (outcome === 'cancelled') return false;
 
       recordDumpEvent(
         'JSON',
         fname,
         jsonStr.length,
-        `${hasEncKey ? 'AES-256-GCM · ' : ''}${db.departments.length} depts, ${db.projects.length} projs${includeSnaps ? `, ${db.snapshots.length} snaps` : ' (no snaps)'}`
+        `${silent ? 'Silent pre-delete backup · ' : ''}${hasEncKey ? 'AES-256-GCM · ' : ''}${db.departments.length} depts, ${db.projects.length} projs${includeSnaps ? `, ${db.snapshots.length} snaps` : ' (no snaps)'}`
       );
-      showToast(`${outcome === 'shared' ? 'JSON shared' : 'JSON saved'}${hasEncKey ? ' (AES-256-GCM)' : ''} (${formatBytes(jsonStr.length)})`, 'success');
+      if (!silent) {
+        showToast(`${outcome === 'shared' ? 'JSON shared' : 'JSON saved'}${hasEncKey ? ' (AES-256-GCM)' : ''} (${formatBytes(jsonStr.length)})`, 'success');
+      }
+      return true;
     }
 
     function triggerJsonImportPicker() {
@@ -184,14 +192,14 @@
     async function exportMatrixCSV() {
       const db = getActiveDB();
       const periods = getVisiblePeriods();
-      const includeCost = hasAnyDayRates(db);
+      const includeCost = hasAnyDayRates(db) && (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance());
       const header = [
         'RowType', 'Department', 'Dept Code', 'Project', 'Project Code', 'Commitment',
         ...periods.map(pk => `${formatPeriodHeader(pk, ui.timeUnit).title} (${unitShortLabel()})`),
         ...(includeCost ? [`Est. Cost (${getCurrencySymbol(db)})`] : []),
         'Notes',
       ];
-      const rows = [header.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')];
+      const rows = [header.map(csvCell).join(',')];
 
       const sortedProjs = getSortedProjects(db);
       db.departments.forEach(d => {
@@ -208,7 +216,7 @@
           ...capVals,
           ...(includeCost ? [''] : []),
           varNotes.join(' | '),
-        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+        ].map(csvCell).join(','));
 
         // Project allocation rows
         sortedProjs.forEach(p => {
@@ -234,7 +242,7 @@
               ...vals,
               ...(includeCost ? [String(Math.round(rowCost))] : []),
               notes.join(' | '),
-            ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+            ].map(csvCell).join(','));
           }
         });
       });
@@ -252,7 +260,10 @@
       const db = getActiveDB();
       const rows = ['"Timestamp","User","Category","Details"'];
       (db.changeLog || []).forEach(l => {
-        rows.push([l.timestamp, l.user, l.type, l.summary].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+        const safeSummary = typeof ppSanitizeChangeLogSummary === 'function'
+          ? ppSanitizeChangeLogSummary(l.summary, l.type)
+          : l.summary;
+        rows.push([l.timestamp, l.user, l.type, safeSummary].map(csvCell).join(','));
       });
       const csv = rows.join('\n');
       const fname = `pulseplan_changelog_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -469,6 +480,7 @@
       const rawPeriodCount = document.getElementById('mPdfPeriodCount')?.value || 'match';
       const periodCount = rawPeriodCount === 'match' ? 'match' : Math.max(1, Math.min(24, parseInt(rawPeriodCount, 10) || getActiveHorizon()));
       ui.pdfOptions = {
+        ...(ui.pdfOptions || {}),
         title: (document.getElementById('mPdfTitle')?.value || 'PulsePlan - Company Roadmap & Utilisation Report').trim(),
         colorMode: document.getElementById('mPdfColorMode')?.value || 'match',
         periodCount,
@@ -525,6 +537,8 @@
         .replace(/[\u201C\u201D]/g, '"')
         .replace(/\uD83D\uDCCC/g, '[PIN]')
         .replace(/[\u25C6\u25B2\u25BC\u203C\u270E]/g, '')
+        .replace(/\u20AC/g, 'EUR ')
+        .replace(/\u202F/g, ' ')
         .replace(/[^\n\x20-\xFF]/g, '');
     }
 
@@ -1393,20 +1407,34 @@
       const db = getActiveDB();
       const periods = getPdfExportPeriods(opts);
 
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        showToast('Offline PDF fallback: opening print dialog (select "Save as PDF")...', 'info');
+      const openPrintFallback = (reason) => {
+        showToast(reason || 'Offline PDF fallback: opening print dialog (select "Save as PDF")...', 'info');
         const wasDark = ui.darkMode;
         if (wasDark) document.documentElement.classList.remove('dark');
-        setTimeout(() => {
-          window.print();
+        const restoreDark = () => {
           if (wasDark) document.documentElement.classList.add('dark');
+        };
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('afterprint', restoreDark, { once: true });
+        }
+        setTimeout(() => {
+          if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
+          if (typeof window === 'undefined' || !('onafterprint' in window)) restoreDark();
         }, 120);
+      };
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        openPrintFallback();
         return;
       }
 
       try {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        if (typeof doc.autoTable !== 'function') {
+          openPrintFallback('PDF table plugin unavailable: opening browser print dialog instead...');
+          return;
+        }
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
         const marginX = 12;
@@ -1968,7 +1996,12 @@
           doc.autoTable({
             startY: currentY,
             head: [['Timestamp', 'User', 'Category', 'Change Details']],
-            body: logs.map(l => [pdfSafeText(new Date(l.timestamp).toLocaleString()), pdfSafeText(l.user), pdfSafeText(l.type), pdfSafeText(l.summary)]),
+            body: logs.map(l => {
+              const safeSummary = typeof ppSanitizeChangeLogSummary === 'function'
+                ? ppSanitizeChangeLogSummary(l.summary, l.type)
+                : l.summary;
+              return [pdfSafeText(new Date(l.timestamp).toLocaleString()), pdfSafeText(l.user), pdfSafeText(l.type), pdfSafeText(safeSummary)];
+            }),
             margin: safeMargin,
             tableWidth: tableW,
             theme: 'striped',
@@ -1976,6 +2009,10 @@
             headStyles: { fillColor: [71, 85, 105], textColor: [255, 255, 255], fontStyle: 'bold' },
             columnStyles: { 0: { cellWidth: 38 }, 1: { cellWidth: 32, fontStyle: 'bold' }, 2: { cellWidth: 24 }, 3: { cellWidth: 179 } },
           });
+        }
+
+        if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+          ppHooks.emit('beforePdfFooters', { doc, db, opts, periods, pageW, pageH, marginX, safeMargin });
         }
 
         const pageCount = doc.internal.getNumberOfPages();

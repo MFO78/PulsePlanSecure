@@ -51,6 +51,10 @@ const COLORS = {
     50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 300: '#7dd3fc', 400: '#38bdf8',
     500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e', 950: '#082f49',
   },
+  teal: {
+    50: '#f0fdfa', 100: '#ccfbf1', 200: '#99f6e4', 300: '#5eead4', 400: '#2dd4bf',
+    500: '#14b8a6', 600: '#0d9488', 700: '#0f766e', 800: '#115e59', 900: '#134e4a', 950: '#042f2e',
+  },
   brand: {
     50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
   },
@@ -58,7 +62,7 @@ const COLORS = {
 
 const SPACING = {
   0: '0px', px: '1px', 0.5: '0.125rem', 1: '0.25rem', 1.5: '0.375rem', 2: '0.5rem',
-  2.5: '0.625rem', 3: '0.75rem', 3.5: '0.875rem', 4: '1rem', 5: '1.25rem', 6: '1.5rem',
+  2.5: '0.625rem', 3: '0.75rem', 3.5: '0.875rem', 4: '1rem', 4.5: '1.125rem', 5: '1.25rem', 6: '1.5rem',
   7: '1.75rem', 8: '2rem', 9: '2.25rem', 10: '2.5rem', 11: '2.75rem', 12: '3rem',
   14: '3.5rem', 16: '4rem', 20: '5rem', 24: '6rem', 28: '7rem', 32: '8rem',
   36: '9rem', 40: '10rem', 44: '11rem', 48: '12rem', 52: '13rem', 56: '14rem',
@@ -179,6 +183,7 @@ function compileUtilityDecl(util) {
     'shrink-0': 'flex-shrink: 0;',
     shrink: 'flex-shrink: 1;',
     grow: 'flex-grow: 1;',
+    'basis-full': 'flex-basis: 100%;',
     'items-start': 'align-items: flex-start;',
     'items-center': 'align-items: center;',
     'items-end': 'align-items: flex-end;',
@@ -211,6 +216,7 @@ function compileUtilityDecl(util) {
     'border-t-2': 'border-top-width: 2px;',
     'border-b': 'border-bottom-width: 1px;',
     'border-l': 'border-left-width: 1px;',
+    'border-l-2': 'border-left-width: 2px;',
     'border-r': 'border-right-width: 1px;',
     'border-x': 'border-left-width: 1px; border-right-width: 1px;',
     'border-y': 'border-top-width: 1px; border-bottom-width: 1px;',
@@ -236,6 +242,7 @@ function compileUtilityDecl(util) {
     lowercase: 'text-transform: lowercase;',
     capitalize: 'text-transform: capitalize;',
     underline: 'text-decoration-line: underline;',
+    'line-through': 'text-decoration-line: line-through;',
     italic: 'font-style: italic;',
     'tabular-nums': 'font-variant-numeric: tabular-nums;',
     truncate: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
@@ -245,6 +252,8 @@ function compileUtilityDecl(util) {
     'break-all': 'word-break: break-all;',
     antialiased: '-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;',
     'cursor-pointer': 'cursor: pointer;',
+    'cursor-default': 'cursor: default;',
+    'cursor-not-allowed': 'cursor: not-allowed;',
     'cursor-text': 'cursor: text;',
     'cursor-grab': 'cursor: grab;',
     'cursor-grabbing': 'cursor: grabbing;',
@@ -381,6 +390,9 @@ function compileUtilityDecl(util) {
   if ((m = raw.match(/^z-(\d+|auto)$/))) {
     return { decl: `z-index: ${m[1]};` };
   }
+  if ((m = raw.match(/^z-\[(-?\d+)\]$/))) {
+    return { decl: `z-index: ${m[1]};` };
+  }
 
   // Opacity
   if ((m = raw.match(/^opacity-(\d+)$/))) {
@@ -494,9 +506,12 @@ function compileToken(token) {
     } else if (v === 'selection') {
       pseudo += '::selection';
       order = Math.max(order, 25);
+    } else if (v === 'dark') {
+      prefixSel = `html.dark ${prefixSel}`;
+      order = Math.max(order, 15);
     } else if (v.startsWith('group-hover/')) {
       const grp = v.slice('group-hover/'.length);
-      prefixSel = `.group\\/${grp}:hover `;
+      prefixSel += `.group\\/${grp}:hover `;
       order = Math.max(order, 20);
     } else {
       return null;
@@ -540,7 +555,7 @@ function collectTokensFromSources(sourceStrings) {
   const combined = sourceStrings.join('\n');
 
   // Extract every whitespace/delimiter-separated token while keeping [...] arbitrary values (like calc(...)) intact
-  const tokenRe = /(?:\[[^\]]+\]|[^\s"'`<>={}?(),;\[\]])+/g;
+  const tokenRe = /(?:\[[^\]\s\n"']+\]|[^\s"'`<>={}?(),;\[\]])+/g;
   for (const m of combined.matchAll(tokenRe)) {
     const tok = m[0].replace(/^\.+|\.+$/g, '');
     if (tok && tok.length <= 80) found.add(tok);
@@ -603,19 +618,20 @@ function build() {
   const { css: tailwindCss, compiledCount } = buildTailwindCss([bodyClassStr, bodyHtml, ...jsChunks.map(c => c.code)]);
 
   // Inline SVG Brand Favicon (100% offline, crisp at 16px-64px in browser tabs)
-  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none"><defs><linearGradient id="g" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4338ca"/><stop offset="55%" stop-color="#6366f1"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="10" fill="url(#g)"/><rect x="7" y="9" width="14" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#a5f3fc" fill-opacity=".55"/><rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#a5f3fc" fill-opacity=".55"/><rect x="18" y="27.5" width="15" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><path d="M6.5 20.5H13L16.2 13.5L20.4 26.5L23.8 17.5L26.5 20.5H33.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33.5" cy="20.5" r="2.4" fill="#34d399"/></svg>`;
+  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none"><defs><linearGradient id="g" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0f766e"/><stop offset="55%" stop-color="#0d9488"/><stop offset="100%" stop-color="#14b8a6"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="10" fill="url(#g)"/><rect x="7" y="9" width="14" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity=".6"/><rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity=".6"/><rect x="18" y="27.5" width="15" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><path d="M6.5 20.5H13L16.2 13.5L20.4 26.5L23.8 17.5L26.5 20.5H33.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33.5" cy="20.5" r="2.4" fill="#34d399"/></svg>`;
   const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`;
 
   const outputHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
-  <title>PulsePlan — Company Roadmap &amp; Utilisation Planner</title>
+  <title>PulsePlanSecure — Company Roadmap &amp; Utilisation Planner</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="${faviconHref}" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />

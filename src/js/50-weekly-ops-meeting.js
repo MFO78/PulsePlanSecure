@@ -1,0 +1,1140 @@
+/* ============================================================================
+ * 50. WEEKLY OPS SUITE (MONDAY CADENCE: LAST WEEK + THIS WEEK)
+ * ============================================================================
+ * Streamlines Monday weekly department loading & task allocation meetings:
+ * - One-click Meeting Presets (Weekly Ops: Last + This Week, Monthly, Timeline)
+ * - Pre-Meeting Check-In Readiness indicator per department
+ * - Dept-by-Dept Weekly Facilitator Walkthrough ([ / ] shortcuts + Quick Capture)
+ * - 60-Second Carry-Over & Blocker Triage Queue
+ * - One-Click Weekly Meeting Minutes Markdown generator & clipboard export
+ * ============================================================================ */
+(function ppWeeklyOpsMeetingModule() {
+  const esc = (str) => (typeof escapeHtml === 'function'
+    ? escapeHtml(String(str ?? ''))
+    : String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+
+  const READINESS_WINDOW_MS = 5 * 24 * 60 * 60 * 1000; // 5 days (120 hours)
+  let _preFacilitatorState = null;
+  let _preWeeklyOpsState = null;
+  const _triageAcknowledgedIds = new Set();
+  let _triageScopeDeptId = 'all';
+  let _triageSessionIds = [];
+  const _triageDecisions = new Map();
+
+  function ensureInTriageSession(taskId) {
+    if (taskId && !_triageSessionIds.includes(taskId)) _triageSessionIds.push(taskId);
+  }
+  function seedTriageSessionForScope(db, scopeDeptId) {
+    _triageDecisions.clear();
+    _triageSessionIds = ppGetCarryOverTriageItems(db, scopeDeptId).map(t => t.id);
+  }
+
+  /* ---------- A. Monday Meeting Window & One-Click Presets ---------- */
+  function ppGetMondayWeeklyWindow(todayWeek) {
+    const curWeek = (typeof todayWeek === 'string' && /^\d{4}-W\d{2}$/.test(todayWeek.trim()))
+      ? todayWeek.trim()
+      : (typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '2026-W01');
+    const prevWeek = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(curWeek, -1) : curWeek;
+    const nextWeek = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(curWeek, 1) : curWeek;
+    return { prevWeek, curWeek, nextWeek };
+  }
+
+  function ppIsWeeklyOpsActive() {
+    if (typeof ui === 'undefined' || !ui) return false;
+    if (ui.weeklyOpsFocusMode) return true;
+    const activeHor = typeof getActiveHorizon === 'function' ? getActiveHorizon() : Number(ui.horizon);
+    const win = ppGetMondayWeeklyWindow();
+    return ui.axis === 'department' && ui.timeUnit === 'week' && activeHor === 2 && ui.startWeek === win.prevWeek;
+  }
+
+  function snapshotCurrentMatrixView() {
+    const activeHor = typeof getActiveHorizon === 'function' ? getActiveHorizon() : (Number(ui.horizon) || 4);
+    return {
+      axis: ui.axis || 'department',
+      timeUnit: ui.timeUnit || 'month',
+      horizon: activeHor,
+      startMonth: ui.startMonth,
+      startWeek: ui.startWeek,
+      compactRowLabels: Boolean(ui.compactRowLabels),
+      matrixSettingsOpen: Boolean(ui.matrixSettingsOpen),
+      filterDept: ui.filterDept || 'all',
+    };
+  }
+
+  function restoreMatrixViewSnapshot(snap) {
+    if (!snap) {
+      ui.axis = 'department';
+      ui.timeUnit = 'month';
+      ui.horizon = 4;
+      ui.startMonth = typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : ui.startMonth;
+      ui.filterDept = 'all';
+      return;
+    }
+    ui.axis = snap.axis || 'department';
+    ui.timeUnit = snap.timeUnit || 'month';
+    ui.horizon = Number(snap.horizon) || 4;
+    if (snap.startMonth) ui.startMonth = snap.startMonth;
+    if (snap.startWeek) ui.startWeek = snap.startWeek;
+    if (snap.compactRowLabels !== undefined) ui.compactRowLabels = Boolean(snap.compactRowLabels);
+    if (snap.matrixSettingsOpen !== undefined) ui.matrixSettingsOpen = Boolean(snap.matrixSettingsOpen);
+    ui.filterDept = snap.filterDept || 'all';
+  }
+
+  function ppToggleWeeklyOps(forceState) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ui === 'undefined' || !ui) return;
+    const currentlyActive = ppIsWeeklyOpsActive();
+    const nextOn = forceState !== undefined ? Boolean(forceState) : !currentlyActive;
+    if (!nextOn && typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) return;
+
+    if (nextOn) {
+      if (!currentlyActive) {
+        _preWeeklyOpsState = snapshotCurrentMatrixView();
+      }
+      ppApplyMeetingPreset('weekly');
+      return;
+    }
+
+    if (ui.weeklyFacilitatorMode) {
+      ui.weeklyFacilitatorMode = false;
+      _preFacilitatorState = null;
+    }
+    ui.weeklyOpsFocusMode = false;
+    const snap = _preWeeklyOpsState;
+    _preWeeklyOpsState = null;
+    restoreMatrixViewSnapshot(snap);
+    ui.meetingPreset = '';
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('pp-facilitator-focus');
+      document.documentElement.classList.remove('pp-weekly-ops-focus');
+    }
+    if (typeof persistUIPrefs === 'function') persistUIPrefs();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showToast === 'function') showToast('Exited Weekly Ops — restored previous view', 'info');
+  }
+
+  function ppApplyMeetingPreset(preset) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ui === 'undefined' || !ui) return;
+    const mode = ['weekly', 'monthly', 'timeline'].includes(preset) ? preset : 'weekly';
+    if (mode !== 'weekly' && typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) return;
+
+    if (mode === 'weekly') {
+      if (typeof ppEnsureStartupViewApplied === 'function') ppEnsureStartupViewApplied();
+      if (!ppIsWeeklyOpsActive()) {
+        _preWeeklyOpsState = snapshotCurrentMatrixView();
+      }
+      const win = ppGetMondayWeeklyWindow();
+      ui.weeklyOpsFocusMode = true;
+      ui.weeklyFacilitatorMode = false;
+      _preFacilitatorState = null;
+      ui.activeTab = 'matrix';
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.horizon = 2;
+      ui.startWeek = win.prevWeek;
+      ui.compactRowLabels = true;
+      ui.matrixSettingsOpen = false;
+      ui.showCellComments = true;
+      ui.meetingPreset = 'weekly';
+      if ((!ui.filterDept || ui.filterDept === 'all') && typeof ppGetAuthSession === 'function') {
+        const sess = ppGetAuthSession();
+        if (sess && sess.mode === 'user' && sess.userId) {
+          const activeDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : (typeof getActiveDB === 'function' ? getActiveDB() : null);
+          const users = activeDb && activeDb.accessControl && Array.isArray(activeDb.accessControl.users) ? activeDb.accessControl.users : [];
+          const userRec = users.find(u => u && u.id === sess.userId);
+          if (userRec && userRec.defaultDeptRoadmapView) {
+            const matchedDept = typeof ppResolveUserDepartment === 'function' ? ppResolveUserDepartment(userRec, activeDb) : null;
+            if (matchedDept && matchedDept.id) ui.filterDept = matchedDept.id;
+          }
+        }
+      }
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove('pp-facilitator-focus');
+        document.documentElement.classList.add('pp-weekly-ops-focus');
+      }
+      if (typeof persistUIPrefs === 'function') persistUIPrefs();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') {
+        showToast(`Weekly Ops Focus ON: Last Week (${win.prevWeek}) + This Week (${win.curWeek}) — Esc or W to exit`, 'info');
+      }
+      return;
+    }
+
+    // Monthly / Timeline presets exit focus/facilitator modes if active
+    _preWeeklyOpsState = null;
+    ui.weeklyOpsFocusMode = false;
+    if (ui.weeklyFacilitatorMode) {
+      ui.weeklyFacilitatorMode = false;
+      ui.filterDept = (_preFacilitatorState && _preFacilitatorState.filterDept) ? _preFacilitatorState.filterDept : 'all';
+      _preFacilitatorState = null;
+    }
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('pp-facilitator-focus');
+      document.documentElement.classList.remove('pp-weekly-ops-focus');
+    }
+
+    ui.activeTab = 'matrix';
+    ui.timeUnit = 'month';
+    ui.startMonth = typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : ui.startMonth;
+    ui.matrixSettingsOpen = false;
+    if (mode === 'monthly') {
+      ui.axis = 'department';
+      ui.horizon = 4;
+      ui.meetingPreset = 'monthly';
+      if (typeof persistUIPrefs === 'function') persistUIPrefs();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') showToast('Monthly Loading view (4 months)', 'info');
+      return;
+    }
+
+    ui.axis = 'timeline';
+    ui.horizon = 6;
+    ui.meetingPreset = 'timeline';
+    if (typeof persistUIPrefs === 'function') persistUIPrefs();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showToast === 'function') showToast('Portfolio Timeline view (6 months)', 'info');
+  }
+
+  /* ---------- B. Pre-Meeting Check-In Readiness Tracking ---------- */
+  function ppRecordDeptCheckIn(deptId, db = (typeof getActiveDB === 'function' ? getActiveDB() : null)) {
+    if (!deptId || !db || typeof db !== 'object') return null;
+    if (!db.settings || typeof db.settings !== 'object') db.settings = {};
+    if (!db.settings.deptLastCheckIn || typeof db.settings.deptLastCheckIn !== 'object' || Array.isArray(db.settings.deptLastCheckIn)) {
+      db.settings.deptLastCheckIn = {};
+    }
+    const stamp = {
+      at: new Date().toISOString(),
+      by: String((typeof ui !== 'undefined' && ui && ui.userName) || 'User').trim().slice(0, 80),
+      week: typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '',
+    };
+    db.settings.deptLastCheckIn[deptId] = stamp;
+    return stamp;
+  }
+
+  function formatRelativeAge(diffMs) {
+    const mins = Math.max(0, Math.floor(diffMs / 60000));
+    if (mins < 2) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 48) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  }
+
+  function ppGetDeptCheckInReadiness(dept, db = (typeof getActiveDB === 'function' ? getActiveDB() : null), nowMs = Date.now()) {
+    const deptId = dept && dept.id ? dept.id : '';
+    const empty = {
+      ready: false,
+      lastAt: '',
+      by: '',
+      ageLabel: 'Not updated this week',
+      tooltip: `${dept ? dept.name : 'Department'} — Update pending for this week`,
+    };
+    if (!deptId || !db) return empty;
+
+    let bestMs = 0;
+    let bestAt = '';
+    let bestBy = '';
+
+    const consider = (iso, by = '') => {
+      if (!iso) return;
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms) || ms <= 0) return;
+      if (ms > bestMs) {
+        bestMs = ms;
+        bestAt = iso;
+        bestBy = String(by || '').trim();
+      }
+    };
+
+    const recorded = db.settings && db.settings.deptLastCheckIn && db.settings.deptLastCheckIn[deptId];
+    if (recorded && recorded.at) consider(recorded.at, recorded.by || '');
+
+    if (Array.isArray(db.allocationTasks)) {
+      db.allocationTasks.forEach(t => {
+        if (!t || t.deptId !== deptId) return;
+        consider(t.updatedAt || t.doneAt || t.createdAt, t.owner || '');
+      });
+    }
+
+    if (Array.isArray(db.changeLog) && dept) {
+      const codeNeedle = dept.code ? `[${dept.code}` : '';
+      const nameNeedle = dept.name ? `${dept.name} ->` : '';
+      for (let i = 0; i < Math.min(80, db.changeLog.length); i++) {
+        const entry = db.changeLog[i];
+        if (!entry || !entry.timestamp) continue;
+        const sum = String(entry.summary || '');
+        if ((codeNeedle && sum.includes(codeNeedle)) || (nameNeedle && sum.includes(nameNeedle))) {
+          consider(entry.timestamp, entry.user || '');
+        }
+      }
+    }
+
+    if (!bestMs) return empty;
+    const diff = Math.max(0, nowMs - bestMs);
+    const ready = diff <= READINESS_WINDOW_MS;
+    const age = formatRelativeAge(diff);
+    const byTxt = bestBy ? ` · ${bestBy}` : '';
+    return {
+      ready,
+      lastAt: bestAt,
+      by: bestBy,
+      ageLabel: ready ? `Updated ${age}${byTxt}` : `Last edit ${age}`,
+      tooltip: `${dept.name}: ${ready ? 'Updated' : 'Update pending'} (${ready ? 'updated ' : 'last edit '}${age}${bestBy ? ' by ' + bestBy : ''})`,
+    };
+  }
+
+  function ppRenderDeptReadinessDotHtml(dept, db, compact = false) {
+    if (!dept) return '';
+    const r = ppGetDeptCheckInReadiness(dept, db);
+    if (compact) {
+      return `<span class="pp-readiness-dot ${r.ready ? 'is-ready' : 'is-pending'}" title="${esc(r.tooltip)}" aria-label="${esc(r.tooltip)}"></span>`;
+    }
+    return `<span class="pp-readiness-pill ${r.ready ? 'is-ready' : 'is-pending'}" title="${esc(r.tooltip)}">
+      <span class="pp-readiness-dot ${r.ready ? 'is-ready' : 'is-pending'}" aria-hidden="true"></span>
+      <span>${r.ready ? esc(r.ageLabel) : 'Update pending'}</span>
+    </span>`;
+  }
+
+  /* ---------- C. Weekly Meeting Facilitator Mode (Dept Walkthrough, Admin Only) ---------- */
+  function canFacilitate() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    return typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+  }
+
+  function getSortedDeptsSafe(db) {
+    if (!db || !Array.isArray(db.departments)) return [];
+    return typeof getSortedDepartments === 'function' ? getSortedDepartments(db) : db.departments.filter(Boolean);
+  }
+
+  function ppToggleWeeklyFacilitator(forceState) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ui === 'undefined' || !ui) return;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const depts = getSortedDeptsSafe(db);
+    const nextOn = forceState !== undefined ? Boolean(forceState) : !Boolean(ui.weeklyFacilitatorMode);
+
+    if (nextOn) {
+      if (!canFacilitate()) {
+        ui.weeklyFacilitatorMode = false;
+        if (typeof persistUIPrefs === 'function') persistUIPrefs();
+        if (typeof renderAll === 'function') renderAll();
+        if (typeof showToast === 'function') showToast('Weekly Facilitator Mode is restricted to Administrators.', 'warning');
+        return;
+      }
+      if (!depts.length) {
+        if (typeof showToast === 'function') showToast('Add at least one department in Setup before starting Weekly Facilitator.', 'warning');
+        return;
+      }
+      if (!ui.weeklyFacilitatorMode) {
+        _preFacilitatorState = snapshotCurrentMatrixView();
+      }
+      const win = ppGetMondayWeeklyWindow();
+      const targetDept = (ui.filterDept && ui.filterDept !== 'all' && depts.some(d => d.id === ui.filterDept))
+        ? ui.filterDept
+        : depts[0].id;
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = true;
+      ui.meetingPreset = 'weekly';
+      ui.activeTab = 'matrix';
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.horizon = 2;
+      ui.startWeek = win.prevWeek;
+      ui.compactRowLabels = true;
+      ui.matrixSettingsOpen = false;
+      ui.showCellComments = true;
+      ui.filterDept = targetDept;
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove('pp-weekly-ops-focus');
+        document.documentElement.classList.add('pp-facilitator-focus');
+      }
+      if (typeof persistUIPrefs === 'function') persistUIPrefs();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') {
+        const dObj = depts.find(d => d.id === targetDept);
+        showToast(`Weekly Focus Mode: ${dObj ? dObj.name : ''} (Last + This Week · [ / ] to step · Esc to exit)`, 'info');
+      }
+      return;
+    }
+
+    ui.weeklyFacilitatorMode = false;
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('pp-facilitator-focus');
+    }
+    if (_preFacilitatorState) {
+      restoreMatrixViewSnapshot(_preFacilitatorState);
+      _preFacilitatorState = null;
+    } else {
+      ui.filterDept = 'all';
+    }
+    if (typeof persistUIPrefs === 'function') persistUIPrefs();
+    if (typeof renderAll === 'function') renderAll();
+  }
+
+  function ppSelectFacilitatorDept(deptId) {
+    if (typeof ui === 'undefined' || !ui || !deptId) return;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const depts = getSortedDeptsSafe(db);
+    if (!depts.some(d => d.id === deptId)) return;
+    ui.filterDept = deptId;
+    if (!ui.weeklyFacilitatorMode) ui.weeklyFacilitatorMode = true;
+    if (typeof persistUIPrefs === 'function') persistUIPrefs();
+    if (typeof renderAll === 'function') renderAll();
+  }
+
+  function ppStepFacilitatorDept(delta = 1) {
+    if (typeof ui === 'undefined' || !ui) return;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const depts = getSortedDeptsSafe(db);
+    if (!depts.length) return;
+    const step = delta >= 0 ? 1 : -1;
+    let idx = depts.findIndex(d => d.id === ui.filterDept);
+    if (idx < 0) idx = 0;
+    else idx = (idx + step + depts.length) % depts.length;
+    ppSelectFacilitatorDept(depts[idx].id);
+  }
+
+  function buildOwnerSelectOptions(db, deptObj, selected = '') {
+    const names = [];
+    const seen = new Set();
+    const push = (val) => {
+      const clean = String(val || '').trim();
+      if (!clean || seen.has(clean.toLowerCase())) return;
+      seen.add(clean.toLowerCase());
+      names.push(clean);
+    };
+    if (deptObj && deptObj.manager) push(deptObj.manager);
+    (db?.peopleDirectory || []).forEach(p => push(p && p.name));
+    if (selected) push(selected);
+    return `<option value="">Owner (opt.)</option>` + names.map(n =>
+      `<option value="${esc(n)}" ${selected === n ? 'selected' : ''}>@${esc(n)}</option>`
+    ).join('');
+  }
+
+  function getUpcomingDeptMilestones(db, deptId, nowMs = Date.now()) {
+    if (!db || !Array.isArray(db.milestones)) return [];
+    const startIso = new Date(nowMs - 86400000).toISOString().slice(0, 10);
+    const endIso = new Date(nowMs + 14 * 86400000).toISOString().slice(0, 10);
+    const win = ppGetMondayWeeklyWindow();
+
+    // Include milestones assigned directly to this dept OR belonging to a project active in this dept around this window
+    const deptActiveProjIds = new Set();
+    Object.keys(db.allocations || {}).forEach(k => {
+      const [d, p, wk] = k.split('::');
+      if (d === deptId && (wk === win.prevWeek || wk === win.curWeek || wk === win.nextWeek) && Number(db.allocations[k]) > 0) {
+        deptActiveProjIds.add(p);
+      }
+    });
+
+    return db.milestones
+      .filter(m => m && m.date && m.date >= startIso && m.date <= endIso && (m.deptId === deptId || deptActiveProjIds.has(m.projectId)))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
+
+  function ppRenderWeeklyOpsFocusBar(db, periods, visibleProjs) {
+    if (typeof ui === 'undefined' || !ui || !ui.weeklyOpsFocusMode) return '';
+    const depts = getSortedDeptsSafe(db);
+    const win = ppGetMondayWeeklyWindow();
+    const prevShort = win.prevWeek.split('-')[1] || win.prevWeek;
+    const curShort = win.curWeek.split('-')[1] || win.curWeek;
+    const deptScopeIds = (ui.filterDept && ui.filterDept !== 'all') ? [ui.filterDept] : depts.map(d => d.id);
+    const projIds = (visibleProjs || getSortedProjects(db).filter(p => p && !p.archived)).map(p => p.id);
+    const hasTasks = Boolean(db && Array.isArray(db.allocationTasks) && db.allocationTasks.length > 0);
+    const stats = hasTasks && typeof ppComputeWeeklyTaskStats === 'function'
+      ? ppComputeWeeklyTaskStats(db, [win.prevWeek, win.curWeek], 'week', deptScopeIds, projIds)
+      : null;
+    const scopeDeptKey = (ui.filterDept && ui.filterDept !== 'all') ? ui.filterDept : 'all';
+    const triageCount = hasTasks ? ppGetCarryOverTriageItems(db, scopeDeptKey).length : 0;
+    const activeTaskFilter = ui.taskFilter || 'all';
+    const filterPill = (mode, label) => {
+      const on = activeTaskFilter === mode;
+      return `<button type="button" onclick="ppSetTaskFilter('${mode}')" class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold transition ${on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50'}" aria-pressed="${on ? 'true' : 'false'}">${label}</button>`;
+    };
+    const scopeDeptAttr = (ui.filterDept && ui.filterDept !== 'all') ? `'${esc(ui.filterDept)}'` : `'all'`;
+    const deptOptionsHtml = `<option value="all" ${!ui.filterDept || ui.filterDept === 'all' ? 'selected' : ''}>All Departments (${depts.length})</option>` +
+      depts.map(d => `<option value="${esc(d.id)}" ${ui.filterDept === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('');
+
+    return `
+      <div id="ppWeeklyOpsFocusBar" class="pp-facilitator-bar" role="region" aria-label="Weekly Ops Focus Mode">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">Weekly Ops</span>
+            <span class="text-[11px] font-bold text-slate-600">${esc(prevShort)} (Last Wk) + ${esc(curShort)} (This Wk)</span>
+            <label for="ppWeeklyOpsDeptSelect" class="sr-only">Filter department</label>
+            <select id="ppWeeklyOpsDeptSelect" onchange="setFilterDept(this.value)"
+              class="px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 focus:outline-none">
+              ${deptOptionsHtml}
+            </select>
+            ${stats && (stats.sayDoDenominator > 0 || stats.currentWeekTotal > 0) ? `
+              <span class="pp-fac-kpi">Last Wk Say-Do <strong>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</strong></span>
+              ${stats.currentWeekTotal > 0 ? `<span class="pp-fac-kpi">This Wk <strong>${stats.currentWeekDone}/${stats.currentWeekTotal}</strong></span>` : ''}
+            ` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${hasTasks ? `
+              <div class="hidden sm:inline-flex items-center gap-1">
+                ${filterPill('all', 'All')}
+                ${filterPill('open', 'Open')}
+                ${filterPill('rolled', 'Rolled')}
+                ${filterPill('blocked', 'Blocked')}
+              </div>` : ''}
+            ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal(${scopeDeptAttr})"
+              class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
+            <button type="button" onclick="openAllocationModal()"
+              class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">+ Update Cell</button>
+            ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
+              ? `<button type="button" onclick="if(typeof ppOpenPasswordActionModal==='function')ppOpenPasswordActionModal()" title="Account, password &amp; sign out"
+                   class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition">${esc((ui.userName || 'Account').trim())}</button>`
+              : `<button type="button" onclick="ppToggleWeeklyOps(false)" title="Exit Weekly Ops Focus Mode (W or Esc)"
+                   class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-[11px] font-bold transition">Exit Weekly Ops</button>`}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function ppRenderWeeklyFacilitatorBar(db, periods, visibleProjs) {
+    if (typeof ui === 'undefined' || !ui) return '';
+    if (!ui.weeklyFacilitatorMode || !canFacilitate()) {
+      return ui.weeklyOpsFocusMode ? ppRenderWeeklyOpsFocusBar(db, periods, visibleProjs) : '';
+    }
+    const depts = getSortedDeptsSafe(db);
+    if (!depts.length) return '';
+
+    let deptIdx = depts.findIndex(d => d.id === ui.filterDept);
+    if (deptIdx < 0) {
+      deptIdx = 0;
+      ui.filterDept = depts[0].id;
+    }
+    const dept = depts[deptIdx];
+    const win = ppGetMondayWeeklyWindow();
+    const warnT = db?.settings?.warnThreshold || 85;
+    const overT = db?.settings?.overThreshold || 100;
+
+    const getLoadPct = (wk) => {
+      const cap = typeof getDeptCapacityForPeriod === 'function' ? getDeptCapacityForPeriod(dept.id, wk, 'week', db).avgFte : 0;
+      const alloc = typeof getDeptTotalAllocatedFte === 'function' ? getDeptTotalAllocatedFte(dept.id, wk, 'week', db) : 0;
+      return cap > 0 ? Math.round((alloc / cap) * 100) : (alloc > 0 ? 999 : 0);
+    };
+    const prevPct = getLoadPct(win.prevWeek);
+    const curPct = getLoadPct(win.curWeek);
+    const loadToneCls = curPct > overT ? 'is-over' : (curPct >= warnT ? 'is-warn' : 'is-ok');
+
+    const projIds = (visibleProjs || getSortedProjects(db).filter(p => p && !p.archived)).map(p => p.id);
+    const taskStats = typeof ppComputeWeeklyTaskStats === 'function'
+      ? ppComputeWeeklyTaskStats(db, [win.prevWeek, win.curWeek], 'week', [dept.id], projIds)
+      : { done: 0, activeTotal: 0, sayDoPct: 0, rolledOpen: 0, agingOpen: 0, blockedOpen: 0 };
+    const allDeptStats = typeof ppComputeWeeklyTaskStats === 'function'
+      ? ppComputeWeeklyTaskStats(db, null, 'week', [dept.id], projIds)
+      : { rolledOpen: 0, agingOpen: 0, blockedOpen: 0 };
+
+    const triageCount = ppGetCarryOverTriageItems(db, dept.id).length;
+    const upcomingMs = getUpcomingDeptMilestones(db, dept.id);
+    const adminProjs = (visibleProjs || db.projects || []).filter(p => p && !p.archived && typeof isNonFteProject === 'function' && isNonFteProject(p));
+    let adminNoteCount = 0;
+    adminProjs.forEach(ap => {
+      [win.prevWeek, win.curWeek].forEach(wk => {
+        if (typeof getCellProjectComments === 'function') {
+          const c = getCellProjectComments(dept.id, ap.id, wk, 'week', db);
+          if (c && c.hasAny) adminNoteCount++;
+        }
+      });
+    });
+
+    const activeProjs = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || [])).filter(p => p && !p.archived);
+    const defaultCaptureProj = activeProjs.find(p => typeof isNonFteProject === 'function' && isNonFteProject(p)) || activeProjs[0];
+
+    const deptOptionsHtml = depts.map((d, i) =>
+      `<option value="${esc(d.id)}" ${d.id === dept.id ? 'selected' : ''}>${i + 1}/${depts.length} · [${esc(d.code)}] ${esc(d.name)}</option>`
+    ).join('');
+
+    const prevShort = win.prevWeek.split('-')[1] || win.prevWeek;
+    const curShort = win.curWeek.split('-')[1] || win.curWeek;
+    const nextShort = win.nextWeek.split('-')[1] || win.nextWeek;
+
+    const projSelectHtml = activeProjs.map(p =>
+      `<option value="${esc(p.id)}" ${defaultCaptureProj && p.id === defaultCaptureProj.id ? 'selected' : ''}>[${esc(p.code)}] ${esc(p.name)}</option>`
+    ).join('');
+
+    return `
+      <div id="ppWeeklyFacilitatorBar" class="pp-facilitator-bar" role="region" aria-label="Monday Weekly Meeting Facilitator">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">Weekly Focus</span>
+            <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <button type="button" onclick="ppStepFacilitatorDept(-1)" title="Previous department ( [ )"
+                class="px-2.5 py-1 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">&lsaquo; Prev</button>
+              <label for="ppFacilitatorDeptSelect" class="sr-only">Walkthrough department</label>
+              <select id="ppFacilitatorDeptSelect" onchange="ppSelectFacilitatorDept(this.value)"
+                class="px-2.5 py-1 border-x border-slate-200 bg-white text-xs font-extrabold text-slate-900 focus:outline-none">
+                ${deptOptionsHtml}
+              </select>
+              <button type="button" onclick="ppStepFacilitatorDept(1)" title="Next department ( ] )"
+                class="px-2.5 py-1 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">Next &rsaquo;</button>
+            </div>
+            <span class="hidden md:inline-flex items-center gap-1.5 text-[11px]">
+              <span class="pp-fac-kpi ${loadToneCls}" title="Load change from Last Week (${win.prevWeek}) to This Week (${win.curWeek})">
+                ${esc(prevShort)} ${prevPct > 990 ? '&infin;' : prevPct + '%'} &rarr; ${esc(curShort)} ${curPct > 990 ? '&infin;' : curPct + '%'}
+              </span>
+              <span class="pp-fac-kpi" title="Last Week closed commitments vs This Week active tasks">
+                Say-Do <strong>${taskStats.sayDoDone}/${taskStats.sayDoDenominator} (${taskStats.sayDoPct}%)</strong>
+              </span>
+              ${taskStats.sayDoBasis === 'closed' && taskStats.currentWeekTotal > 0 ? `<span class="pp-fac-kpi">Now ${esc(curShort)}: <strong>${taskStats.currentWeekDone}/${taskStats.currentWeekTotal}</strong></span>` : ''}
+              ${allDeptStats.blockedOpen > 0 ? `<button type="button" onclick="ppSetTaskFilter(ui.taskFilter === 'blocked' ? 'all' : 'blocked')" class="pp-fac-kpi is-over cursor-pointer">${allDeptStats.blockedOpen} blocked</button>` : ''}
+              ${upcomingMs.length > 0 ? `<span class="pp-fac-kpi is-violet" title="${esc(upcomingMs.map(m => m.title + ' (' + m.date + ')').join('\n'))}">&#9670; ${esc(upcomingMs[0].title)} &middot; ${esc(String(upcomingMs[0].date).slice(5))}</span>` : ''}
+            </span>
+            ${ppRenderDeptReadinessDotHtml(dept, db, false)}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal('${esc(dept.id)}')"
+              class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">
+              Triage (${triageCount})
+            </button>` : ''}
+            <button type="button" onclick="ppCopyWeeklyMeetingMinutes('${esc(dept.id)}')"
+              class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 text-[11px] font-bold transition">
+              Minutes
+            </button>
+            <button type="button" onclick="ppToggleWeeklyFacilitator(false)" title="Exit Weekly Focus Mode (Esc)"
+              class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-[11px] font-bold transition">
+              Exit Focus
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Action:</span>
+          <select id="ppFacCapProj" aria-label="Action project" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[175px]">
+            ${projSelectHtml}
+          </select>
+          <select id="ppFacCapWeek" aria-label="Action week" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800">
+            <option value="${esc(win.curWeek)}" selected>This Week (${esc(curShort)})</option>
+            <option value="${esc(win.prevWeek)}">Last Week (${esc(prevShort)})</option>
+            <option value="${esc(win.nextWeek)}">Next Week (${esc(nextShort)})</option>
+          </select>
+          <select id="ppFacCapOwner" aria-label="Action owner" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[140px]">
+            ${buildOwnerSelectOptions(db, dept)}
+          </select>
+          <input id="ppFacCapText" type="text" maxlength="300" placeholder="Add Last/This Week action or decision for ${esc(dept.code)} (Enter)..."
+            onkeydown="if(event.key==='Enter'){event.preventDefault();ppCaptureFacilitatorAction();}"
+            class="flex-1 min-w-[200px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          <button type="button" onclick="ppCaptureFacilitatorAction()"
+            class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shrink-0 transition">+ Add</button>
+        </div>
+      </div>`;
+  }
+
+  function ppCaptureFacilitatorAction() {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db) return null;
+    const depts = getSortedDeptsSafe(db);
+    const deptId = (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all' && depts.some(d => d.id === ui.filterDept))
+      ? ui.filterDept
+      : (depts[0] && depts[0].id) || '';
+    const projId = document.getElementById('ppFacCapProj')?.value || '';
+    const wk = document.getElementById('ppFacCapWeek')?.value || ppGetMondayWeeklyWindow().curWeek;
+    const owner = document.getElementById('ppFacCapOwner')?.value || '';
+    const txtEl = document.getElementById('ppFacCapText');
+    const txt = String(txtEl ? txtEl.value : '').trim();
+
+    if (!deptId || !projId) {
+      if (typeof showToast === 'function') showToast('Select a department and project first.', 'warning');
+      return null;
+    }
+    if (!txt) {
+      if (txtEl && typeof txtEl.focus === 'function') txtEl.focus();
+      return null;
+    }
+    const created = typeof ppAddAllocationTask === 'function'
+      ? ppAddAllocationTask(deptId, projId, wk, txt, 'week', { owner })
+      : null;
+    if (created && txtEl) txtEl.value = '';
+    if (created && typeof showToast === 'function') {
+      const d = depts.find(x => x.id === deptId);
+      showToast(`Action logged for [${d ? d.code : deptId}] (${wk})`, 'success', { undoable: true });
+    }
+    return created;
+  }
+
+  /* ---------- D. 60-Second Carry-Over Triage Queue ---------- */
+  function ppGetCarryOverTriageItems(db = (typeof getActiveDB === 'function' ? getActiveDB() : null), scopeDeptId = 'all') {
+    if (!db || !Array.isArray(db.allocationTasks)) return [];
+    if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
+    const useDept = scopeDeptId && scopeDeptId !== 'all' ? scopeDeptId : null;
+
+    return db.allocationTasks
+      .filter(t => {
+        if (!t || t.done || t.dropped) return false;
+        if (useDept && t.deptId !== useDept) return false;
+        if (_triageAcknowledgedIds.has(t.id)) return false;
+        return (Number(t.rollCount) || 0) > 0 || Boolean(t.blocked);
+      })
+      .sort((a, b) => {
+        const blkDiff = (b.blocked ? 1 : 0) - (a.blocked ? 1 : 0);
+        if (blkDiff !== 0) return blkDiff;
+        const rollDiff = (Number(b.rollCount) || 0) - (Number(a.rollCount) || 0);
+        if (rollDiff !== 0) return rollDiff;
+        return String(a.originWeek || '').localeCompare(String(b.originWeek || ''));
+      });
+  }
+
+  function getTriageDecisionStyle(dec, task) {
+    if (!dec) return null;
+    if (dec.action === 'done') {
+      return {
+        cardCls: 'border-emerald-300 bg-emerald-50/70',
+        badgeCls: 'bg-emerald-600 text-white',
+        badgeText: '&#10003; Done',
+        titleCls: 'line-through text-emerald-900/75',
+        hideEditRow: true,
+      };
+    }
+    if (dec.action === 'keep') {
+      return {
+        cardCls: 'border-sky-300 bg-sky-50/70',
+        badgeCls: 'bg-sky-600 text-white',
+        badgeText: '&#10003; Kept for This Week',
+        titleCls: 'text-slate-900',
+        hideEditRow: false,
+      };
+    }
+    if (dec.action === 'defer') {
+      const targetWk = dec.targetWeek || (task && task.currentWeek) || '';
+      const shortWk = String(targetWk).split('-')[1] || targetWk || 'Next Wk';
+      return {
+        cardCls: 'border-indigo-300 bg-indigo-50/70',
+        badgeCls: 'bg-indigo-600 text-white',
+        badgeText: `&rarr; Deferred to ${esc(shortWk)}`,
+        titleCls: 'text-slate-900',
+        hideEditRow: false,
+      };
+    }
+    if (dec.action === 'drop') {
+      return {
+        cardCls: 'border-rose-300 bg-rose-50/60',
+        badgeCls: 'bg-rose-600 text-white',
+        badgeText: '&times; Dropped',
+        titleCls: 'line-through text-rose-900/65',
+        hideEditRow: true,
+      };
+    }
+    if (dec.action === 'unblocked') {
+      return {
+        cardCls: 'border-teal-300 bg-teal-50/70',
+        badgeCls: 'bg-teal-600 text-white',
+        badgeText: '&#10003; Unblocked',
+        titleCls: 'text-slate-900',
+        hideEditRow: false,
+      };
+    }
+    return null;
+  }
+
+  function renderCarryOverTriageBody() {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db) return '';
+    const depts = getSortedDeptsSafe(db);
+    const deptMap = new Map(depts.map(d => [d.id, d]));
+    const projMap = new Map((db.projects || []).map(p => [p.id, p]));
+    const taskMap = new Map((db.allocationTasks || []).filter(Boolean).map(t => [t.id, t]));
+    const useDept = _triageScopeDeptId && _triageScopeDeptId !== 'all' ? _triageScopeDeptId : null;
+    const pendingItems = ppGetCarryOverTriageItems(db, _triageScopeDeptId);
+    const pendingIdSet = new Set(pendingItems.map(t => t.id));
+
+    const orderedIds = [];
+    const seenIds = new Set();
+    _triageSessionIds.forEach(id => {
+      if (seenIds.has(id)) return;
+      const t = taskMap.get(id);
+      if (!t) return;
+      if (useDept && t.deptId !== useDept) return;
+      if (!_triageDecisions.has(id) && !pendingIdSet.has(id)) return;
+      seenIds.add(id);
+      orderedIds.push(id);
+    });
+    pendingItems.forEach(t => {
+      if (seenIds.has(t.id)) return;
+      seenIds.add(t.id);
+      orderedIds.push(t.id);
+      _triageSessionIds.push(t.id);
+    });
+
+    const displayedTasks = orderedIds.map(id => taskMap.get(id)).filter(Boolean);
+    const decidedCount = displayedTasks.filter(t => _triageDecisions.has(t.id)).length;
+    const pendingCount = displayedTasks.filter(t => !_triageDecisions.has(t.id) && pendingIdSet.has(t.id)).length;
+
+    const rowsHtml = displayedTasks.length
+      ? displayedTasks.map(t => {
+          const safeId = esc(t.id);
+          const d = deptMap.get(t.deptId);
+          const p = projMap.get(t.projectId);
+          const rCount = Number(t.rollCount) || 0;
+          const rollCls = rCount >= 2 ? 'pp-task-roll-2' : 'pp-task-roll-1';
+          const dec = _triageDecisions.get(t.id) || null;
+          const style = getTriageDecisionStyle(dec, t);
+          const cardToneCls = style
+            ? style.cardCls
+            : (t.blocked ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-white');
+          const titleCls = style ? style.titleCls : 'text-slate-900';
+          const rightControlsHtml = style
+            ? `<div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                 <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold ${style.badgeCls}">${style.badgeText}</span>
+                 <button type="button" onclick="ppTriageUndoDecision('${safeId}')" title="Undo decision and return task to pending triage"
+                   class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-[10.5px] font-bold transition">Undo</button>
+               </div>`
+            : `<div class="flex flex-wrap items-center gap-1 shrink-0">
+                 <button type="button" onclick="ppTriageMarkDone('${safeId}')" title="Mark task completed"
+                   class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold transition">&#10003; Done</button>
+                 <button type="button" onclick="ppTriageAcknowledge('${safeId}')" title="Confirm carrying this week (marks Kept in triage)"
+                   class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[10.5px] font-bold transition">Keep</button>
+                 <button type="button" onclick="ppTriageDeferNextWeek('${safeId}')" title="Defer to Next Week"
+                   class="px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10.5px] font-bold transition">Next Wk &rarr;</button>
+                 <button type="button" onclick="ppTriageDropTask('${safeId}')" title="Drop/cancel task permanently"
+                   class="px-2 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[10.5px] font-bold transition">Drop</button>
+               </div>`;
+          const bottomRowHtml = style && style.hideEditRow
+            ? ((t.owner || t.carryReason)
+                ? `<div class="text-[10.5px] text-slate-500 flex flex-wrap gap-2">
+                     ${t.owner ? `<span class="font-semibold">@${esc(t.owner)}</span>` : ''}
+                     ${t.carryReason ? `<span>Note: ${esc(t.carryReason)}</span>` : ''}
+                   </div>`
+                : '')
+            : `<div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                 <select aria-label="Task owner" onchange="ppTriageUpdateMeta('${safeId}', { owner: this.value })"
+                   class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[155px]">
+                   ${buildOwnerSelectOptions(db, d, t.owner || '')}
+                 </select>
+                 <button type="button" onclick="ppTriageToggleBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
+                   class="px-2 py-1 rounded-lg border font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50'}">
+                   ${t.blocked ? '&#9888; Blocked' : 'Flag Blocked'}
+                 </button>
+                 ${t.blocked ? `<input type="text" value="${esc(t.blockerNote || '')}" maxlength="200" placeholder="Blocker dependency / escalation..."
+                   onchange="ppTriageUpdateMeta('${safeId}', { blockerNote: this.value })"
+                   class="flex-1 min-w-[140px] px-2 py-1 rounded-lg border border-rose-200 bg-white text-slate-800" />` : ''}
+                 <input type="text" value="${esc(t.carryReason || '')}" maxlength="200" placeholder="Why rolled / action agreed..."
+                   onchange="ppTriageUpdateMeta('${safeId}', { carryReason: this.value })"
+                   class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-200 bg-amber-50/40 text-slate-800" />
+               </div>`;
+
+          return `<div data-pp-triage-row="${safeId}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} class="p-3 rounded-xl border ${cardToneCls} space-y-2 transition">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                  ${d ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono font-bold">${esc(d.code)}</span>` : ''}
+                  ${p ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-bold">${esc(p.code)}</span>` : ''}
+                  <span class="text-slate-500 font-mono">Origin ${esc(t.originWeek)} &rarr; ${esc(t.currentWeek)}</span>
+                  ${rCount > 0 ? `<span class="pp-task-roll ${rollCls}">&#8635;${rCount}</span>` : ''}
+                  ${t.blocked ? '<span class="pp-task-blocked-pill">Blocked</span>' : ''}
+                </div>
+                <div class="text-xs font-bold ${titleCls} break-words">${esc(t.text)}</div>
+              </div>
+              ${rightControlsHtml}
+            </div>
+            ${bottomRowHtml}
+          </div>`;
+        }).join('')
+      : `<div class="p-6 text-center rounded-xl border border-emerald-200 bg-emerald-50/60 text-emerald-900 font-semibold text-xs">
+           &#10003; Carry-over triage clear! No unreviewed rolled or blocked tasks remain${_triageScopeDeptId !== 'all' ? ' in this department' : ''}.
+         </div>`;
+
+    const allTriagedBannerHtml = (pendingCount === 0 && decidedCount > 0)
+      ? `<div class="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-900 font-semibold text-[11.5px]">
+           &#10003; All items triaged &mdash; review decisions below or click Done Triaging.
+         </div>`
+      : '';
+
+    return `
+      <div data-pp-triage-modal="1" class="p-5 space-y-4 text-xs">
+        <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Carry-Over &amp; Blocker Triage
+              ${pendingCount > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">${pendingCount} pending</span>` : ''}
+              ${decidedCount > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">${decidedCount} decided</span>` : ''}
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Clear last week&rsquo;s unfinished &amp; blocked items in 60 seconds: Done, Keep, Defer to Next Week, or Drop.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select aria-label="Filter triage by department" onchange="ppTriageChangeScope(this.value)"
+              class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800">
+              <option value="all" ${_triageScopeDeptId === 'all' ? 'selected' : ''}>All Departments</option>
+              ${depts.map(d => `<option value="${esc(d.id)}" ${_triageScopeDeptId === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
+            </select>
+            <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
+          </div>
+        </div>
+        ${allTriagedBannerHtml}
+        <div class="space-y-2.5 max-h-[60dvh] overflow-y-auto pr-1">${rowsHtml}</div>
+        <div class="flex items-center justify-end pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Done Triaging</button>
+        </div>
+      </div>`;
+  }
+
+  function ppOpenCarryOverTriageModal(scopeDeptId) {
+    if (typeof showModal !== 'function') return;
+    if (scopeDeptId !== undefined) _triageScopeDeptId = scopeDeptId || 'all';
+    else if (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') _triageScopeDeptId = ui.filterDept;
+    else _triageScopeDeptId = 'all';
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    seedTriageSessionForScope(db, _triageScopeDeptId);
+    showModal(renderCarryOverTriageBody(), 'max-w-4xl');
+  }
+
+  function refreshTriageModal() {
+    if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), 'max-w-4xl');
+  }
+
+  function ppTriageChangeScope(deptId) {
+    _triageScopeDeptId = deptId || 'all';
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    seedTriageSessionForScope(db, _triageScopeDeptId);
+    refreshTriageModal();
+  }
+  function ppTriageMarkDone(taskId) {
+    const task = typeof ppToggleAllocationTask === 'function' ? ppToggleAllocationTask(taskId) : null;
+    ensureInTriageSession(taskId);
+    if (task && task.done) _triageDecisions.set(taskId, { action: 'done', label: 'Marked Done' });
+    else _triageDecisions.delete(taskId);
+    refreshTriageModal();
+  }
+  function ppTriageAcknowledge(taskId) {
+    if (taskId) {
+      ensureInTriageSession(taskId);
+      _triageAcknowledgedIds.add(taskId);
+      _triageDecisions.set(taskId, { action: 'keep', label: 'Kept for This Week' });
+    }
+    if (typeof renderAll === 'function') renderAll();
+    refreshTriageModal();
+  }
+  function ppTriageResetAck() {
+    _triageAcknowledgedIds.clear();
+    for (const [id, dec] of _triageDecisions.entries()) {
+      if (dec && (dec.action === 'keep' || dec.action === 'defer')) _triageDecisions.delete(id);
+    }
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    seedTriageSessionForScope(db, _triageScopeDeptId);
+    if (typeof renderAll === 'function') renderAll();
+    refreshTriageModal();
+  }
+  function ppTriageDeferNextWeek(taskId) {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const beforeTask = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    const prevWeek = beforeTask ? beforeTask.currentWeek : '';
+    const updated = typeof ppDeferAllocationTask === 'function' ? ppDeferAllocationTask(taskId, 1) : null;
+    ensureInTriageSession(taskId);
+    if (taskId) {
+      _triageAcknowledgedIds.add(taskId);
+      const targetWeek = (updated && updated.currentWeek) || prevWeek;
+      _triageDecisions.set(taskId, {
+        action: 'defer',
+        label: 'Deferred to ' + targetWeek,
+        targetWeek,
+        prevWeek,
+      });
+    }
+    if (typeof renderAll === 'function') renderAll();
+    refreshTriageModal();
+  }
+  function ppTriageDropTask(taskId) {
+    const task = typeof ppToggleDropAllocationTask === 'function' ? ppToggleDropAllocationTask(taskId) : null;
+    ensureInTriageSession(taskId);
+    if (task && task.dropped) _triageDecisions.set(taskId, { action: 'drop', label: 'Dropped' });
+    else _triageDecisions.delete(taskId);
+    refreshTriageModal();
+  }
+  function ppTriageUpdateMeta(taskId, patch) {
+    if (typeof ppUpdateAllocationTaskMeta === 'function') ppUpdateAllocationTaskMeta(taskId, patch);
+    refreshTriageModal();
+  }
+  function ppTriageToggleBlocked(taskId) {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (!task) return;
+    const prevBlockerNote = task.blockerNote || '';
+    const nextBlocked = !task.blocked;
+    ensureInTriageSession(taskId);
+    if (typeof ppUpdateAllocationTaskMeta === 'function') ppUpdateAllocationTaskMeta(taskId, { blocked: nextBlocked });
+    if (!nextBlocked && (Number(task.rollCount) || 0) === 0) {
+      _triageDecisions.set(taskId, { action: 'unblocked', label: 'Unblocked', prevBlockerNote });
+    } else if (nextBlocked) {
+      const existing = _triageDecisions.get(taskId);
+      if (existing && existing.action === 'unblocked') _triageDecisions.delete(taskId);
+    }
+    refreshTriageModal();
+  }
+  function ppTriageUndoDecision(taskId) {
+    const dec = _triageDecisions.get(taskId);
+    _triageDecisions.delete(taskId);
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (dec) {
+      if (dec.action === 'done') {
+        if (task && task.done && typeof ppToggleAllocationTask === 'function') ppToggleAllocationTask(taskId);
+      } else if (dec.action === 'drop') {
+        if (task && task.dropped && typeof ppToggleDropAllocationTask === 'function') ppToggleDropAllocationTask(taskId);
+      } else if (dec.action === 'keep') {
+        _triageAcknowledgedIds.delete(taskId);
+      } else if (dec.action === 'defer') {
+        _triageAcknowledgedIds.delete(taskId);
+        if (task && dec.prevWeek && task.currentWeek !== dec.prevWeek) {
+          if (typeof pushUndoState === 'function') pushUndoState('Undo Defer Weekly Task');
+          task.currentWeek = dec.prevWeek;
+          task.updatedAt = new Date().toISOString();
+          if (typeof touchDBAndSave === 'function') touchDBAndSave();
+        }
+      } else if (dec.action === 'unblocked') {
+        if (task && !task.blocked && typeof ppUpdateAllocationTaskMeta === 'function') {
+          const patch = { blocked: true };
+          if (dec.prevBlockerNote) patch.blockerNote = dec.prevBlockerNote;
+          ppUpdateAllocationTaskMeta(taskId, patch);
+        }
+      }
+    }
+    if (typeof renderAll === 'function') renderAll();
+    refreshTriageModal();
+  }
+
+  /* ---------- E. One-Click Weekly Meeting Minutes ---------- */
+  function ppBuildWeeklyMeetingMinutes(db = (typeof getActiveDB === 'function' ? getActiveDB() : null), opts = {}) {
+    if (!db) return '';
+    if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
+    const win = ppGetMondayWeeklyWindow(opts.todayWeek);
+    const requestedDept = opts.deptId || ((typeof ui !== 'undefined' && ui && ui.weeklyFacilitatorMode) ? ui.filterDept : 'all');
+    const allDepts = getSortedDeptsSafe(db);
+    const depts = (requestedDept && requestedDept !== 'all')
+      ? allDepts.filter(d => d.id === requestedDept)
+      : allDepts;
+    const deptIds = new Set(depts.map(d => d.id));
+    const deptMap = new Map(allDepts.map(d => [d.id, d]));
+    const projMap = new Map((db.projects || []).map(p => [p.id, p]));
+    const overT = db?.settings?.overThreshold || 100;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const scopeLabel = depts.length === 1 ? `[${depts[0].code}] ${depts[0].name}` : 'All Departments';
+
+    const lines = [
+      `# PulsePlanSecure — Monday Weekly Meeting Minutes (${todayIso})`,
+      `Scope: ${scopeLabel} | Window: Last Week (${win.prevWeek}) & This Week (${win.curWeek})`,
+      '',
+      '## 1. Department Load (Last Week -> This Week)',
+    ];
+
+    depts.forEach(d => {
+      const capPrev = typeof getDeptCapacityForPeriod === 'function' ? getDeptCapacityForPeriod(d.id, win.prevWeek, 'week', db).avgFte : 0;
+      const allocPrev = typeof getDeptTotalAllocatedFte === 'function' ? getDeptTotalAllocatedFte(d.id, win.prevWeek, 'week', db) : 0;
+      const capCur = typeof getDeptCapacityForPeriod === 'function' ? getDeptCapacityForPeriod(d.id, win.curWeek, 'week', db).avgFte : 0;
+      const allocCur = typeof getDeptTotalAllocatedFte === 'function' ? getDeptTotalAllocatedFte(d.id, win.curWeek, 'week', db) : 0;
+      const pctPrev = capPrev > 0 ? Math.round((allocPrev / capPrev) * 100) : (allocPrev > 0 ? 999 : 0);
+      const pctCur = capCur > 0 ? Math.round((allocCur / capCur) * 100) : (allocCur > 0 ? 999 : 0);
+      const flag = pctCur > overT ? ' [OVERALLOCATED]' : '';
+      lines.push(`- **${d.code} (${d.name})**: ${win.prevWeek} ${pctPrev}% -> ${win.curWeek} ${pctCur}% (${allocCur.toFixed(1)}/${capCur.toFixed(1)} FTE)${flag}`);
+    });
+
+    const tasks = (db.allocationTasks || []).filter(t => t && deptIds.has(t.deptId));
+    const completed = tasks.filter(t => t.done && (t.doneWeek === win.prevWeek || t.doneWeek === win.curWeek || t.currentWeek === win.prevWeek || t.currentWeek === win.curWeek));
+    const carriedOrBlocked = tasks.filter(t => !t.done && !t.dropped && (t.blocked || (Number(t.rollCount) || 0) > 0));
+    const thisWeekFresh = tasks.filter(t => !t.done && !t.dropped && !t.blocked && (Number(t.rollCount) || 0) === 0 && (t.currentWeek === win.curWeek || t.currentWeek === win.nextWeek));
+
+    const fmtTaskLine = (t) => {
+      const d = deptMap.get(t.deptId);
+      const p = projMap.get(t.projectId);
+      const tags = [];
+      if (t.owner) tags.push(`@${t.owner}`);
+      if (t.rollCount > 0) tags.push(`↻${t.rollCount}`);
+      if (t.blocked) tags.push(`BLOCKED${t.blockerNote ? ': ' + t.blockerNote : ''}`);
+      if (t.carryReason) tags.push(`Reason: ${t.carryReason}`);
+      const meta = tags.length ? ` (${tags.join(' | ')})` : '';
+      return `- [${d ? d.code : t.deptId} -> ${p ? p.code : t.projectId} · ${t.currentWeek}] ${t.text}${meta}`;
+    };
+
+    lines.push('', '## 2. Completed Tasks');
+    lines.push(...(completed.length ? completed.map(fmtTaskLine) : ['- None logged for this window.']));
+
+    lines.push('', '## 3. Carried-Over & Blocked Items');
+    lines.push(...(carriedOrBlocked.length ? carriedOrBlocked.map(fmtTaskLine) : ['- None — carry-over queue is clear.']));
+
+    lines.push('', '## 4. Planned Actions (This Week & Next Week)');
+    lines.push(...(thisWeekFresh.length ? thisWeekFresh.map(fmtTaskLine) : ['- None logged yet.']));
+
+    // Upcoming milestones (14 days)
+    const msSeen = new Map();
+    depts.forEach(d => {
+      getUpcomingDeptMilestones(db, d.id).forEach(m => msSeen.set(m.id, m));
+    });
+    const upcomingMs = [...msSeen.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    lines.push('', '## 5. Upcoming Milestones (Next 14 Days)');
+    if (upcomingMs.length) {
+      upcomingMs.forEach(m => {
+        const p = projMap.get(m.projectId);
+        lines.push(`- **${m.date}** — ${m.title}${p ? ` [${p.code} ${p.name}]` : ''}`);
+      });
+    } else {
+      lines.push('- None in the next 14 days.');
+    }
+
+    return lines.join('\n');
+  }
+
+  async function ppCopyWeeklyMeetingMinutes(deptId) {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db) return '';
+    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId });
+    let copied = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(minutes);
+        copied = true;
+      }
+    } catch (_e) {}
+
+    if (copied) {
+      if (typeof showToast === 'function') showToast('Weekly Meeting Minutes copied to clipboard', 'success');
+      return minutes;
+    }
+
+    if (typeof showModal === 'function') {
+      showModal(`
+        <div class="p-5 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Meeting Minutes</h3>
+            <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Copy the Markdown summary below for email, Teams, or Confluence:</p>
+          <textarea id="ppWeeklyMinutesText" rows="14" readonly class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-800">${esc(minutes)}</textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="const ta=document.getElementById('ppWeeklyMinutesText'); if(ta){ta.select(); document.execCommand?.('copy'); showToast('Copied minutes', 'success');}"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Select &amp; Copy</button>
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold">Close</button>
+          </div>
+        </div>`, 'max-w-2xl');
+    }
+    return minutes;
+  }
+
+  globalThis.ppGetMondayWeeklyWindow = ppGetMondayWeeklyWindow;
+  globalThis.ppIsWeeklyOpsActive = ppIsWeeklyOpsActive;
+  globalThis.ppToggleWeeklyOps = ppToggleWeeklyOps;
+  globalThis.ppApplyMeetingPreset = ppApplyMeetingPreset;
+  globalThis.ppRecordDeptCheckIn = ppRecordDeptCheckIn;
+  globalThis.ppGetDeptCheckInReadiness = ppGetDeptCheckInReadiness;
+  globalThis.ppRenderDeptReadinessDotHtml = ppRenderDeptReadinessDotHtml;
+  globalThis.ppToggleWeeklyFacilitator = ppToggleWeeklyFacilitator;
+  globalThis.ppStepFacilitatorDept = ppStepFacilitatorDept;
+  globalThis.ppSelectFacilitatorDept = ppSelectFacilitatorDept;
+  globalThis.ppRenderWeeklyOpsFocusBar = ppRenderWeeklyOpsFocusBar;
+  globalThis.ppRenderWeeklyFacilitatorBar = ppRenderWeeklyFacilitatorBar;
+  globalThis.ppCaptureFacilitatorAction = ppCaptureFacilitatorAction;
+  globalThis.ppGetCarryOverTriageItems = ppGetCarryOverTriageItems;
+  globalThis.ppOpenCarryOverTriageModal = ppOpenCarryOverTriageModal;
+  globalThis.ppTriageChangeScope = ppTriageChangeScope;
+  globalThis.ppTriageMarkDone = ppTriageMarkDone;
+  globalThis.ppTriageAcknowledge = ppTriageAcknowledge;
+  globalThis.ppTriageResetAck = ppTriageResetAck;
+  globalThis.ppTriageDeferNextWeek = ppTriageDeferNextWeek;
+  globalThis.ppTriageDropTask = ppTriageDropTask;
+  globalThis.ppTriageUpdateMeta = ppTriageUpdateMeta;
+  globalThis.ppTriageToggleBlocked = ppTriageToggleBlocked;
+  globalThis.ppTriageUndoDecision = ppTriageUndoDecision;
+  globalThis.ppBuildWeeklyMeetingMinutes = ppBuildWeeklyMeetingMinutes;
+  globalThis.ppCopyWeeklyMeetingMinutes = ppCopyWeeklyMeetingMinutes;
+})();

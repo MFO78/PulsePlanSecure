@@ -109,6 +109,7 @@
       let total = 0;
       db.projects.forEach(p => {
         if (isNonFteProject(p)) return;
+        if (p.archived && ui.filterProj !== p.id) return;
         if (ui.filterProj !== 'all' && p.id !== ui.filterProj) return;
         if (!includeTentative && p.tentative && ui.filterProj !== p.id) return;
         total += getAllocationForPeriod(deptId, p.id, periodKey, timeUnit, db.allocations).avgFte;
@@ -121,6 +122,7 @@
       let tentative = 0;
       db.projects.forEach(p => {
         if (isNonFteProject(p)) return;
+        if (p.archived && ui.filterProj !== p.id) return;
         if (ui.filterProj !== 'all' && p.id !== ui.filterProj) return;
         const val = getAllocationForPeriod(deptId, p.id, periodKey, timeUnit, db.allocations).avgFte;
         if (val <= 0.0001) return;
@@ -187,13 +189,17 @@
       const key = getCommentKey(deptId, projId, periodKey);
       const trimmed = String(text || '').trim();
       if (!trimmed) delete db.comments[key];
-      else db.comments[key] = trimmed;
+      else {
+        db.comments[key] = trimmed;
+        if (deptId && typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
+      }
     }
 
     function getCellTotalCommentCount(rowId, periodKey, axis, timeUnit, db = getActiveDB()) {
       let count = 0;
       if (axis === 'department') {
         db.projects.forEach(p => {
+          if (p.archived && ui.filterProj !== p.id) return;
           if (ui.filterProj !== 'all' && p.id !== ui.filterProj) return;
           if (!ui.includeTentative && p.tentative && ui.filterProj !== p.id) return;
           if (getCellProjectComments(rowId, p.id, periodKey, timeUnit, db).hasAny) count++;

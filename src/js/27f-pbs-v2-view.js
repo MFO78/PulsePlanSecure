@@ -62,10 +62,21 @@
     .pp-pbs-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted, #64748b); white-space: nowrap; }
     .pp-pbs-table.pp-pbs-sticky { border-collapse: separate; border-spacing: 0; }
     .pp-pbs-table.pp-pbs-sticky th, .pp-pbs-table.pp-pbs-sticky td { padding: .42rem .48rem; font-size: 11.5px; }
-    .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-code { position: sticky; left: 0; z-index: 2; width: 64px; min-width: 64px; max-width: 64px; background: var(--surface-card, #ffffff); overflow: hidden; text-overflow: ellipsis; }
-    .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-name, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-name, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-name { position: sticky; left: 64px; z-index: 2; min-width: 215px; max-width: 265px; background: var(--surface-card, #ffffff); box-shadow: 4px 0 8px -4px rgba(15, 23, 42, .14); }
-    .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-code, .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-name { z-index: 4; }
-    .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-code, .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-name { z-index: 3; background: var(--surface-subtle, #f1f5f9); }
+    .pp-pbs-th-sel, .pp-pbs-cell-sel { width: 34px; min-width: 34px; max-width: 34px; text-align: center !important; padding-left: .35rem !important; padding-right: .35rem !important; }
+    .pp-pbs-th-sel input[type="checkbox"], .pp-pbs-cell-sel input[type="checkbox"] { width: 14px; height: 14px; accent-color: #4f46e5; cursor: pointer; vertical-align: middle; }
+    .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-sel, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-sel, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-sel { position: sticky; left: 0; z-index: 2; width: 34px; min-width: 34px; max-width: 34px; background: var(--surface-card, #ffffff); }
+    .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-code { position: sticky; left: 34px; z-index: 2; width: 64px; min-width: 64px; max-width: 64px; background: var(--surface-card, #ffffff); overflow: hidden; text-overflow: ellipsis; }
+    .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-name, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-name, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-name { position: sticky; left: 98px; z-index: 2; min-width: 215px; max-width: 265px; background: var(--surface-card, #ffffff); box-shadow: 4px 0 8px -4px rgba(15, 23, 42, .14); }
+    .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-sel, .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-code, .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-name { z-index: 4; }
+    .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-sel, .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-code, .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-name { z-index: 3; background: var(--surface-subtle, #f1f5f9); }
+    .pp-pbs-bulk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .65rem; padding: .48rem .75rem; border-radius: .7rem; border: 1px solid #c7d2fe; background: #eef2ff; color: #312e81; font-size: 11.5px; font-weight: 700; }
+    .pp-pbs-row-selected td { background: rgba(79, 70, 229, .05) !important; }
+    html.dark .pp-pbs-bulk-bar, body.dark .pp-pbs-bulk-bar { background: rgba(79, 70, 229, .22); border-color: #6366f1; color: #e0e7ff; }
+    html.dark .pp-pbs-row-selected td, body.dark .pp-pbs-row-selected td { background: rgba(99, 102, 241, .14) !important; }
+    html.dark .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-sel, body.dark .pp-pbs-table.pp-pbs-sticky th.pp-pbs-th-sel,
+    html.dark .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-sel, body.dark .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-sel,
+    html.dark .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-sel, body.dark .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-sel { background: #0f172a; }
+    html.dark .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-sel, body.dark .pp-pbs-table.pp-pbs-sticky tfoot td.pp-pbs-foot-sel { background: #1e293b; border-top-color: #475569; }
     .pp-pbs-table tfoot tr.pp-pbs-total-row td { background: var(--surface-subtle, #f1f5f9); font-weight: 800; border-top: 2px solid var(--border-subtle, #cbd5e1); border-bottom: 0; }
     .pp-pbs-th-opt { color: #4338ca !important; }
     .pp-pbs-row-ctx { opacity: .62; }
@@ -249,14 +260,15 @@
       .pp-pbs-form .pp-pbs-field { grid-column: auto !important; }
       .pp-pbs-table, .pp-pbs-table tbody, .pp-pbs-table tfoot { display: block; width: 100%; }
       .pp-pbs-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-      .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-name,
-      .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-name { position: static; left: auto; width: auto; min-width: 0; max-width: none; box-shadow: none; background: transparent; overflow: visible; }
+      .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-sel, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-cell-name,
+      .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-sel, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-code, .pp-pbs-table.pp-pbs-sticky td.pp-pbs-foot-name { position: static; left: auto; width: auto; min-width: 0; max-width: none; box-shadow: none; background: transparent; overflow: visible; }
       .pp-pbs-table td.pp-pbs-desc-cell { min-width: 0; max-width: none; }
       .pp-pbs-table tr.pp-pbs-row { display: block; margin: 0 0 .65rem calc(min(var(--pbs-depth, 0), 4) * 10px); padding: .55rem .7rem; border: 1px solid var(--border-subtle, #e2e8f0); border-left: 5px solid var(--pbs-dept-color, #94a3b8); border-radius: .75rem; background: var(--surface-card, #ffffff); background: color-mix(in srgb, var(--pbs-dept-color, transparent) 7%, var(--surface-card, #ffffff)); }
       .pp-pbs-table tfoot tr.pp-pbs-total-row { display: block; margin: .25rem 0 0; padding: .55rem .7rem; border: 1px solid var(--border-subtle, #cbd5e1); border-radius: .75rem; background: var(--surface-subtle, #f1f5f9); }
       .pp-pbs-table tr:not(.pp-pbs-row):not(.pp-pbs-total-row), .pp-pbs-table td[colspan] { display: block; width: 100%; border: 0; }
       .pp-pbs-table tr.pp-pbs-row td, .pp-pbs-table tfoot tr.pp-pbs-total-row td { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .22rem 0 !important; border-bottom: 0; white-space: normal !important; text-align: left !important; }
       .pp-pbs-table tr.pp-pbs-row td.pp-pbs-opt-empty, .pp-pbs-table tfoot tr.pp-pbs-total-row td.pp-pbs-opt-empty { display: none !important; }
+      .pp-pbs-table tr.pp-pbs-row td.pp-pbs-cell-sel { display: inline-flex; width: auto !important; min-width: 0 !important; max-width: none !important; margin-right: .35rem; padding: 0 !important; vertical-align: middle; }
       .pp-pbs-table tr.pp-pbs-row td.pp-pbs-cell-code { display: inline-flex; font-size: 11px; color: var(--text-muted, #64748b); margin-right: .45rem; }
       .pp-pbs-table tr.pp-pbs-row td.pp-pbs-cell-mat { display: inline-flex; }
       .pp-pbs-table tr.pp-pbs-row td.pp-pbs-cell-name { display: block; padding: .2rem 0 .35rem !important; font-size: 13.5px; }
@@ -448,10 +460,11 @@
   /* ctx.rows: [{ item, depth, hasChildren, isContextOnly }]; ctx.summary; ctx.rollups; ctx.colGroups */
   function renderRows(ctx, optColsArg) {
     const optCols = optColsArg || resolveVisibleOptionalCols(ctx.doc, ctx.colGroups);
-    const colSpan = 7 + optCols.length;
+    const colSpan = 8 + optCols.length;
     const deptMap = new Map((ctx.db.departments || []).map(d => [d.id, d]));
     const msMap = new Map((ctx.db.milestones || []).map(m => [m.id, m]));
     const rollupsById = (ctx.rollups && ctx.rollups.byId) ? ctx.rollups.byId : new Map();
+    const selSet = ctx.selectedIds instanceof Set ? ctx.selectedIds : new Set();
     const hasHeritageCol = optCols.some(c => c.key === 'heritage');
     const hasQtyCol = optCols.some(c => c.key === 'qty');
     const hasLeadCol = optCols.some(c => c.key === 'leadTime');
@@ -470,6 +483,7 @@
       const leadRisk = ctx.summary.leadRiskMap ? ctx.summary.leadRiskMap.get(item.id) : null;
       const nm = esc(item.name);
       const id = esc(item.id);
+      const isSelected = selSet.has(item.id);
       const deptColor = dept && dept.color ? esc(dept.color) : '';
       const sub = rollupsById.get(item.id) || null;
 
@@ -501,7 +515,8 @@
         <button type="button" class="pp-pbs-btn pp-pbs-btn-xs" data-pbs-edit="${id}" aria-label="Edit ${nm}">Edit</button>
         <button type="button" class="pp-pbs-btn pp-pbs-btn-xs pp-pbs-btn-danger" data-pbs-del="${id}" aria-label="Delete ${nm}">\u00d7</button></span></td>`;
 
-      return `<tr class="pp-pbs-row${isContextOnly ? ' pp-pbs-row-ctx' : ''}" tabindex="0" data-pbs-row="${id}" style="--pbs-depth:${depth};${deptColor ? `--pbs-dept-color:${deptColor};` : ''}border-left:4px solid ${deptColor || 'transparent'}">
+      return `<tr class="pp-pbs-row${isContextOnly ? ' pp-pbs-row-ctx' : ''}${isSelected ? ' pp-pbs-row-selected' : ''}" tabindex="0" data-pbs-row="${id}" data-depth="${depth}" style="--pbs-depth:${depth};${deptColor ? `--pbs-dept-color:${deptColor};` : ''}border-left:4px solid ${deptColor || 'transparent'}">
+        <td class="pp-pbs-cell-sel" data-label="Select"><input type="checkbox" data-pbs-sel="${id}" aria-label="Select ${nm}"${isSelected ? ' checked' : ''} /></td>
         <td class="pp-pbs-cell-code" data-label="Code" style="font-family:ui-monospace,monospace;font-weight:700;white-space:nowrap">${esc(item.code)}</td>
         ${nameCell}
         <td class="pp-pbs-cell-mat" data-label="Maturity">${matPill(item.maturity)}</td>
@@ -545,6 +560,7 @@
       : `${ctx.doc.items.length} item${ctx.doc.items.length === 1 ? '' : 's'}`;
 
     return `<tfoot><tr class="pp-pbs-total-row">
+      <td class="pp-pbs-foot-sel pp-pbs-opt-empty"></td>
       <td class="pp-pbs-foot-code" style="font-family:ui-monospace,monospace">${footCode}</td>
       <td class="pp-pbs-foot-name">${footName}</td>
       <td class="pp-pbs-opt-empty"></td><td class="pp-pbs-opt-empty"></td><td class="pp-pbs-opt-empty"></td><td class="pp-pbs-opt-empty"></td>
@@ -1013,7 +1029,19 @@
     return `<div class="pp-pbs-notice" role="status"><strong>Import notes</strong><ul style="margin:.3rem 0 0 1rem;list-style:disc">${w.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${w.length > 8 ? `<div>\u2026and ${w.length - 8} more.</div>` : ''}</div>`;
   }
 
-  /* ctx: { doc, db, project, summary, rollups, filteredRollups, isFiltered, matchedCount, rows, collapsedIds, colGroups, filter, edit, pasteOpen,
+  function renderBulkBar(ctx) {
+    const selCount = ctx.selectedIds instanceof Set ? ctx.selectedIds.size : 0;
+    if (selCount === 0) return '';
+    return `<div id="ppPbsBulkBar" class="pp-pbs-bulk-bar" role="region" aria-label="PBS bulk selection actions">
+      <span>${selCount} PBS item${selCount === 1 ? '' : 's'} selected</span>
+      <div style="display:flex;align-items:center;gap:.35rem">
+        <button type="button" id="ppPbsBulkDeleteBtn" class="pp-pbs-btn pp-pbs-btn-xs pp-pbs-btn-danger">Delete Selected (${selCount})</button>
+        <button type="button" id="ppPbsBulkClearBtn" class="pp-pbs-btn pp-pbs-btn-xs">Clear</button>
+      </div>
+    </div>`;
+  }
+
+  /* ctx: { doc, db, project, summary, rollups, filteredRollups, isFiltered, matchedCount, rows, collapsedIds, selectedIds, colGroups, filter, edit, pasteOpen,
    *        isExpanded, isDark, pdfExport, pareto, canUndo, canRedo, undoLabel, redoLabel, conflict, notices, owners, manufacturers, procStatuses, projectMilestones,
    *        cloneSources:[{id,code,name,count}], canDirSync, dirName, hasRemembered, status:{text,tone} } */
   function buildDialogHtml(ctx) {
@@ -1024,6 +1052,9 @@
     const optHeads = optCols.map(c => `<th scope="col" class="pp-pbs-th-opt"${c.right ? ' style="text-align:right"' : (c.center ? ' style="text-align:center"' : '')}>${esc(c.label)}</th>`).join('');
     const stickyCls = optCols.length ? ' pp-pbs-sticky' : '';
     const isExp = Boolean(ctx.isExpanded);
+    const selSet = ctx.selectedIds instanceof Set ? ctx.selectedIds : new Set();
+    const visibleIds = (ctx.rows || []).map(r => r.item && r.item.id).filter(Boolean);
+    const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selSet.has(id));
 
     return `<div class="pp-pbs-wrap"${projStyle}>
       <header class="pp-pbs-head"><div class="pp-pbs-head-title">
@@ -1033,9 +1064,10 @@
         <button type="button" class="pp-pbs-btn pp-pbs-expand-win-btn" id="ppPbsExpandWinBtn" aria-pressed="${isExp ? 'true' : 'false'}" title="${isExp ? 'Restore default PBS window size' : 'Expand PBS window to full screen'}">${isExp ? '\u2921 Restore' : '\u2922 Expand'}</button>
         <button type="button" class="pp-pbs-btn" id="ppPbsCloseBtn" aria-label="Close PBS dialog">Close</button></div></header>
       ${renderToolbar(ctx)}${renderSummary(ctx)}${renderFilters(ctx)}${renderColBar(ctx, optCols)}
-      <div class="pp-pbs-body">${renderConflictPanel(ctx)}${renderNotice(ctx)}${renderParetoPanel(ctx)}${renderPdfPanel(ctx)}${renderPastePanel(ctx)}${renderEditForm(ctx)}
+      <div class="pp-pbs-body">${renderConflictPanel(ctx)}${renderNotice(ctx)}${renderParetoPanel(ctx)}${renderPdfPanel(ctx)}${renderPastePanel(ctx)}${renderEditForm(ctx)}${renderBulkBar(ctx)}
         <div class="pp-pbs-table-wrap"><table class="pp-pbs-table${stickyCls}"><caption class="pp-pbs-sr">Product breakdown structure items</caption>
           <thead><tr>
+            <th scope="col" class="pp-pbs-th-sel"><input type="checkbox" id="ppPbsSelectAllCb" aria-label="Select all visible PBS items"${allVisibleSelected ? ' checked' : ''}${visibleIds.length ? '' : ' disabled'} /></th>
             <th scope="col" class="pp-pbs-th-code">Code</th>
             <th scope="col" class="pp-pbs-th-name">Deliverable / Subsystem</th>
             <th scope="col">Maturity</th>
@@ -1052,7 +1084,7 @@
 
   P.view = {
     esc, CSS, OPTIONAL_COL_GROUPS, renderTextOrLink, getPopulatedGroupFlags, resolveVisibleOptionalCols,
-    injectStyles, renderRows, renderTotalFoot, renderEditForm, renderPastePanel, renderParetoPanel, renderPdfPanel, renderConflictPanel,
+    injectStyles, renderRows, renderTotalFoot, renderBulkBar, renderEditForm, renderPastePanel, renderParetoPanel, renderPdfPanel, renderConflictPanel,
     renderToolbar, renderSummary, renderColBar, renderFilters, renderNotice, buildDialogHtml,
   };
 })();

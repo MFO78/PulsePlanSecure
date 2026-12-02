@@ -14,7 +14,7 @@
     dirHandle: null, rememberedDirHandle: null,
     activeProjectId: '', activeDoc: null, activeFileModified: 0, activeWasEncrypted: false,
     lastWrittenId: '', saveTimer: null, pollTimer: null, isSaving: false, saveQueued: false,
-    isFlushingForLock: false, dirtyProjectIds: new Set(),
+    isFlushingForLock: false, dirtyProjectIds: new Set(), editVersions: new Map(),
     folderFileMtimes: new Map(), isBackgroundScanning: false, lastBackgroundPollAt: 0,
     conflictRemoteText: null, conflictRemoteDoc: null, conflictRemoteModified: 0,
     cache: null, syncStatusText: 'Saved locally in browser', syncStatusTone: 'idle',
@@ -360,6 +360,10 @@
   function openSession(projectId) {
     const project = getProject(projectId);
     if (!project) return null;
+    if (S.saveTimer) {
+      clearTimeout(S.saveTimer);
+      S.saveTimer = null;
+    }
     S.activeProjectId = projectId;
     S.activeFileModified = 0;
     S.lastWrittenId = '';
@@ -401,7 +405,7 @@
   }
 
   async function tryAutoReconnectFolder(opts = {}) {
-    if (isSessionLocked()) return false;
+    if (isDemoMode() || isSessionLocked()) return false;
     const allowPrompt = Boolean(opts && opts.allowPrompt);
     if (!S.dirHandle && supportsDirSync()) {
       if (!S.rememberedDirHandle) S.rememberedDirHandle = await loadRememberedDirHandle();
@@ -420,7 +424,7 @@
   }
 
   async function scanFolderForBadges(opts = {}) {
-    if (!S.dirHandle || isSessionLocked()) return 0;
+    if (isDemoMode() || !S.dirHandle || isSessionLocked()) return 0;
     if (S.isBackgroundScanning) return 0;
     S.isBackgroundScanning = true;
     S.lastBackgroundPollAt = Date.now();
@@ -548,6 +552,7 @@
   }
 
   async function linkFolder() {
+    if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); return; }
     if (!supportsDirSync()) { toast('Direct folder auto-sync requires desktop Chrome or Edge. Use Save / Load JSON in other browsers.', 'info'); return; }
     try {
       const handle = await window.showDirectoryPicker({ id: 'pulseplan-pbs-folder', mode: 'readwrite' });
@@ -586,7 +591,7 @@
   }
 
   async function syncFromFolder(opts = {}) {
-    if (!S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
+    if (isDemoMode() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
     const targetProjectId = S.activeProjectId;
     const targetFileName = fileNameFor(targetProjectId);
     const project = getProject(targetProjectId);
@@ -603,6 +608,18 @@
         silentPrompt: Boolean(opts.silentErrors),
       });
       if (isSessionLocked() || S.activeProjectId !== targetProjectId) return false;
+      if (S.dirtyProjectIds.has(targetProjectId) && S.activeDoc) {
+        const diff = D().computeConflictDiff(S.activeDoc, doc, getDb());
+        const differs = diff.addedRemote.length > 0 || diff.modifiedBoth.length > 0 || diff.onlyLocal.length > 0;
+        if (differs) {
+          S.conflictRemoteText = rawText;
+          S.conflictRemoteDoc = doc;
+          S.conflictRemoteModified = Number(file.lastModified || Date.now());
+          setSyncStatus('Conflict detected \u2014 local edits preserved', 'warn');
+          S.hooks.rerender();
+          return false;
+        }
+      }
       S.activeDoc = doc;
       const loadedMod = Number(file.lastModified || 0);
       S.activeFileModified = loadedMod;
@@ -628,6 +645,7 @@
   }
 
   async function writeToFolder(forceOverwrite) {
+    if (isDemoMode()) return false;
     if (isSessionLocked() && !S.isFlushingForLock) return false;
     if (!S.dirHandle || !S.activeProjectId || !S.activeDoc) return false;
     if (S.isSaving) {
@@ -640,10 +658,12 @@
     const targetProjectId = S.activeProjectId;
     const targetFileName = fileNameFor(targetProjectId);
     const project = getProject(targetProjectId);
+    const writeVer = S.editVersions.get(targetProjectId) || 0;
     const docClone = JSON.parse(JSON.stringify(S.activeDoc));
     const requireEnc = S.activeWasEncrypted || Boolean(getSessionPassphrase());
     const knownModified = S.activeFileModified;
     const knownWriteId = S.lastWrittenId || (docClone.meta && docClone.meta.lastWriteId) || '';
+    let writable = null;
 
     try {
       if (!forceOverwrite) {
@@ -687,23 +707,31 @@
       docClone.meta.lastWriteId = writeId;
 
       const { text, encrypted } = await D().encodePbsForDisk(docClone, requireEnc);
-      const writable = await withPbsTimeout(fh.createWritable(), IO_TIMEOUT_MS);
-      await writable.write(text);
-      await writable.close();
+      writable = await withPbsTimeout(fh.createWritable(), IO_TIMEOUT_MS);
+      await withPbsTimeout(writable.write(text), IO_TIMEOUT_MS);
+      await withPbsTimeout(writable.close(), IO_TIMEOUT_MS);
+      writable = null;
 
       let postModified = Date.now();
       try {
-        const postFile = await fh.getFile();
+        const postFile = await withPbsTimeout(fh.getFile(), IO_TIMEOUT_MS);
         if (postFile && postFile.lastModified) postModified = Number(postFile.lastModified);
       } catch (_e) {}
 
-      getCache()[targetProjectId] = docClone;
-      persistCache();
-      S.dirtyProjectIds.delete(targetProjectId);
+      const latestVer = S.editVersions.get(targetProjectId) || 0;
+      const hasNewerEdits = latestVer !== writeVer || Boolean(S.saveTimer) || Boolean(S.saveQueued);
+      if (!hasNewerEdits) {
+        getCache()[targetProjectId] = docClone;
+        persistCache();
+        S.dirtyProjectIds.delete(targetProjectId);
+      } else {
+        S.dirtyProjectIds.add(targetProjectId);
+        S.saveQueued = true;
+      }
       S.folderFileMtimes.set(targetProjectId, postModified);
 
       if (S.activeProjectId === targetProjectId) {
-        if (S.activeDoc) S.activeDoc.meta = { ...docClone.meta };
+        if (S.activeDoc && !hasNewerEdits) S.activeDoc.meta = { ...docClone.meta };
         S.activeFileModified = postModified;
         S.lastWrittenId = writeId;
         if (encrypted) S.activeWasEncrypted = true;
@@ -713,6 +741,9 @@
       S.hooks.onBadges();
       return true;
     } catch (err) {
+      if (writable && typeof writable.abort === 'function') {
+        try { await writable.abort(); } catch (_a) {}
+      }
       if (err && err.code === 'PASSPHRASE_LOCKED') {
         setSyncStatus('Passphrase locked \u2014 unlock to save encrypted PBS', 'warn');
         toast(err.message, 'warning');
@@ -738,6 +769,14 @@
   /* Call after every local edit: caches immediately, debounces the folder write. */
   function scheduleSave() {
     if (!S.activeProjectId || !S.activeDoc || isSessionLocked()) return;
+    if (isDemoMode()) {
+      getCache()[S.activeProjectId] = S.activeDoc;
+      S.hooks.onBadges();
+      setSyncStatus('Demo PBS (in-memory)', 'idle');
+      return;
+    }
+    const nextVer = (S.editVersions.get(S.activeProjectId) || 0) + 1;
+    S.editVersions.set(S.activeProjectId, nextVer);
     S.dirtyProjectIds.add(S.activeProjectId);
     getCache()[S.activeProjectId] = S.activeDoc;
     persistCache();
@@ -752,7 +791,7 @@
   }
 
   async function pollOnce() {
-    if (!S.dirHandle || isSessionLocked()) return;
+    if (isDemoMode() || !S.dirHandle || isSessionLocked()) return;
     const dialogOpen = Boolean(S.hooks.isDialogOpen() && S.activeProjectId);
     if (!dialogOpen) {
       await scanFolderForBadges({ force: false });
@@ -828,6 +867,7 @@
 
   /* ---------- Lock, Logout, Password Rotation & Project Rename Lifecycle ---------- */
   async function flushBeforeLock() {
+    if (isDemoMode()) return;
     const waitStart = Date.now();
     while (S.isSaving && Date.now() - waitStart < 4500) {
       await new Promise(r => setTimeout(r, 60));
@@ -861,6 +901,7 @@
     S.conflictRemoteModified = 0;
     S.cache = {};
     S.dirtyProjectIds.clear();
+    S.editVersions.clear();
     S.folderFileMtimes.clear();
     S.lastBackgroundPollAt = 0;
     try {
@@ -875,23 +916,36 @@
     if (!oldPass || !newPass || typeof decryptPulsePlanData !== 'function' || typeof encryptPulsePlanData !== 'function') {
       return { attempted: false, rotatedCount: 0, failedFiles: [], needsAttention: Boolean(mainMeta.enabled) };
     }
+    const wasPolling = Boolean(S.pollTimer);
+    stopPolling();
+    if (S.saveTimer) {
+      clearTimeout(S.saveTimer);
+      S.saveTimer = null;
+    }
+    const waitStart = Date.now();
+    while (S.isSaving && Date.now() - waitStart < 5000) {
+      await new Promise(r => setTimeout(r, 60));
+    }
     let dir = S.dirHandle;
     if (!dir && supportsDirSync()) {
       const rem = S.rememberedDirHandle || await loadRememberedDirHandle();
-      if (rem && await ensureDirPermission(rem, false)) {
+      if (rem && await ensureDirPermission(rem, true)) {
         dir = rem;
         S.dirHandle = rem;
       }
     }
     if (!dir || typeof dir.values !== 'function') {
+      if (wasPolling) startPolling();
       return { attempted: false, rotatedCount: 0, failedFiles: [], needsAttention: Boolean(mainMeta.enabled) };
     }
     let rotatedCount = 0;
     const failedFiles = [];
     const fmt = encFormat();
+    const projs = getLiveDbRef()?.projects || [];
     try {
       for await (const entry of dir.values()) {
         if (!entry || entry.kind !== 'file' || !/^pbs_.*\.json$/i.test(entry.name)) continue;
+        let writable = null;
         try {
           const file = await withPbsTimeout(entry.getFile(), IO_TIMEOUT_MS);
           const rawText = await readRawFileText(file);
@@ -903,16 +957,32 @@
           const newEnv = await encryptPulsePlanData(plainObj, newPass);
           const outEnv = { ...newEnv, type: 'pulseplan-pbs' };
           if (parsed.writeId) outEnv.writeId = parsed.writeId;
-          const writable = await withPbsTimeout(entry.createWritable(), IO_TIMEOUT_MS);
-          await writable.write(JSON.stringify(outEnv, null, 2));
-          await writable.close();
+          writable = await withPbsTimeout(entry.createWritable(), IO_TIMEOUT_MS);
+          await withPbsTimeout(writable.write(JSON.stringify(outEnv, null, 2)), IO_TIMEOUT_MS);
+          await withPbsTimeout(writable.close(), IO_TIMEOUT_MS);
+          writable = null;
+          let postMod = Date.now();
+          try {
+            const pf = await withPbsTimeout(entry.getFile(), IO_TIMEOUT_MS);
+            if (pf && pf.lastModified) postMod = Number(pf.lastModified);
+          } catch (_mErr) {}
+          const matchedProj = projs.find(p => p && fileNameFor(p.id) === entry.name);
+          if (matchedProj) {
+            S.folderFileMtimes.set(matchedProj.id, postMod);
+            if (S.activeProjectId === matchedProj.id) S.activeFileModified = postMod;
+          }
           rotatedCount++;
         } catch (_fileErr) {
+          if (writable && typeof writable.abort === 'function') {
+            try { await writable.abort(); } catch (_a) {}
+          }
           failedFiles.push(entry.name);
         }
       }
     } catch (_iterErr) {
       return { attempted: true, rotatedCount, failedFiles: [...failedFiles, '(folder read error)'], needsAttention: true };
+    } finally {
+      if (wasPolling && S.dirHandle) startPolling();
     }
     return { attempted: true, rotatedCount, failedFiles, needsAttention: failedFiles.length > 0 };
   }
@@ -925,7 +995,8 @@
     if (prevName === nextName) return;
 
     let docToCarry = cache[projectId] || null;
-    if (S.dirHandle) {
+    if (S.dirHandle && !isDemoMode()) {
+      let w = null;
       try {
         const oldFh = await getFileHandleForName(prevName, false);
         const newFhCheck = await getFileHandleForName(nextName, false);
@@ -938,11 +1009,16 @@
           docToCarry = doc;
           const newFh = await getFileHandleForName(nextName, true);
           const { text } = await D().encodePbsForDisk(doc, wasEncrypted || Boolean(getSessionPassphrase()));
-          const w = await newFh.createWritable();
-          await w.write(text);
-          await w.close();
+          w = await withPbsTimeout(newFh.createWritable(), IO_TIMEOUT_MS);
+          await withPbsTimeout(w.write(text), IO_TIMEOUT_MS);
+          await withPbsTimeout(w.close(), IO_TIMEOUT_MS);
+          w = null;
         }
-      } catch (_e) {}
+      } catch (_e) {
+        if (w && typeof w.abort === 'function') {
+          try { await w.abort(); } catch (_a) {}
+        }
+      }
     }
     if (docToCarry) {
       docToCarry.projectCode = nextCode;

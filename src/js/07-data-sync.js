@@ -431,6 +431,76 @@
       );
     }
 
+    function syncCapacityOverrideBulkBar() {
+      const box = document.getElementById('dataCapacityOverridesTable');
+      if (!box) return;
+      const allCb = box.querySelector('#ppCapOvSelectAll');
+      const rowCbs = Array.from(box.querySelectorAll('[data-pp-sel-ov]'));
+      const checked = rowCbs.filter(cb => cb.checked);
+      if (allCb) {
+        allCb.checked = rowCbs.length > 0 && checked.length === rowCbs.length;
+        allCb.indeterminate = checked.length > 0 && checked.length < rowCbs.length;
+      }
+      const bar = box.querySelector('#ppCapOvBulkBar');
+      const cnt = box.querySelector('#ppCapOvBulkCount');
+      if (bar) bar.classList.toggle('hidden', checked.length === 0);
+      if (cnt) cnt.textContent = `${checked.length} override${checked.length === 1 ? '' : 's'} selected`;
+    }
+
+    function toggleSelectAllCapacityOverrides(checked) {
+      const box = document.getElementById('dataCapacityOverridesTable');
+      if (!box) return;
+      box.querySelectorAll('[data-pp-sel-ov]').forEach(cb => { cb.checked = Boolean(checked); });
+      syncCapacityOverrideBulkBar();
+    }
+
+    function clearCapacityOverrideSelection() {
+      toggleSelectAllCapacityOverrides(false);
+    }
+
+    function confirmBulkResetSelectedCapacityOverrides() {
+      const box = document.getElementById('dataCapacityOverridesTable');
+      if (!box) return;
+      const db = getActiveDB();
+      const checked = Array.from(box.querySelectorAll('[data-pp-sel-ov]:checked'));
+      if (!checked.length) return;
+      const keysToDelete = new Set();
+      checked.forEach(cb => {
+        const raw = cb.getAttribute('data-pp-sel-ov') || '';
+        const parts = raw.split('|');
+        const kind = parts[0];
+        if (kind === 'company') {
+          const [, startWk, endWk, deptIdsCsv = ''] = parts;
+          const wks = enumerateIsoWeekSpan(startWk, endWk);
+          const idSet = deptIdsCsv ? new Set(deptIdsCsv.split(',').filter(Boolean)) : null;
+          const depts = idSet ? (db.departments || []).filter(d => idSet.has(d.id)) : (db.departments || []);
+          depts.forEach(d => wks.forEach(wk => {
+            const k = `${d.id}::${wk}`;
+            if (Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, k)) keysToDelete.add(k);
+          }));
+        } else if (kind === 'dept') {
+          const [, deptId, startWk, endWk] = parts;
+          enumerateIsoWeekSpan(startWk, endWk).forEach(wk => {
+            const k = `${deptId}::${wk}`;
+            if (Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, k)) keysToDelete.add(k);
+          });
+        }
+      });
+      if (keysToDelete.size === 0) return;
+      openConfirmModal(
+        `Reset ${checked.length} Selected Override${checked.length === 1 ? '' : 's'}?`,
+        `Delete ${keysToDelete.size} overridden week entr${keysToDelete.size === 1 ? 'y' : 'ies'} across ${checked.length} selected row${checked.length === 1 ? '' : 's'} and revert to base FTE?`,
+        `Reset Selected (${keysToDelete.size})`,
+        () => {
+          pushUndoState(`Reset ${checked.length} selected capacity override(s)`);
+          keysToDelete.forEach(k => { delete db.capacityOverrides[k]; });
+          recordChange('Capacity', `Bulk reset ${keysToDelete.size} variable capacity override week(s)`);
+          renderAll();
+          showToast(`Reset ${keysToDelete.size} overridden week${keysToDelete.size === 1 ? '' : 's'}`, 'info', { undoable: true });
+        }
+      );
+    }
+
     function renderCapacityOverridesTable(db = getActiveDB()) {
       const box = document.getElementById('dataCapacityOverridesTable');
       const badge = document.getElementById('capacityOverridesCountBadge');
@@ -523,6 +593,9 @@
           const deptIdsAttr = escapeHtml((entry.deptIds || []).join(','));
           const mainRow = `
             <tr class="${rowBgCls} transition" data-override-group-id="${escapeHtml(entry.id)}">
+              <td class="px-2 py-2.5 text-center" onclick="event.stopPropagation()">
+                <input type="checkbox" data-pp-sel-ov="${escapeHtml(`company|${entry.startWk}|${entry.endWk}|${(entry.deptIds || []).join(',')}`)}" onchange="syncCapacityOverrideBulkBar()" aria-label="Select ${escapeHtml(entry.label)} (${escapeHtml(spanLabel)})" class="w-3.5 h-3.5 rounded cursor-pointer" />
+              </td>
               <th scope="row" class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap cursor-pointer" onclick="toggleOverrideGroup('${escapeHtml(entry.id)}')">
                 <div class="inline-flex items-center gap-1.5">
                   <button type="button" aria-expanded="${isExpanded}" aria-label="${isExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(entry.label)} (${escapeHtml(spanLabel)})"
@@ -553,6 +626,9 @@
 
           const subRows = entry.items.map(it => `
             <tr class="bg-slate-50/70 hover:bg-slate-100" data-override-group-child="${escapeHtml(entry.id)}">
+              <td class="px-2 py-2 text-center">
+                <input type="checkbox" data-pp-sel-ov="${escapeHtml(`dept|${it.deptId}|${entry.startWk}|${entry.endWk}`)}" onchange="syncCapacityOverrideBulkBar()" aria-label="Select ${escapeHtml(it.dept.name)} (${escapeHtml(spanLabel)})" class="w-3.5 h-3.5 rounded cursor-pointer" />
+              </td>
               <th scope="row" class="pl-11 pr-3.5 py-2 font-semibold text-slate-800 whitespace-nowrap">
                 <span class="inline-flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full shrink-0" style="background:${it.dept.color}" aria-hidden="true"></span>
@@ -582,6 +658,9 @@
           : '';
         return `
           <tr class="hover:bg-slate-50/70">
+            <td class="px-2 py-2.5 text-center">
+              <input type="checkbox" data-pp-sel-ov="${escapeHtml(`dept|${entry.deptId}|${entry.startWk}|${entry.endWk}`)}" onchange="syncCapacityOverrideBulkBar()" aria-label="Select ${escapeHtml(entry.dept.name)} (${escapeHtml(spanLabel)})" class="w-3.5 h-3.5 rounded cursor-pointer" />
+            </td>
             <th scope="row" class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${entry.dept.color}" aria-hidden="true"></span>
@@ -608,10 +687,20 @@
       }).join('');
 
       box.innerHTML = `
+        <div id="ppCapOvBulkBar" class="hidden mb-2 px-3 py-1.5 rounded-xl bg-indigo-50/80 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="ppCapOvBulkCount" class="font-bold text-indigo-900">0 selected</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="confirmBulkResetSelectedCapacityOverrides()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer">Reset Selected</button>
+            <button type="button" onclick="clearCapacityOverrideSelection()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
+          </div>
+        </div>
         <table class="w-full text-left text-xs">
           <caption class="sr-only">Active variable capacity overrides with automatic company-wide holiday and shutdown grouping</caption>
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
             <tr>
+              <th scope="col" class="px-2 py-2.5 w-8 text-center">
+                <input type="checkbox" id="ppCapOvSelectAll" onchange="toggleSelectAllCapacityOverrides(this.checked)" aria-label="Select all capacity overrides" class="w-3.5 h-3.5 rounded cursor-pointer" />
+              </th>
               <th scope="col" class="px-3.5 py-2.5 font-bold">Scope / Department</th>
               <th scope="col" class="px-3.5 py-2.5 font-bold">Weeks &amp; Date Range</th>
               <th scope="col" class="px-3.5 py-2.5 font-bold text-right">Base FTE</th>
@@ -782,7 +871,7 @@
           </div>
           ${currentSaved ? `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px]"><span class="text-slate-500">Displayed as:</span> <code class="font-mono font-bold text-slate-800 break-all">${escapeHtml(preview)}</code></div>` : ''}
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            ${currentSaved ? `<button type="button" onclick="clearLinkedFilePathFromModal('${escapeHtml(name).replace(/'/g, "\\'")}')" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold transition">Clear Path</button>` : '<span></span>'}
+            ${currentSaved ? `<button type="button" data-file-name="${escapeHtml(name)}" onclick="clearLinkedFilePathFromModal(this.dataset.fileName)" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold transition">Clear Path</button>` : '<span></span>'}
             <div class="flex items-center gap-2">
               <button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">Cancel</button>
               <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Path</button>
@@ -945,8 +1034,13 @@
         persistUIPrefs();
         linkedFileHandle = handle;
         rememberedFileHandle = handle;
+        lastKnownFileModified = 0;
+        lastWrittenId = '';
+        lastSyncedSnapshot = null;
+        saveQueued = false;
+        pendingAutoReload = false;
         syncWarningState = { type: null, fileName: '', dismissed: false };
-        await writeDBToLinkedFile();
+        await writeDBToLinkedFile({ forceOverwrite: true });
         startFilePolling();
         renderAll();
         showToast(`Created & linked "${handle.name}" for auto-save`, 'success');
@@ -990,21 +1084,25 @@
       const backupName = `${safeBase}_backup_${stamp}.json`;
 
       let jsonStr = '';
-      const hasEncKey = !ui.demoMode && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8 && typeof encryptPulsePlanData === 'function';
+      const hasLiveEncKey = typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8 && typeof encryptPulsePlanData === 'function';
+      const hasEncKey = !ui.demoMode && hasLiveEncKey;
+      const stripMain = (d) => (typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+        ? window.ppGetStrippedCloneForMainSync(d)
+        : d;
       if (linkedFileHandle && (ui.demoMode || ui.whatIfMode)) {
         try {
           const f = await linkedFileHandle.getFile();
           jsonStr = typeof ppReadRawFileText === 'function' ? await ppReadRawFileText(f) : await f.text();
         } catch (e) {
-          jsonStr = hasEncKey
+          jsonStr = hasLiveEncKey
             ? JSON.stringify(await encryptPulsePlanData(JSON.parse(JSON.stringify(liveDB)), ppSyncPassphrase), null, 2)
-            : JSON.stringify(liveDB, null, 2);
+            : JSON.stringify(stripMain(liveDB), null, 2);
         }
       } else if (hasEncKey) {
         const envelope = await encryptPulsePlanData(JSON.parse(JSON.stringify(db)), ppSyncPassphrase);
         jsonStr = JSON.stringify(envelope, null, 2);
       } else {
-        jsonStr = JSON.stringify(db, null, 2);
+        jsonStr = JSON.stringify(ui.demoMode ? db : stripMain(db), null, 2);
       }
 
       const sourceLabel = linkedFileHandle ? linkedFileHandle.name : (ui.demoMode ? 'Demo DB' : 'Live DB');
@@ -1333,6 +1431,10 @@
         }
 
         try {
+          if (isSilentAutoReload && (isSavingToFile || saveDebounceTimer || saveQueued || ui.whatIfMode || isModalOpen())) {
+            pendingAutoReload = true;
+            return;
+          }
           if (isSwitchingFile) {
             if (typeof window !== 'undefined' && typeof window.ppResetFinanceVaultForDbSwitch === 'function') {
               window.ppResetFinanceVaultForDbSwitch();
@@ -1361,6 +1463,7 @@
           if (!isSilentAutoReload) {
             try {
               shifted = syncHorizonAfterDBLoad(liveDB);
+              if (typeof ppResetStartupViewSessionLatch === 'function') ppResetStartupViewSessionLatch();
               ppDebug('INFO', 'syncHorizonAfterDBLoad completed', { shifted, startMonth: ui.startMonth, startWeek: ui.startWeek });
             } catch (hErr) {
               ppDebug('WARN', 'Horizon alignment error after DB load', { name: hErr?.name, message: hErr?.message });
@@ -1459,23 +1562,29 @@
       openConfirmModal(
         'Unlink Shared Database File?',
         isProtected
-          ? `Disconnect "${targetName}"? Because this workspace is protected, all local data will be cleared from screen and memory until you reconnect and re-enter your password.`
-          : `Disconnect "${targetName}" and stop automatic file sync?`,
+          ? `Disconnect "${targetName}"? All workspace data will be cleared from this browser (your database file on disk will NOT be modified or deleted). Reconnect and sign in to resume.`
+          : `Disconnect "${targetName}" and clear the current database from this browser? Your database file on disk will NOT be modified or deleted.`,
         'Unlink & Disconnect',
         async () => {
-          if (isProtected && typeof ppSignOutAndLockSession === 'function') {
-            await ppSignOutAndLockSession('unlinked', { fileName: targetName, skipFlush: false, skipEnvelope: true });
+          if (saveDebounceTimer) {
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = null;
           }
+          saveQueued = false;
           linkedFileHandle = null;
           linkedFileDetectedPath = '';
           rememberedFileHandle = null;
           lastKnownFileModified = 0;
           lastWrittenId = '';
           lastSyncedSnapshot = null;
-          saveQueued = false;
           pendingAutoReload = false;
           stopFilePolling();
           clearRememberedHandle();
+
+          if (isProtected && typeof ppSignOutAndLockSession === 'function') {
+            await ppSignOutAndLockSession('unlinked', { fileName: targetName, skipFlush: true, skipEnvelope: true });
+          }
+
           if (typeof window !== 'undefined' && typeof window.ppResetFinanceVaultForDbSwitch === 'function') {
             window.ppResetFinanceVaultForDbSwitch();
           }
@@ -1484,14 +1593,46 @@
           }
           document.getElementById('externalUpdateBanner')?.classList.add('hidden');
           setSyncWarning('unlinked', '');
+
           if (isProtected && typeof ppRefreshLockedScreenUI === 'function') {
             ppRefreshLockedScreenUI();
-            showToast(`Unlinked "${targetName}" and cleared local data.`, 'info');
+            showToast(`Unlinked "${targetName}" and cleared browser data (disk file untouched).`, 'info');
             return;
           }
-          renderSyncTab();
+
+          // Unencrypted / open session: also clear the current DB in the browser without touching disk file
+          if (typeof createEmptyDB === 'function') {
+            liveDB = createEmptyDB();
+          }
+          whatIfDB = null;
+          if (typeof ui !== 'undefined' && ui) {
+            ui.whatIfMode = false;
+            ui.demoMode = false;
+            ui.filterDept = 'all';
+            ui.filterProj = 'all';
+            ui.spotlightProjId = '';
+            ui.compareSnapshotId = '';
+            ui.compareTargetId = '__CURRENT__';
+          }
+          if (typeof clearUndoHistory === 'function') clearUndoHistory();
+          const clearKey = (k) => {
+            try {
+              if (typeof safeRemoveStorage === 'function') safeRemoveStorage(k);
+              else if (typeof localStorage !== 'undefined') localStorage.removeItem(k);
+            } catch (_e) {}
+          };
+          if (typeof STORAGE_KEYS !== 'undefined' && STORAGE_KEYS.LIVE_DB) clearKey(STORAGE_KEYS.LIVE_DB);
+          [
+            'pulseplan_live_db_v2_rejected_backup',
+            'pulseplan_people_dir_v1',
+            'pulseplan_pbs_cache_v1',
+            'pulseplan_msp_meta_v1',
+          ].forEach(clearKey);
+
+          if (typeof renderAll === 'function') renderAll();
+          else renderSyncTab();
           updateSyncStatusUI();
-          showToast('Unlinked shared file — continuing in browser storage', 'info');
+          showToast(`Unlinked "${targetName}" and cleared browser workspace (disk file untouched).`, 'info');
         }
       );
     }
@@ -1535,8 +1676,24 @@
       if (a === b) return true;
       if (a === undefined || b === undefined || a === null || b === null) return false;
       if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 0.0005;
-      if (typeof a === 'object' && typeof b === 'object') {
-        try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+      if (typeof a !== typeof b) return false;
+      if (typeof a === 'object') {
+        if (Array.isArray(a) || Array.isArray(b)) {
+          if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+          for (let i = 0; i < a.length; i++) {
+            if (!syncValuesEqual(a[i], b[i])) return false;
+          }
+          return true;
+        }
+        const keysA = Object.keys(a).filter(k => a[k] !== undefined);
+        const keysB = Object.keys(b).filter(k => b[k] !== undefined);
+        if (keysA.length !== keysB.length) return false;
+        for (let i = 0; i < keysA.length; i++) {
+          const k = keysA[i];
+          if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+          if (!syncValuesEqual(a[k], b[k])) return false;
+        }
+        return true;
       }
       return false;
     }
@@ -1669,6 +1826,31 @@
         ...mTasks.conflicts,
         ...mUsers.conflicts,
       ];
+      const baseAdminKeySlot = baseDB.accessControl?.adminKeySlot || null;
+      const localAdminKeySlot = localDB.accessControl?.adminKeySlot || null;
+      const diskAdminKeySlot = diskDB.accessControl?.adminKeySlot || null;
+      let mergedAdminKeySlot = localAdminKeySlot;
+      if (!syncValuesEqual(localAdminKeySlot, diskAdminKeySlot)) {
+        if (syncValuesEqual(localAdminKeySlot, baseAdminKeySlot)) mergedAdminKeySlot = diskAdminKeySlot;
+        else if (syncValuesEqual(diskAdminKeySlot, baseAdminKeySlot)) mergedAdminKeySlot = localAdminKeySlot;
+        else allConflicts.push('accessControl.adminKeySlot');
+      }
+
+      const baseAdminFinSlot = baseDB.accessControl?.adminFinanceKeySlot || null;
+      const localAdminFinSlot = localDB.accessControl?.adminFinanceKeySlot || null;
+      const diskAdminFinSlot = diskDB.accessControl?.adminFinanceKeySlot || null;
+      let mergedAdminFinSlot = localAdminFinSlot;
+      if (!syncValuesEqual(localAdminFinSlot, diskAdminFinSlot)) {
+        if (syncValuesEqual(localAdminFinSlot, baseAdminFinSlot)) mergedAdminFinSlot = diskAdminFinSlot;
+        else if (syncValuesEqual(diskAdminFinSlot, baseAdminFinSlot)) mergedAdminFinSlot = localAdminFinSlot;
+        else allConflicts.push('accessControl.adminFinanceKeySlot');
+      }
+
+      const baseKeyArch = baseDB.accessControl?.keyArchitecture || '';
+      const localKeyArch = localDB.accessControl?.keyArchitecture || '';
+      const diskKeyArch = diskDB.accessControl?.keyArchitecture || '';
+      const mergedKeyArch = localKeyArch !== baseKeyArch ? localKeyArch : (diskKeyArch || (mergedAdminKeySlot || mergedAdminFinSlot ? 'split-dek-v2' : ''));
+
       if (allConflicts.length > 0) {
         return { ok: false, reason: 'collision', conflicts: allConflicts };
       }
@@ -1702,7 +1884,10 @@
         allocationTasks: mTasks.merged,
         accessControl: {
           version: 1,
+          ...(mergedKeyArch ? { keyArchitecture: mergedKeyArch } : {}),
           adminName: mergedAdminName,
+          ...(mergedAdminKeySlot ? { adminKeySlot: mergedAdminKeySlot } : {}),
+          ...(mergedAdminFinSlot ? { adminFinanceKeySlot: mergedAdminFinSlot } : {}),
           users: mUsers.merged,
         },
       };
@@ -1743,14 +1928,16 @@
       let autoMergedFrom = null;
       let connectionLost = false;
       try {
-        // Pre-write guard: ignore our own cloud-drive timestamp drift, auto-merge disjoint edits, enforce revocation, and only halt on real collisions
-        if (!forceOverwrite && lastKnownFileModified) {
+        const authSess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
+        const isNamedUserSess = Boolean(authSess && authSess.mode === 'user' && authSess.userId);
+        // Pre-write guard: ignore our own cloud-drive timestamp drift, auto-merge disjoint edits, enforce revocation (even on forceOverwrite or sub-500ms writes), and only halt on real collisions
+        if (lastKnownFileModified && (!forceOverwrite || isNamedUserSess)) {
           const diskFile = await withTimeout(
             linkedFileHandle.getFile(),
             10000,
             'Reading linked file before save timed out'
           );
-          if (diskFile.lastModified > lastKnownFileModified + 500) {
+          if (diskFile.lastModified > lastKnownFileModified + 500 || isNamedUserSess) {
             let extMeta = { lastModifiedBy: 'a teammate', revision: '?' };
             let diskDB = null;
             let parsed = null;
@@ -1783,75 +1970,74 @@
               return { ok: false, rejected: true };
             }
 
-            const isOurOwnWrite = Boolean(parsed?.meta?.lastWriteId && lastWrittenId && parsed.meta.lastWriteId === lastWrittenId);
-            const isIdenticalToBase = Boolean(!isOurOwnWrite && diskDB && lastSyncedSnapshot && areDBDataEqual(diskDB, lastSyncedSnapshot));
-
-            if (isOurOwnWrite || isIdenticalToBase) {
-              ppDebug('INFO', isOurOwnWrite ? 'Absorbed self-write cloud timestamp drift before save' : 'Absorbed unchanged disk timestamp before save', {
-                lastWriteId: lastWrittenId,
-                diskLastModified: diskFile.lastModified,
-              });
-              lastKnownFileModified = diskFile.lastModified;
-            } else {
-              // Enforce live user revocation BEFORE merging/writing so a deleted/disabled user can never write back to disk!
-              if (diskDB && typeof ppGetAuthSession === 'function') {
-                const sess = ppGetAuthSession();
-                if (sess && sess.mode === 'user' && sess.userId) {
-                  const diskUser = (diskDB.accessControl?.users || []).find(u => u && u.id === sess.userId);
-                  if (!diskUser || diskUser.enabled === false) {
-                    saveQueued = false;
-                    didConflict = true;
-                    if (typeof ppSignOutAndLockSession === 'function') {
-                      await ppSignOutAndLockSession('revoked', { skipFlush: true, skipEnvelope: true });
-                    }
-                    return { ok: false, revoked: true };
-                  }
-                }
-              }
-
-              // Compare stripped local clone against stripped base & disk so Finance Vault overlays NEVER cause false conflicts or zero out rates!
-              const localForMerge = cloneSyncSnapshot(liveDB) || liveDB;
-              const mergeRes = (diskDB && lastSyncedSnapshot)
-                ? tryThreeWayAutoMerge(lastSyncedSnapshot, localForMerge, diskDB)
-                : { ok: false, reason: 'no-base', conflicts: [] };
-
-              if (mergeRes.ok) {
-                ppDebug('INFO', 'Auto-merged buffered local edits with external disk update', {
-                  localApplied: mergeRes.localAppliedCount,
-                  diskApplied: mergeRes.diskAppliedCount,
-                  diskRev: extMeta.revision,
-                  by: extMeta.lastModifiedBy,
-                });
-                liveDB = mergeRes.mergedDB;
-                if (typeof ppSyncAuthAfterDbLoad === 'function') {
-                  const authRes = ppSyncAuthAfterDbLoad(liveDB);
-                  if (authRes && authRes.revoked) {
-                    saveQueued = false;
-                    didConflict = true;
-                    return { ok: false, revoked: true };
-                  }
-                }
-                if (typeof window !== 'undefined' && typeof window.ppReapplyFinanceOverlayAfterMainReload === 'function') {
-                  window.ppReapplyFinanceOverlayAfterMainReload(liveDB);
-                }
-                ppPersistLiveDBCacheSafe(liveDB);
-                lastKnownFileModified = diskFile.lastModified;
-                autoMergedFrom = {
-                  by: extMeta.lastModifiedBy || 'shared file',
-                  rev: extMeta.revision || '?',
-                };
-              } else {
-                ppDebug('WARN', 'True sync collision detected — pausing auto-save', {
-                  reason: mergeRes.reason,
-                  collisionCount: (mergeRes.conflicts || []).length,
-                  diskRev: extMeta.revision,
-                  by: extMeta.lastModifiedBy,
-                });
-                didConflict = true;
+            // Enforce live user revocation BEFORE merging/writing (regardless of forceOverwrite or 500ms mtime window)
+            if (isNamedUserSess && diskDB) {
+              const diskUser = (diskDB.accessControl?.users || []).find(u => u && u.id === authSess.userId);
+              if (!diskUser || diskUser.enabled === false || diskUser.needsAdminKeyReset || !diskUser.keySlot) {
                 saveQueued = false;
-                updateSyncStatusUI('conflict');
-                openSyncConflictModal(extMeta, diskFile.lastModified, diskDB, mergeRes.conflicts || []);
-                return { ok: false, conflict: true };
+                didConflict = true;
+                if (typeof ppSignOutAndLockSession === 'function') {
+                  await ppSignOutAndLockSession('revoked', { skipFlush: true, skipEnvelope: true });
+                }
+                return { ok: false, revoked: true };
+              }
+            }
+
+            if (!forceOverwrite && diskFile.lastModified > lastKnownFileModified + 500) {
+              const isOurOwnWrite = Boolean(parsed?.meta?.lastWriteId && lastWrittenId && parsed.meta.lastWriteId === lastWrittenId);
+              const isIdenticalToBase = Boolean(!isOurOwnWrite && diskDB && lastSyncedSnapshot && areDBDataEqual(diskDB, lastSyncedSnapshot));
+
+              if (isOurOwnWrite || isIdenticalToBase) {
+                ppDebug('INFO', isOurOwnWrite ? 'Absorbed self-write cloud timestamp drift before save' : 'Absorbed unchanged disk timestamp before save', {
+                  lastWriteId: lastWrittenId,
+                  diskLastModified: diskFile.lastModified,
+                });
+                lastKnownFileModified = diskFile.lastModified;
+              } else {
+                // Compare stripped local clone against stripped base & disk so Finance Vault overlays NEVER cause false conflicts or zero out rates!
+                const localForMerge = cloneSyncSnapshot(liveDB) || liveDB;
+                const mergeRes = (diskDB && lastSyncedSnapshot)
+                  ? tryThreeWayAutoMerge(lastSyncedSnapshot, localForMerge, diskDB)
+                  : { ok: false, reason: 'no-base', conflicts: [] };
+
+                if (mergeRes.ok) {
+                  ppDebug('INFO', 'Auto-merged buffered local edits with external disk update', {
+                    localApplied: mergeRes.localAppliedCount,
+                    diskApplied: mergeRes.diskAppliedCount,
+                    diskRev: extMeta.revision,
+                    by: extMeta.lastModifiedBy,
+                  });
+                  liveDB = mergeRes.mergedDB;
+                  if (typeof ppSyncAuthAfterDbLoad === 'function') {
+                    const authRes = ppSyncAuthAfterDbLoad(liveDB);
+                    if (authRes && authRes.revoked) {
+                      saveQueued = false;
+                      didConflict = true;
+                      return { ok: false, revoked: true };
+                    }
+                  }
+                  if (typeof window !== 'undefined' && typeof window.ppReapplyFinanceOverlayAfterMainReload === 'function') {
+                    window.ppReapplyFinanceOverlayAfterMainReload(liveDB);
+                  }
+                  ppPersistLiveDBCacheSafe(liveDB);
+                  lastKnownFileModified = diskFile.lastModified;
+                  autoMergedFrom = {
+                    by: extMeta.lastModifiedBy || 'shared file',
+                    rev: extMeta.revision || '?',
+                  };
+                } else {
+                  ppDebug('WARN', 'True sync collision detected — pausing auto-save', {
+                    reason: mergeRes.reason,
+                    collisionCount: (mergeRes.conflicts || []).length,
+                    diskRev: extMeta.revision,
+                    by: extMeta.lastModifiedBy,
+                  });
+                  didConflict = true;
+                  saveQueued = false;
+                  updateSyncStatusUI('conflict');
+                  openSyncConflictModal(extMeta, diskFile.lastModified, diskDB, mergeRes.conflicts || []);
+                  return { ok: false, conflict: true };
+                }
               }
             }
           }
@@ -1867,14 +2053,18 @@
         liveDB.meta.lastWriteId = writeId;
         liveDB.meta.lastClientId = SESSION_CLIENT_ID;
 
-        const payloadToWrite = JSON.stringify(liveDB, null, 2);
+        const writtenSnapshot = cloneSyncSnapshot(liveDB);
+        const dbToWrite = (typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+          ? window.ppGetStrippedCloneForMainSync(liveDB)
+          : liveDB;
+        const payloadToWrite = JSON.stringify(dbToWrite, null, 2);
         const writable = await linkedFileHandle.createWritable();
         await writable.write(payloadToWrite);
         await writable.close();
         const file = await withTimeout(linkedFileHandle.getFile(), 10000, 'Post-write stat timed out');
         lastKnownFileModified = file.lastModified;
         lastWrittenId = writeId;
-        lastSyncedSnapshot = cloneSyncSnapshot(liveDB);
+        lastSyncedSnapshot = writtenSnapshot;
         pendingAutoReload = false;
         document.getElementById('externalUpdateBanner')?.classList.add('hidden');
         updateSyncStatusUI('synced');
@@ -1944,10 +2134,14 @@
       return overlay && !overlay.classList.contains('hidden');
     }
 
+    let isCheckingExternalUpdates = false;
+
     async function checkExternalFileUpdates() {
       if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       if (typeof ppIsSigningOut === 'function' && ppIsSigningOut()) return;
+      if (isCheckingExternalUpdates) return;
       if (!linkedFileHandle || ui.demoMode || isSavingToFile || isReloadingFromFile || saveDebounceTimer || saveQueued) return;
+      isCheckingExternalUpdates = true;
       try {
         const file = await withTimeout(
           linkedFileHandle.getFile(),
@@ -1992,7 +2186,7 @@
             const sess = ppGetAuthSession();
             if (sess && sess.mode === 'user' && sess.userId) {
               const fresh = (diskDB.accessControl?.users || []).find(u => u && u.id === sess.userId);
-              if (!fresh || fresh.enabled === false) {
+              if (!fresh || fresh.enabled === false || fresh.needsAdminKeyReset || !fresh.keySlot) {
                 if (typeof ppSignOutAndLockSession === 'function') {
                   await ppSignOutAndLockSession('revoked', { skipFlush: true, skipEnvelope: true });
                 }
@@ -2002,21 +2196,54 @@
           }
 
           if (ui.autoReloadFromFile && !ui.whatIfMode) {
+            if (isSavingToFile || isReloadingFromFile || saveDebounceTimer || saveQueued) return;
             if (isModalOpen()) {
               pendingAutoReload = true;
               const who = parsed.meta?.lastModifiedBy || 'a teammate';
-              document.getElementById('externalUpdateMsg').textContent =
-                `New update from ${who} will auto-load when you close this dialog.`;
-              document.getElementById('externalUpdateBanner').classList.remove('hidden');
+              const msgEl = document.getElementById('externalUpdateMsg');
+              if (msgEl) msgEl.textContent = `New update from ${who} will auto-load when you close this dialog.`;
+              document.getElementById('externalUpdateBanner')?.classList.remove('hidden');
+              return;
+            }
+            const localSnap = cloneSyncSnapshot(liveDB);
+            const hasUnsavedLocal = Boolean(lastSyncedSnapshot && localSnap && !areDBDataEqual(localSnap, lastSyncedSnapshot));
+            if (hasUnsavedLocal) {
+              const mergeRes = tryThreeWayAutoMerge(lastSyncedSnapshot, localSnap, diskDB);
+              if (mergeRes.ok) {
+                liveDB = mergeRes.mergedDB;
+                if (typeof ppSyncAuthAfterDbLoad === 'function') {
+                  const authRes = ppSyncAuthAfterDbLoad(liveDB);
+                  if (authRes && authRes.revoked) return;
+                }
+                if (typeof window !== 'undefined' && typeof window.ppReapplyFinanceOverlayAfterMainReload === 'function') {
+                  window.ppReapplyFinanceOverlayAfterMainReload(liveDB);
+                }
+                ppPersistLiveDBCacheSafe(liveDB);
+                lastKnownFileModified = file.lastModified;
+                lastSyncedSnapshot = cloneSyncSnapshot(diskDB);
+                pendingAutoReload = false;
+                document.getElementById('externalUpdateBanner')?.classList.add('hidden');
+                if (typeof renderAll === 'function') renderAll();
+                showToast('Merged teammate update while preserving your unsaved local edits.', 'info');
+                return;
+              }
+              pendingAutoReload = false;
+              const who = parsed.meta?.lastModifiedBy || 'a teammate';
+              const msgEl = document.getElementById('externalUpdateMsg');
+              if (msgEl) msgEl.textContent = `New update from ${who} conflicts with your unsaved local edits. Save or resolve conflict to merge.`;
+              document.getElementById('externalUpdateBanner')?.classList.remove('hidden');
               return;
             }
             await attachAndLoadFileHandle(linkedFileHandle, false, true);
           } else {
             const who = parsed.meta?.lastModifiedBy || 'a teammate';
             const when = new Date(file.lastModified).toLocaleTimeString();
-            document.getElementById('externalUpdateMsg').textContent =
-              `New update in "${linkedFileHandle.name}" saved by ${who} at ${when} (Rev ${parsed.meta?.revision || '?'})${ui.whatIfMode ? ' — exit or commit What-If to reload.' : '.'}`;
-            document.getElementById('externalUpdateBanner').classList.remove('hidden');
+            const msgEl = document.getElementById('externalUpdateMsg');
+            if (msgEl) {
+              msgEl.textContent =
+                `New update in "${linkedFileHandle.name}" saved by ${who} at ${when} (Rev ${parsed.meta?.revision || '?'})${ui.whatIfMode ? ' — exit or commit What-If to reload.' : '.'}`;
+            }
+            document.getElementById('externalUpdateBanner')?.classList.remove('hidden');
           }
         }
       } catch (e) {
@@ -2029,6 +2256,8 @@
             warnType
           );
         }
+      } finally {
+        isCheckingExternalUpdates = false;
       }
     }
 
@@ -2134,7 +2363,6 @@
       if (linkedFileHandle) {
         const displayPath = getConnectedFileDisplayPath(linkedFileHandle.name);
         const hasFullPath = hasStoredPathForFile(linkedFileHandle.name);
-        const safeNameArg = escapeHtml(linkedFileHandle.name).replace(/'/g, "\\'");
         if (badge) {
           badge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap shrink-0';
           badge.textContent = ui.autoReloadFromFile ? 'Auto-Sync Active' : 'Live Linked';
@@ -2144,7 +2372,7 @@
             <span class="text-slate-500 shrink-0">Connected File:</span>
             <div class="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 min-w-0">
               <span class="font-mono font-bold text-slate-900 break-all text-right" title="${escapeHtml(displayPath)}">${escapeHtml(displayPath)}</span>
-              <button type="button" onclick="openLinkedFilePathModal('${safeNameArg}')" class="text-[11px] font-semibold text-indigo-600 hover:underline whitespace-nowrap shrink-0">${hasFullPath ? 'Edit path' : '+ Set path'}</button>
+              <button type="button" data-file-name="${escapeHtml(linkedFileHandle.name)}" onclick="openLinkedFilePathModal(this.dataset.fileName)" class="text-[11px] font-semibold text-indigo-600 hover:underline whitespace-nowrap shrink-0">${hasFullPath ? 'Edit path' : '+ Set path'}</button>
             </div>
           </div>
           ${!hasFullPath ? '<div class="text-[10px] text-slate-400 text-right leading-snug">Browsers hide full local paths (<code class="font-mono">C:\\...</code>) for security — click <strong>+ Set path</strong> to record its folder on this device.</div>' : ''}
@@ -2188,22 +2416,37 @@
       if (snapList && db.snapshots.length === 0) {
         snapList.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No snapshots saved yet. Tap "+ Save" to freeze a baseline.</p>';
       } else if (snapList) {
-        snapList.innerHTML = db.snapshots.map(s => `
+        const snapBarHtml = `
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="ppSnapSelectAll" onchange="toggleSelectAllSnapshots(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" />
+              <span>Select all snapshots (${db.snapshots.length})</span>
+            </label>
+            <div id="ppSnapBulkActions" class="hidden flex items-center gap-1.5">
+              <span id="ppSnapBulkCount" class="font-bold text-indigo-900 mr-1">0 selected</span>
+              <button type="button" onclick="confirmBulkDeleteSnapshots()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">Delete Selected</button>
+              <button type="button" onclick="clearSnapshotSelection()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
+            </div>
+          </div>`;
+        snapList.innerHTML = snapBarHtml + db.snapshots.map(s => `
           <div class="p-3.5 rounded-xl border ${s.pinned ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/70'} flex flex-wrap items-start justify-between gap-2 text-xs">
-            <div class="space-y-0.5 min-w-0 flex-1">
-              <div class="font-bold text-slate-900 flex items-center gap-1.5 break-words">
-                ${s.pinned ? '<span title="Pinned baseline (protected from rolling eviction)" class="text-amber-600 shrink-0">📌</span>' : ''}
-                <span class="break-words">${escapeHtml(s.name)}</span>
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <input type="checkbox" data-pp-sel-snap="${escapeHtml(s.id)}" onchange="syncSnapshotBulkBar()" aria-label="Select snapshot ${escapeHtml(s.name)}" class="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
+              <div class="space-y-0.5 min-w-0 flex-1">
+                <div class="font-bold text-slate-900 flex items-center gap-1.5 break-words">
+                  ${s.pinned ? '<span title="Pinned baseline (protected from rolling eviction)" class="text-amber-600 shrink-0">📌</span>' : ''}
+                  <span class="break-words">${escapeHtml(s.name)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 break-words">${new Date(s.createdAt).toLocaleString()} &bull; ${escapeHtml(s.createdBy || 'PM')}</div>
+                ${s.notes ? `<div class="text-[11px] text-slate-600 pt-1 break-words">${escapeHtml(s.notes)}</div>` : ''}
               </div>
-              <div class="text-[11px] text-slate-500 break-words">${new Date(s.createdAt).toLocaleString()} &bull; ${escapeHtml(s.createdBy || 'PM')}</div>
-              ${s.notes ? `<div class="text-[11px] text-slate-600 pt-1 break-words">${escapeHtml(s.notes)}</div>` : ''}
             </div>
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
               <button type="button" onclick="toggleSnapshotPin('${s.id}')" title="${s.pinned ? 'Unpin snapshot' : 'Pin baseline to protect from rolling eviction'}"
                 class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg border text-[11px] font-semibold transition ${s.pinned ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">
                 ${s.pinned ? 'Pinned' : 'Pin'}
               </button>
-              <button type="button" onclick="ui.compareSnapshotId='${s.id}'; ui.compareTargetId='__CURRENT__'; switchTab('health')" class="px-2.5 py-1.5 md:py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition">Compare</button>
+              <button type="button" onclick="ui.compareSnapshotId='${s.id}'; ui.compareTargetId='__CURRENT__'; ui.healthSubTab='evolution'; switchTab('health')" class="px-2.5 py-1.5 md:py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition">Compare</button>
               <button type="button" onclick="restoreSnapshot('${s.id}')" class="px-2.5 py-1.5 md:py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition">Restore</button>
               <button type="button" onclick="deleteSnapshot('${s.id}')" class="px-2 py-1.5 md:py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold transition">Delete</button>
             </div>

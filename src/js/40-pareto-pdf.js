@@ -4,9 +4,7 @@
  * to use (as shown on screen, Allocation effort or Planned cost). Every selected grouping is appended as its own page:
  * a vector-drawn Pareto Analysis chart (Internal indigo-500 #6366f1 + Consultants sky-500 #0ea5e9, matching Spending
  * Split by Period) plus the Pareto Breakdown table, after the generated jsPDF document's regular pages.
- * jsPDF copies plugin methods (output, save, ...) onto each instance at construction, so patching the prototype has no
- * effect. This module therefore wraps window.jspdf.jsPDF for the duration of generateRoadmapPDF and patches the
- * instance's output() so the Pareto pages are appended right before the PDF blob is produced.
+ * Both regular pages and appended Pareto pages share the unified footer pass emitted by 08-export-pdf.js (`beforePdfFooters`).
  * Safe in Node.js test environments (guards document/window). */
 (function ppParetoPdfModule() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -170,11 +168,10 @@
     if (!db || !periods.length) return;
 
     const data = globalThis.ppGetHealthParetoData(db, periods, groupBy, metric);
-    if (!data || !data.rows || !data.rows.length) return;
+    if (!data || !data.rows || !data.rows.length || !(data.total > 0)) return;
 
     doc.addPage();
     const pageW = doc.internal.pageSize.getWidth();
-    const pageH = doc.internal.pageSize.getHeight();
     const margin = 14;
     let y = 16;
 
@@ -208,7 +205,7 @@
     doc.setDrawColor(226, 232, 240);
     doc.roundedRect(chartX, chartY, chartW, chartH, 2, 2, 'FD');
 
-    const padL = 22;
+    const padL = data.useCost ? 24 : 18;
     const padR = 14;
     const padT = 10;
     const padB = 14;
@@ -247,12 +244,19 @@
 
     for (let i = 0; i <= 4; i++) {
       const pct = i * 25;
+      const tickVal = (maxVal / 4) * i;
       const gy = plotY + plotH - (pct / 100) * plotH;
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.2);
       doc.line(plotX, gy, plotX + plotW, gy);
-      doc.setFontSize(6.5);
+      doc.setFontSize(6.2);
       doc.setTextColor(100, 116, 139);
+      const tickStr = safeTxt(data.useCost
+        ? (typeof formatCurrency === 'function' ? formatCurrency(Math.round(tickVal), db) : String(Math.round(tickVal)))
+        : (typeof formatValue === 'function'
+            ? formatValue(tickVal, typeof ui !== 'undefined' ? ui.manpowerUnit : undefined, false)
+            : String(Math.round(tickVal))));
+      doc.text(tickStr, plotX - 2, gy + 1.8, { align: 'right' });
       doc.text(`${pct}%`, plotX + plotW + 2, gy + 1.8);
     }
     const y80 = plotY + plotH - 0.8 * plotH;
@@ -324,7 +328,7 @@
           ]));
       doc.autoTable({
         startY: y,
-        margin: { left: margin, right: margin },
+        margin: { top: 14, left: margin, right: margin, bottom: 14 },
         head: headCols,
         body: bodyRows,
         theme: 'grid',
@@ -333,40 +337,6 @@
         alternateRowStyles: { fillColor: [248, 250, 252] },
       });
     }
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(148, 163, 184);
-    doc.text('PulsePlan - Health & Evolution Pareto (80/20)', margin, pageH - 8);
-  }
-
-  function wrapJsPdf(Orig, mergedOpts) {
-    function PatchedJsPDF(...args) {
-      const doc = new Orig(...args);
-      let appended = false;
-      const nativeOutput = doc.output;
-      doc.output = function (...a) {
-        if (!appended) {
-          appended = true;
-          const groups = Array.isArray(mergedOpts.paretoGroups) && mergedOpts.paretoGroups.length
-            ? mergedOpts.paretoGroups
-            : ['projects'];
-          groups.forEach((g) => {
-            try {
-              drawParetoPdfPage(doc, mergedOpts, g, mergedOpts.paretoMetric);
-            } catch (err) {
-              if (typeof console !== 'undefined') console.warn(`Pareto PDF page (${g}) skipped:`, err);
-            }
-          });
-        }
-        return nativeOutput.apply(doc, a);
-      };
-      return doc;
-    }
-    PatchedJsPDF.prototype = Orig.prototype;
-    Object.keys(Orig).forEach((k) => { try { PatchedJsPDF[k] = Orig[k]; } catch (_e) {} });
-    PatchedJsPDF.API = Orig.API;
-    return PatchedJsPDF;
   }
 
   if (typeof openExportPdfModal === 'function') {
@@ -378,30 +348,31 @@
     };
   }
 
-  if (typeof generateRoadmapPDF === 'function') {
-    const nativeGenPdf = generateRoadmapPDF;
-    generateRoadmapPDF = async function (opts = {}) {
+  if (typeof ppHooks !== 'undefined' && typeof ppHooks.on === 'function') {
+    ppHooks.on('beforePdfFooters', (ctx) => {
+      const doc = ctx && ctx.doc;
+      if (!doc || doc.__ppParetoAppended) return;
+      const opts = (ctx && ctx.opts) || {};
       const sel = currentSelection();
-      paretoChoice = sel.includePareto;
-      const mergedOpts = {
-        ...opts,
-        includePareto: sel.includePareto,
-        paretoGroups: sel.groups,
-        paretoMetric: sel.metric,
-      };
+      const includePareto = opts.includePareto !== undefined ? Boolean(opts.includePareto) : sel.includePareto;
+      paretoChoice = includePareto;
+      if (!includePareto) return;
+      doc.__ppParetoAppended = true;
 
-      const g = window.jspdf;
-      const Orig = g && g.jsPDF;
-      if (!sel.includePareto || !Orig) {
-        return nativeGenPdf.call(this, mergedOpts);
-      }
+      const groups = Array.isArray(opts.paretoGroups) && opts.paretoGroups.length
+        ? opts.paretoGroups
+        : (Array.isArray(sel.groups) && sel.groups.length ? sel.groups : ['projects']);
+      const metric = opts.paretoMetric !== undefined
+        ? (opts.paretoMetric === 'screen' ? activeScreenMetric() : opts.paretoMetric)
+        : sel.metric;
 
-      g.jsPDF = wrapJsPdf(Orig, mergedOpts);
-      try {
-        return await nativeGenPdf.call(this, mergedOpts);
-      } finally {
-        g.jsPDF = Orig;
-      }
-    };
+      groups.forEach((g) => {
+        try {
+          drawParetoPdfPage(doc, opts, g, metric);
+        } catch (err) {
+          if (typeof console !== 'undefined') console.warn(`Pareto PDF page (${g}) skipped:`, err);
+        }
+      });
+    });
   }
 })();

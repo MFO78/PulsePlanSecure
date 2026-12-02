@@ -300,7 +300,11 @@
 
   function diffItemFields(localItem, remoteItem, db) {
     const out = [];
+    const allowCost = typeof globalThis.ppCanAccessPbsCost === 'function'
+      ? globalThis.ppCanAccessPbsCost()
+      : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance());
     FIELD_LABELS.forEach(([key, label]) => {
+      if (key === 'unitCost' && !allowCost) return;
       const lv = localItem ? (localItem[key] ?? '') : '';
       const rv = remoteItem ? (remoteItem[key] ?? '') : '';
       if (String(lv) !== String(rv)) {

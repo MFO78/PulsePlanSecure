@@ -76,13 +76,46 @@
               ? addMonthsToMonthKey(e.periodKey, shiftNum)
               : getWeekOwningMonth(addWeeksToWeekKey(getWeeksInMonth(e.periodKey)[0] || getCurrentWeekKey(), weekDelta));
           }
-          db.comments[`${e.deptId}::${projId}::${targetPk}`] = e.text;
+          const dstCommentKey = `${e.deptId}::${projId}::${targetPk}`;
+          const prevComment = db.comments[dstCommentKey];
+          if (prevComment && !prevComment.includes(e.text)) {
+            db.comments[dstCommentKey] = `${prevComment}\n${e.text}`;
+          } else {
+            db.comments[dstCommentKey] = e.text;
+          }
           movedComments++;
         });
       }
       if (typeof ppShiftProjectAllocationTasks === 'function') {
         ppShiftProjectAllocationTasks(projId, weekDelta, db);
       }
+
+      const shiftPeriodToken = (tok) => {
+        const s = String(tok || '').trim();
+        if (/^\d{4}-W\d{2}$/.test(s)) return addWeeksToWeekKey(s, weekDelta);
+        if (/^\d{4}-\d{2}$/.test(s)) {
+          return unit === 'month'
+            ? addMonthsToMonthKey(s, shiftNum)
+            : getWeekOwningMonth(addWeeksToWeekKey(getWeeksInMonth(s)[0] || getCurrentWeekKey(), weekDelta));
+        }
+        return s;
+      };
+      const shiftExtCostList = (list) => {
+        if (!Array.isArray(list)) return;
+        list.forEach(c => {
+          if (!c || c.projectId !== projId || !c.period) return;
+          const raw = String(c.period).trim();
+          if (!raw) return;
+          if (raw.includes('..')) {
+            const parts = raw.split('..').map(x => shiftPeriodToken(x));
+            c.period = `${parts[0]}..${parts[1] || parts[0]}`;
+          } else {
+            c.period = shiftPeriodToken(raw);
+          }
+        });
+      };
+      shiftExtCostList(db.externalCosts);
+      if (db.settings && Array.isArray(db.settings.externalCosts)) shiftExtCostList(db.settings.externalCosts);
 
       let movedMilestones = 0;
       if (shiftMilestones && Array.isArray(db.milestones)) {
@@ -674,18 +707,34 @@
       try {
         const raw = safeGetStorage(STORAGE_KEYS.SAVED_VIEWS);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(v => v && typeof v === 'object' && /^[A-Za-z0-9_-]{1,64}$/.test(String(v.id || '')));
       } catch (e) {
         return [];
       }
     }
 
     function persistSavedViews(list) {
+      if (typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage()) {
+        try { if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEYS.SAVED_VIEWS); } catch (_e) {}
+        return;
+      }
       safeSetStorage(STORAGE_KEYS.SAVED_VIEWS, JSON.stringify(list.slice(0, 20)));
     }
 
     function openSavedViewsModal() {
       const views = getSavedViews();
+      const bulkHeaderHtml = views.length > 0 ? `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="ppSavedViewsSelectAll" onchange="toggleSelectAllSavedViews(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" />
+            <span>Select all (${views.length})</span>
+          </label>
+          <div id="ppSavedViewsBulkBar" class="hidden flex items-center gap-1.5">
+            <span id="ppSavedViewsBulkCount" class="font-bold text-indigo-900">0 selected</span>
+            <button type="button" onclick="bulkDeleteSavedViewPresets()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition">Delete Selected</button>
+          </div>
+        </div>` : '';
       const rowsHtml = views.length === 0
         ? `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center text-slate-500">No saved views yet. Save your current filters, horizon, row labels, and color mode below for 1-click recall.</div>`
         : views.map(v => {
@@ -695,15 +744,18 @@
             const rLbl = v.state.compactRowLabels === false ? 'Detailed' : 'Vertical';
             return `
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="font-bold text-slate-900 truncate">${escapeHtml(v.name)}</div>
-                <div class="text-[10px] text-slate-500 truncate">
-                  ${v.state.axis === 'project' ? 'By Project' : v.state.axis === 'timeline' ? 'Timeline' : 'By Dept'} &bull; ${hVal} ${uVal} &bull; ${escapeHtml(cVal)} &bull; ${rLbl}${v.state.hideEmptyRows ? ' • Active Only' : ''}${v.state.includeTentative === false ? ' • Committed Only' : ''}
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <input type="checkbox" data-pp-sel-view="${escapeHtml(v.id)}" onchange="syncSavedViewsBulkBar()" aria-label="Select saved view ${escapeHtml(v.name)}" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-900 truncate">${escapeHtml(v.name)}</div>
+                  <div class="text-[10px] text-slate-500 truncate">
+                    ${v.state.axis === 'project' ? 'By Project' : v.state.axis === 'timeline' ? 'Timeline' : 'By Dept'} &bull; ${hVal} ${uVal} &bull; ${escapeHtml(cVal)} &bull; ${rLbl}${v.state.hideEmptyRows ? ' • Active Only' : ''}${v.state.includeTentative === false ? ' • Committed Only' : ''}
+                  </div>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="applySavedViewPreset('${v.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] transition">Load</button>
-                <button type="button" onclick="deleteSavedViewPreset('${v.id}')" class="px-2 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-[11px] transition">Delete</button>
+                <button type="button" data-view-id="${escapeHtml(v.id)}" onclick="applySavedViewPreset(this.dataset.viewId)" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] transition">Load</button>
+                <button type="button" data-view-id="${escapeHtml(v.id)}" onclick="deleteSavedViewPreset(this.dataset.viewId)" class="px-2 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-[11px] transition">Delete</button>
               </div>
             </div>`;
           }).join('');
@@ -727,7 +779,8 @@
             <button type="button" onclick="saveCurrentViewPreset()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">Save Current</button>
           </div>
 
-          <div class="space-y-2 max-h-64 overflow-y-auto">${rowsHtml}</div>
+          ${bulkHeaderHtml}
+          <div id="ppSavedViewsList" class="space-y-2 max-h-64 overflow-y-auto">${rowsHtml}</div>
         </div>`, 'max-w-md');
     }
 
@@ -794,6 +847,45 @@
           openSavedViewsModal();
           renderAll();
           showToast(`Deleted saved view "${target.name}"`, 'info');
+        }
+      );
+    }
+
+    function syncSavedViewsBulkBar() {
+      const allCb = document.getElementById('ppSavedViewsSelectAll');
+      const rowCbs = Array.from(document.querySelectorAll('[data-pp-sel-view]'));
+      const checked = rowCbs.filter(cb => cb.checked);
+      if (allCb) {
+        allCb.checked = rowCbs.length > 0 && checked.length === rowCbs.length;
+        allCb.indeterminate = checked.length > 0 && checked.length < rowCbs.length;
+      }
+      const bar = document.getElementById('ppSavedViewsBulkBar');
+      const cnt = document.getElementById('ppSavedViewsBulkCount');
+      if (bar) bar.classList.toggle('hidden', checked.length === 0);
+      if (cnt) cnt.textContent = `${checked.length} selected`;
+    }
+
+    function toggleSelectAllSavedViews(checked) {
+      document.querySelectorAll('[data-pp-sel-view]').forEach(cb => { cb.checked = Boolean(checked); });
+      syncSavedViewsBulkBar();
+    }
+
+    function bulkDeleteSavedViewPresets() {
+      const ids = Array.from(document.querySelectorAll('[data-pp-sel-view]:checked'))
+        .map(cb => cb.getAttribute('data-pp-sel-view'))
+        .filter(Boolean);
+      if (!ids.length) return;
+      const idSet = new Set(ids);
+      openConfirmModal(
+        `Delete ${ids.length} Saved View${ids.length === 1 ? '' : 's'}?`,
+        `Permanently delete ${ids.length} selected saved view preset${ids.length === 1 ? '' : 's'}?`,
+        `Delete Selected (${ids.length})`,
+        () => {
+          const list = getSavedViews().filter(v => !idSet.has(v.id));
+          persistSavedViews(list);
+          openSavedViewsModal();
+          renderAll();
+          showToast(`Deleted ${ids.length} saved view${ids.length === 1 ? '' : 's'}`, 'info');
         }
       );
     }

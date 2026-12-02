@@ -218,7 +218,23 @@
       }
 
       applyDarkMode();
+      if (typeof applyAccentTheme === 'function') applyAccentTheme();
       applyPresentMode();
+      if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        const focusedDefault = typeof ppIsFocusedDefaultViewActive === 'function' && ppIsFocusedDefaultViewActive();
+        document.body.classList.toggle('pp-focused-default-view', Boolean(focusedDefault && ui.activeTab === 'matrix'));
+      }
+      const allocBtnLbl = document.getElementById('desktopAllocateBtnLabel');
+      const checkInBtn = document.getElementById('btnWeeklyCheckIn');
+      const simplifiedPrompt = typeof ppIsSimplifiedCheckInUser === 'function' && ppIsSimplifiedCheckInUser();
+      if (allocBtnLbl) {
+        allocBtnLbl.textContent = simplifiedPrompt ? 'Update Cell' : 'Allocate';
+      }
+      if (checkInBtn) {
+        checkInBtn.className = simplifiedPrompt
+          ? 'present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap'
+          : 'present-hide px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition flex items-center gap-1 whitespace-nowrap';
+      }
 
       const userName = (ui.userName || 'Project Mgr').trim();
       const avatarEl = document.getElementById('headerUserAvatar');
@@ -302,6 +318,30 @@
       setToggleBtn('axis-timeline', ui.axis === 'timeline');
       setToggleBtn('time-month', ui.timeUnit === 'month');
       setToggleBtn('time-week', ui.timeUnit === 'week');
+      const curWkKey = typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '';
+      const prevWkKey = typeof addWeeksToWeekKey === 'function' && curWkKey ? addWeeksToWeekKey(curWkKey, -1) : '';
+      const isMondayWeeklyActive = ui.axis === 'department' && ui.timeUnit === 'week' && getActiveHorizon() === 2 && prevWkKey && ui.startWeek === prevWkKey;
+      const allowFac = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+      if (!allowFac && ui.weeklyFacilitatorMode) {
+        ui.weeklyFacilitatorMode = false;
+      }
+      const isFacFocus = Boolean(allowFac && ui.weeklyFacilitatorMode && ui.activeTab === 'matrix');
+      const isWeeklyOpsFocus = Boolean(ui.weeklyOpsFocusMode && !isFacFocus && ui.activeTab === 'matrix');
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.toggle('pp-facilitator-focus', isFacFocus);
+        document.documentElement.classList.toggle('pp-weekly-ops-focus', isWeeklyOpsFocus);
+      }
+      const weeklyOpsBtn = document.getElementById('btnPresetWeeklyOps');
+      if (weeklyOpsBtn) {
+        weeklyOpsBtn.textContent = (isMondayWeeklyActive || ui.weeklyOpsFocusMode) ? 'Weekly Ops ×' : 'Weekly Ops';
+      }
+      setToggleBtn('btnPresetWeeklyOps', (isMondayWeeklyActive || Boolean(ui.weeklyOpsFocusMode)) && !ui.weeklyFacilitatorMode);
+      setToggleBtn('btnWeeklyFacilitator', isFacFocus);
+      const facBtn = document.getElementById('btnWeeklyFacilitator');
+      if (facBtn) {
+        if (facBtn.classList) facBtn.classList.toggle('hidden', !allowFac);
+        if (facBtn.style) facBtn.style.display = allowFac ? '' : 'none';
+      }
       setToggleBtn('unit-fte', ui.manpowerUnit === 'fte');
       setToggleBtn('unit-days', ui.manpowerUnit === 'days');
       setToggleBtn('unit-hours', ui.manpowerUnit === 'hours');
@@ -372,6 +412,8 @@
       setSegBtn('note-size-sm', curNoteSize === 'sm', 'px-1 py-0.5');
       setSegBtn('note-size-md', curNoteSize === 'md', 'px-1 py-0.5');
       setSegBtn('note-size-lg', curNoteSize === 'lg', 'px-1 py-0.5');
+      setSegBtn('accent-teal', ui.accentTheme !== 'indigo', 'px-2 py-0.5');
+      setSegBtn('accent-indigo', ui.accentTheme === 'indigo', 'px-2 py-0.5');
 
       const fteLegendEl = document.getElementById('fteColorLegend');
       if (fteLegendEl) fteLegendEl.classList.toggle('hidden', activeColorMode !== 'fte');

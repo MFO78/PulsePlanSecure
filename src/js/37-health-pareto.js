@@ -300,11 +300,14 @@
   }
 
   /* Share of a project-wide external cost (no period) that falls in period pk; 0 for costs that carry a period. */
-  function projectWideCostForPeriod(cost, pk, timeUnit, weeksByProj) {
+  function projectWideCostForPeriod(cost, pk, timeUnit, weeksByProj, periods) {
     if (String((cost && cost.period) || '').trim()) return 0;
     const amt = Number(cost && cost.amount) || 0;
+    if (amt <= 0) return 0;
     const weeks = (weeksByProj && weeksByProj.get(cost && cost.projectId)) || [];
-    if (amt <= 0 || !weeks.length) return 0;
+    if (!weeks.length) {
+      return Array.isArray(periods) && periods.length > 0 ? amt / periods.length : 0;
+    }
     const perWeek = amt / weeks.length;
     if (timeUnit === 'week') {
       return weeks.includes(String(pk).toUpperCase()) ? perWeek : 0;
@@ -315,15 +318,15 @@
     return perWeek * count;
   }
 
-  /* Same project scope as Organisation Load vs. Variable Capacity (getDeptCommittedVsTentativeFte):
-   * non-FTE excluded, project filter honoured, tentative only when Include Tentative is on or the project is selected.
-   * Archived projects are not excluded. */
+  /* Same project scope as active plan analytics:
+   * non-FTE excluded, archived excluded unless explicitly selected, tentative only when Include Tentative is on or selected. */
   function getScopedProjects(db) {
     const filterProj = (typeof ui !== 'undefined' && ui && ui.filterProj) ? ui.filterProj : 'all';
     const includeTentative = Boolean(typeof ui !== 'undefined' && ui && ui.includeTentative);
     return (db.projects || []).filter((p) => {
       if (!p) return false;
       if (typeof isNonFteProject === 'function' && isNonFteProject(p)) return false;
+      if (p.archived && filterProj !== p.id) return false;
       if (filterProj !== 'all' && p.id !== filterProj) return false;
       if (p.tentative && !includeTentative && filterProj !== p.id) return false;
       return true;
@@ -339,7 +342,12 @@
     const activeMetric = metricOverride || state.metric;
     const useCost = activeMetric === 'cost' && canUseCost(db);
     const dpw = Number(db?.settings?.daysPerWeek) || 5;
-    const rateByDept = new Map(visibleDepts.map((d) => [d.id, Number(d.dayRate) || 0]));
+    const rateByDept = new Map(visibleDepts.map((d) => [
+      d.id,
+      typeof getEffectiveDeptDayRate === 'function'
+        ? getEffectiveDeptDayRate(d, db)
+        : ((Number(d.dayRate) || 0) || (Number(db?.settings?.defaultDayRate) || 0)),
+    ]));
     const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
     const visibleProjIds = new Set(visibleProjs.map((p) => p.id));
     const projById = new Map(visibleProjs.map((p) => [p.id, p]));
@@ -459,7 +467,7 @@
         if (useCost) {
           extCosts.forEach((c) => {
             externalVal += matchExternalCostForPeriod(c, pk, timeUnit)
-              + projectWideCostForPeriod(c, pk, timeUnit, weeksByProj);
+              + projectWideCostForPeriod(c, pk, timeUnit, weeksByProj, periods);
           });
         }
         const val = internalVal + externalVal;
@@ -486,7 +494,7 @@
       const prevCum = total > 0 ? (running / total) * 100 : 0;
       running += r.val;
       const cum = total > 0 ? (running / total) * 100 : 0;
-      const isVital = idx === 0 || prevCum < 80;
+      const isVital = total > 0 && (idx === 0 || prevCum < 80);
       if (isVital) {
         vitalCount++;
         vitalPct = Math.round(cum);
@@ -520,11 +528,11 @@
   }
 
   function buildSvg(rows, total, useCost, db) {
-    if (!rows.length) return '';
+    if (!rows.length || !(total > 0)) return '';
     const displayRows = rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
     const { width, height } = getReferenceChartDims();
-    const pad = { top: 26, right: 38, bottom: 34, left: 48 };
+    const pad = { top: 26, right: 38, bottom: 34, left: useCost ? 64 : 48 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
     const maxVal = Math.max(1, displayRows[0].val) * 1.15;
@@ -566,11 +574,12 @@
       const intH = r.val > 0 ? (intVal / r.val) * totalH : 0;
       const extH = r.val > 0 ? (extVal / r.val) * totalH : 0;
       const intFill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
-      const axisLbl = r.code || r.name;
+      const axisLblRaw = String(r.code || r.name || '');
+      const axisLbl = axisLblRaw.length > 14 ? `${axisLblRaw.slice(0, 13)}\u2026` : axisLblRaw;
       const splitTip = extVal > 0.005
         ? ` [Internal ${formatMetric(intVal, true, db)}, Consultants ${formatMetric(extVal, true, db)}]`
         : '';
-      const tip = `[${axisLbl}] ${r.name}: ${formatMetric(r.val, useCost, db)}${splitTip} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
+      const tip = `[${axisLblRaw}] ${r.name}: ${formatMetric(r.val, useCost, db)}${splitTip} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
 
       bars += '<g>';
       if (intH > 0.5) {
@@ -650,6 +659,7 @@
   }
 
   function renderHealthPareto() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof getActiveDB !== 'function' || typeof getVisiblePeriods !== 'function') return;
     const anchor = document.getElementById('healthCapacityHeatmap');
     if (!anchor) return;
@@ -707,11 +717,11 @@
       return `
         <tr class="border-b border-slate-100 hover:bg-slate-50/70">
           <td class="px-2.5 py-1.5 text-slate-800 font-medium"${sortAttr}>${pill}<span>${esc(r.name)}</span></td>
-          <td class="px-2.5 py-1.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+          <td class="px-2.5 py-1.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" data-sort-value="${r.val}">
             <div>${esc(formatMetric(r.val, useCost, db))}</div>${extBadge}
           </td>
-          <td class="px-2.5 py-1.5 text-right text-slate-600 tabular-nums whitespace-nowrap">${Math.round(r.share)}%</td>
-          <td class="px-2.5 py-1.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">${Math.round(r.cum)}%</td>
+          <td class="px-2.5 py-1.5 text-right text-slate-600 tabular-nums whitespace-nowrap" data-sort-value="${r.share}">${Math.round(r.share)}%</td>
+          <td class="px-2.5 py-1.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap" data-sort-value="${r.cum}">${Math.round(r.cum)}%</td>
           <td class="px-2.5 py-1.5 text-center whitespace-nowrap">
             <span class="${r.isVital ? 'pp-hp-badge-vital' : 'pp-hp-badge-tail'}">${r.isVital ? 'Vital 80%' : 'Tail'}</span>
           </td>
@@ -732,7 +742,7 @@
           </div>
         </div>
         <div class="overflow-x-auto">
-          ${rows.length ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No active data in the selected horizon.</p>'}
+          ${rows.length && total > 0 ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No active data in the selected horizon.</p>'}
         </div>
         ${buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db)}
       </div>
@@ -788,6 +798,7 @@
 
   /* Re-render the Pareto card as soon as its inputs change (e.g. a consultancy is removed, edited or added). */
   function scheduleParetoRefresh() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (_paretoRefreshTimer) return;
     _paretoRefreshTimer = setTimeout(() => {
       _paretoRefreshTimer = null;

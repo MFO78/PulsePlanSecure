@@ -179,7 +179,8 @@
     const nativeUpdateEncBadges = updateSyncEncryptionBadges;
     updateSyncEncryptionBadges = function (...args) {
       const res = nativeUpdateEncBadges.apply(this, args);
-      P.ui.render();
+      if (typeof P.ui.refreshStatus === 'function') P.ui.refreshStatus();
+      else P.ui.render();
       refreshProjectsSyncBar();
       return res;
     };
@@ -220,26 +221,28 @@
     window.ppPollPbsFolderNow = (opts) => C.pollFolderBackground(opts);
     window.ppOnProjectCodeRenamedForPbs = (pid, prevCode, nextCode) => C.onProjectCodeRenamed(pid, prevCode, nextCode);
   }
-  globalThis.__ppPbsTestApi = {
-    normalizePbsDoc: (raw, project) => D.normalizePbsDoc(raw, project, C.getUserName()),
-    encodePbsForDisk: async (doc, requireEncryption) => {
-      const res = await D.encodePbsForDisk(doc, Boolean(requireEncryption) || C.state.activeWasEncrypted);
-      if (res.encrypted) C.state.activeWasEncrypted = true;
-      return res;
-    },
-    decodePbsFromText: async (rawText, project) => {
-      let pre = null;
-      try { pre = JSON.parse(rawText); } catch (_e) { /* decode reports invalid JSON */ }
-      if (pre && typeof pre === 'object' && pre.format === encFormat() && typeof decryptPulsePlanData !== 'function') {
-        throw new Error('Encryption engine unavailable in this environment.');
-      }
-      return D.decodePbsFromText(rawText, project, undefined, C.getUserName());
-    },
-    getPbsFilename: (project) => D.getPbsFilename(project, C.state.activeProjectId),
-    supportsDirSync: () => C.supportsDirSync(),
-    exportActivePbsPdf,
-    core: C,
-  };
+  if (typeof globalThis !== 'undefined' && globalThis.__PP_TEST_MODE__) {
+    globalThis.__ppPbsTestApi = {
+      normalizePbsDoc: (raw, project) => D.normalizePbsDoc(raw, project, C.getUserName()),
+      encodePbsForDisk: async (doc, requireEncryption) => {
+        const res = await D.encodePbsForDisk(doc, Boolean(requireEncryption) || C.state.activeWasEncrypted);
+        if (res.encrypted) C.state.activeWasEncrypted = true;
+        return res;
+      },
+      decodePbsFromText: async (rawText, project) => {
+        let pre = null;
+        try { pre = JSON.parse(rawText); } catch (_e) { /* decode reports invalid JSON */ }
+        if (pre && typeof pre === 'object' && pre.format === encFormat() && typeof decryptPulsePlanData !== 'function') {
+          throw new Error('Encryption engine unavailable in this environment.');
+        }
+        return D.decodePbsFromText(rawText, project, undefined, C.getUserName());
+      },
+      getPbsFilename: (project) => D.getPbsFilename(project, C.state.activeProjectId),
+      supportsDirSync: () => C.supportsDirSync(),
+      exportActivePbsPdf,
+      core: C,
+    };
+  }
   P.activated = true;
   refreshProjectsTableBadges();
   if (!(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {

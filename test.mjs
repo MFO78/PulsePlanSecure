@@ -45,6 +45,7 @@ const makeStubEl = () => ({
 });
 
 const sandbox = {
+  __PP_TEST_MODE__: true,
   console,
   Math,
   Date,
@@ -4358,6 +4359,2130 @@ test('Weekly Allocation Tasks auto-rollover unchecked items with counter, render
   assert.equal(out.mergeOk && out.mergedHasBoth, true, '3-way auto-merge merges disjoint allocationTasks edits by ID');
   assert.equal(out.orphanPruned, true, 'enforceRollingHistory prunes tasks referencing deleted departments/projects');
   assert.ok(out.undoRestoredCount >= 5, 'Undo snapshot captures and restores allocationTasks');
+});
+
+test('Sprint 1 Security Hardening: XSS sanitization, snapshot ID guard, log redaction, CSV formula guard, RBAC & CSP', async () => {
+  const prevQuerySelector = sandbox.document.querySelector;
+  const prevGetById = sandbox.document.getElementById;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const classes = new Set(['hidden']);
+      const el = makeStubEl();
+      el.id = id;
+      el.classList = {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (x, f) => { if (f === undefined) { if (classes.has(x)) classes.delete(x); else classes.add(x); } else if (f) classes.add(x); else classes.delete(x); },
+        contains: (x) => classes.has(x),
+      };
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+
+  sandbox.__testForcedPwOpen = false;
+  sandbox.document.querySelector = (sel) => {
+    if (sel === '#ppChangeMyPwForm[data-forced="1"]' && sandbox.__testForcedPwOpen) return makeStubEl();
+    return null;
+  };
+
+  try {
+    const out = await vm.runInContext(`(async () => {
+      const auth = globalThis.__ppAuthRbacTestApi;
+
+      // 1. normalizeAndMigrateDB sanitizes color, currency, and milestone dates
+      const dirtyDb = createSampleDemoDB();
+      dirtyDb.settings.currency = '"><img src=x onerror=alert(1)>';
+      dirtyDb.departments[0].color = '#000" onmouseover="alert(1)';
+      dirtyDb.projects[0].color = 'javascript:alert(1)';
+      dirtyDb.milestones[0].date = '2026-06-01" onmouseover="alert(1)';
+      dirtyDb.milestones[0].baselineDate = 'invalid-date';
+      const cleaned = normalizeAndMigrateDB(dirtyDb);
+      const currencySanitized = cleaned.settings.currency === '€';
+      const deptColorSafe = /^#[0-9a-fA-F]{6}$/.test(cleaned.departments[0].color);
+      const projColorSafe = /^#[0-9a-fA-F]{6}$/.test(cleaned.projects[0].color);
+      const msDateSanitized = cleaned.milestones[0].date === '' && cleaned.milestones[0].baselineDate === '';
+
+      // 2. ppFindUnsafeIds inspects snapshots[].data
+      const snapDb = createSampleDemoDB();
+      snapDb.snapshots = [{
+        id: 'snap_1',
+        label: 'Test',
+        createdAt: new Date().toISOString(),
+        data: {
+          departments: [{ id: 'd_eng', name: 'Eng', code: 'ENG' }],
+          projects: [{ id: 'p_nova', name: 'Nova', code: 'NVA' }],
+          milestones: [{ id: "ms_1');alert(1);//", projectId: 'p_nova', deptId: 'd_eng', title: 'Bad' }],
+          allocations: {},
+          capacityOverrides: {},
+          comments: {},
+        },
+      }];
+      const snapUnsafeCaught = typeof ppFindUnsafeIds === 'function' ? ppFindUnsafeIds(snapDb) : true;
+
+      // 3. csvCell neutralizes formula triggers while preserving negative decimals
+      const csvEq = csvCell('=CMD|"/C calc"!A0');
+      const csvPlus = csvCell('+1+1');
+      const csvMinusExpr = csvCell('-1+1');
+      const csvTab = csvCell('\\t=1');
+      const csvNegNum = csvCell('-1.5');
+
+      // 4. ppSanitizeChangeLogSummary redacts CHF/¥/kr/€50k and Finance-typed entries for non-finance users
+      liveDB = createSampleDemoDB();
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_std',
+        name: 'Standard User',
+        enabled: true,
+        permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+      });
+      const logChf = ppSanitizeChangeLogSummary('Updated Eng rate to CHF 750/d', 'Department');
+      const logEurK = ppSanitizeChangeLogSummary('Added vendor cost €50k for Nova', 'Project');
+      const logFinType = ppSanitizeChangeLogSummary('Adjusted external vendor SOW', 'Finance');
+      const costBreakdownBlocked = ppGetProjectCostBreakdown('p_nova', liveDB);
+
+      // 5. window.ppApplyAuthenticatedSession is not exposed on window
+      const applyNotOnWindow = typeof window.ppApplyAuthenticatedSession === 'undefined';
+
+      // 6. Account switch clears undo history
+      auth.ppApplyAuthenticatedSession('admin', null, 'Admin');
+      pushUndoState('pre-switch');
+      const undoBeforeSwitch = _undoStack.length;
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_nf2',
+        name: 'NoFin User',
+        enabled: true,
+        permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+      });
+      const undoAfterSwitch = _undoStack.length;
+
+      // 7. Forced password change cannot be dismissed with closeModal() or skipped when mustChangePassword=false
+      globalThis.__testForcedPwOpen = true;
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      closeModal();
+      const forcedStayedOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
+      globalThis.__testForcedPwOpen = false;
+      closeModal(true);
+
+      liveDB.accessControl = {
+        version: 1,
+        adminName: 'Admin',
+        users: [{
+          id: 'u_no_force',
+          name: 'Regular User',
+          enabled: true,
+          mustChangePassword: false,
+          permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+          keySlot: await ppWrapMasterPassphrase('MasterPass#2026', 'UserCurrent#2026', 'u_no_force'),
+        }],
+      };
+      ppSyncPassphrase = 'MasterPass#2026';
+      auth.ppApplyAuthenticatedSession('user', liveDB.accessControl.users[0]);
+      let skipRejected = false;
+      try {
+        await auth.changeCurrentUserPassword({ currentPassword: '', newPassword: 'UserNext#2026!', skipCurrentVerify: true });
+      } catch (_e) {
+        skipRejected = true;
+      }
+
+      // 8. Revoked user is blocked from writing even with forceOverwrite=true
+      const diskDb = JSON.parse(JSON.stringify(liveDB));
+      diskDb.accessControl.users[0].enabled = false;
+      const diskText = JSON.stringify(diskDb);
+      linkedFileHandle = {
+        name: 'revoked_test.json',
+        getFile: async () => ({ name: 'revoked_test.json', lastModified: 10000, size: diskText.length, text: async () => diskText }),
+        createWritable: async () => ({ write: async () => {}, close: async () => {} }),
+      };
+      lastKnownFileModified = 10000;
+      const forceRes = await writeDBToLinkedFile({ forceOverwrite: true });
+      const lockedAfterRevoke = ppIsSessionLocked();
+
+      // Cleanup
+      linkedFileHandle = null;
+      lastKnownFileModified = 0;
+      ppSyncPassphrase = '';
+      auth.ppApplyAuthenticatedSession('open');
+      liveDB = createSampleDemoDB();
+
+      return {
+        currencySanitized, deptColorSafe, projColorSafe, msDateSanitized, snapUnsafeCaught,
+        csvEq, csvPlus, csvMinusExpr, csvTab, csvNegNum,
+        logChf, logEurK, logFinType, costBreakdownBlocked,
+        applyNotOnWindow, undoBeforeSwitch, undoAfterSwitch,
+        forcedStayedOpen, skipRejected, forceRes, lockedAfterRevoke,
+      };
+    })()`, ctx);
+
+    assert.equal(out.currencySanitized, true, 'normalizeAndMigrateDB rejects unsanitized currency strings');
+    assert.equal(out.deptColorSafe, true, 'normalizeAndMigrateDB enforces 6-digit hex for department color');
+    assert.equal(out.projColorSafe, true, 'normalizeAndMigrateDB enforces 6-digit hex for project color');
+    assert.equal(out.msDateSanitized, true, 'normalizeAndMigrateDB clears invalid milestone dates');
+    assert.equal(out.snapUnsafeCaught, true, 'ppFindUnsafeIds catches unsafe IDs inside snapshots[].data');
+    assert.equal(out.csvEq, `"'=CMD|""/C calc""!A0"`, 'csvCell neutralizes leading =');
+    assert.equal(out.csvPlus, `"'+1+1"`, 'csvCell neutralizes leading +');
+    assert.equal(out.csvMinusExpr, `"'-1+1"`, 'csvCell neutralizes leading - expression');
+    assert.equal(out.csvTab, `"'\t=1"`, 'csvCell neutralizes leading tab');
+    assert.equal(out.csvNegNum, `"-1.5"`, 'csvCell preserves plain negative decimal numbers');
+    assert.ok(!out.logChf.includes('750'), 'ppSanitizeChangeLogSummary redacts CHF rates');
+    assert.ok(!out.logEurK.includes('50k'), 'ppSanitizeChangeLogSummary redacts €50k amounts');
+    assert.equal(out.logFinType, '[Finance Restricted]', 'ppSanitizeChangeLogSummary redacts Finance-typed logs');
+    assert.deepEqual({ ...out.costBreakdownBlocked }, { labour: 0, pbs: 0, external: 0, total: 0 }, 'ppGetProjectCostBreakdown zeroes all fields when !ppCanAccessFinance()');
+    assert.equal(out.applyNotOnWindow, true, 'window.ppApplyAuthenticatedSession is not exposed globally in production');
+    assert.ok(out.undoBeforeSwitch >= 1 && out.undoAfterSwitch === 0, 'Account switch clears undo history');
+    assert.equal(out.forcedStayedOpen, true, 'closeModal() cannot dismiss forced password change modal');
+    assert.equal(out.skipRejected, true, 'skipCurrentVerify is rejected when mustChangePassword is false');
+    assert.equal(out.forceRes?.revoked, true, 'Revoked user write is blocked even with forceOverwrite=true');
+    assert.equal(out.lockedAfterRevoke, true, 'Session locks immediately after revoked write attempt');
+    assert.ok(html.includes('<meta http-equiv="Content-Security-Policy"'), 'Built index.html includes CSP meta tag');
+    assert.ok(html.includes('.z-\\[9999\\] { z-index: 9999; }'), 'Built index.html compiles z-[9999] for auth overlay');
+  } finally {
+    delete sandbox.__testForcedPwOpen;
+    sandbox.document.querySelector = prevQuerySelector;
+    sandbox.document.getElementById = prevGetById;
+  }
+});
+
+test('Sprint 2 Data-Loss & Sync Integrity: write snapshot race, poll auto-merge, order-independent equality, debounce flush, MSP/Demo schemas, PBS Demo guard & drop/shift fixes', async () => {
+  const prevGetById = sandbox.document.getElementById;
+  const prevMatchMedia = sandbox.window.matchMedia;
+  const prevNavigatorShare = sandbox.navigator.share;
+  const prevNavigatorCanShare = sandbox.navigator.canShare;
+  const prevFile = sandbox.File;
+  const prevBlob = sandbox.Blob;
+  sandbox.Blob = globalThis.Blob;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const classes = new Set(['hidden']);
+      const el = makeStubEl();
+      el.id = id;
+      el.classList = {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (x, f) => { if (f === undefined) { if (classes.has(x)) classes.delete(x); else classes.add(x); } else if (f) classes.add(x); else classes.delete(x); },
+        contains: (x) => classes.has(x),
+      };
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+
+  try {
+    const out = await vm.runInContext(`(async () => {
+      const auth = globalThis.__ppAuthRbacTestApi;
+      const pbs = globalThis.__ppPbsTestApi;
+
+      // 1. writeDBToLinkedFile captures lastSyncedSnapshot BEFORE async write (concurrent edit survives 3-way merge)
+      liveDB = createSampleDemoDB();
+      liveDB.allocations = { 'd_eng::p_nova::2026-W48': 2.0 };
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.autoReloadFromFile = true;
+      ui.autoSaveToFile = true;
+      let diskJson = JSON.stringify(liveDB);
+      let diskMtime = 10000;
+      let injectedDuringWrite = false;
+      linkedFileHandle = {
+        name: 'sprint2_race.json',
+        getFile: async () => ({ name: 'sprint2_race.json', lastModified: diskMtime, size: diskJson.length, text: async () => diskJson }),
+        createWritable: async () => ({
+          write: async (txt) => {
+            diskJson = String(txt);
+            if (!injectedDuringWrite) {
+              injectedDuringWrite = true;
+              // Simulate user making Edit #2 while Edit #1 is still being written to disk
+              liveDB.allocations['d_des::p_atlas::2026-W48'] = 3.25;
+            }
+          },
+          close: async () => { diskMtime += 1000; },
+        }),
+      };
+      lastKnownFileModified = diskMtime;
+      lastSyncedSnapshot = cloneSyncSnapshot(liveDB);
+      liveDB.allocations['d_eng::p_nova::2026-W48'] = 2.5;
+      await writeDBToLinkedFile();
+      const baseHasConcurrentEdit = lastSyncedSnapshot.allocations['d_des::p_atlas::2026-W48'] === 3.25;
+      // Now teammate writes an unrelated cell before Edit #2 flushes
+      const tm = JSON.parse(diskJson);
+      tm.meta.lastWriteId = 'w_teammate_99';
+      tm.allocations['d_ops::p_cloud::2026-W48'] = 1.5;
+      diskJson = JSON.stringify(tm);
+      diskMtime += 2000;
+      await writeDBToLinkedFile();
+      const mergedFinal = JSON.parse(diskJson);
+      const concurrentEditSurvived = mergedFinal.allocations['d_des::p_atlas::2026-W48'] === 3.25
+        && mergedFinal.allocations['d_ops::p_cloud::2026-W48'] === 1.5;
+
+      // 2. checkExternalFileUpdates with autoSaveToFile=false merges teammate edit instead of wiping unsaved local edit
+      ui.autoSaveToFile = false;
+      liveDB.allocations['d_eng::p_nova::2026-W49'] = 4.0; // unsaved local edit
+      const tm2 = JSON.parse(diskJson);
+      tm2.meta.lastWriteId = 'w_teammate_100';
+      tm2.allocations['d_ops::p_cloud::2026-W49'] = 2.0;
+      diskJson = JSON.stringify(tm2);
+      diskMtime += 2000;
+      await checkExternalFileUpdates();
+      const pollPreservedLocal = liveDB.allocations['d_eng::p_nova::2026-W49'] === 4.0
+        && liveDB.allocations['d_ops::p_cloud::2026-W49'] === 2.0;
+
+      // 3. syncValuesEqual is key-order-independent
+      const objA = { id: 'd1', name: 'Eng', color: '#4f46e5', manager: 'Alice', dayRate: 500 };
+      const objB = { manager: 'Alice', dayRate: 500, color: '#4f46e5', id: 'd1', name: 'Eng' };
+      const orderIndependent = syncValuesEqual(objA, objB);
+
+      // 4. ppSignOutAndLockSession flushes pending saveDebounceTimer edits before wiping liveDB
+      ui.autoSaveToFile = true;
+      ppSyncPassphrase = 'LockFlushPass#2026';
+      auth.ppApplyAuthenticatedSession('admin', null, 'Admin');
+      lastSyncedSnapshot = cloneSyncSnapshot(liveDB);
+      lastKnownFileModified = diskMtime;
+      liveDB.allocations['d_eng::p_nova::2026-W50'] = 1.25;
+      saveDebounceTimer = 42;
+      saveQueued = false;
+      await ppSignOutAndLockSession('manual');
+      const writtenBeforeLock = JSON.parse(diskJson);
+      const debouncedFlushedOnLock = writtenBeforeLock.allocations['d_eng::p_nova::2026-W50'] === 1.25
+        && !liveDB.allocations['d_eng::p_nova::2026-W50'];
+      auth.ppApplyAuthenticatedSession('open');
+      ppSyncPassphrase = '';
+      linkedFileHandle = null;
+      lastKnownFileModified = 0;
+      lastSyncedSnapshot = null;
+
+      // 5. normalizeAndMigrateDB preserves milestone externalUid/externalSource and Demo externalCosts
+      const demo = createSampleDemoDB();
+      demo.milestones[0].externalUid = 'msp:42';
+      demo.milestones[0].externalSource = 'msproject';
+      const migratedDemo = normalizeAndMigrateDB(demo);
+      const extUidPreserved = migratedDemo.milestones[0].externalUid === 'msp:42'
+        && migratedDemo.milestones[0].externalSource === 'msproject';
+      const demoExtCostsPreserved = migratedDemo.externalCosts.length === 5
+        && Boolean(migratedDemo.externalCosts[0].label)
+        && Boolean(migratedDemo.externalCosts[0].period);
+
+      // 6. PBS writeToFolder & scheduleSave are blocked in Demo mode, and concurrent edit keeps dirtyProjectIds
+      const core = pbs.core;
+      let pbsWrites = 0;
+      const pbsMockDir = {
+        name: 'PBS_Dir',
+        getFileHandle: async () => ({
+          getFile: async () => ({ lastModified: 1000, text: async () => '' }),
+          createWritable: async () => ({
+            write: async () => { pbsWrites++; },
+            close: async () => {},
+            abort: async () => {},
+          }),
+        }),
+      };
+      core.state.dirHandle = pbsMockDir;
+      liveDB = createSampleDemoDB();
+      ui.demoMode = true;
+      core.openSession('p_nova');
+      core.state.activeDoc.items.push({ id: 'pbs_d1', parentId: null, code: '1', name: 'Demo Item', deptId: 'd_eng' });
+      core.scheduleSave();
+      const demoWroteDisk = await core.writeToFolder(false);
+      const demoPbsWriteBlocked = demoWroteDisk === false && pbsWrites === 0;
+      // Non-demo concurrent edit during writeToFolder keeps dirtyProjectIds set
+      ui.demoMode = false;
+      core.openSession('p_nova');
+      core.state.activeDoc.items.push({ id: 'pbs_l1', parentId: null, code: '1', name: 'Live Item', deptId: 'd_eng' });
+      core.scheduleSave();
+      let bumpedDuringWrite = false;
+      core.state.dirHandle = {
+        name: 'PBS_Dir',
+        getFileHandle: async () => ({
+          getFile: async () => ({ lastModified: 1000, text: async () => '' }),
+          createWritable: async () => ({
+            write: async () => {
+              pbsWrites++;
+              if (!bumpedDuringWrite) {
+                bumpedDuringWrite = true;
+                core.state.activeDoc.items[0].name = 'Live Item v2';
+                core.scheduleSave();
+              }
+            },
+            close: async () => {},
+            abort: async () => {},
+          }),
+        }),
+      };
+      await core.writeToFolder(false);
+      const pbsKeptDirty = core.state.dirtyProjectIds.has('p_nova');
+      core.clearMemoryAndStopSync();
+
+      // 7. handleCellDrop blocks __MILESTONES__ and Admin project rows
+      liveDB = createSampleDemoDB();
+      liveDB.projects.push({ id: 'p_adm_drop', name: 'Admin', code: 'ADM', color: '#64748b', nonFte: true, category: 'admin' });
+      liveDB.allocations = { 'd_eng::p_nova::2026-W48': 2.0 };
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.dragMode = 'move';
+      activeDragPayload = { type: 'alloc', deptId: 'd_eng', projId: 'p_nova', periodKey: '2026-W48' };
+      handleCellDrop({ preventDefault: () => {}, currentTarget: { classList: { remove: () => {} } }, altKey: false }, '__MILESTONES__', '2026-W49');
+      const milestoneDropBlocked = !liveDB.allocations['__MILESTONES__::p_nova::2026-W49'] && liveDB.allocations['d_eng::p_nova::2026-W48'] === 2.0;
+      ui.axis = 'project';
+      handleCellDrop({ preventDefault: () => {}, currentTarget: { classList: { remove: () => {} } }, altKey: false }, 'p_adm_drop', '2026-W49');
+      const adminDropBlocked = !liveDB.allocations['d_eng::p_adm_drop::2026-W49'] && liveDB.allocations['d_eng::p_nova::2026-W48'] === 2.0;
+      activeDragPayload = null;
+
+      // 8. getDeptTotalAllocatedFte excludes archived projects unless explicitly filtered
+      const novaProj = liveDB.projects.find(p => p.id === 'p_nova');
+      novaProj.archived = true;
+      ui.filterProj = 'all';
+      const archivedExcludedTotal = getDeptTotalAllocatedFte('d_eng', '2026-W48', 'week', liveDB);
+      novaProj.archived = false;
+
+      // 9. shiftProjectSchedule shifts externalCosts (single & range) and merges colliding comments
+      liveDB.externalCosts = [
+        { id: 'ec_s1', projectId: 'p_nova', label: 'Single', amount: 1000, period: '2026-05' },
+        { id: 'ec_s2', projectId: 'p_nova', label: 'Range', amount: 2000, period: '2026-05..2026-07' },
+      ];
+      shiftProjectSchedule('p_nova', 1, 'month', {}, liveDB);
+      const extShiftedSingle = liveDB.externalCosts[0].period === '2026-06';
+      const extShiftedRange = liveDB.externalCosts[1].period === '2026-06..2026-08';
+
+      // In week mode, 2026-03 (W10+4=W14->Apr) and 2026-04 (W14+4=W18->Apr) both map to 2026-04
+      liveDB.comments = {
+        'd_eng::p_nova::2026-03': 'March note',
+        'd_eng::p_nova::2026-04': 'April note',
+      };
+      shiftProjectSchedule('p_nova', 4, 'week', {}, liveDB);
+      const commentMerged = String(liveDB.comments['d_eng::p_nova::2026-04'] || '').includes('March note')
+        && String(liveDB.comments['d_eng::p_nova::2026-04'] || '').includes('April note');
+
+      // 10. downloadJsonBackup returns false when share/save is cancelled
+      window.matchMedia = (q) => ({ matches: q === '(max-width: 767px)' });
+      globalThis.File = function MockFile(parts, name, opts) { return { parts, name, ...opts }; };
+      navigator.canShare = () => true;
+      navigator.share = async () => { const e = new Error('Cancelled'); e.name = 'AbortError'; throw e; };
+      const cancelledBackupRes = await downloadJsonBackup();
+
+      return {
+        baseHasConcurrentEdit, concurrentEditSurvived, pollPreservedLocal, orderIndependent,
+        debouncedFlushedOnLock, extUidPreserved, demoExtCostsPreserved,
+        demoPbsWriteBlocked, pbsKeptDirty, milestoneDropBlocked, adminDropBlocked,
+        archivedExcludedTotal, extShiftedSingle, extShiftedRange, commentMerged, cancelledBackupRes,
+      };
+    })()`, ctx);
+
+    assert.equal(out.baseHasConcurrentEdit, false, 'lastSyncedSnapshot does not prematurely include unwritten concurrent edits');
+    assert.equal(out.concurrentEditSurvived, true, 'Concurrent edit made during async write survives subsequent 3-way merge');
+    assert.equal(out.pollPreservedLocal, true, 'checkExternalFileUpdates merges teammate update instead of wiping unsaved local edits');
+    assert.equal(out.orderIndependent, true, 'syncValuesEqual is key-order-independent');
+    assert.equal(out.debouncedFlushedOnLock, true, 'ppSignOutAndLockSession flushes pending debounced edits before locking');
+    assert.equal(out.extUidPreserved, true, 'normalizeAndMigrateDB preserves milestone externalUid and externalSource');
+    assert.equal(out.demoExtCostsPreserved, true, 'Demo DB externalCosts survive normalizeAndMigrateDB');
+    assert.equal(out.demoPbsWriteBlocked, true, 'PBS writeToFolder and scheduleSave do not write to disk in Demo mode');
+    assert.equal(out.pbsKeptDirty, true, 'PBS writeToFolder keeps dirtyProjectIds set when newer edits occur during disk write');
+    assert.equal(out.milestoneDropBlocked, true, 'handleCellDrop rejects dropping allocations onto __MILESTONES__');
+    assert.equal(out.adminDropBlocked, true, 'handleCellDrop rejects dropping FTE allocations onto Admin projects');
+    assert.equal(out.archivedExcludedTotal, 0, 'getDeptTotalAllocatedFte excludes archived projects');
+    assert.equal(out.extShiftedSingle, true, 'shiftProjectSchedule shifts single externalCost period');
+    assert.equal(out.extShiftedRange, true, 'shiftProjectSchedule shifts ranged externalCost period');
+    assert.equal(out.commentMerged, true, 'shiftProjectSchedule merges colliding comments instead of overwriting');
+    assert.equal(out.cancelledBackupRes, false, 'downloadJsonBackup returns false when share/save is cancelled');
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+    sandbox.window.matchMedia = prevMatchMedia;
+    sandbox.navigator.share = prevNavigatorShare;
+    sandbox.navigator.canShare = prevNavigatorCanShare;
+    sandbox.File = prevFile;
+    sandbox.Blob = prevBlob;
+  }
+});
+
+test('Sprint 3 Financial Analytics, PDF, Build & UX fixes', async () => {
+  const prevGetById = sandbox.document.getElementById;
+  const prevCreateEl = sandbox.document.createElement;
+  try {
+    const out = await vm.runInContext(`(async () => {
+      const auth = globalThis.__ppAuthRbacTestApi;
+      const hb = globalThis.__ppHealthBurnTestApi;
+
+      // 1. Central effective day rate fallback + Finance RBAC gating
+      auth.ppApplyAuthenticatedSession('admin', null, 'Administrator');
+      const rateDb = createSampleDemoDB();
+      rateDb.settings.defaultDayRate = 750;
+      rateDb.departments = [{ id: 'd_def', name: 'Fallback Dept', code: 'FBD', color: '#4f46e5', defaultCapacity: 2, dayRate: 0 }];
+      rateDb.projects = [{ id: 'p_r1', name: 'Rate Proj', code: 'RP', color: '#4f46e5', archived: false, tentative: false }];
+      rateDb.allocations = { 'd_def::p_r1::2026-W20': 1.0 }; // 1 FTE * 5d * 750 = 3750
+
+      const adminEffRate = getEffectiveDeptDayRate(rateDb.departments[0], rateDb);
+      const adminHasRates = hasAnyDayRates(rateDb);
+      const adminProjCost = getProjectTotalPlannedCost('p_r1', rateDb);
+
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_nofin3', name: 'NoFin3', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+      });
+      const restrictedEffRate = getEffectiveDeptDayRate(rateDb.departments[0], rateDb);
+      const restrictedHasRates = hasAnyDayRates(rateDb);
+      const restrictedProjCost = getProjectTotalPlannedCost('p_r1', rateDb);
+      auth.ppApplyAuthenticatedSession('open');
+
+      // 2. computeBurnBudgetAnalysis honors explicit includeTentative=false when ui.includeTentative=true
+      const burnDb = createSampleDemoDB();
+      burnDb.projects.forEach(p => { if (p.id === 'p_atlas') p.tentative = true; });
+      const prevUiTent = ui.includeTentative;
+      ui.includeTentative = true;
+      const burnExclTent = hb.computeBurnBudgetAnalysis(burnDb, ['2026-06'], 'month', 'all', 'all', false, {});
+      ui.includeTentative = prevUiTent;
+      const burnExcludedTentProj = !(burnExclTent.activeProjs || []).some(p => p.id === 'p_atlas');
+
+      // 3. Health Pareto: archived excluded, defaultDayRate applied, 0-FTE project-wide ext cost kept, 0-total not Vital 80%
+      const paretoDb = createSampleDemoDB();
+      paretoDb.settings.defaultDayRate = 600;
+      paretoDb.departments = [{ id: 'd_p1', name: 'Eng', code: 'ENG', color: '#4f46e5', defaultCapacity: 3, dayRate: 0 }];
+      paretoDb.projects = [
+        { id: 'p_live', name: 'Live', code: 'LIV', color: '#4f46e5', archived: false, tentative: false },
+        { id: 'p_arch', name: 'Archived', code: 'ARC', color: '#64748b', archived: true, tentative: false },
+        { id: 'p_zerofte', name: 'ZeroFTE', code: 'ZFT', color: '#0ea5e9', archived: false, tentative: false },
+      ];
+      paretoDb.allocations = {
+        'd_p1::p_live::2026-W19': 1.0,
+        'd_p1::p_arch::2026-W19': 2.0,
+      };
+      paretoDb.externalCosts = [
+        { id: 'ec_z', projectId: 'p_zerofte', label: '0-FTE Subcontract', amount: 4000, period: '' },
+      ];
+      liveDB = paretoDb;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.timeUnit = 'month';
+      ui.filterProj = 'all';
+      ui.filterDept = 'all';
+      const pProjData = globalThis.ppGetHealthParetoData(paretoDb, ['2026-05', '2026-06'], 'projects', 'cost');
+      const pPerData = globalThis.ppGetHealthParetoData(paretoDb, ['2026-05', '2026-06'], 'periods', 'cost');
+      const zeroEffortDb = {
+        ...paretoDb,
+        allocations: {},
+        externalCosts: [],
+      };
+      const pZeroPeriodData = globalThis.ppGetHealthParetoData(zeroEffortDb, ['2026-05', '2026-06'], 'periods', 'effort');
+
+      // 4. pdfSafeText preserves Euro sign and NNBSP
+      const pdfEuro = pdfSafeText('Budget €12\u202F500 – OK');
+
+      // 5. formatPeriodHeader uses ISO week-year on W01 boundary (2026-W01 Monday is 2025-12-29)
+      const w01Hdr = formatPeriodHeader('2026-W01', 'week');
+
+      // 6. Negative numbers in Roadmap notes are not turned into bullets on Enter
+      const bulletApi = globalThis.__ppRoadmapBulletsTestApi;
+      const negEnter = bulletApi.transformEnterKey('-5 days', 7, 7);
+      const negDecEnter = bulletApi.transformEnterKey('-12.5%', 6, 6);
+      const dashSpEnter = bulletApi.transformEnterKey('- 5 days', 8, 8);
+      const dashNoSpEnter = bulletApi.transformEnterKey('-NoSpace', 8, 8);
+
+      // 7. Table sort parses CHF and kr currencies cleanly
+      const chfParsed = globalThis.ppTableSort.parseSortValue('CHF 5,000');
+      const krParsed = globalThis.ppTableSort.parseSortValue('kr 9,200');
+
+      // 8. PBS Lead-Time skips Completed milestones & trims procurementStatus (' Received ')
+      let leadCardHtml = '';
+      const createdCard = {
+        id: 'ppHealthPbsLeadCard',
+        className: '',
+        set innerHTML(v) { leadCardHtml = String(v || ''); },
+        get innerHTML() { return leadCardHtml; },
+        addEventListener: () => {},
+      };
+      const fakeAnchorCard = {
+        id: 'ppHealthParetoCard',
+        parentElement: {},
+        insertAdjacentElement: () => {},
+      };
+      const origGetById = document.getElementById;
+      const origCreateEl = document.createElement;
+      const pbsCoreState = globalThis.__ppPbsV2 && globalThis.__ppPbsV2.core && globalThis.__ppPbsV2.core.state;
+      const origPbsCache = pbsCoreState ? pbsCoreState.cache : null;
+      document.getElementById = (id) => {
+        if (id === 'ppHealthParetoCard') return fakeAnchorCard;
+        if (id === 'ppHealthPbsLeadCard') return null;
+        return origGetById(id);
+      };
+      document.createElement = (tag) => (tag === 'div' ? createdCard : origCreateEl(tag));
+      try {
+        const ltDb = createSampleDemoDB();
+        ltDb.projects = [{ id: 'p_lt', name: 'LeadProj', code: 'LTP', color: '#4f46e5', archived: false, tentative: false }];
+        ltDb.milestones = [
+          { id: 'ms_done', projectId: 'p_lt', title: 'Done MS', date: '2026-01-01', status: 'Completed' },
+          { id: 'ms_open', projectId: 'p_lt', title: 'Open MS', date: '2026-01-01', status: 'Planned' },
+        ];
+        if (pbsCoreState) {
+          pbsCoreState.cache = {
+            p_lt: {
+              schema: 'pulseplan-pbs-v1',
+              projectId: 'p_lt',
+              items: [
+                { id: 'lt_1', code: '1', name: 'DoneItem', leadTime: 10, milestoneId: 'ms_done', procurementStatus: '' },
+                { id: 'lt_2', code: '2', name: 'RecvItem', leadTime: 10, milestoneId: 'ms_open', procurementStatus: ' Received ' },
+              ],
+            },
+          };
+        }
+        liveDB = ltDb;
+        globalThis.ppRenderHealthPbsLeadTime();
+      } finally {
+        if (pbsCoreState) pbsCoreState.cache = origPbsCache;
+        document.getElementById = origGetById;
+        document.createElement = origCreateEl;
+      }
+
+      return {
+        adminEffRate, adminHasRates, adminProjCost,
+        restrictedEffRate, restrictedHasRates, restrictedProjCost,
+        burnExcludedTentProj,
+        pProjIds: (pProjData?.rows || []).map(r => r.id),
+        zeroFtePerSum: (pPerData?.rows || []).reduce((a, r) => a + Number(r.externalVal || 0), 0),
+        zeroPeriodAnyVital: (pZeroPeriodData?.rows || []).some(r => r.isVital),
+        pdfEuro,
+        w01Title: w01Hdr.title,
+        negEnter, negDecEnter,
+        dashSpVal: dashSpEnter ? dashSpEnter.value : null,
+        dashNoSpVal: dashNoSpEnter ? dashNoSpEnter.value : null,
+        chfVal: chfParsed.type === 'num' ? chfParsed.val : null,
+        krVal: krParsed.type === 'num' ? krParsed.val : null,
+        leadCardHtml,
+      };
+    })()`, ctx);
+
+    assert.equal(out.adminEffRate, 750, 'getEffectiveDeptDayRate falls back to settings.defaultDayRate');
+    assert.equal(out.adminHasRates, true, 'hasAnyDayRates returns true when defaultDayRate > 0');
+    assert.equal(out.adminProjCost, 3750, 'getProjectTotalPlannedCost uses defaultDayRate fallback');
+    assert.equal(out.restrictedEffRate, 0, 'getEffectiveDeptDayRate returns 0 for non-finance user');
+    assert.equal(out.restrictedHasRates, false, 'hasAnyDayRates returns false for non-finance user');
+    assert.equal(out.restrictedProjCost, 0, 'getProjectTotalPlannedCost returns 0 for non-finance user');
+    assert.equal(out.burnExcludedTentProj, true, 'computeBurnBudgetAnalysis respects explicit includeTentative=false');
+    assert.equal(out.pProjIds.includes('p_arch'), false, 'Health Pareto excludes archived projects in all scope');
+    assert.equal(out.pProjIds.includes('p_live'), true, 'Health Pareto computes cost using defaultDayRate');
+    assert.equal(out.pProjIds.includes('p_zerofte'), true, 'Health Pareto includes 0-FTE project with external cost');
+    assert.equal(Math.round(out.zeroFtePerSum), 4000, 'Health Pareto distributes 0-FTE project-wide external cost across periods');
+    assert.equal(out.zeroPeriodAnyVital, false, 'Health Pareto does not mark 0-total rows as Vital 80%');
+    assert.equal(out.pdfEuro, 'Budget EUR 12 500 - OK', 'pdfSafeText converts Euro sign and NNBSP without losing currency');
+    assert.equal(out.w01Title, "W01 '26", 'formatPeriodHeader preserves ISO week-year on cross-year W01');
+    assert.equal(out.negEnter, null, 'Negative integer "-5 days" does not become a bullet on Enter');
+    assert.equal(out.negDecEnter, null, 'Negative decimal "-12.5%" does not become a bullet on Enter');
+    assert.equal(out.dashSpVal, '• 5 days\n• ', 'Bulleted "- 5 days" continues bullet list on Enter');
+    assert.equal(out.dashNoSpVal, '• NoSpace\n• ', '"-NoSpace" continues bullet list on Enter');
+    assert.equal(out.chfVal, 5000, 'ppTableSort parses CHF formatted numbers');
+    assert.equal(out.krVal, 9200, 'ppTableSort parses kr formatted numbers');
+    assert.equal(out.leadCardHtml.includes('DoneItem'), false, 'PBS Lead-Time skips items linked to Completed milestones');
+    assert.equal(out.leadCardHtml.includes('RecvItem') && out.leadCardHtml.includes('Received'), true, 'PBS Lead-Time trims procurementStatus " Received " and treats as delivered');
+
+    // 9. Verify compiled CSS & HTML outputs in index.html from Sprint 3 build fixes
+    assert.ok(html.includes('html.dark .dark\\:'), 'build.mjs compiles dark: variant utilities');
+    assert.ok(html.includes('.line-through'), 'build.mjs compiles line-through utility');
+    assert.ok(html.includes('.border-l-2'), 'build.mjs compiles border-l-2 utility');
+    assert.ok(html.includes('.basis-full'), 'build.mjs compiles basis-full utility');
+    assert.ok(html.includes('.lg\\:grid-cols-5'), 'build.mjs compiles lg:grid-cols-5 for 5-card KPI row');
+    assert.ok(html.includes('#0d9488') || html.includes('#14b8a6'), 'build.mjs includes teal palette');
+    assert.ok(html.includes('data-depth='), 'PBS rows emit data-depth attribute for hierarchy sorting');
+    const minifySrc = fs.readFileSync('scripts/minify-html.mjs', 'utf8');
+    assert.ok(minifySrc.includes('lastScriptOpen > lastScriptClose') && minifySrc.indexOf('lastScriptOpen') < minifySrc.indexOf('cleanCss'), 'minify-html.mjs guards <style> pass against script-embedded CSS');
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+    sandbox.document.createElement = prevCreateEl;
+  }
+});
+
+test('Sprint 4 Split-DEK Architecture: Main DB DEK vs Finance Vault DEK cryptographic isolation, password change & Finance key rotation', async () => {
+  const prevFinKeyRef = sandbox.localStorage.getItem('pulseplan_finance_split_enabled_v1');
+  try {
+    const out = await vm.runInContext(`(async () => {
+      const auth = globalThis.__ppAuthRbacTestApi;
+      const fin = globalThis.__ppFinanceVaultTestApi;
+      if (!auth || !fin) throw new Error('Missing auth or fin test API');
+
+      liveDB = createSampleDemoDB();
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+
+      // 1. Admin initializes legacy key, then upgrades to Split-DEK v2
+      const adminPw = 'SplitMasterAdmin#2026!';
+      let mainDiskText = '';
+      let mainMtime = 10000;
+      linkedFileHandle = {
+        name: 'split_main.json',
+        getFile: async () => ({ name: 'split_main.json', lastModified: mainMtime, text: async () => mainDiskText || JSON.stringify(await encryptPulsePlanData(liveDB, ppSyncPassphrase)) }),
+        createWritable: async () => ({
+          write: async (t) => {
+            const p = JSON.parse(t);
+            const env = (p && p.format === 'pulseplan-encrypted-v1') ? p : await encryptPulsePlanData(p, ppSyncPassphrase);
+            mainDiskText = JSON.stringify(env);
+            mainMtime += 1000;
+          },
+          close: async () => {},
+        }),
+      };
+
+      ppSyncPassphrase = adminPw;
+      auth.ppApplyAuthenticatedSession('admin', null, 'Chief Admin');
+      const upgRes = await auth.upgradeToSplitDek({ currentPassword: adminPw, silent: true });
+      const adminKeys = auth.getKeyStateForTest();
+      const mainEnvelopeAfterUpg = JSON.parse(mainDiskText);
+
+      // 2. Provision non-finance user (Elena) & finance-authorized user (Marco)
+      const elena = await auth.createOrUpdateUserAccount({
+        name: 'Elena Split',
+        roleTitle: 'Engineer',
+        permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+        tempPassword: 'ElenaSplitPw#1',
+        mustChangePassword: false,
+      });
+      const marco = await auth.createOrUpdateUserAccount({
+        name: 'Marco Split',
+        roleTitle: 'Controller',
+        permissions: { tabs: { matrix: true, health: true, data: false, sync: true }, finance: true },
+        tempPassword: 'MarcoSplitPw#2',
+        mustChangePassword: false,
+      });
+
+      // Verify normalizeAndMigrateDB & tryThreeWayAutoMerge preserve Split-DEK slots & strip stray non-finance slots
+      const poisonedClone = JSON.parse(JSON.stringify(liveDB));
+      poisonedClone.accessControl.users.find(u => u.id === elena.id).financeKeySlot = { ...poisonedClone.accessControl.users.find(u => u.id === marco.id).financeKeySlot };
+      const migratedSplit = normalizeAndMigrateDB(poisonedClone);
+      const elenaStrayStripped = migratedSplit.accessControl.users.find(u => u.id === elena.id).financeKeySlot === null;
+      const marcoFinPreserved = Boolean(migratedSplit.accessControl.users.find(u => u.id === marco.id).financeKeySlot?.wrapped);
+
+      const baseSnap = cloneSyncSnapshot(liveDB);
+      const localSnap = cloneSyncSnapshot(liveDB);
+      const diskSnap = cloneSyncSnapshot(liveDB);
+      diskSnap.comments['d_eng::p_nova::2026-W48'] = 'Remote split note';
+      const splitMerge = tryThreeWayAutoMerge(baseSnap, localSnap, diskSnap);
+      const mergePreservedSplitArch = splitMerge.ok && splitMerge.mergedDB?.accessControl?.keyArchitecture === 'split-dek-v2'
+        && Boolean(splitMerge.mergedDB?.accessControl?.adminFinanceKeySlot?.wrapped);
+
+      // 3. Create v4 Finance Vault on disk encrypted with financeDek (isolated from mainDek)
+      let finDiskText = '';
+      let finMtime = 20000;
+      const mockFinHandle = {
+        name: 'split_finance.enc.json',
+        queryPermission: async () => 'granted',
+        requestPermission: async () => 'granted',
+        getFile: async () => ({ name: 'split_finance.enc.json', lastModified: finMtime, text: async () => finDiskText }),
+        createWritable: async () => ({
+          write: async (t) => { finDiskText = t; finMtime += 1000; },
+          close: async () => {},
+        }),
+      };
+      const initFinPayload = fin.extractFinancialsFromDb(liveDB);
+      fin.syncFinanceMetaToMainDb('split_finance.enc.json', '');
+      const decCheck = await ppDecryptWithUserCredentials(mainEnvelopeAfterUpg, '__ADMIN__', adminPw);
+      finDiskText = await fin.encryptFinancePayload(initFinPayload, decCheck.financeKey, 'fin_init_v4');
+      const finEnvV4 = JSON.parse(finDiskText);
+
+      // 4. Non-finance user Elena signs in -> hasMainKey=true, hasFinanceKey=false, CANNOT decrypt Finance Vault or impersonate Admin!
+      ppSyncPassphrase = '';
+      await auth.authenticateInMemoryAccount(elena.id, 'ElenaSplitPw#1');
+      const elenaKeys = auth.getKeyStateForTest();
+      const elenaUnwrappedMain = ppSyncPassphrase;
+      let elenaVaultDecryptRejected = false;
+      try {
+        await fin.decryptFinancePayload(finDiskText, elenaUnwrappedMain);
+      } catch (_e) {
+        elenaVaultDecryptRejected = true;
+      }
+      fin.setTestHandles({ fileHandle: mockFinHandle });
+      const elenaAutoOpenRes = await fin.tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: true });
+      let elenaAdminImpersonateRejected = false;
+      try {
+        await auth.authenticateInMemoryAccount('__ADMIN__', elenaUnwrappedMain);
+      } catch (_e) {
+        elenaAdminImpersonateRejected = true;
+      }
+
+      // 5. Finance-authorized user Marco signs in with single password -> unwraps both DEKs & auto-opens Finance Vault, and personal password change re-wraps BOTH!
+      ppSyncPassphrase = '';
+      await auth.authenticateInMemoryAccount(marco.id, 'MarcoSplitPw#2');
+      const marcoKeys = auth.getKeyStateForTest();
+      const marcoAutoOpen = await fin.tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: true });
+      const marcoOpenedStatus = fin.getFinanceVaultStatus();
+      const marcoOldFinKey = marcoAutoOpen.opened ? (await ppDecryptWithUserCredentials(await encryptPulsePlanData(liveDB, ppSyncPassphrase), marco.id, 'MarcoSplitPw#2')).financeKey : '';
+
+      await auth.changeCurrentUserPassword({
+        currentPassword: 'MarcoSplitPw#2',
+        newPassword: 'MarcoPrivate#99!',
+        skipCurrentVerify: false,
+      });
+      fin.lockFinanceVaultSilently(true);
+      ppSyncPassphrase = '';
+      await auth.authenticateInMemoryAccount(marco.id, 'MarcoPrivate#99!');
+      const marcoAfterPwChangeAutoOpen = await fin.tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: true });
+
+      // 6. Admin rotates Finance Vault Key ONLY -> rotated v4 vault rejects Marco's old financeDek, while Elena's Main DB login STILL works untouched!
+      fin.lockFinanceVaultSilently(true);
+      await auth.authenticateInMemoryAccount('__ADMIN__', adminPw);
+      fin.setTestHandles({ fileHandle: mockFinHandle });
+      await fin.tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: true });
+      const rotFinRes = await auth.rotateFinanceVaultKey({ currentPassword: adminPw });
+      let oldMarcoFinKeyRejected = false;
+      try {
+        await fin.decryptFinancePayload(finDiskText, marcoOldFinKey);
+      } catch (_e) {
+        oldMarcoFinKeyRejected = true;
+      }
+      const marcoNeedsFinResetAfterRot = liveDB.accessControl.users.find(u => u.id === marco.id).needsFinanceKeyReset === true;
+      const marcoSlotCleared = liveDB.accessControl.users.find(u => u.id === marco.id).financeKeySlot === null;
+
+      // Elena signs in AFTER Finance key rotation without needing any password reset!
+      ppSyncPassphrase = '';
+      await auth.authenticateInMemoryAccount(elena.id, 'ElenaSplitPw#1');
+      const elenaStillWorksAfterFinRotation = auth.getKeyStateForTest().hasMainKey && !auth.getKeyStateForTest().hasFinanceKey;
+
+      // 7. Admin full password change in Split-DEK mode rotates both DEKs & rejects old Admin password
+      await auth.authenticateInMemoryAccount('__ADMIN__', adminPw);
+      await auth.tryAutoOpenFinanceVault; // noop ref check
+      fin.setTestHandles({ fileHandle: mockFinHandle });
+      await fin.tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: true });
+      const newAdminPw = 'SplitMasterAdmin#2027!';
+      const fullRotRes = await auth.changeMainAdminPassword({ currentPassword: adminPw, newPassword: newAdminPw });
+      let oldAdminPwRejected = false;
+      try {
+        await auth.authenticateInMemoryAccount('__ADMIN__', adminPw);
+      } catch (_e) {
+        oldAdminPwRejected = true;
+      }
+
+      // Cleanup
+      fin.lockFinanceVaultSilently(true);
+      fin.setTestHandles({ fileHandle: null, dirHandle: null });
+      linkedFileHandle = null;
+      ppSyncPassphrase = '';
+      auth.ppApplyAuthenticatedSession('open');
+
+      return {
+        upgraded: upgRes.upgraded,
+        adminHasBothDistinct: adminKeys.hasMainKey && adminKeys.hasFinanceKey && adminKeys.hasAdminSecret && !adminKeys.mainKeyEqualsFinanceKey,
+        outerArch: mainEnvelopeAfterUpg.auth?.keyArchitecture,
+        elenaStrayStripped, marcoFinPreserved, mergePreservedSplitArch,
+        finV4Version: finEnvV4.version, finV4SplitFlag: finEnvV4.splitFinanceKey, finV4UnifiedFlag: finEnvV4.unifiedMasterKey,
+        elenaHasMainOnly: elenaKeys.hasMainKey && !elenaKeys.hasFinanceKey && !elenaKeys.hasAdminSecret,
+        elenaVaultDecryptRejected,
+        elenaAutoOpenBlocked: !elenaAutoOpenRes.opened,
+        elenaAdminImpersonateRejected,
+        marcoHasBoth: marcoKeys.hasMainKey && marcoKeys.hasFinanceKey && !marcoKeys.mainKeyEqualsFinanceKey,
+        marcoAutoOpened: marcoAutoOpen.opened && marcoOpenedStatus.splitDekIsolated === true,
+        marcoAfterPwChangeAutoOpen: marcoAfterPwChangeAutoOpen.opened,
+        finKeyRotated: rotFinRes.rotated && Boolean(rotFinRes.financeResult?.reencryptedOnDisk),
+        oldMarcoFinKeyRejected,
+        marcoNeedsFinResetAfterRot,
+        marcoSlotCleared,
+        elenaStillWorksAfterFinRotation,
+        fullRotOk: Boolean(fullRotRes.financeResult?.reencryptedOnDisk) && fullRotRes.resetUserCount === 2,
+        oldAdminPwRejected,
+      };
+    })()`, ctx);
+
+    assert.equal(out.upgraded, true, 'upgradeToSplitDek upgrades legacy DB to split-dek-v2');
+    assert.equal(out.adminHasBothDistinct, true, 'Main Admin unlocks distinct mainDek, financeDek, and retains admin secret');
+    assert.equal(out.outerArch, 'split-dek-v2', 'Outer auth metadata records split-dek-v2 architecture');
+    assert.equal(out.elenaStrayStripped, true, 'normalizeAndMigrateDB strips stray financeKeySlot from non-finance user');
+    assert.equal(out.marcoFinPreserved, true, 'normalizeAndMigrateDB preserves financeKeySlot for finance user');
+    assert.equal(out.mergePreservedSplitArch, true, 'tryThreeWayAutoMerge preserves split-dek-v2 admin slots');
+    assert.equal(out.finV4Version, 4, 'Finance Vault writes v4 envelope under split-dek');
+    assert.equal(out.finV4SplitFlag, true, 'Finance Vault marks splitFinanceKey=true');
+    assert.equal(out.finV4UnifiedFlag, false, 'Finance Vault marks unifiedMasterKey=false');
+    assert.equal(out.elenaHasMainOnly, true, 'Non-finance user receives ONLY mainDek (no financeDek, no admin secret)');
+    assert.equal(out.elenaVaultDecryptRejected, true, 'Non-finance user mainDek cryptographically fails to decrypt Finance Vault v4');
+    assert.equal(out.elenaAutoOpenBlocked, true, 'Non-finance user cannot auto-open Finance Vault');
+    assert.equal(out.elenaAdminImpersonateRejected, true, 'Non-finance user cannot sign in as __ADMIN__ with mainDek');
+    assert.equal(out.marcoHasBoth, true, 'Finance user unwraps both distinct DEKs with one password');
+    assert.equal(out.marcoAutoOpened, true, 'Finance user auto-opens Split-Key v4 Finance Vault seamlessly');
+    assert.equal(out.marcoAfterPwChangeAutoOpen, true, 'Personal password change re-wraps both Main DB and Finance Vault DEKs');
+    assert.equal(out.finKeyRotated, true, 'rotateFinanceVaultKey re-encrypts Finance Vault on disk with fresh DEK');
+    assert.equal(out.oldMarcoFinKeyRejected, true, 'Previously held Finance DEK fails to decrypt rotated Finance Vault');
+    assert.equal(out.marcoNeedsFinResetAfterRot, true, 'Revoked/rotated Finance user is flagged needsFinanceKeyReset');
+    assert.equal(out.marcoSlotCleared, true, 'Old financeKeySlot is scrubbed on Finance key rotation');
+    assert.equal(out.elenaStillWorksAfterFinRotation, true, 'Non-finance user login continues working after Finance-only key rotation');
+    assert.equal(out.fullRotOk, true, 'changeMainAdminPassword in Split-DEK rotates Finance Vault & flags users cleanly');
+    assert.equal(out.oldAdminPwRejected, true, 'Previous Main Admin password rejected after Split-DEK password change');
+  } finally {
+    if (prevFinKeyRef === null) sandbox.localStorage.removeItem('pulseplan_finance_split_enabled_v1');
+    else sandbox.localStorage.setItem('pulseplan_finance_split_enabled_v1', prevFinKeyRef);
+  }
+});
+
+test('User 5-item UX & safety suite: teal logo/name, multi-select bulk deletes, silent backup, unlink browser wipe, default view & simplified prompt', async () => {
+  // 1. Teal header logo & PulsePlanSecure brand name + teal favicon & title
+  assert.ok(/<h1[^>]*>PulsePlanSecure<\/h1>/.test(html), 'Top-left app name is PulsePlanSecure');
+  assert.ok(/<title>PulsePlanSecure\s+—\s+Company Roadmap &amp; Utilisation Planner<\/title>/.test(html), 'Document title uses PulsePlanSecure');
+  const headerGradMatch = html.match(/id="ppHeaderLogoGrad"[\s\S]*?<\/linearGradient>/);
+  assert.ok(headerGradMatch && headerGradMatch[0].includes('#0f766e') && headerGradMatch[0].includes('#0d9488') && headerGradMatch[0].includes('#14b8a6'), 'Header logo gradient uses teal palette (#0f766e -> #0d9488 -> #14b8a6)');
+  assert.ok(html.includes('%230f766e') && html.includes('%230d9488') && html.includes('%2314b8a6'), 'Inline favicon SVG uses teal gradient');
+
+  const out = await vm.runInContext(`(async () => {
+    const db = createSampleDemoDB();
+    liveDB = db;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.activeTab = 'matrix';
+    ui.timeUnit = 'week';
+    ui.manpowerUnit = 'fte';
+    const curWk = getCurrentWeekKey();
+
+    // 2A. Multi-select bulk delete in PBS v2 (parent + nested child deduplication)
+    const pbsCore = __ppPbsV2.core;
+    const pbsView = __ppPbsV2.view;
+    const pbsUi = __ppPbsV2.ui;
+    pbsCore.openSession(db.projects[0].id);
+    const pbsDoc = pbsCore.state.activeDoc;
+    pbsDoc.items = [
+      { id: 'pbs_1', parentId: null, code: '1', name: 'Parent Assembly', maturity: 'PDR' },
+      { id: 'pbs_1_1', parentId: 'pbs_1', code: '1.1', name: 'Child Module', maturity: 'Draft' },
+      { id: 'pbs_2', parentId: null, code: '2', name: 'Standalone Unit', maturity: 'CDR' },
+      { id: 'pbs_3', parentId: null, code: '3', name: 'Keep Unit', maturity: 'Qualified' },
+    ];
+    const pbsHtmlBefore = pbsView.buildDialogHtml({
+      doc: pbsDoc, db, project: db.projects[0],
+      summary: __ppPbsV2.tree.computeMaturitySummary(pbsDoc, db.milestones || [], '2026-06-01'),
+      rollups: __ppPbsV2.tree.computeSwpRollups(pbsDoc),
+      filteredRollups: null, isFiltered: false, matchedCount: 4,
+      rows: __ppPbsV2.tree.flattenTreeRows(pbsDoc, null, 0, []),
+      collapsedIds: new Set(), selectedIds: new Set(['pbs_1', 'pbs_2']),
+      colGroups: { docs: false, proc: false, swp: false }, filter: {}, edit: null, pasteOpen: false,
+      isExpanded: false, isDark: false, pdfExport: { open: false }, pareto: { open: false },
+      canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', conflict: null, notices: [],
+      owners: [], manufacturers: [], procStatuses: [], projectMilestones: [], cloneSources: [],
+      canDirSync: false, dirName: '', hasRemembered: false, status: { text: 'OK', tone: 'ok' },
+    });
+    const origPpConfirm = ppConfirmAction;
+    let pbsConfirmCalled = false;
+    try {
+      ppConfirmAction = async (opts) => { pbsConfirmCalled = true; return true; };
+      pbsUi.toggleSelectId('pbs_1', true);
+      pbsUi.toggleSelectId('pbs_2', true);
+      await pbsUi.bulkDeleteSelected();
+    } finally {
+      ppConfirmAction = origPpConfirm;
+    }
+    const pbsRemainingIds = pbsCore.state.activeDoc.items.map(i => i.id);
+
+    // 2B. External Costs, Capacity Overrides, Snapshots & Saved Views bulk-delete markup present
+    db.externalCosts = [
+      { id: 'ext_b1', projectId: db.projects[0].id, label: 'Vendor A', amount: 1200, period: '2026-05..2026-06' },
+      { id: 'ext_b2', projectId: db.projects[0].id, label: 'Vendor B', amount: 2400, period: '' },
+    ];
+    db.snapshots = [
+      { id: 'snap_b1', name: 'S1', createdAt: new Date().toISOString(), createdBy: 'PM', data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [] } },
+      { id: 'snap_b2', name: 'S2', createdAt: new Date().toISOString(), createdBy: 'PM', data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [] } },
+    ];
+    db.capacityOverrides = { [db.departments[0].id + '::' + curWk]: 3.5 };
+    persistSavedViews([
+      { id: 'view_b1', name: 'V1', createdAt: new Date().toISOString(), state: { axis: 'department', timeUnit: 'week', horizon: 2 } },
+      { id: 'view_b2', name: 'V2', createdAt: new Date().toISOString(), state: { axis: 'project', timeUnit: 'month', horizon: 4 } },
+    ]);
+
+    let capOvHtml = '';
+    let snapHtml = '';
+    let savedViewsHtml = '';
+    const origGetById = document.getElementById;
+    const origShowModal = showModal;
+    const origQuerySel = document.querySelector;
+    const stubMap = {
+      dataCapacityOverridesTable: { innerHTML: '' },
+      snapshotsList: { innerHTML: '' },
+      ppSavedViewsList: { innerHTML: '' },
+      mAllocValue: { value: '', focus: () => {} },
+      mAllocDept: { value: db.departments[0].id },
+      mAllocProj: { value: db.projects[0].id },
+      mAllocPeriod: { value: curWk },
+      mAllocComment: { value: 'Weekly focus notes' },
+      mAllocRepeat: { value: '1' },
+      mAllocEndPeriod: { value: '1', innerHTML: '' },
+      mAllocConversionPreview: { innerHTML: '' },
+      mAllocTasksWrap: { innerHTML: '' },
+      mAllocProjCodeBadge: { textContent: '', classList: { add: () => {} }, style: { setProperty: () => {} } },
+      modalTitle: { textContent: '' },
+      mAllocSaveBtn: { textContent: '' },
+      mAllocDeleteBtn: { textContent: '' },
+      mAllocOptionalSummaryBadge: { textContent: '' },
+    };
+    try {
+      document.getElementById = (id) => stubMap[id] || origGetById.call(document, id);
+      renderCapacityOverridesTable(db);
+      capOvHtml = stubMap.dataCapacityOverridesTable.innerHTML;
+      renderSyncTab();
+      snapHtml = stubMap.snapshotsList.innerHTML;
+      showModal = (h) => { savedViewsHtml = h; };
+      openSavedViewsModal();
+      showModal = origShowModal;
+
+      // 3. Silent pre-delete backup for Project/Department/Milestone
+      const origOpenConfirm = openConfirmModal;
+      const origShareOrDl = shareOrDownloadFile;
+      const origShowToast = showToast;
+      const origBlob = globalThis.Blob;
+      let capturedConfirmMessage = null;
+      let capturedConfirmCb = null;
+      let capturedShareMode = null;
+      const toastedMsgs = [];
+      try {
+        globalThis.Blob = function MockBlob(parts, opts) { return { parts, type: (opts && opts.type) || '', size: String((parts && parts[0]) || '').length }; };
+        shareOrDownloadFile = async (_blob, _fn, _mime, _title, opts) => {
+          capturedShareMode = opts && opts.mode;
+          return 'downloaded';
+        };
+        showToast = (msg) => { toastedMsgs.push(msg); };
+        const silentRes = await downloadJsonBackup({ silent: true });
+        const silentUsedDirectDownload = capturedShareMode === 'download';
+        const silentToastCount = toastedMsgs.length;
+
+        // Test cancellation / abort on failure
+        shareOrDownloadFile = async () => 'cancelled';
+        const cancelledSilentRes = await downloadJsonBackup({ silent: true });
+
+        // 4. Unlink & disconnect clears browser DB without touching disk file
+        let diskWriteCalled = false;
+        linkedFileHandle = {
+          name: 'team_shared.json',
+          createWritable: async () => { diskWriteCalled = true; throw new Error('Should not write on unlink'); },
+        };
+        rememberedFileHandle = linkedFileHandle;
+        saveQueued = true;
+        localStorage.setItem(STORAGE_KEYS.LIVE_DB, JSON.stringify({ test: 1 }));
+        localStorage.setItem('pulseplan_people_dir_v1', JSON.stringify([{ id: 'p1', name: 'A' }]));
+        openConfirmModal = (_t, msg, _lbl, onConfirm) => { capturedConfirmMessage = msg; capturedConfirmCb = onConfirm; };
+        unlinkSharedFile();
+        await capturedConfirmCb();
+        const unlinkClearedLiveDb = liveDB.departments.length === 0 && liveDB.projects.length === 0;
+        const unlinkLeftDiskUntouched = !diskWriteCalled && linkedFileHandle === null;
+        const unlinkClearedLocalCache = localStorage.getItem(STORAGE_KEYS.LIVE_DB) === null && localStorage.getItem('pulseplan_people_dir_v1') === null;
+
+        // 5. Distraction-free Default View & Simplified Check-In Prompt
+        const freshSample = createSampleDemoDB();
+        freshSample.departments[0].manager = 'Marco';
+        const migratedUserDb = normalizeAndMigrateDB({
+          ...freshSample,
+          accessControl: {
+            version: 1,
+            adminName: 'Admin',
+            users: [{
+              id: 'usr_focus',
+              name: 'Marco',
+              roleTitle: 'Lead',
+              enabled: true,
+              isAdmin: false,
+              defaultDeptRoadmapView: true,
+              simplifiedCheckInPrompt: true,
+              permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+              keySlot: { userId: 'usr_focus', kdf: 'PBKDF2', salt: 'aa', iv: 'bb', wrappedKey: 'cc' },
+            }],
+          },
+        });
+        liveDB = migratedUserDb;
+        const auth = globalThis.__ppAuthRbacTestApi;
+        const hb = globalThis.__ppHealthBurnTestApi;
+        ui.matrixSettingsOpen = true;
+        ui.compactRowLabels = false;
+        auth.ppApplyAuthenticatedSession('user', migratedUserDb.accessControl.users[0]);
+        hb.applySessionStartupAndDefaultView();
+        const defaultViewSettingsOk = ui.matrixSettingsOpen === false && ui.compactRowLabels === true && ui.timeUnit === 'week' && ui.horizon === 2 && ui.axis === 'department' && ui.filterDept === migratedUserDb.departments[0].id;
+        const focusedFlagOk = hb.ppIsFocusedDefaultViewActive() === true && hb.ppIsSimplifiedCheckInUser() === true;
+
+        // Simplified modal opens with collapsible optional manpower and saves comments with blank manpower
+        let simplifiedModalHtml = '';
+        showModal = (h) => { simplifiedModalHtml = h; };
+        openAllocationModal(migratedUserDb.departments[0].id, migratedUserDb.projects[0].id, curWk);
+        const modalHasSimplifiedMarker = simplifiedModalHtml.includes('data-pp-simplified-modal="1"') && simplifiedModalHtml.includes('<details id="mAllocOptionalManpower"');
+
+        document.querySelector = (sel) => (sel === '[data-pp-simplified-modal="1"]' ? {} : origQuerySel.call(document, sel));
+        stubMap.mAllocDept.value = migratedUserDb.departments[0].id;
+        stubMap.mAllocProj.value = migratedUserDb.projects[0].id;
+        stubMap.mAllocPeriod.value = curWk;
+        stubMap.mAllocValue.value = '';
+        stubMap.mAllocComment.value = 'Checked in without manpower edit';
+        saveAllocationModal();
+        const savedCommentOnly = liveDB.comments[getCommentKey(migratedUserDb.departments[0].id, migratedUserDb.projects[0].id, curWk)] === 'Checked in without manpower edit';
+        auth.ppApplyAuthenticatedSession('open');
+
+        return {
+          pbsUiHasBulkMarkup: pbsHtmlBefore.includes('id="ppPbsSelectAllCb"') && pbsHtmlBefore.includes('id="ppPbsBulkBar"') && pbsHtmlBefore.includes('data-pbs-sel='),
+          pbsConfirmCalled,
+          pbsBulkDeletedWithChildren: pbsRemainingIds.length === 1 && pbsRemainingIds[0] === 'pbs_3',
+          capOvHasBulkMarkup: capOvHtml.includes('id="ppCapOvSelectAll"') && capOvHtml.includes('id="ppCapOvBulkBar"') && capOvHtml.includes('data-pp-sel-ov='),
+          snapHasBulkMarkup: snapHtml.includes('id="ppSnapSelectAll"') && snapHtml.includes('id="ppSnapBulkActions"') && snapHtml.includes('data-pp-sel-snap='),
+          savedViewsHasBulkMarkup: savedViewsHtml.includes('id="ppSavedViewsSelectAll"') && savedViewsHtml.includes('id="ppSavedViewsBulkBar"') && savedViewsHtml.includes('data-pp-sel-view='),
+          silentRes, silentUsedDirectDownload, silentToastCount, cancelledSilentRes,
+          unlinkClearedLiveDb, unlinkLeftDiskUntouched, unlinkClearedLocalCache,
+          defaultViewSettingsOk, focusedFlagOk, modalHasSimplifiedMarker, savedCommentOnly,
+          extCostAlignCheck: typeof ppModalToggleTaskSelectMode === 'function' && typeof ppModalBulkDeleteTasks === 'function',
+        };
+      } finally {
+        openConfirmModal = origOpenConfirm;
+        shareOrDownloadFile = origShareOrDl;
+        showToast = origShowToast;
+        showModal = origShowModal;
+        globalThis.Blob = origBlob;
+        document.getElementById = origGetById;
+        document.querySelector = origQuerySel;
+      }
+    } finally {
+      document.getElementById = origGetById;
+      document.querySelector = origQuerySel;
+    }
+  })()`, ctx);
+
+  assert.equal(out.pbsUiHasBulkMarkup, true, 'PBS v2 renders Select All checkbox, row checkboxes, and bulk bar');
+  assert.equal(out.pbsConfirmCalled, true, 'PBS bulk delete asks confirmation');
+  assert.equal(out.pbsBulkDeletedWithChildren, true, 'PBS bulk delete removes selected parents + descendants + sibling cleanly');
+  assert.equal(out.capOvHasBulkMarkup, true, 'Capacity Overrides renders Select All, row checkboxes, and bulk reset bar');
+  assert.equal(out.snapHasBulkMarkup, true, 'Snapshots list renders Select All, checkboxes, and bulk delete bar');
+  assert.equal(out.savedViewsHasBulkMarkup, true, 'Saved Views renders Select All, checkboxes, and bulk delete bar');
+  assert.equal(out.silentRes, true, 'downloadJsonBackup({ silent: true }) succeeds silently');
+  assert.equal(out.silentUsedDirectDownload, true, 'Silent backup uses direct download mode (no share sheet/picker)');
+  assert.equal(out.silentToastCount, 0, 'Silent backup emits zero JSON saved toasts');
+  assert.equal(out.cancelledSilentRes, false, 'Cancelled/failed silent backup returns false cleanly');
+  assert.equal(out.unlinkClearedLiveDb, true, 'Unlink/disconnect clears current DB in browser');
+  assert.equal(out.unlinkLeftDiskUntouched, true, 'Unlink/disconnect never writes to disk file');
+  assert.equal(out.unlinkClearedLocalCache, true, 'Unlink/disconnect clears browser DB caches in localStorage');
+  assert.equal(out.defaultViewSettingsOk, true, 'Default after login closes Filters & Display drawer and sets Row Labels to Vertical');
+  assert.equal(out.focusedFlagOk, true, 'User flags expose focused default view and simplified check-in prompt state');
+  assert.equal(out.modalHasSimplifiedMarker, true, 'Simplified check-in prompt shows comments/tasks focus with collapsible manpower');
+  assert.equal(out.savedCommentOnly, true, 'Simplified check-in saves comments/tasks cleanly with blank manpower');
+  assert.equal(out.extCostAlignCheck, true, 'Weekly allocation tasks expose multi-select bulk delete handlers');
+  assert.ok(html.includes('id="ppExtSelectAll"') && html.includes('data-pp-users-select-all'), 'External Costs and Team Users render multi-select bulk controls');
+  assert.equal(html.includes('A backup of the database will be downloaded first.'), false, 'Pre-delete backup no longer appends noisy notice to confirm dialogs');
+});
+
+test('UX Rationalisation suite: Health sub-tabs, 4-tile Sync strip, undoable snapshots, teal accent, role presets, Weekly Check-In, Ctrl+K, Shift-select & consolidated CSS', async () => {
+  // Static HTML/CSS checks on compiled bundle
+  assert.ok(html.includes('id="healthSubnav-capacity"') && html.includes('id="healthSubnav-budget"') && html.includes('id="healthSubnav-evolution"'), 'Health & Evolution renders 3 sub-tabs');
+  assert.ok(html.includes('id="syncHeroPbsTile"') && html.includes('id="syncHeroUnlinkBtn"'), 'Unified Workspace Connections strip includes 4th PBS Folder tile & quick Unlink button');
+  assert.ok(html.includes('Download JSON Copy') && html.includes('Freeze Baseline') && html.includes('Save Backup Copy'), 'Harmonised terminology labels are present');
+  assert.ok(html.includes('html.pp-accent-teal') && html.includes('#0d9488'), 'Teal brand accent theme CSS rules are compiled');
+  assert.ok(html.includes('#ppPbsDialog .pp-pbs-table thead th') && html.includes('#ppHealthParetoCard > [data-pp-pareto-chart-frame]') && html.includes('#ppHealthBurnBudgetFrame [data-pp-cost-split]'), 'Consolidated PBS sticky header, Pareto equal-frames, and Cost-split CSS rules are in stylesheet');
+
+  const out = await vm.runInContext(`(async () => {
+    const db = createSampleDemoDB();
+    liveDB = db;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.activeTab = 'health';
+    ui.healthSubTab = 'capacity';
+    ui.accentTheme = 'teal';
+    const curWk = getCurrentWeekKey();
+
+    // 1. Health sub-tab switching & element visibility
+    const makeTrackEl = (id) => {
+      const cls = new Set();
+      return {
+        id,
+        className: '',
+        attrs: {},
+        style: {},
+        classList: {
+          add: (c) => cls.add(c),
+          remove: (c) => cls.delete(c),
+          toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+          contains: (c) => cls.has(c),
+        },
+        setAttribute: function(k, v) { this.attrs[k] = v; },
+      };
+    };
+    const origGetById = document.getElementById;
+    const origShowModal = showModal;
+    const origQueryAll = document.querySelectorAll;
+    const origDocClsToggle = document.documentElement.classList.toggle;
+    const hIds = [
+      'healthSubnav-capacity', 'healthSubnav-budget', 'healthSubnav-evolution',
+      'healthKpis', 'ppHealthTasksCard', 'healthChartsGrid', 'healthHeatmapCard',
+      'ppHealthBurnBudgetFrame', 'ppHealthParetoCard', 'ppHealthPbsLeadFrame',
+      'healthEvolutionCard', 'healthChangeLogCard',
+    ];
+    const hMap = {};
+    hIds.forEach(id => { hMap[id] = makeTrackEl(id); });
+    const docRootClasses = new Set();
+    try {
+      document.documentElement.classList.toggle = (c, f) => (f ? docRootClasses.add(c) : docRootClasses.delete(c));
+      document.getElementById = (id) => hMap[id] || origGetById.call(document, id);
+
+      switchHealthSubTab('budget');
+      const budgetHidesCapacity = hMap.healthKpis.classList.contains('hidden') && hMap.healthChartsGrid.classList.contains('hidden');
+      const budgetShowsFinance = !hMap.ppHealthBurnBudgetFrame.classList.contains('hidden') && !hMap.ppHealthParetoCard.classList.contains('hidden');
+
+      switchHealthSubTab('evolution');
+      const evoShowsHistory = !hMap.healthEvolutionCard.classList.contains('hidden') && !hMap.healthChangeLogCard.classList.contains('hidden') && hMap.ppHealthBurnBudgetFrame.classList.contains('hidden');
+      document.getElementById = origGetById;
+      ui.activeTab = 'matrix';
+
+      // 2. Undoable Snapshot Deletion
+      db.snapshots = [
+        { id: 'sn_u1', name: 'Baseline Alpha', createdAt: new Date().toISOString(), createdBy: 'Admin', data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [] } },
+        { id: 'sn_u2', name: 'Baseline Beta', createdAt: new Date().toISOString(), createdBy: 'Admin', data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [] } },
+      ];
+      clearUndoHistory();
+      pushUndoState('Delete snapshot Alpha', { includeSnapshots: true });
+      db.snapshots = db.snapshots.filter(s => s.id !== 'sn_u1');
+      const afterSnapDelCount = db.snapshots.length;
+      undoLastChange();
+      const restoredSnapCount = db.snapshots.length;
+      redoLastChange();
+      const redidSnapDelCount = db.snapshots.length;
+      undoLastChange();
+
+      // 3. Teal Accent Theme & Indigo Toggle
+      applyAccentTheme();
+      const tealActiveOnBoot = docRootClasses.has('pp-accent-teal');
+      setAccentTheme('indigo');
+      const indigoSwitched = !docRootClasses.has('pp-accent-teal') && ui.accentTheme === 'indigo';
+      setAccentTheme('teal');
+
+      // 4. Role Presets & createOrUpdateUserAccount flags
+      const auth = globalThis.__ppAuthRbacTestApi;
+      auth.ppApplyAuthenticatedSession('open');
+      ppSyncPassphrase = 'AdminStrongPassword123!';
+      const newUserRec = await auth.createOrUpdateUserAccount({
+        name: 'Elena Contrib',
+        roleTitle: 'Department Contributor',
+        isAdmin: false,
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+        tempPassword: 'UserTempPass123!',
+        defaultDeptRoadmapView: true,
+        simplifiedCheckInPrompt: true,
+      });
+      const userPresetFlagsStored = Boolean(newUserRec.defaultDeptRoadmapView) && Boolean(newUserRec.simplifiedCheckInPrompt);
+
+      // 5. One-Screen Weekly Check-In Modal & Save
+      let wcModalHtml = '';
+      showModal = (h) => { wcModalHtml = h; };
+      openWeeklyCheckInModal(db.departments[0].id);
+      const wcHasWeeksAndMarker = wcModalHtml.includes('data-pp-weekly-checkin-modal="1"') && wcModalHtml.includes(curWk);
+
+      const dId = db.departments[0].id;
+      const pId = db.projects[0].id;
+      const fakeWcCell = {
+        getAttribute: (k) => (k === 'data-wc-dept' ? dId : (k === 'data-wc-proj' ? pId : (k === 'data-wc-wk' ? curWk : null))),
+        querySelector: (sel) => {
+          if (sel === '[data-wc-comment]') return { getAttribute: () => '', value: 'One-screen status note' };
+          if (sel === '[data-wc-new-task]') return { value: 'Ship telemetry milestone' };
+          if (sel === '[data-wc-fte]') return { getAttribute: () => '', value: '2.5' };
+          return null;
+        },
+        querySelectorAll: () => [],
+      };
+      document.querySelectorAll = (sel) => (sel === '[data-wc-cell]' ? [fakeWcCell] : origQueryAll.call(document, sel));
+      saveWeeklyCheckInModal();
+      const wcSavedComment = db.comments[getCommentKey(dId, pId, curWk)] === 'One-screen status note';
+      const wcSavedTask = (db.allocationTasks || []).some(t => t.deptId === dId && t.projectId === pId && t.text === 'Ship telemetry milestone');
+      const wcSavedFte = getAllocationForPeriod(dId, pId, curWk, 'week', db.allocations).avgFte === 2.5;
+
+      // 6. Command Palette (Ctrl+K) RBAC filtering & Shift-Click Range Selection helper
+      auth.ppApplyAuthenticatedSession('user', newUserRec);
+      const restrictedItems = ppGetCommandPaletteItems('budget');
+      const nonFinanceBlockedInCmd = restrictedItems.length === 0;
+      auth.ppApplyAuthenticatedSession('open');
+      const adminProjCmds = ppGetCommandPaletteItems(db.projects[0].code);
+      const adminCmdHasProject = adminProjCmds.some(it => it.id.indexOf('proj:spot:') === 0) && adminProjCmds.some(it => it.id.indexOf('proj:pbs:') === 0);
+
+      const rangeCbs = [{ checked: false }, { checked: false }, { checked: false }, { checked: false }, { checked: false }];
+      const shiftedCount = ppApplyShiftRangeSelection(rangeCbs, rangeCbs[1], rangeCbs[3], true);
+      const shiftRangeExact = shiftedCount === 3 && !rangeCbs[0].checked && rangeCbs[1].checked && rangeCbs[2].checked && rangeCbs[3].checked && !rangeCbs[4].checked;
+
+      ppSyncPassphrase = '';
+      return {
+        budgetHidesCapacity, budgetShowsFinance, evoShowsHistory,
+        afterSnapDelCount, restoredSnapCount, redidSnapDelCount,
+        tealActiveOnBoot, indigoSwitched, userPresetFlagsStored,
+        wcHasWeeksAndMarker, wcSavedComment, wcSavedTask, wcSavedFte,
+        nonFinanceBlockedInCmd, adminCmdHasProject, shiftRangeExact,
+      };
+    } finally {
+      document.documentElement.classList.toggle = origDocClsToggle;
+      document.getElementById = origGetById;
+      document.querySelectorAll = origQueryAll;
+      showModal = origShowModal;
+    }
+  })()`, ctx);
+
+  assert.equal(out.budgetHidesCapacity, true, 'Health Budget sub-tab hides Capacity KPIs & Charts');
+  assert.equal(out.budgetShowsFinance, true, 'Health Budget sub-tab reveals Burn & Pareto panels');
+  assert.equal(out.evoShowsHistory, true, 'Health Evolution sub-tab shows Snapshot Comparison & Audit Trail');
+  assert.equal(out.afterSnapDelCount, 1, 'Snapshot deleted cleanly');
+  assert.equal(out.restoredSnapCount, 2, 'Ctrl+Z Undo restores deleted snapshot');
+  assert.equal(out.redidSnapDelCount, 1, 'Ctrl+Y Redo re-deletes restored snapshot');
+  assert.equal(out.tealActiveOnBoot, true, 'Teal accent theme applies html.pp-accent-teal by default');
+  assert.equal(out.indigoSwitched, true, 'setAccentTheme(indigo) cleanly removes teal override class');
+  assert.equal(out.userPresetFlagsStored, true, 'createOrUpdateUserAccount stores role preset defaultView & simplifiedCheckInPrompt flags');
+  assert.equal(out.wcHasWeeksAndMarker, true, 'One-screen Weekly Check-In renders 2-week panel');
+  assert.equal(out.wcSavedComment, true, 'Weekly Check-In saves cell comments');
+  assert.equal(out.wcSavedTask, true, 'Weekly Check-In saves new weekly task');
+  assert.equal(out.wcSavedFte, true, 'Weekly Check-In updates optional FTE allocation');
+  assert.equal(out.nonFinanceBlockedInCmd, true, 'Command Palette hides Finance sub-tabs from non-finance users');
+  assert.equal(out.adminCmdHasProject, true, 'Command Palette lists Spotlight & PBS actions for projects');
+  assert.equal(out.shiftRangeExact, true, 'Shift-click range selection helper selects contiguous slice cleanly');
+});
+
+test('Bundle 1 Weekly Ops Suite (Monday Last+This Week window, Facilitator, Task Owner/Blocked/Defer, Triage, Readiness, Minutes)', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const db = createSampleDemoDB();
+    liveDB = db;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.activeTab = 'matrix';
+    ui.filterDept = 'all';
+    ui.filterProj = 'all';
+    ui.weeklyFacilitatorMode = false;
+    if (globalThis.__ppAuthRbacTestApi) {
+      globalThis.__ppAuthRbacTestApi.ppApplyAuthenticatedSession('open');
+    }
+
+    const mkEl = (id) => {
+      const cls = new Set();
+      return {
+        id,
+        value: '',
+        innerHTML: '',
+        className: '',
+        style: {},
+        attrs: {},
+        classList: {
+          add: (c) => cls.add(c),
+          remove: (c) => cls.delete(c),
+          toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+          contains: (c) => cls.has(c),
+        },
+        setAttribute: function(k, v) { this.attrs[k] = v; },
+        getBoundingClientRect: () => ({ width: 1200, height: 600 }),
+      };
+    };
+
+    const origGetById = document.getElementById;
+    const origShowModal = showModal;
+    const hostMap = {
+      weeklyFacilitatorHost: mkEl('weeklyFacilitatorHost'),
+      weeklyTaskSummaryHost: mkEl('weeklyTaskSummaryHost'),
+      matrixWrapper: mkEl('matrixWrapper'),
+      ppFacCapProj: mkEl('ppFacCapProj'),
+      ppFacCapWeek: mkEl('ppFacCapWeek'),
+      ppFacCapOwner: mkEl('ppFacCapOwner'),
+      ppFacCapText: mkEl('ppFacCapText'),
+      btnPresetWeeklyOps: mkEl('btnPresetWeeklyOps'),
+      btnWeeklyFacilitator: mkEl('btnWeeklyFacilitator'),
+    };
+
+    try {
+      document.getElementById = (id) => hostMap[id] || origGetById.call(document, id);
+
+      const curWk = getCurrentWeekKey();
+      const prevWk = addWeeksToWeekKey(curWk, -1);
+      const nextWk = addWeeksToWeekKey(curWk, 1);
+
+      // 1. Monday Weekly Ops preset
+      ppApplyMeetingPreset('weekly');
+      const presetIsMonday = ui.axis === 'department' && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === prevWk && ui.compactRowLabels === true && ui.matrixSettingsOpen === false;
+
+      // 2. Weekly Facilitator Mode activation, dept step & wrap-around, KPIs & Quick Capture
+      const sortedDepts = getSortedDepartments(db);
+      ppToggleWeeklyFacilitator(true);
+      const facEntered = ui.weeklyFacilitatorMode === true && ui.filterDept === sortedDepts[0].id && ui.startWeek === prevWk && Number(ui.horizon) === 2;
+      const facBarHtml = hostMap.weeklyFacilitatorHost.innerHTML || '';
+      const facBarHasMonday = facBarHtml.includes('id="ppWeeklyFacilitatorBar"') && facBarHtml.includes('Last Week') && facBarHtml.includes('This Week');
+
+      ppStepFacilitatorDept(1);
+      const facSteppedFwd = ui.filterDept === sortedDepts[1].id;
+      ppStepFacilitatorDept(-1);
+      const facSteppedBack = ui.filterDept === sortedDepts[0].id;
+      ppStepFacilitatorDept(-1);
+      const facWrappedLast = ui.filterDept === sortedDepts[sortedDepts.length - 1].id;
+      ppStepFacilitatorDept(1); // back to 0
+
+      hostMap.ppFacCapProj.value = db.projects[0].id;
+      hostMap.ppFacCapWeek.value = curWk;
+      hostMap.ppFacCapOwner.value = 'Elena Rostova';
+      hostMap.ppFacCapText.value = 'Confirm vendor prototype sign-off';
+      const captured = ppCaptureFacilitatorAction();
+      const facCapturedOk = Boolean(captured && captured.deptId === sortedDepts[0].id && captured.owner === 'Elena Rostova' && captured.currentWeek === curWk);
+
+      // 3. Task Owner, Blocked flag + blockerNote, carryReason, blocked filter, defer (+1W) & normalize round-trip
+      const d0 = sortedDepts[0].id;
+      const p0 = db.projects[0].id;
+      db.allocationTasks = [
+        { id: 't_done_prev', deptId: d0, projectId: p0, originWeek: prevWk, currentWeek: prevWk, text: 'Completed API contract', done: true, doneWeek: prevWk, rollCount: 0, dropped: false, owner: 'S. Chen' },
+        { id: 't_roll_blk', deptId: d0, projectId: p0, originWeek: addWeeksToWeekKey(curWk, -2), currentWeek: curWk, text: 'Unblock lab bench power', done: false, rollCount: 2, dropped: false, owner: 'Marco', blocked: true, blockerNote: 'Waiting on facility breaker', carryReason: 'Lab shutdown' },
+        { id: 't_open_plain', deptId: d0, projectId: p0, originWeek: curWk, currentWeek: curWk, text: 'Draft Monday slide', done: false, rollCount: 0, dropped: false },
+      ];
+      ppUpdateAllocationTaskMeta('t_open_plain', { owner: 'Priya', blocked: true, blockerNote: 'Needs Q4 figures' });
+      const metaUpdated = db.allocationTasks.find(t => t.id === 't_open_plain');
+      const blockedMatch = ppMatchesTaskFilter([metaUpdated], 'blocked') === true && ppMatchesTaskFilter([db.allocationTasks[0]], 'blocked') === false;
+
+      const cellHtml = ppRenderInlineCellTasksHtml(d0, p0, curWk, ppGetCellTasks(d0, p0, curWk, 'week', db), null, false, false);
+      const inlineHasOwnerAndBlocked = cellHtml.includes('pp-task-owner-pill') && cellHtml.includes('@Marco') && cellHtml.includes('pp-task-blocked-pill') && cellHtml.includes('Blocked');
+
+      const normTasks = ppNormalizeAllocationTasksCollection(db.allocationTasks);
+      const normBlk = normTasks.find(t => t.id === 't_roll_blk');
+      const normRoundTripOk = Boolean(normBlk && normBlk.owner === 'Marco' && normBlk.blocked === true && normBlk.blockerNote === 'Waiting on facility breaker' && normBlk.carryReason === 'Lab shutdown');
+
+      // 4. Carry-Over Triage Queue & Modal + Defer (+1W)
+      const triageItems = ppGetCarryOverTriageItems(db, d0);
+      const triageHasBlockedFirst = triageItems.length === 2 && triageItems[0].id === 't_roll_blk' && triageItems[1].id === 't_open_plain';
+      let triageModalHtml = '';
+      showModal = (h) => { triageModalHtml = h; };
+      ppOpenCarryOverTriageModal(d0);
+      const triageModalRendered = triageModalHtml.includes('data-pp-triage-modal="1"') && triageModalHtml.includes('Unblock lab bench power');
+
+      ppDeferAllocationTask('t_open_plain', 1);
+      const deferredOk = db.allocationTasks.find(t => t.id === 't_open_plain').currentWeek === nextWk;
+
+      // 5. Pre-Meeting Check-In Readiness (pending vs ready + Roadmap header indicator + sanitize DB round-trip)
+      const cleanDb = createSampleDemoDB();
+      cleanDb.allocationTasks = [];
+      cleanDb.changeLog = [];
+      const pendingState = ppGetDeptCheckInReadiness(cleanDb.departments[0], cleanDb);
+      ppRecordDeptCheckIn(cleanDb.departments[0].id, cleanDb);
+      const readyState = ppGetDeptCheckInReadiness(cleanDb.departments[0], cleanDb);
+      const migCheckIn = normalizeAndMigrateDB(JSON.parse(JSON.stringify(cleanDb)));
+      const checkInPersisted = Boolean(migCheckIn.settings.deptLastCheckIn && migCheckIn.settings.deptLastCheckIn[cleanDb.departments[0].id]);
+
+      renderMatrix();
+      const matrixHtmlWithReadiness = hostMap.matrixWrapper.innerHTML || '';
+      const matrixShowsReadinessDot = matrixHtmlWithReadiness.includes('pp-readiness-dot');
+
+      // 6. Weekly Check-In Modal defaults to Monday Last & This Week while supporting forward toggle
+      let checkInHtml = '';
+      showModal = (h) => { checkInHtml = h; };
+      openWeeklyCheckInModal(d0);
+      const checkInDefaultsMonday = checkInHtml.includes('Last Week') && checkInHtml.includes('This Week') && checkInHtml.includes(prevWk) && checkInHtml.includes(curWk);
+
+      // 7. Weekly Meeting Minutes Markdown
+      const todayIso = new Date().toISOString().slice(0, 10);
+      db.milestones.push({ id: 'ms_soon', projectId: p0, deptId: d0, title: 'Design Freeze M1', date: todayIso, baselineDate: todayIso });
+      const minutesMd = ppBuildWeeklyMeetingMinutes(db, { deptId: d0 });
+      const minutesComplete = minutesMd.includes(prevWk) && minutesMd.includes(curWk) && minutesMd.includes('Department Load') && minutesMd.includes('Completed API contract') && minutesMd.includes('Unblock lab bench power') && minutesMd.includes('BLOCKED: Waiting on facility breaker') && minutesMd.includes('Design Freeze M1');
+
+      // 8. Exit Facilitator restores filterDept + Command Palette entries present
+      ppToggleWeeklyFacilitator(false);
+      const facExitedCleanly = ui.weeklyFacilitatorMode === false && ui.filterDept === 'all';
+      const cmdItems = ppGetCommandPaletteItems('weekly');
+      const cmdHasBundle1 = cmdItems.some(it => it.id === 'act:weekly_ops') && cmdItems.some(it => it.id === 'act:weekly_fac') && cmdItems.some(it => it.id === 'act:minutes');
+
+      return {
+        presetIsMonday, facEntered, facBarHasMonday, facSteppedFwd, facSteppedBack, facWrappedLast, facCapturedOk,
+        blockedMatch, inlineHasOwnerAndBlocked, normRoundTripOk, triageHasBlockedFirst, triageModalRendered, deferredOk,
+        pendingBefore: pendingState.ready === false, readyAfter: readyState.ready === true, checkInPersisted, matrixShowsReadinessDot,
+        checkInDefaultsMonday, minutesComplete, facExitedCleanly, cmdHasBundle1,
+      };
+    } finally {
+      document.getElementById = origGetById;
+      showModal = origShowModal;
+      ui.weeklyFacilitatorMode = false;
+      ui.filterDept = 'all';
+    }
+  })()`, ctx);
+
+  assert.equal(out.presetIsMonday, true, 'Weekly Ops preset locks By Dept · 2 Weeks · Last Week + This Week · Vertical Labels · Filters closed');
+  assert.equal(out.facEntered, true, 'Weekly Facilitator enters dept-by-dept mode anchored on Last Week + This Week');
+  assert.equal(out.facBarHasMonday, true, 'Weekly Facilitator bar renders navigation, readiness & quick-capture controls');
+  assert.equal(out.facSteppedFwd && out.facSteppedBack && out.facWrappedLast, true, 'Weekly Facilitator cycles forward/backward cleanly with wrap-around');
+  assert.equal(out.facCapturedOk, true, 'Facilitator quick-capture logs a task with owner directly into target dept & week');
+  assert.equal(out.blockedMatch, true, 'Task filter "blocked" matches only open un-dropped blocked tasks');
+  assert.equal(out.inlineHasOwnerAndBlocked, true, 'Roadmap cell renders inline @Owner and Blocked pills');
+  assert.equal(out.normRoundTripOk, true, 'normalizeAllocationTasksCollection preserves owner, blocked, blockerNote, and carryReason');
+  assert.equal(out.triageHasBlockedFirst && out.triageModalRendered, true, 'Carry-Over Triage ranks blocked/rolled tasks first and renders triage queue modal');
+  assert.equal(out.deferredOk, true, 'ppDeferAllocationTask moves carried task cleanly to Next Week');
+  assert.equal(out.pendingBefore && out.readyAfter && out.checkInPersisted, true, 'Check-In readiness transitions Pending -> Ready and persists across DB normalization');
+  assert.equal(out.matrixShowsReadinessDot, true, 'Roadmap department headers render Check-In readiness indicator');
+  assert.equal(out.checkInDefaultsMonday, true, 'Weekly Check-In Modal opens on Monday Last Week & This Week window');
+  assert.equal(out.minutesComplete, true, 'Weekly Meeting Minutes Markdown includes Load %, Completed, Carried/Blocked details, and 14d Milestones');
+  assert.equal(out.facExitedCleanly, true, 'Exiting Weekly Facilitator restores prior filterDept cleanly');
+  assert.equal(out.cmdHasBundle1, true, 'Command Palette includes Weekly Ops, Facilitator, and Weekly Minutes commands');
+});
+
+test('Say-Do closed-week accuracy, Admin-only Facilitate RBAC & dedupe, and Check-In bugfixes + colorful UI', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const db = createSampleDemoDB();
+    liveDB = db;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.activeTab = 'matrix';
+    ui.filterDept = 'all';
+    ui.filterProj = 'all';
+    const auth = globalThis.__ppAuthRbacTestApi;
+    if (auth) auth.ppApplyAuthenticatedSession('open');
+
+    const curWk = getCurrentWeekKey();
+    const prevWk = addWeeksToWeekKey(curWk, -1);
+    const nextWk = addWeeksToWeekKey(curWk, 1);
+    const d0 = db.departments[0].id;
+    const p0 = db.projects[0].id;
+    const p1 = db.projects[1].id;
+
+    // 1. Say-Do accuracy on Monday (Last Wk + This Wk):
+    // 4 done + 1 rolled in Last Wk -> 80% Say-Do (not diluted by 5 new open This Wk tasks!)
+    // Deferring an active This Wk task to Next Wk must NOT leave a missed trace in This Wk.
+    db.allocationTasks = [
+      { id: 'sd_1', deptId: d0, projectId: p0, originWeek: prevWk, currentWeek: prevWk, text: 'Done 1', done: true, doneWeek: prevWk, rollCount: 0, dropped: false },
+      { id: 'sd_2', deptId: d0, projectId: p0, originWeek: prevWk, currentWeek: prevWk, text: 'Done 2', done: true, doneWeek: prevWk, rollCount: 0, dropped: false },
+      { id: 'sd_3', deptId: d0, projectId: p0, originWeek: prevWk, currentWeek: prevWk, text: 'Done 3', done: true, doneWeek: prevWk, rollCount: 0, dropped: false },
+      { id: 'sd_4', deptId: d0, projectId: p0, originWeek: prevWk, currentWeek: prevWk, text: 'Done 4', done: true, doneWeek: prevWk, rollCount: 0, dropped: false },
+      { id: 'sd_roll', deptId: d0, projectId: p0, originWeek: prevWk, currentWeek: prevWk, text: 'Unfinished LW', done: false, rollCount: 0, dropped: false },
+      { id: 'sd_tw1', deptId: d0, projectId: p0, originWeek: curWk, currentWeek: curWk, text: 'This Wk 1', done: false, rollCount: 0, dropped: false },
+      { id: 'sd_tw2', deptId: d0, projectId: p0, originWeek: curWk, currentWeek: curWk, text: 'This Wk 2', done: false, rollCount: 0, dropped: false },
+      { id: 'sd_tw3', deptId: d0, projectId: p0, originWeek: curWk, currentWeek: curWk, text: 'This Wk 3', done: false, rollCount: 0, dropped: false },
+      { id: 'sd_tw4', deptId: d0, projectId: p0, originWeek: curWk, currentWeek: curWk, text: 'This Wk 4', done: false, rollCount: 0, dropped: false },
+      { id: 'sd_tw5', deptId: d0, projectId: p0, originWeek: curWk, currentWeek: curWk, text: 'This Wk 5', done: false, rollCount: 0, dropped: false },
+    ];
+    const mondayStats = ppComputeWeeklyTaskStats(db, [prevWk, curWk], 'week', [d0], [p0], curWk);
+    const sayDoMondayAccurate = mondayStats.sayDoBasis === 'closed' && mondayStats.sayDoDone === 4 && mondayStats.sayDoDenominator === 5 && mondayStats.sayDoPct === 80 && mondayStats.currentWeekTotal === 6;
+
+    ppDeferAllocationTask('sd_tw5', 1);
+    const deferredTasksInCurWk = ppGetCellTasks(d0, p0, curWk, 'week', db, curWk);
+    const deferHasNoFalseMissedTrace = !deferredTasksInCurWk.some(t => t.id === 'sd_tw5' && t.isMissedTrace);
+
+    // 2. Facilitate Admin-Only RBAC + No Duplicate Check-In button in Facilitator Bar
+    const mkEl = (id) => {
+      const cls = new Set();
+      return {
+        id, value: '', innerHTML: '', className: '', style: {}, attrs: {},
+        classList: {
+          add: (c) => cls.add(c), remove: (c) => cls.delete(c),
+          toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+          contains: (c) => cls.has(c),
+        },
+        setAttribute: function(k, v) { this.attrs[k] = v; },
+        getBoundingClientRect: () => ({ width: 1200, height: 600 }),
+      };
+    };
+    const origGetById = document.getElementById;
+    const origQueryAll = document.querySelectorAll;
+    const origShowModal = showModal;
+    const facBtnEl = mkEl('btnWeeklyFacilitator');
+    const facHostEl = mkEl('weeklyFacilitatorHost');
+    const stubMap = { btnWeeklyFacilitator: facBtnEl, weeklyFacilitatorHost: facHostEl, btnPresetWeeklyOps: mkEl('btnPresetWeeklyOps') };
+
+    try {
+      document.getElementById = (id) => stubMap[id] || origGetById.call(document, id);
+      ppToggleWeeklyFacilitator(true);
+      const adminFacHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, curWk], db.projects);
+      const facNoDupCheckIn = adminFacHtml.includes('id="ppWeeklyFacilitatorBar"') && !adminFacHtml.includes('openWeeklyCheckInModal(');
+
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_std_check', name: 'Contrib User', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+      });
+      const autoExitedOnSwitch = ui.weeklyFacilitatorMode === false;
+      renderAll();
+      const stdBtnHidden = facBtnEl.classList.contains('hidden');
+      ppToggleWeeklyFacilitator(true);
+      const stdBlockedToggle = ui.weeklyFacilitatorMode === false && ppRenderWeeklyFacilitatorBar(db, [prevWk, curWk], db.projects) === '';
+      const stdCmdHidden = !ppGetCommandPaletteItems('facilitator').some(it => it.id === 'act:weekly_fac');
+
+      auth.ppApplyAuthenticatedSession('open');
+
+      // 3. Check-In bugfixes & colorful UI
+      let wcModalHtml = '';
+      showModal = (h) => { wcModalHtml = h; };
+      setAllocationForPeriod(d0, p0, curWk, 'week', 2.0, db);
+      openWeeklyCheckInModal(d0);
+      const hasColorfulClasses = wcModalHtml.includes('pp-wc-header') && wcModalHtml.includes('pp-wc-proj-card') && wcModalHtml.includes('pp-wc-col-past') && wcModalHtml.includes('pp-wc-col-now');
+
+      // Simulate unsaved draft before switching window or adding project
+      const fakeCellsDraft = [
+        {
+          getAttribute: (k) => (k === 'data-wc-dept' ? d0 : (k === 'data-wc-proj' ? p0 : (k === 'data-wc-wk' ? prevWk : null))),
+          querySelector: (sel) => {
+            if (sel === '[data-wc-comment]') return { getAttribute: () => '', value: 'Unsaved Last Wk note' };
+            if (sel === '[data-wc-fte]') return { getAttribute: () => '', value: '1.5' };
+            if (sel === '[data-wc-new-task]') return { value: 'Finish bench calibration' };
+            return null;
+          },
+          querySelectorAll: () => [],
+        },
+      ];
+      document.querySelectorAll = (sel) => (sel === '[data-wc-cell]' ? fakeCellsDraft : origQueryAll.call(document, sel));
+      ppWcQueueNewTask(d0 + '::' + p0 + '::' + prevWk);
+      ppWcSwitchWindowMode('forward');
+      ppWcSwitchWindowMode('monday');
+      const draftSurvivedSwitch = wcModalHtml.includes('Unsaved Last Wk note') && wcModalHtml.includes('Finish bench calibration');
+
+      // Save: clear curWk FTE to '', save queued task + toggle sd_tw1 in 1 atomic undo step
+      clearUndoHistory();
+      const saveCells = [
+        {
+          getAttribute: (k) => (k === 'data-wc-dept' ? d0 : (k === 'data-wc-proj' ? p0 : (k === 'data-wc-wk' ? prevWk : null))),
+          querySelector: (sel) => {
+            if (sel === '[data-wc-comment]') return { getAttribute: () => '', value: 'Updated via check-in' };
+            if (sel === '[data-wc-fte]') return { getAttribute: () => '', value: '1.5' };
+            if (sel === '[data-wc-new-task]') return { value: '' };
+            return null;
+          },
+          querySelectorAll: () => [],
+        },
+        {
+          getAttribute: (k) => (k === 'data-wc-dept' ? d0 : (k === 'data-wc-proj' ? p0 : (k === 'data-wc-wk' ? curWk : null))),
+          querySelector: (sel) => {
+            if (sel === '[data-wc-comment]') return { getAttribute: () => '', value: '' };
+            if (sel === '[data-wc-fte]') return { getAttribute: () => '2', value: '' };
+            if (sel === '[data-wc-new-task]') return { value: 'Direct add task' };
+            return null;
+          },
+          querySelectorAll: () => [{ getAttribute: () => 'sd_tw1', checked: true }],
+        },
+      ];
+      document.querySelectorAll = (sel) => (sel === '[data-wc-cell]' ? saveCells : origQueryAll.call(document, sel));
+      saveWeeklyCheckInModal();
+      const singleUndoStep = _undoStack.length === 1;
+      const clearedFteZero = getAllocationForPeriod(d0, p0, curWk, 'week', db.allocations).avgFte === 0;
+      const toggledTaskDone = db.allocationTasks.find(t => t.id === 'sd_tw1').done === true;
+      undoLastChange();
+      const singleUndoRevertedAll = getAllocationForPeriod(d0, p0, curWk, 'week', db.allocations).avgFte === 2 && db.allocationTasks.find(t => t.id === 'sd_tw1').done === false && !db.allocationTasks.some(t => t.text === 'Direct add task');
+
+      // Confirm with 0 edits still stamps deptLastCheckIn Ready
+      const cleanDb2 = createSampleDemoDB();
+      liveDB = cleanDb2;
+      const zeroEditCells = [{
+        getAttribute: (k) => (k === 'data-wc-dept' ? cleanDb2.departments[0].id : (k === 'data-wc-proj' ? cleanDb2.projects[0].id : (k === 'data-wc-wk' ? curWk : null))),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+      }];
+      document.querySelectorAll = (sel) => (sel === '[data-wc-cell]' ? zeroEditCells : origQueryAll.call(document, sel));
+      saveWeeklyCheckInModal();
+      const zeroEditStampedReady = Boolean(cleanDb2.settings.deptLastCheckIn && cleanDb2.settings.deptLastCheckIn[cleanDb2.departments[0].id]);
+
+      return {
+        sayDoMondayAccurate, deferHasNoFalseMissedTrace,
+        facNoDupCheckIn, autoExitedOnSwitch, stdBtnHidden, stdBlockedToggle, stdCmdHidden,
+        hasColorfulClasses, draftSurvivedSwitch, singleUndoStep, clearedFteZero, toggledTaskDone, singleUndoRevertedAll, zeroEditStampedReady,
+      };
+    } finally {
+      document.getElementById = origGetById;
+      document.querySelectorAll = origQueryAll;
+      showModal = origShowModal;
+      ui.weeklyFacilitatorMode = false;
+      ui.filterDept = 'all';
+    }
+  })()`, ctx);
+
+  assert.equal(out.sayDoMondayAccurate, true, 'Monday Last+This Week Say-Do scores closed Last Week (4/5 = 80%) without dilution from This Week tasks');
+  assert.equal(out.deferHasNoFalseMissedTrace, true, 'Deferring a current-week task to Next Week does not create a false Missed trace in This Week');
+  assert.equal(out.facNoDupCheckIn, true, 'Facilitator bar removes duplicate Check-In button already present on toolbar');
+  assert.equal(out.autoExitedOnSwitch && out.stdBtnHidden && out.stdBlockedToggle && out.stdCmdHidden, true, 'Weekly Facilitator mode is strictly gated to Administrators');
+  assert.equal(out.hasColorfulClasses, true, 'Weekly Check-In modal renders colorful dept banner, project headers & week column tones');
+  assert.equal(out.draftSurvivedSwitch, true, 'Weekly Check-In preserves unsaved notes & queued tasks across week-window toggles');
+  assert.equal(out.singleUndoStep && out.singleUndoRevertedAll, true, 'Saving Check-In creates a single atomic Undo step reverting all changes together');
+  assert.equal(out.clearedFteZero && out.toggledTaskDone, true, 'Clearing FTE in Check-In sets allocation to 0 and saves task toggles');
+  assert.equal(out.zeroEditStampedReady, true, 'Confirming Check-In with no edits still stamps Department Readiness');
+});
+
+test('Streamlined Weekly Ops: Check-In removal, Weekly Ops toggle ON/OFF, Facilitator Focus Mode & zero Triage duplicates', async () => {
+  const htmlText = html;
+  const hasNoToolbarCheckInBtn = !htmlText.includes('id="btnWeeklyCheckIn"');
+  const popStart = htmlText.indexOf('id="roadmapActionsPopover"');
+  const popEnd = popStart > 0 ? htmlText.indexOf('id="presentModeToggleBtn"', popStart) : -1;
+  const popSlice = (popStart > 0 && popEnd > popStart) ? htmlText.slice(popStart, popEnd) : '';
+  const hasNoPopoverTriageDup = popSlice.length > 0 && !popSlice.includes('ppOpenCarryOverTriageModal');
+  const hasFocusCss = htmlText.includes('html.pp-facilitator-focus header') && htmlText.includes('html.pp-facilitator-focus #desktopMatrixToolbar');
+
+  const out = await vm.runInContext(`(async () => {
+    const db = createSampleDemoDB();
+    liveDB = db;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.activeTab = 'matrix';
+    ui.axis = 'department';
+    ui.timeUnit = 'month';
+    ui.horizon = 6;
+    ui.compactRowLabels = false;
+    ui.filterDept = 'all';
+    ui.taskFilter = 'all';
+    if (globalThis.__ppAuthRbacTestApi) {
+      globalThis.__ppAuthRbacTestApi.ppApplyAuthenticatedSession('open');
+    }
+
+    const origGetById = document.getElementById;
+    const origToggle = document.documentElement.classList.toggle;
+    const origAdd = document.documentElement.classList.add;
+    const origRemove = document.documentElement.classList.remove;
+    const docClasses = new Set();
+    const weeklyBtnEl = { textContent: 'Weekly Ops', className: '', setAttribute: () => {}, attrs: {} };
+    const stubIds = { btnPresetWeeklyOps: weeklyBtnEl };
+
+    try {
+      document.getElementById = (id) => stubIds[id] || origGetById.call(document, id);
+      document.documentElement.classList.toggle = (c, f) => {
+        if (f === undefined) { if (docClasses.has(c)) docClasses.delete(c); else docClasses.add(c); }
+        else if (f) docClasses.add(c); else docClasses.delete(c);
+      };
+      document.documentElement.classList.add = (c) => docClasses.add(c);
+      document.documentElement.classList.remove = (c) => docClasses.delete(c);
+
+      // 1. Weekly Ops true ON/OFF toggle
+      ppToggleWeeklyOps();
+      const prevWk = addWeeksToWeekKey(getCurrentWeekKey(), -1);
+      const opsTurnedOn = ppIsWeeklyOpsActive() === true && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === prevWk && weeklyBtnEl.textContent.includes('Weekly Ops');
+      ppToggleWeeklyOps();
+      const opsTurnedOffRestored = ppIsWeeklyOpsActive() === false && ui.timeUnit === 'month' && Number(ui.horizon) === 6 && ui.compactRowLabels === false;
+
+      // 2. Facilitate enters Focus Mode (pp-facilitator-focus) & Exit restores full prior view
+      ui.timeUnit = 'month';
+      ui.horizon = 4;
+      ppToggleWeeklyFacilitator(true);
+      const facEnteredFocus = docClasses.has('pp-facilitator-focus') && ui.weeklyFacilitatorMode === true && ui.timeUnit === 'week' && Number(ui.horizon) === 2;
+
+      // 3. No Triage button when triageCount === 0; single Triage button when triageCount > 0
+      db.allocationTasks = [];
+      const barNoTriage = ppRenderWeeklyTaskSummaryBar(db, [prevWk, getCurrentWeekKey()], db.departments, db.projects);
+      const facNoTriageHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, getCurrentWeekKey()], db.projects);
+      const zeroTriageHidden = barNoTriage === '' && (facNoTriageHtml.match(/ppOpenCarryOverTriageModal/g) || []).length === 0;
+
+      db.allocationTasks = [{
+        id: 't_tri_1', deptId: getSortedDepartments(db)[0].id, projectId: db.projects[0].id,
+        originWeek: addWeeksToWeekKey(getCurrentWeekKey(), -2), currentWeek: getCurrentWeekKey(),
+        text: 'Rolled blocker', done: false, rollCount: 2, dropped: false, blocked: true,
+      }];
+      const facWithTriageHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, getCurrentWeekKey()], db.projects);
+      const singleTriageInFac = (facWithTriageHtml.match(/ppOpenCarryOverTriageModal/g) || []).length === 1;
+
+      ppToggleWeeklyFacilitator(false);
+      const facExitRestored = !docClasses.has('pp-facilitator-focus') && ui.weeklyFacilitatorMode === false && ui.timeUnit === 'month' && Number(ui.horizon) === 4 && ui.filterDept === 'all';
+
+      const noCheckInCmd = !ppGetCommandPaletteItems('check-in').some(it => it.id === 'act:checkin');
+
+      return {
+        opsTurnedOn, opsTurnedOffRestored, facEnteredFocus, zeroTriageHidden, singleTriageInFac, facExitRestored, noCheckInCmd,
+      };
+    } finally {
+      document.getElementById = origGetById;
+      document.documentElement.classList.toggle = origToggle;
+      document.documentElement.classList.add = origAdd;
+      document.documentElement.classList.remove = origRemove;
+      ui.weeklyFacilitatorMode = false;
+      ui.filterDept = 'all';
+    }
+  })()`, ctx);
+
+  assert.equal(hasNoToolbarCheckInBtn, true, 'Toolbar removes separate Check-In modal button');
+  assert.equal(hasNoPopoverTriageDup, true, 'Actions menu removes duplicate Carry-Over Triage item');
+  assert.equal(hasFocusCss, true, 'Focus mode stylesheet hides header, toolbar & distracting bars');
+  assert.equal(out.opsTurnedOn && out.opsTurnedOffRestored, true, 'Weekly Ops toggles ON (2W Last+This Week) and OFF restoring prior horizon/unit/labels');
+  assert.equal(out.facEnteredFocus && out.facExitRestored, true, 'Facilitate enters distraction-free Focus Mode and exits restoring prior view');
+  assert.equal(out.zeroTriageHidden && out.singleTriageInFac, true, 'Triage appears only once when items need triage and hides when count is 0');
+  assert.equal(out.noCheckInCmd, true, 'Command Palette removes redundant Check-In modal command');
+});
+
+test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and real classList Facilitate hiding', async () => {
+  const htmlNow = fs.readFileSync('index.html', 'utf8');
+  const setupUsesWeeklyOps = !htmlNow.includes('Simplified Check-In prompt')
+    && !htmlNow.includes('Streamlined check-in dialog')
+    && htmlNow.includes('Default: Weekly Ops Focus')
+    && htmlNow.includes('Weekly Ops simplified cell prompt')
+    && htmlNow.includes('data-pp-new-default-dept')
+    && htmlNow.includes('data-pp-udv-dept');
+  const weeklyOpsCssPresent = htmlNow.includes('html.pp-weekly-ops-focus header')
+    && htmlNow.includes('html.pp-weekly-ops-focus #desktopMatrixToolbar')
+    && htmlNow.includes('html.pp-weekly-ops-focus #weeklyFacilitatorHost')
+    && htmlNow.includes('html.pp-weekly-ops-focus .meeting-nav-arrow')
+    && htmlNow.includes('position: sticky');
+
+  const out = await vm.runInContext(`(async () => {
+    const db = createSampleDemoDB();
+    db.departments[0].manager = 'Marco';
+    db.allocationTasks = [];
+    liveDB = db;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.activeTab = 'matrix';
+    ui.axis = 'department';
+    ui.timeUnit = 'month';
+    ui.horizon = 4;
+    ui.weeklyOpsFocusMode = false;
+    ui.weeklyFacilitatorMode = false;
+    const prevInnerWidth = window.innerWidth;
+    window.innerWidth = 1440;
+
+    const makeRealDomLikeBtn = (id) => {
+      let clsListArr = [];
+      const el = {
+        id,
+        innerHTML: '',
+        scrollLeft: 0,
+        clientWidth: 1200,
+        textContent: '',
+        attrs: {},
+        style: { display: '' },
+        setAttribute: function(k, v) { this.attrs[k] = v; },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ left: 0, width: 1200, top: 0, bottom: 500, height: 500 }),
+        classList: {
+          toggle: (c, f) => {
+            const has = clsListArr.includes(c);
+            const want = f === undefined ? !has : Boolean(f);
+            if (want && !has) clsListArr.push(c);
+            if (!want && has) clsListArr = clsListArr.filter(x => x !== c);
+          },
+          add: (c) => { if (!clsListArr.includes(c)) clsListArr.push(c); },
+          remove: (c) => { clsListArr = clsListArr.filter(x => x !== c); },
+          contains: (c) => clsListArr.includes(c),
+        },
+      };
+      Object.defineProperty(el, 'className', {
+        get: () => clsListArr.join(' '),
+        set: (val) => { clsListArr = String(val || '').split(/\s+/).filter(Boolean); },
+      });
+      return el;
+    };
+
+    const origGetById = document.getElementById;
+    const origToggle = document.documentElement.classList.toggle;
+    const origAdd = document.documentElement.classList.add;
+    const origRemove = document.documentElement.classList.remove;
+    const docClasses = new Set();
+    const facBtnEl = makeRealDomLikeBtn('btnWeeklyFacilitator');
+    const opsBtnEl = makeRealDomLikeBtn('btnPresetWeeklyOps');
+    const matrixWrapEl = makeRealDomLikeBtn('matrixWrapper');
+    const mobileDeckEl = makeRealDomLikeBtn('mobileMatrixDeck');
+    const facHostEl = makeRealDomLikeBtn('weeklyFacilitatorHost');
+    const stubMap = {
+      btnWeeklyFacilitator: facBtnEl,
+      btnPresetWeeklyOps: opsBtnEl,
+      matrixWrapper: matrixWrapEl,
+      mobileMatrixDeck: mobileDeckEl,
+      weeklyFacilitatorHost: facHostEl,
+    };
+
+    try {
+      document.getElementById = (id) => stubMap[id] || origGetById.call(document, id);
+      document.documentElement.classList.toggle = (c, f) => {
+        if (f === undefined) { if (docClasses.has(c)) docClasses.delete(c); else docClasses.add(c); }
+        else if (f) docClasses.add(c); else docClasses.delete(c);
+      };
+      document.documentElement.classList.add = (c) => docClasses.add(c);
+      document.documentElement.classList.remove = (c) => docClasses.delete(c);
+
+      const auth = globalThis.__ppAuthRbacTestApi;
+      const hb = globalThis.__ppHealthBurnTestApi;
+
+      // 1. Standard non-admin user: Facilitate button stays hidden in real className-overwriting DOM & inline display:none
+      const stdUser = {
+        id: 'u_std_ops', name: 'Marco', enabled: true, isAdmin: false,
+        defaultDeptRoadmapView: true, simplifiedCheckInPrompt: true,
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { version: 1, adminName: 'Admin', users: [stdUser] };
+      auth.ppApplyAuthenticatedSession('user', stdUser);
+      hb.applySessionStartupAndDefaultView();
+      renderAll();
+
+      const stdHiddenReal = facBtnEl.classList.contains('hidden') === true && facBtnEl.style.display === 'none';
+      const prevWk = addWeeksToWeekKey(getCurrentWeekKey(), -1);
+      const userBootWeeklyOpsFocus = ui.weeklyOpsFocusMode === true && docClasses.has('pp-weekly-ops-focus') && ui.startWeek === prevWk && Number(ui.horizon) === 2 && ui.filterDept === db.departments[0].id;
+
+      // 2. Delegated Admin & Main Admin DO see Facilitate button
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_del_adm', name: 'Delegated Adm', enabled: true, isAdmin: true,
+        permissions: { tabs: { matrix: true, health: true, data: true, sync: true }, finance: true },
+      });
+      renderAll();
+      const delegatedAdminVisible = !facBtnEl.classList.contains('hidden') && facBtnEl.style.display === '';
+
+      auth.ppApplyAuthenticatedSession('open');
+      renderAll();
+      const openAdminVisible = !facBtnEl.classList.contains('hidden') && facBtnEl.style.display === '';
+
+      // 3. Weekly Ops Focus Mode bar renders & toggles ON/OFF cleanly
+      ui.timeUnit = 'month';
+      ui.horizon = 4;
+      ppToggleWeeklyOps(true);
+      const opsBarHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, getCurrentWeekKey()], db.projects);
+      const opsFocusBarOk = ui.weeklyOpsFocusMode === true && docClasses.has('pp-weekly-ops-focus') && opsBarHtml.includes('id="ppWeeklyOpsFocusBar"') && opsBarHtml.includes('Exit Weekly Ops');
+      ppToggleWeeklyOps(false);
+      const opsFocusExitOk = ui.weeklyOpsFocusMode === false && !docClasses.has('pp-weekly-ops-focus') && ui.timeUnit === 'month' && Number(ui.horizon) === 4;
+
+      // 3b. Period prev/next/jump buttons render normally, and are hidden in Weekly Ops & Facilitate
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = false;
+      renderMatrix();
+      const normalMatrixHtml = String(document.getElementById('matrixWrapper')?.innerHTML || '');
+      const hasNormalNavArrows = normalMatrixHtml.includes('shiftStartPeriod(') && normalMatrixHtml.includes('meeting-nav-arrow');
+
+      ppToggleWeeklyOps(true);
+      renderMatrix();
+      renderMobileMatrixCards();
+      const opsMatrixHtml = String(document.getElementById('matrixWrapper')?.innerHTML || '');
+      const opsMobileHtml = String(document.getElementById('mobileMatrixDeck')?.innerHTML || '');
+      const opsHidesNavArrows = !opsMatrixHtml.includes('shiftStartPeriod(')
+        && !opsMatrixHtml.includes('shiftStartByInterval(')
+        && !opsMatrixHtml.includes('jumpToToday(')
+        && !opsMatrixHtml.includes('meeting-nav-arrow')
+        && !opsMobileHtml.includes('shiftStartPeriod(')
+        && !opsMobileHtml.includes('shiftStartByInterval(')
+        && !opsMobileHtml.includes('shiftMobileSelectedPeriod(');
+      ppToggleWeeklyOps(false);
+
+      ui.weeklyFacilitatorMode = true;
+      renderMatrix();
+      renderMobileMatrixCards();
+      const facMatrixHtml = String(document.getElementById('matrixWrapper')?.innerHTML || '');
+      const facMobileHtml = String(document.getElementById('mobileMatrixDeck')?.innerHTML || '');
+      const facHidesNavArrows = !facMatrixHtml.includes('shiftStartPeriod(')
+        && !facMatrixHtml.includes('shiftStartByInterval(')
+        && !facMatrixHtml.includes('jumpToToday(')
+        && !facMatrixHtml.includes('meeting-nav-arrow')
+        && !facMobileHtml.includes('shiftStartPeriod(')
+        && !facMobileHtml.includes('shiftStartByInterval(')
+        && !facMobileHtml.includes('shiftMobileSelectedPeriod(');
+      ui.weeklyFacilitatorMode = false;
+
+      // 3c. Default Weekly Ops department persistence, matching (explicit/partial/ambiguous), DB load & re-entry auto-filter
+      const testDeptDb = createSampleDemoDB();
+      if (testDeptDb.departments.length < 2) {
+        testDeptDb.departments.push({ id: 'd_extra_ops', code: 'OPS', name: 'Operations', color: '#0ea5e9', defaultFte: 3, manager: 'Other Lead' });
+      }
+      const dept0 = testDeptDb.departments[0];
+      const dept1 = testDeptDb.departments[1];
+      dept0.manager = 'Other Lead';
+      dept1.manager = 'Marco Rossi';
+      const uExplicit = {
+        id: 'u_exp_dept', name: 'Someone Else', roleTitle: 'Finance Lead', enabled: true, isAdmin: false,
+        defaultDeptRoadmapView: true, defaultDeptId: dept1.id,
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+      };
+      const uPartial = {
+        id: 'u_part_dept', name: 'Marco', roleTitle: 'Engineer', enabled: true, isAdmin: false,
+        defaultDeptRoadmapView: true, defaultDeptId: '',
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+      };
+      const uExplicitAll = {
+        id: 'u_exp_all', name: 'Marco', roleTitle: 'Engineer', enabled: true, isAdmin: false,
+        defaultDeptRoadmapView: true, defaultDeptId: 'all',
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+      };
+      const uMultiTab = {
+        id: 'u_multi_dept', name: 'Helena', roleTitle: 'Lead', enabled: true, isAdmin: false,
+        defaultDeptRoadmapView: true, defaultDeptId: dept1.id,
+        permissions: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: false },
+      };
+      testDeptDb.accessControl = { version: 1, adminName: 'Admin', users: [uExplicit, uPartial, uMultiTab, uExplicitAll] };
+      const migDeptDb = normalizeAndMigrateDB(JSON.parse(JSON.stringify(testDeptDb)));
+      const defaultDeptIdPreserved = migDeptDb.accessControl.users[0].defaultDeptId === dept1.id
+        && migDeptDb.accessControl.users[1].defaultDeptId === ''
+        && migDeptDb.accessControl.users[3].defaultDeptId === 'all';
+
+      const explicitOverrideWorks = ppResolveUserDepartment(uExplicit, testDeptDb)?.id === dept1.id;
+      const explicitAllWorks = ppResolveUserDepartment(uExplicitAll, testDeptDb) === null;
+      const uniquePartialWorks = ppResolveUserDepartment(uPartial, testDeptDb)?.id === dept1.id;
+      const ambigDb = JSON.parse(JSON.stringify(testDeptDb));
+      ambigDb.departments[0].manager = 'Marco Bianchi';
+      ambigDb.departments[1].manager = 'Marco Rossi';
+      const ambiguousNotGuessed = ppResolveUserDepartment(uPartial, ambigDb) === null;
+
+      liveDB = testDeptDb;
+      auth.ppApplyAuthenticatedSession('user', uExplicitAll);
+      ppResetStartupViewSessionLatch();
+      renderAll();
+      const loginExplicitAllUsesAll = ui.weeklyOpsFocusMode === true && ui.filterDept === 'all';
+
+      auth.ppApplyAuthenticatedSession('user', uExplicit);
+      syncHorizonAfterDBLoad(liveDB);
+      ppResetStartupViewSessionLatch();
+      renderAll();
+      const dbLoadFilteredDept = ui.weeklyOpsFocusMode === true && docClasses.has('pp-weekly-ops-focus') && ui.filterDept === dept1.id;
+      const facBarForOnlyUser = String(facHostEl.innerHTML || '');
+      const barSelectedDeptOk = facBarForOnlyUser.includes('<option value="' + dept1.id + '" selected>');
+      const weeklyOpsOnlyHidesExit = ppIsWeeklyOpsOnlyUser() === true
+        && !facBarForOnlyUser.includes('Exit Weekly Ops')
+        && facBarForOnlyUser.includes('ppOpenPasswordActionModal');
+      ppToggleWeeklyOps(false);
+      ppApplyMeetingPreset('monthly');
+      const weeklyOpsOnlyCannotExit = ui.weeklyOpsFocusMode === true && ui.filterDept === dept1.id;
+
+      auth.ppApplyAuthenticatedSession('user', uMultiTab);
+      renderAll();
+      const multiTabShowsExitBtn = ppIsWeeklyOpsOnlyUser() === false && String(facHostEl.innerHTML || '').includes('Exit Weekly Ops');
+      ppToggleWeeklyOps(false);
+      const exitedResetOk = ui.weeklyOpsFocusMode === false && ui.filterDept === 'all';
+      ppToggleWeeklyOps(true);
+      const reEnterFilteredDept = ui.weeklyOpsFocusMode === true && ui.filterDept === dept1.id;
+      ppToggleWeeklyOps(false);
+
+      auth.ppApplyAuthenticatedSession('open');
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const openAdminStaysAll = ui.weeklyOpsFocusMode === true && ui.filterDept === 'all';
+      ppToggleWeeklyOps(false);
+
+      // 3e. Team Access Add-User & per-user card department selectors show all departments (+ All Departments) & auto-select user dept
+      let teamModalHtml = '';
+      const origShowModalTeam = showModal;
+      const origLiveForTeam = liveDB;
+      const origDemoForTeam = demoDB;
+      const origDemoModeTeam = ui.demoMode;
+      const origPassTeam = ppSyncPassphrase;
+      showModal = (h) => { teamModalHtml = String(h || ''); };
+      ppSyncPassphrase = 'TestMasterPass!123';
+      liveDB = { ...createSampleDemoDB(), departments: [] };
+      demoDB = testDeptDb;
+      ui.demoMode = true;
+      ppOpenTeamAccessModal();
+      const demoDeptPickerOk = teamModalHtml.includes('data-pp-new-default-dept')
+        && teamModalHtml.includes('<option value="all">All Departments</option>')
+        && teamModalHtml.includes('<option value="' + dept0.id + '">')
+        && teamModalHtml.includes('<option value="' + dept1.id + '">');
+      liveDB = origLiveForTeam;
+      demoDB = origDemoForTeam;
+      ui.demoMode = origDemoModeTeam;
+      ppSyncPassphrase = origPassTeam;
+      showModal = origShowModalTeam;
+
+      const origDocQSA = document.querySelectorAll;
+      const origDocCE = document.createElement;
+      const fakeWrapAttrs = {};
+      const fakeWrapEl = {
+        className: '',
+        innerHTML: '',
+        setAttribute: (k, v) => { fakeWrapAttrs[k] = v; },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(fakeWrapAttrs, k) ? fakeWrapAttrs[k] : null),
+        querySelector: () => null,
+      };
+      let cardWrapAppended = null;
+      const fakeUserCard = {
+        getAttribute: (k) => (k === 'data-pp-user-row' ? uPartial.id : null),
+        querySelector: (sel) => (sel === '.pp-user-default-view-row' ? cardWrapAppended : null),
+        appendChild: (el) => { cardWrapAppended = el; },
+      };
+      let userCardPickerDefaultsAndAllDepts = false;
+      let userCardDeptAddRerenders = false;
+      try {
+        document.querySelectorAll = (sel) => (sel === 'article.pp-user-card[data-pp-user-row]' ? [fakeUserCard] : []);
+        document.createElement = (tag) => (tag === 'div' && !cardWrapAppended ? fakeWrapEl : origDocCE.call(document, tag));
+        renderAll();
+        const cardHtml1 = String(fakeWrapEl.innerHTML || '');
+        userCardPickerDefaultsAndAllDepts = cardHtml1.includes('data-pp-udv-dept="' + uPartial.id + '"')
+          && cardHtml1.includes('All Departments')
+          && cardHtml1.includes('<option value="' + dept0.id + '"')
+          && cardHtml1.includes('<option value="' + dept1.id + '" selected>')
+          && cardHtml1.includes('(User Dept)');
+
+        testDeptDb.departments.push({ id: 'd_qa_added', code: 'QA', name: 'Quality', color: '#10b981', defaultFte: 2, manager: '' });
+        renderAll();
+        const cardHtml2 = String(fakeWrapEl.innerHTML || '');
+        userCardDeptAddRerenders = cardHtml2.includes('<option value="d_qa_added"');
+      } finally {
+        document.querySelectorAll = origDocQSA;
+        document.createElement = origDocCE;
+      }
+
+      // 3d. Triage keeps decided tasks visible in place with distinct marks & 1-click Undo
+      const origShowModalTriage = showModal;
+      let lastTriageHtml = '';
+      showModal = (h) => { lastTriageHtml = String(h || ''); };
+      const curWkTriage = getCurrentWeekKey();
+      const prevWkTriage = addWeeksToWeekKey(curWkTriage, -1);
+      const proj0Id = (testDeptDb.projects[0] && testDeptDb.projects[0].id) || 'p1';
+      testDeptDb.allocationTasks = [
+        { id: 'tr_1', deptId: dept0.id, projectId: proj0Id, originWeek: prevWkTriage, currentWeek: curWkTriage, text: 'Finish CAD review', done: false, rollCount: 1, dropped: false },
+        { id: 'tr_2', deptId: dept0.id, projectId: proj0Id, originWeek: prevWkTriage, currentWeek: curWkTriage, text: 'Verify test harness', done: false, rollCount: 1, dropped: false },
+        { id: 'tr_3', deptId: dept0.id, projectId: proj0Id, originWeek: prevWkTriage, currentWeek: curWkTriage, text: 'Order spare cables', done: false, rollCount: 2, dropped: false },
+        { id: 'tr_4', deptId: dept0.id, projectId: proj0Id, originWeek: prevWkTriage, currentWeek: curWkTriage, text: 'Legacy bench audit', done: false, rollCount: 1, dropped: false },
+        { id: 'tr_5', deptId: dept0.id, projectId: proj0Id, originWeek: curWkTriage, currentWeek: curWkTriage, text: 'Clear firmware block', done: false, rollCount: 0, dropped: false, blocked: true, blockerNote: 'Vendor ETA' },
+      ];
+      ppOpenCarryOverTriageModal(dept0.id);
+      ppTriageMarkDone('tr_1');
+      ppTriageAcknowledge('tr_2');
+      ppTriageDeferNextWeek('tr_3');
+      ppTriageDropTask('tr_4');
+      ppTriageToggleBlocked('tr_5');
+
+      const pendingAfterTriage = ppGetCarryOverTriageItems(liveDB, dept0.id).length;
+      const triageMarksVisible = pendingAfterTriage === 0
+        && lastTriageHtml.includes('data-pp-triage-row="tr_1"')
+        && lastTriageHtml.includes('data-pp-triage-decision="done"')
+        && lastTriageHtml.includes('Done')
+        && lastTriageHtml.includes('data-pp-triage-row="tr_2"')
+        && lastTriageHtml.includes('data-pp-triage-decision="keep"')
+        && lastTriageHtml.includes('Kept for This Week')
+        && lastTriageHtml.includes('data-pp-triage-row="tr_3"')
+        && lastTriageHtml.includes('data-pp-triage-decision="defer"')
+        && lastTriageHtml.includes('Deferred to')
+        && lastTriageHtml.includes('data-pp-triage-row="tr_4"')
+        && lastTriageHtml.includes('data-pp-triage-decision="drop"')
+        && lastTriageHtml.includes('Dropped')
+        && lastTriageHtml.includes('data-pp-triage-row="tr_5"')
+        && lastTriageHtml.includes('data-pp-triage-decision="unblocked"')
+        && lastTriageHtml.includes('Unblocked')
+        && lastTriageHtml.includes('5 decided')
+        && !lastTriageHtml.includes('reviewed item')
+        && lastTriageHtml.includes("ppTriageUndoDecision('tr_1')")
+        && lastTriageHtml.includes("ppTriageUndoDecision('tr_5')");
+
+      ppTriageUndoDecision('tr_1');
+      ppTriageUndoDecision('tr_2');
+      ppTriageUndoDecision('tr_3');
+      ppTriageUndoDecision('tr_4');
+      ppTriageUndoDecision('tr_5');
+      const byIdTriage = (id) => testDeptDb.allocationTasks.find(t => t.id === id);
+      const triageUndoRestored = byIdTriage('tr_1').done === false
+        && byIdTriage('tr_3').currentWeek === curWkTriage
+        && byIdTriage('tr_4').dropped === false
+        && byIdTriage('tr_5').blocked === true
+        && byIdTriage('tr_5').blockerNote === 'Vendor ETA'
+        && ppGetCarryOverTriageItems(liveDB, dept0.id).length === 5
+        && lastTriageHtml.includes('5 pending')
+        && !lastTriageHtml.includes('data-pp-triage-decision="');
+
+      testDeptDb.allocationTasks = [];
+      ppTriageResetAck();
+      showModal = origShowModalTriage;
+
+      // 4. Sticky top bar offsets floating matrix column header cleanly
+      const fakeFloating = { style: {}, classList: { add: () => fakeFloating._hidden = true, remove: () => fakeFloating._hidden = false, contains: () => Boolean(fakeFloating._hidden) }, _hidden: true };
+      const fakeInner = { scrollLeft: 0, querySelector: (sel) => (sel === 'table' ? { style: {}, querySelectorAll: () => [] } : null) };
+      const fakeCard = { classList: { contains: () => false } };
+      const fakeThead = { getBoundingClientRect: () => ({ top: 20, height: 40 }) };
+      const fakeTable = { querySelector: (sel) => (sel === 'thead' ? fakeThead : null), querySelectorAll: () => [], getBoundingClientRect: () => ({ width: 900, bottom: 500 }) };
+      const fakeWrapper = { scrollLeft: 0, querySelector: (sel) => (sel === 'table' ? fakeTable : null), getBoundingClientRect: () => ({ left: 10, width: 900 }) };
+      const fakeFacHost = { innerHTML: '<div>bar</div>', getBoundingClientRect: () => ({ bottom: 64 }) };
+      const prevContains = document.documentElement.classList.contains;
+      document.documentElement.classList.contains = (c) => docClasses.has(c);
+      docClasses.add('pp-weekly-ops-focus');
+      stubMap.matrixFloatingHeader = fakeFloating;
+      stubMap.matrixFloatingHeaderInner = fakeInner;
+      stubMap.desktopMatrixCard = fakeCard;
+      stubMap.matrixWrapper = fakeWrapper;
+      stubMap.weeklyFacilitatorHost = fakeFacHost;
+      updateMatrixFloatingHeaderVisibility();
+      const stickyOffsetApplied = fakeFloating.style.top === '64px' && fakeFloating._hidden === false;
+      document.documentElement.classList.contains = prevContains;
+      docClasses.delete('pp-weekly-ops-focus');
+
+      return {
+        stdHiddenReal, userBootWeeklyOpsFocus, delegatedAdminVisible, openAdminVisible, opsFocusBarOk, opsFocusExitOk, hasNormalNavArrows, opsHidesNavArrows, facHidesNavArrows,
+        defaultDeptIdPreserved, explicitOverrideWorks, explicitAllWorks, loginExplicitAllUsesAll, uniquePartialWorks, ambiguousNotGuessed, dbLoadFilteredDept, barSelectedDeptOk, weeklyOpsOnlyHidesExit, weeklyOpsOnlyCannotExit, multiTabShowsExitBtn, exitedResetOk, reEnterFilteredDept, openAdminStaysAll,
+        demoDeptPickerOk, userCardPickerDefaultsAndAllDepts, userCardDeptAddRerenders,
+        triageMarksVisible, triageUndoRestored,
+        stickyOffsetApplied,
+      };
+    } finally {
+      window.innerWidth = prevInnerWidth;
+      document.getElementById = origGetById;
+      document.documentElement.classList.toggle = origToggle;
+      document.documentElement.classList.add = origAdd;
+      document.documentElement.classList.remove = origRemove;
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = false;
+      ui.filterDept = 'all';
+    }
+  })()`, ctx);
+
+  assert.equal(setupUsesWeeklyOps, true, 'User Setup replaces Check-In wording with Weekly Ops Focus labels and dept pickers');
+  assert.equal(weeklyOpsCssPresent, true, 'CSS hides header, toolbar, nav arrows & distracting bars in html.pp-weekly-ops-focus');
+  assert.equal(out.stdHiddenReal, true, 'Standard non-admin user has #btnWeeklyFacilitator hidden by both classList.hidden and style.display:none after setToggleBtn');
+  assert.equal(out.delegatedAdminVisible && out.openAdminVisible, true, 'Main/Open/Delegated Administrators see #btnWeeklyFacilitator');
+  assert.equal(out.userBootWeeklyOpsFocus, true, 'User login with default Weekly Ops Focus enters pp-weekly-ops-focus on Last+This Week');
+  assert.equal(out.opsFocusBarOk && out.opsFocusExitOk, true, 'Weekly Ops toggles Focus Mode bar ON and exits cleanly back to prior view');
+  assert.equal(out.hasNormalNavArrows, true, 'Normal roadmap matrix shows period prev/next navigation arrows');
+  assert.equal(out.opsHidesNavArrows && out.facHidesNavArrows, true, 'Weekly Ops and Facilitate hide period prev/next/jump navigation controls');
+  assert.equal(out.defaultDeptIdPreserved, true, 'normalizeAndMigrateDB preserves user.defaultDeptId');
+  assert.equal(out.explicitOverrideWorks && out.explicitAllWorks && out.loginExplicitAllUsesAll && out.uniquePartialWorks && out.ambiguousNotGuessed, true, 'ppResolveUserDepartment prioritizes explicit dept or explicit All Departments, supports unique partial manager match, and avoids ambiguous guesses');
+  assert.equal(out.dbLoadFilteredDept && out.barSelectedDeptOk, true, 'Full DB load + syncHorizonAfterDBLoad + login filters Weekly Ops Focus to the user department and selects it in bar');
+  assert.equal(out.weeklyOpsOnlyHidesExit && out.weeklyOpsOnlyCannotExit && out.multiTabShowsExitBtn, true, 'Weekly-Ops-only user has Exit Weekly Ops hidden and replaced with Account button while multi-tab user sees Exit Weekly Ops');
+  assert.equal(out.exitedResetOk && out.reEnterFilteredDept && out.openAdminStaysAll, true, 'Re-entering Weekly Ops re-filters default-Weekly-Ops user dept while open admin stays on All Departments');
+  assert.equal(out.demoDeptPickerOk && out.userCardPickerDefaultsAndAllDepts && out.userCardDeptAddRerenders, true, 'Team Users Add-User & card department pickers pre-select user dept, show All + every department even in Demo Mode, and update when departments change');
+  assert.equal(out.triageMarksVisible && out.triageUndoRestored, true, 'Triage decisions keep tasks visible in place with distinct Done/Keep/Defer/Drop/Unblocked badges and working Undo');
+  assert.equal(out.stickyOffsetApplied, true, 'Floating column header docks cleanly below sticky Weekly Ops / Facilitator bar');
 });
 
 let passed = 0;

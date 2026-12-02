@@ -27,7 +27,7 @@
       const nextIdx = idx + delta;
       if (nextIdx >= 0 && nextIdx < periods.length) {
         selectMobilePeriod(periods[nextIdx]);
-      } else {
+      } else if (!(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode)) {
         // Shift the underlying visible timeline smoothly if user steps past horizon edges
         shiftStartPeriod(delta);
         const newPeriods = getVisiblePeriods();
@@ -263,15 +263,16 @@
 
       if (db.departments.length === 0 || db.projects.length === 0) {
         deck.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-3 shadow-xs">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 text-center space-y-3 shadow-xs">
             <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto" aria-hidden="true">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
             </div>
             <h2 class="text-base font-bold text-slate-900">Your Mobile Roadmap is Ready</h2>
-            <p class="text-xs text-slate-500">Add a Department and Project in Setup, import a shared JSON, or enable Demo Mode to explore sample data.</p>
-            <div class="grid grid-cols-1 gap-2 pt-1">
-              <button type="button" onclick="switchTab('data')" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Open Setup</button>
-              <button type="button" onclick="toggleDemoMode()" class="w-full py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Explore Demo Data</button>
+            <p class="text-xs text-slate-500">Choose how you would like to start your workspace:</p>
+            <div class="grid grid-cols-1 gap-2 pt-1 text-left">
+              <button type="button" onclick="triggerJsonImportPicker()" class="w-full p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 text-xs font-bold transition">Open / Import JSON File</button>
+              <button type="button" onclick="switchTab('data')" class="w-full p-3 rounded-xl bg-indigo-600 text-white text-xs font-bold transition">Build a New Plan in Setup</button>
+              <button type="button" onclick="toggleDemoMode()" class="w-full p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold transition">Explore Sample Demo Data</button>
             </div>
           </div>`;
         return;
@@ -410,12 +411,12 @@
               <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Executive Timeline</div>
               <div class="text-sm font-extrabold truncate">${escapeHtml(hdrStart)} &rarr; ${escapeHtml(hdrEnd)} (${periods.length} ${ui.timeUnit}${periods.length === 1 ? '' : 's'})</div>
             </div>
-            <div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden shrink-0">
+            ${(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? '' : `<div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden shrink-0">
               <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
               <button type="button" aria-label="Earlier periods" onclick="shiftStartPeriod(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&lsaquo;</button>
               <button type="button" aria-label="Later periods" onclick="shiftStartPeriod(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&rsaquo;</button>
               <button type="button" aria-label="Jump forward full interval" title="Jump forward ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm border-l border-white/10">&raquo;</button>
-            </div>
+            </div>`}
           </div>
           <div class="space-y-3">
             ${timelineCardsHtml || '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No projects match your active filters.</div>'}
@@ -479,12 +480,12 @@
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="text-base font-extrabold tabular-nums ${selPctCls}">${selPct}%</span>
-            <div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden">
+            ${(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? '' : `<div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden">
               <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
               <button type="button" aria-label="Previous period" onclick="shiftMobileSelectedPeriod(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&lsaquo;</button>
               <button type="button" aria-label="Next period" onclick="shiftMobileSelectedPeriod(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&rsaquo;</button>
               <button type="button" aria-label="Jump forward full interval" title="Jump forward ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm border-l border-white/10">&raquo;</button>
-            </div>
+            </div>`}
           </div>
         </div>`;
 
@@ -551,7 +552,7 @@
             const isAdminProj = isNonFteProject(p);
             if (isAdminProj && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
               const adminCmtHtml = renderMobileCommentBlock(cmtObj, null);
-              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, ui.presentationMode, false) : '';
+              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
               return `
                 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0 ${spotCls}"
                   style="--admin-accent:${p.color}; --accent-w:5px;">
@@ -574,7 +575,7 @@
             const { fillHex, tier3, showIdentityDot } = resolvedStyle;
             const filledTheme = useColorFill ? getFilledCardTheme(fillHex) : null;
             const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme);
-            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, ui.presentationMode, false) : '';
+            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminProj ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
             const tierBadge = tier3
               ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" aria-label="${escapeHtml(tier3.ariaLabel)}">${tier3.symbol}</span>`
@@ -720,7 +721,7 @@
 
             if (isAdminRow && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
               const adminCmtHtml = renderMobileCommentBlock(cmtObj, null);
-              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, ui.presentationMode, false) : '';
+              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
               return `
                 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0"
                   style="--admin-accent:${d.color}; --accent-w:5px;">
@@ -741,7 +742,7 @@
             const { fillHex, tier3, showIdentityDot } = resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
             const filledTheme = useColorFill ? getFilledCardTheme(fillHex) : null;
             const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme);
-            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, ui.presentationMode, false) : '';
+            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminRow ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
             const noteOnlyLabel = isAdminRow ? 'Admin &middot; Non-FTE' : (cellTasks.length && !cmtObj.hasAny ? 'Tasks &middot; 0 FTE' : 'Note Only');
             const tierBadge = tier3
@@ -909,6 +910,13 @@
             </div>
             ${msCards || '<p class="text-[11px] text-slate-400 text-center py-1">No milestones scheduled in this period.</p>'}
           </div>`;
+      }
+
+      const facBarHost = document.getElementById('weeklyFacilitatorHost');
+      if (facBarHost) {
+        facBarHost.innerHTML = typeof ppRenderWeeklyFacilitatorBar === 'function'
+          ? ppRenderWeeklyFacilitatorBar(db, periods, visibleProjs)
+          : '';
       }
 
       const taskBarHost = document.getElementById('weeklyTaskSummaryHost');
@@ -1160,7 +1168,16 @@
       const theadRect = realThead.getBoundingClientRect();
       const tableRect = realTable.getBoundingClientRect();
       const mainEl = document.getElementById('mainWorkspace');
-      const topBound = isMobileViewport() && mainEl ? Math.max(0, mainEl.getBoundingClientRect().top) : 0;
+      let topBound = isMobileViewport() && mainEl ? Math.max(0, mainEl.getBoundingClientRect().top) : 0;
+      const docEl = document.documentElement;
+      const isFocusSticky = Boolean(docEl && docEl.classList && (docEl.classList.contains('pp-facilitator-focus') || docEl.classList.contains('pp-weekly-ops-focus')));
+      if (isFocusSticky) {
+        const facHost = document.getElementById('weeklyFacilitatorHost');
+        if (facHost && facHost.innerHTML && facHost.innerHTML.trim()) {
+          const facRect = facHost.getBoundingClientRect();
+          if (facRect && facRect.bottom > topBound) topBound = Math.ceil(facRect.bottom);
+        }
+      }
       const shouldShow = theadRect.top < topBound && tableRect.bottom > (topBound + theadRect.height);
 
       if (shouldShow) {
@@ -1277,6 +1294,13 @@
       });
       const spotlightId = ui.spotlightProjId || '';
       const showCost = hasAnyDayRates(db);
+
+      const facBarHost = document.getElementById('weeklyFacilitatorHost');
+      if (facBarHost) {
+        facBarHost.innerHTML = typeof ppRenderWeeklyFacilitatorBar === 'function'
+          ? ppRenderWeeklyFacilitatorBar(db, periods, visibleProjs)
+          : '';
+      }
 
       const taskBarHost = document.getElementById('weeklyTaskSummaryHost');
       if (taskBarHost) {
@@ -1439,16 +1463,43 @@
 
       if (db.departments.length === 0 || db.projects.length === 0) {
         wrapper.innerHTML = `
-          <div class="p-10 text-center space-y-3">
+          <div class="p-8 md:p-10 text-center space-y-4">
             <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto" aria-hidden="true">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776" /></svg>
             </div>
-            <h2 class="text-base font-bold text-slate-900">Your Live Roadmap is Ready</h2>
-            <p class="text-xs text-slate-500 max-w-md mx-auto">Add at least one <strong>Department</strong> and one <strong>Project</strong> in Data &amp; Setup, link an existing shared database file, or toggle <strong>Demo Mode</strong> in the Workspace menu to explore sample data.</p>
-            <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
-              <button type="button" onclick="switchTab('data')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Open Data &amp; Setup</button>
-              <button type="button" onclick="openSharedDatabaseFile()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Link Shared Sync File</button>
-              <button type="button" onclick="toggleDemoMode()" class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">Explore Demo Data</button>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Your Live Roadmap is Ready</h2>
+              <p class="text-xs text-slate-500 max-w-lg mx-auto mt-1">Connect an existing database file, create a new team roadmap from scratch, or explore sample data.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 max-w-3xl mx-auto text-left pt-2">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                <div>
+                  <div class="font-bold text-slate-900 text-xs">1. Open Existing Database</div>
+                  <p class="text-[11px] text-slate-500 mt-1">Connect a shared encrypted or plaintext <code>.json</code> roadmap file, or import a backup copy.</p>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="openSharedDatabaseFile()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition">Open Shared File</button>
+                  <button type="button" onclick="triggerJsonImportPicker()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition">Import JSON Copy</button>
+                </div>
+              </div>
+              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                <div>
+                  <div class="font-bold text-slate-900 text-xs">2. Build a New Plan</div>
+                  <p class="text-[11px] text-slate-500 mt-1">Add your Departments, FTE capacities, and Projects in Data &amp; Setup to start planning.</p>
+                </div>
+                <div>
+                  <button type="button" onclick="switchTab('data')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800 hover:text-indigo-700 text-[11px] font-semibold transition">Open Data &amp; Setup</button>
+                </div>
+              </div>
+              <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/50 flex flex-col justify-between gap-3">
+                <div>
+                  <div class="font-bold text-slate-900 text-xs">3. Explore Demo Data</div>
+                  <p class="text-[11px] text-slate-600 mt-1">Preview a realistic engineering roadmap, Burn analytics, and PBS hierarchy safely in memory.</p>
+                </div>
+                <div>
+                  <button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 hover:bg-amber-200 text-amber-900 text-[11px] font-bold transition">Try Demo Mode</button>
+                </div>
+              </div>
             </div>
           </div>`;
         syncMatrixFloatingHeader();
@@ -1521,15 +1572,16 @@
       const unitNoun = ui.timeUnit === 'month' ? 'month' : 'week';
       const curPeriodKey = ui.timeUnit === 'month' ? getCurrentMonthKey() : getCurrentWeekKey();
       const hasCurrentPeriodVisible = periods.includes(curPeriodKey);
+      const isWeeklyFocusLocked = Boolean(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode);
       const colHeaders = periods.map((pk, idx) => {
         const h = formatPeriodHeader(pk, ui.timeUnit);
         const isCurrent = pk === curPeriodKey;
         if (isOverview) {
-          const prevJump = idx === 0
+          const prevJump = !isWeeklyFocusLocked && idx === 0
             ? `<button type="button" onclick="shiftStartByInterval(-1)" title="Jump back ${periods.length} ${unitNoun}s (Shift + Left)" aria-label="Jump back ${periods.length} ${unitNoun}s"
                  class="meeting-nav-arrow w-5 h-5 rounded text-[11px] font-extrabold leading-none flex items-center justify-center transition shrink-0 cursor-pointer">&laquo;</button>`
             : '';
-          const nextJump = idx === periods.length - 1
+          const nextJump = !isWeeklyFocusLocked && idx === periods.length - 1
             ? `<button type="button" onclick="shiftStartByInterval(1)" title="Jump forward ${periods.length} ${unitNoun}s (Shift + Right)" aria-label="Jump forward ${periods.length} ${unitNoun}s"
                  class="meeting-nav-arrow w-5 h-5 rounded text-[11px] font-extrabold leading-none flex items-center justify-center transition shrink-0 cursor-pointer">&raquo;</button>`
             : '';
@@ -1548,7 +1600,7 @@
               </div>
             </th>`;
         }
-        const prevArrowHtml = !isCompactGrid && idx === 0
+        const prevArrowHtml = !isWeeklyFocusLocked && !isCompactGrid && idx === 0
           ? `<div class="inline-flex items-center gap-0.5 shrink-0">
                <button type="button" onclick="shiftStartByInterval(-1)" title="Jump back ${periods.length} ${unitNoun}s (Shift + Left Arrow)" aria-label="Jump back ${periods.length} ${unitNoun}s"
                  class="meeting-nav-arrow w-6 h-7 rounded-lg font-extrabold text-xs leading-none flex items-center justify-center shadow-2xs transition shrink-0 cursor-pointer">&laquo;</button>
@@ -1556,11 +1608,11 @@
                  class="meeting-nav-arrow w-6 h-7 rounded-lg font-extrabold text-base leading-none flex items-center justify-center shadow-2xs transition shrink-0 cursor-pointer">&lsaquo;</button>
              </div>`
           : '';
-        const todayPillHtml = !isCompactGrid && idx === periods.length - 1 && !hasCurrentPeriodVisible
+        const todayPillHtml = !isWeeklyFocusLocked && !isCompactGrid && idx === periods.length - 1 && !hasCurrentPeriodVisible
           ? `<button type="button" onclick="jumpToToday()" title="Jump to current ${unitNoun} (T)"
                class="meeting-nav-arrow px-2 h-7 rounded-lg text-[10px] font-bold leading-none flex items-center justify-center shadow-2xs transition shrink-0 cursor-pointer">Today</button>`
           : '';
-        const nextArrowHtml = !isCompactGrid && idx === periods.length - 1
+        const nextArrowHtml = !isWeeklyFocusLocked && !isCompactGrid && idx === periods.length - 1
           ? `<div class="inline-flex items-center gap-0.5 shrink-0">
                <button type="button" onclick="shiftStartPeriod(1)" title="Next ${unitNoun} (Right Arrow)" aria-label="Next ${unitNoun}"
                  class="meeting-nav-arrow w-6 h-7 rounded-lg font-extrabold text-base leading-none flex items-center justify-center shadow-2xs transition shrink-0 cursor-pointer">&rsaquo;</button>
@@ -2088,11 +2140,22 @@
           const deptTaskTip = (deptTaskStats && deptTaskStats.activeTotal > 0)
             ? ` • Tasks ${deptTaskStats.done}/${deptTaskStats.activeTotal} (${deptTaskStats.sayDoPct}%)${deptTaskStats.rolledOpen > 0 ? `, ↻${deptTaskStats.rolledOpen} rolled` : ''}`
             : '';
+          const deptReadiness = typeof ppGetDeptCheckInReadiness === 'function'
+            ? ppGetDeptCheckInReadiness(row, db)
+            : null;
+          const deptReadinessCompactHtml = typeof ppRenderDeptReadinessDotHtml === 'function'
+            ? ppRenderDeptReadinessDotHtml(row, db, true)
+            : '';
+          const deptReadinessDetailedHtml = typeof ppRenderDeptReadinessDotHtml === 'function'
+            ? ppRenderDeptReadinessDotHtml(row, db, false)
+            : '';
+          const deptReadinessTip = deptReadiness ? ` • ${deptReadiness.ready ? 'Updated (' + deptReadiness.ageLabel + ')' : 'Update pending'}` : '';
           const deptRowHeaderHtml = isCompactRow
-            ? `<th scope="row" title="${escapeHtml(row.name)} (${avgPct}% avg • Peak ${peakPct > 990 ? '>100' : peakPct}%${escapeHtml(deptTaskTip)})"
+            ? `<th scope="row" title="${escapeHtml(row.name)} (${avgPct}% avg • Peak ${peakPct > 990 ? '>100' : peakPct}%${escapeHtml(deptTaskTip)}${escapeHtml(deptReadinessTip)})"
                  class="meeting-row-accent sticky left-0 z-10 bg-white group-hover/row:bg-slate-50 w-[62px] min-w-[62px] max-w-[62px] ${s.tdSticky} border-b border-slate-200 sticky-col-shadow align-middle font-normal text-center"
                  style="--row-accent:${row.color};">
-                 <div class="flex flex-col items-center justify-center gap-2">
+                 <div class="flex flex-col items-center justify-center gap-1.5">
+                   ${deptReadinessCompactHtml}
                    <div class="meeting-vertical-text text-xs font-extrabold text-slate-900 tracking-wide">${escapeHtml(row.name)}</div>
                    <span class="rounded-md shrink-0 tabular-nums ${s.rowBadge} ${badgeCls}">${avgPct}%</span>
                  </div>
@@ -2136,6 +2199,7 @@
                            </div>
                          </div>
                          ${deptTaskSummaryHtml}
+                         ${deptReadinessDetailedHtml ? `<div class="mt-1">${deptReadinessDetailedHtml}</div>` : ''}
                          ${deptMgrLine}
                        </div>
                      </div>
@@ -2319,14 +2383,14 @@
               ? (isOverview
                   ? `<div class="px-0.5 pt-0.5 flex flex-wrap items-center justify-center gap-0.5">${x.msInPeriod.map(m => {
                       const drift = getMilestoneDriftDays(m);
-                      return `<div onclick="event.stopPropagation(); openMilestoneModal('${m.id}')" title="${escapeHtml(m.title)} (${m.date}${drift > 0 ? ', +' + drift + 'd slip' : ''})"
+                      return `<div onclick="event.stopPropagation(); openMilestoneModal('${m.id}')" title="${escapeHtml(m.title)} (${escapeHtml(m.date)}${drift > 0 ? ', +' + drift + 'd slip' : ''})"
                         class="px-1 py-0.5 rounded bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-900 text-[9px] font-bold truncate max-w-full cursor-pointer">
                         <span class="text-violet-600">&#9670;</span>${ovShowVals ? ' ' + escapeHtml(m.title) : ''}
                       </div>`;
                     }).join('')}</div>`
                   : `<div class="px-1 pt-1 space-y-0.5">${x.msInPeriod.map(m => {
                       const drift = getMilestoneDriftDays(m);
-                      return `<div onclick="event.stopPropagation(); openMilestoneModal('${m.id}')" title="${escapeHtml(m.title)} (${m.date}${drift > 0 ? ', +' + drift + 'd slip' : ''})"
+                      return `<div onclick="event.stopPropagation(); openMilestoneModal('${m.id}')" title="${escapeHtml(m.title)} (${escapeHtml(m.date)}${drift > 0 ? ', +' + drift + 'd slip' : ''})"
                         class="px-1.5 py-0.5 rounded bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-900 text-[10px] font-bold flex items-center justify-between gap-1 cursor-pointer">
                         <span class="truncate"><span class="text-violet-600 mr-0.5">&#9670;</span>${escapeHtml(m.title)}</span>
                         ${drift > 0 ? `<span class="text-rose-600 shrink-0">+${drift}d</span>` : ''}
@@ -2989,11 +3053,20 @@
       const isCopy = ui.dragMode === 'copy' || event.altKey;
 
       if (activeDragPayload.type === 'alloc') {
+        if (ui.axis === 'department' && targetRowId === '__MILESTONES__') {
+          showToast('Cannot drop manpower allocations onto the Milestones lane.', 'warning');
+          return;
+        }
         const srcDept = activeDragPayload.deptId;
         const srcProj = activeDragPayload.projId;
         const srcPeriod = activeDragPayload.periodKey;
         const dstDept = ui.axis === 'department' ? targetRowId : srcDept;
         const dstProj = ui.axis === 'project' ? targetRowId : srcProj;
+        const dstProjObj = (db.projects || []).find(p => p.id === dstProj);
+        if (isNonFteProject(dstProjObj)) {
+          showToast('Cannot drop FTE allocations onto an Admin (Non-FTE) project.', 'warning');
+          return;
+        }
         if (srcDept === dstDept && srcProj === dstProj && srcPeriod === targetPeriodKey) return;
 
         const srcData = getAllocationForPeriod(srcDept, srcProj, srcPeriod, ui.timeUnit, db.allocations);

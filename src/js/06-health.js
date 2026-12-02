@@ -24,6 +24,47 @@
       triggerHaptic(6);
     }
 
+    function switchHealthSubTab(subTab) {
+      const next = ['capacity', 'budget', 'evolution'].includes(subTab) ? subTab : 'capacity';
+      ui.healthSubTab = next;
+      persistUIPrefs();
+      syncHealthSubTabVisibility();
+    }
+
+    function syncHealthSubTabVisibility() {
+      const hasFinance = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+      const budgetBtn = document.getElementById('healthSubnav-budget');
+      if (budgetBtn) budgetBtn.classList.toggle('hidden', !hasFinance);
+
+      if (!['capacity', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
+      if (!hasFinance && ui.healthSubTab === 'budget') ui.healthSubTab = 'capacity';
+      const active = ui.healthSubTab;
+
+      ['capacity', 'budget', 'evolution'].forEach(key => {
+        const btn = document.getElementById(`healthSubnav-${key}`);
+        if (!btn) return;
+        const isActive = key === active;
+        btn.setAttribute('aria-selected', String(isActive));
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap';
+      });
+
+      const toggleId = (id, show) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !show);
+      };
+      toggleId('healthKpis', active === 'capacity');
+      toggleId('ppHealthTasksCard', active === 'capacity');
+      toggleId('healthChartsGrid', active === 'capacity');
+      toggleId('healthHeatmapCard', active === 'capacity');
+      toggleId('ppHealthBurnBudgetFrame', active === 'budget');
+      toggleId('ppHealthParetoCard', active === 'budget');
+      toggleId('ppHealthPbsLeadFrame', active === 'budget');
+      toggleId('healthEvolutionCard', active === 'evolution');
+      toggleId('healthChangeLogCard', active === 'evolution');
+    }
+
     function renderHealthDashboard() {
       const db = getActiveDB();
       const periods = getVisiblePeriods();
@@ -46,7 +87,7 @@
           else if (dpct >= warnT) highSlots++;
         });
         totalAllocFte += a; totalCapFte += c;
-        const pct = c > 0 ? Math.round((a / c) * 100) : 0;
+        const pct = c > 0 ? Math.round((a / c) * 100) : (a > 0 ? 999 : 0);
         return {
           pk,
           label: formatPeriodHeader(pk, ui.timeUnit).title,
@@ -59,7 +100,7 @@
       });
       _lastHealthChartStats = stats;
 
-      const avgPct = totalCapFte > 0 ? Math.round((totalAllocFte / totalCapFte) * 100) : 0;
+      const avgPct = totalCapFte > 0 ? Math.round((totalAllocFte / totalCapFte) * 100) : (totalAllocFte > 0 ? 999 : 0);
       const visibleMilestones = (db.milestones || []).filter(m => {
         if (ui.filterProj !== 'all' && m.projectId !== ui.filterProj) return false;
         if (ui.filterDept !== 'all' && m.deptId && m.deptId !== ui.filterDept) return false;
@@ -121,7 +162,8 @@
           <div class="text-[11px] text-slate-500 mt-1 leading-snug">${db.snapshots.length} saved snapshots</div>`;
       }
 
-      document.getElementById('healthKpis').innerHTML = `
+      const healthKpisEl = document.getElementById('healthKpis');
+      if (healthKpisEl) healthKpisEl.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4 shadow-xs min-w-0 break-words">
           <div class="text-[10px] md:text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-tight">Avg Org Utilisation</div>
           <div class="text-xl md:text-2xl font-extrabold mt-1 ${avgPct > overT ? 'text-rose-600' : avgPct >= warnT ? 'text-amber-600' : 'text-emerald-600'}">${avgPct}%</div>
@@ -144,6 +186,7 @@
       // Interactive Touch-Tappable SVG Chart
       const chartBox = document.getElementById('healthSvgChart');
       const readoutEl = document.getElementById('healthChartReadout');
+      if (chartBox) {
       if (stats.length === 0) {
         chartBox.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No periods to chart.</p>';
         if (readoutEl) readoutEl.classList.add('hidden');
@@ -228,9 +271,11 @@
           readoutEl.classList.add('hidden');
         }
       }
+      }
 
       // Per-Department Health Bars
       const deptList = document.getElementById('deptHealthList');
+      if (deptList) {
       if (visibleDepts.length === 0) {
         deptList.innerHTML = '<p class="text-xs text-slate-400">No departments configured.</p>';
       } else {
@@ -240,10 +285,10 @@
             const a = getDeptTotalAllocatedFte(d.id, pk, ui.timeUnit, db);
             const c = getDeptCapacityForPeriod(d.id, pk, ui.timeUnit, db).avgFte;
             sumA += a; sumC += c;
-            const p = c > 0 ? Math.round((a / c) * 100) : 0;
+            const p = c > 0 ? Math.round((a / c) * 100) : (a > 0 ? 999 : 0);
             if (p > peakPct) peakPct = p;
           });
-          const avg = sumC > 0 ? Math.round((sumA / sumC) * 100) : 0;
+          const avg = sumC > 0 ? Math.round((sumA / sumC) * 100) : (sumA > 0 ? 999 : 0);
           const barCls = peakPct > overT ? 'bg-rose-500' : avg >= warnT ? 'bg-amber-500' : 'bg-emerald-500';
           return `
             <div class="space-y-1">
@@ -259,6 +304,7 @@
               </div>
             </div>`;
         }).join('');
+      }
       }
 
       // Render Department x Period Capacity Heatmap
@@ -342,6 +388,7 @@
 
       renderSnapshotComparison();
       renderChangeLog();
+      syncHealthSubTabVisibility();
     }
 
     function resolveComparisonState(db, idOrCurrent) {
@@ -878,7 +925,7 @@
         rows.push(['Milestone', m.lifecycle, '-', '-', m.title, m.dateA || 'N/A', m.dateB || 'N/A', m.driftDays ? `${m.driftDays}d` : (m.statusChanged ? `${m.statusA}->${m.statusB}` : '0d')]);
       });
 
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
       const fname = `pulseplan_snapshot_diff_${new Date().toISOString().slice(0, 10)}.csv`;
       const outcome = await shareOrDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), fname, 'text/csv', 'PulsePlan Snapshot Diff CSV');
       if (outcome !== 'cancelled') {
@@ -887,11 +934,15 @@
       }
     }
 
-    function ppSanitizeChangeLogSummary(summary) {
+    function ppSanitizeChangeLogSummary(summary, entryType = '') {
       const txt = String(summary || '');
       if (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) {
-        if (/(€|\$|£|day\s*rate|dayrate|budget\s*cost|budgetcost|cost\s*budget|\/d\b|\bcost\b|\brate\b)/i.test(txt)) {
-          return txt.replace(/,?\s*[€$£]\s*[\d,.]+(?:\/d)?/gi, ' [Finance Restricted]');
+        if (String(entryType || '').trim().toLowerCase() === 'finance') {
+          return '[Finance Restricted]';
+        }
+        if (/(€|\$|£|¥|\bCHF\b|\bkr\b|day\s*rate|dayrate|budget\s*cost|budgetcost|cost\s*budget|external\s*cost|\/d\b|\bcost\b|\brate\b)/i.test(txt)) {
+          const redacted = txt.replace(/,?\s*(?:(?:€|\$|£|¥|\bCHF\b|\bkr\b)\s*[\d,.]+(?:\s*[kMB])?(?:\/d)?|[\d,.]+(?:\s*[kMB])?\s*(?:€|\$|£|¥|\bCHF\b|\bkr\b)(?:\/d)?)/gi, ' [Finance Restricted]');
+          return redacted !== txt ? redacted : '[Finance Restricted]';
         }
       }
       return txt;
@@ -905,7 +956,7 @@
 
       const q = (document.getElementById('changeLogSearch')?.value || '').trim().toLowerCase();
       const filtered = (db.changeLog || []).filter(item => {
-        const safeSummary = ppSanitizeChangeLogSummary(item.summary);
+        const safeSummary = ppSanitizeChangeLogSummary(item.summary, item.type);
         return !q ||
           safeSummary.toLowerCase().includes(q) ||
           item.type.toLowerCase().includes(q) ||
@@ -936,7 +987,7 @@
                 <td class="px-3 py-2 text-slate-500 whitespace-nowrap font-mono text-[11px]">${new Date(l.timestamp).toLocaleString()}</td>
                 <td class="px-3 py-2 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(l.user)}</td>
                 <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[10px]">${escapeHtml(l.type)}</span></td>
-                <td class="px-3 py-2 text-slate-800">${escapeHtml(ppSanitizeChangeLogSummary(l.summary))}</td>
+                <td class="px-3 py-2 text-slate-800">${escapeHtml(ppSanitizeChangeLogSummary(l.summary, l.type))}</td>
               </tr>`).join('')}
           </tbody>
         </table>`;

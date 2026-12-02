@@ -173,6 +173,9 @@
     const items = [];
     const codeToId = new Map();
 
+    const allowCost = typeof globalThis.ppCanAccessPbsCost === 'function'
+      ? globalThis.ppCanAccessPbsCost()
+      : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance());
     rows.forEach((cols, idx) => {
       const c = cols.map(x => unguardFormula(String(x ?? '').trim()));
       const get = (key) => (colIndex[key] !== undefined ? (c[colIndex[key]] || '') : '');
@@ -236,7 +239,7 @@
         spareAvailable: parseYn(get('spareAvailable'), 'SPARE Available'),
         spareToDeliver: parseYn(get('spareToDeliver'), 'SPARE to be Delivered'),
         leadTime: parseCsvNumber(get('leadTime'), /\s*(wk|wks|week|weeks)$/i, rowNum, 'Lead Time (wks)', warnings),
-        unitCost: parseCsvNumber(get('unitCost'), /^[€$£]\s*|\s*[€$£]$/gi, rowNum, 'Unit Cost', warnings),
+        unitCost: allowCost ? parseCsvNumber(get('unitCost'), /^[€$£]\s*|\s*[€$£]$/gi, rowNum, 'Unit Cost', warnings) : null,
         componentAlt: get('componentAlt').slice(0, 200),
       });
       if (!codeToId.has(code)) codeToId.set(code, id);

@@ -43,8 +43,8 @@
     return (db.projects || []).find(p => p.id === projectId) || null;
   }
 
-  function toast(msg, type) {
-    if (typeof showToast === 'function') showToast(msg, type || 'info');
+  function toast(msg, type, opts) {
+    if (typeof showToast === 'function') showToast(msg, type || 'info', opts);
   }
 
   function makeId(prefix) {
@@ -87,7 +87,7 @@
 
   /* ---------- IndexedDB for Per-Project XML File Handles (Chrome/Edge) ---------- */
   function openHandleDb() {
-    return new Promise((resolve, reject) => {
+    const p = new Promise((resolve, reject) => {
       if (typeof indexedDB === 'undefined') return resolve(null);
       const req = indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
@@ -96,25 +96,33 @@
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('IndexedDB blocked'));
     });
+    return typeof withTimeout === 'function' ? withTimeout(p, 5000, 'IndexedDB open timed out') : p;
   }
 
   async function saveHandle(projectId, handle) {
+    let db = null;
     try {
-      const db = await openHandleDb();
+      db = await openHandleDb();
       if (!db) return;
       await new Promise((resolve, reject) => {
         const tx = db.transaction(IDB_STORE, 'readwrite');
         tx.objectStore(IDB_STORE).put(handle, projectId);
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
       });
-    } catch (_e) {}
+    } catch (_e) {
+    } finally {
+      if (db && typeof db.close === 'function') { try { db.close(); } catch (_c) {} }
+    }
   }
 
   async function loadAllHandles() {
+    let db = null;
     try {
-      const db = await openHandleDb();
+      db = await openHandleDb();
       if (!db) return;
       await new Promise((resolve) => {
         const tx = db.transaction(IDB_STORE, 'readonly');
@@ -130,8 +138,12 @@
           }
         };
         req.onerror = () => resolve();
+        tx.onabort = () => resolve();
       });
-    } catch (_e) {}
+    } catch (_e) {
+    } finally {
+      if (db && typeof db.close === 'function') { try { db.close(); } catch (_c) {} }
+    }
   }
 
   async function ensureReadPermission(handle, promptUser) {
@@ -297,7 +309,9 @@
       db.milestones.push({
         id: newId,
         projectId,
+        deptId: '',
         title: pm.title,
+        baselineDate: pm.date,
         date: pm.date,
         status: pm.status,
         notes: pm.notes,
@@ -439,6 +453,7 @@
 
   async function checkAllLinkedFiles() {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ui !== 'undefined' && ui && (ui.demoMode || ui.whatIfMode)) return;
     for (const [projectId, handle] of activeHandles.entries()) {
       try {
         const ok = await ensureReadPermission(handle, false);
@@ -462,6 +477,7 @@
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     mspMeta = {};
     activeHandles.clear();
+    rememberedHandles.clear();
     pendingDiffs.clear();
     activeProjectId = '';
     activePreviewDiff = null;
