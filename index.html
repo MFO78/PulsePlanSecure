@@ -4865,7 +4865,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       redFte: 2.5,
     };
 
-    const PULSEPLAN_BUILD_ID = '2026-11-29-v9.1';
+    const PULSEPLAN_BUILD_ID = '2026-12-02-v9.2';
     const _debugLogEntries = [];
     const MAX_DEBUG_LOG_ENTRIES = 120;
 
@@ -23627,7 +23627,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
      * ============================================================================ */
 
     const PP_BUILD_INFO = {
-      version: 'v9.1-secure',
+      version: 'v9.2-secure',
       sha: '__PP_BUILD_SHA__',
       builtAt: '__PP_BUILD_DATE__',
     };
@@ -25571,13 +25571,22 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
       MANUAL_SECTIONS.push({
         id: 'whatsnew',
-        title: "What's New in PulsePlanSecure v9.1-secure",
+        title: "What's New in PulsePlanSecure v9.2-secure",
         badge: "What's New",
-        keywords: 'changelog release notes whats new v9 v9.1 v9.0 secure tasks weekly task tracker say-do rollover pareto charts 80/20 vital few project cost calculation cost split labour external pbs budget backup before delete sync now rbac users admin delegated login dropdown password change sign out lock wipe connection lost finance vault auto open sync pbs expand fullscreen pdf field selector delete confirmation bullets mobile sri encryption critical path leveling ics calendar ms project xml directory health evolution project filter burn budget spending periods departments snapshot notes show hide variable capacity reset external consultants sow non-labour procurement unit cost material default 1 fte',
+        keywords: 'changelog release notes whats new v9 v9.2 v9.1 v9.0 secure weekly ops facilitator triage command palette ctrl+k split-dek fail-closed lock screen wcag accessibility contrast sub-tabs teal service worker tasks weekly task tracker say-do rollover pareto charts 80/20 vital few project cost calculation cost split labour external pbs budget backup before delete sync now rbac users admin delegated login dropdown password change sign out lock wipe connection lost finance vault auto open sync pbs expand fullscreen pdf field selector delete confirmation bullets mobile sri encryption critical path leveling ics calendar ms project xml directory health evolution project filter burn budget spending periods departments snapshot notes show hide variable capacity reset external consultants sow non-labour procurement unit cost material default 1 fte',
         bodyHtml: `
           <div class="space-y-3">
             <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
-              <div class="font-bold text-indigo-950">v9.1-secure Highlights</div>
+              <div class="font-bold text-indigo-950">v9.2-secure Highlights</div>
+              <ul class="space-y-1.5 text-slate-700 leading-relaxed">
+                <li>&bull; <strong>Weekly Ops Focus Mode, Facilitator Mode &amp; Streamlined Matrix:</strong> Switch into a distraction-free 2-week <strong>Weekly Ops</strong> view (<code class="px-1 rounded bg-white font-mono">W</code>) with department filtering, Say-Do completion metrics, <strong>Carry-Over Triage</strong> (Done / Keep / Defer / Drop / Unblock with 1-click Undo), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Focus Mode</strong>. Removed the redundant <em>+ Update Cell</em> toolbar button in favour of direct cell/card editing, subtly visible empty-cell <strong>+ Add</strong> controls, filtered-empty <strong>+ Add Entry</strong> CTAs, and blank-FTE comment/task saves in simplified Weekly Ops dialogs.</li>
+                <li>&bull; <strong>Split-DEK Cryptographic Isolation &amp; Security Hardening:</strong> Cryptographically separated Main DB and Finance Vault DEKs (<code class="px-1 rounded bg-white font-mono">split-dek-v2</code>), enforced Finance Vault stripping across all encrypted JSON exports and silent pre-delete backups (plus omitting raw monetary figures from <code class="px-1 rounded bg-white font-mono">changeLog</code>), made shared-file writes fail-closed on encryption errors, hardened lock-screen imports (blocking unencrypted imports and detaching previously linked handles), and verified destructive database resets cryptographically against the Administrator key slot.</li>
+                <li>&bull; <strong>UX Rationalisation, Command Palette &amp; WCAG AA Accessibility:</strong> Added the <code class="px-1 rounded bg-white font-mono">Ctrl+K</code> / <code class="px-1 rounded bg-white font-mono">Cmd+K</code> <strong>Command Palette</strong>, Health sub-tabs (<em>Capacity</em>, <em>Budget &amp; Burn</em>, <em>Evolution</em>), a 4-tile Sync Hub strip, undoable snapshot deletion, WCAG AA Teal accent contrast (<code class="px-1 rounded bg-white font-mono">#0f766e</code>), preserved <code class="px-1 rounded bg-white font-mono">&lt;nav&gt;</code> landmarks, tightened modal focus trapping, and keyboard-visible matrix card steppers.</li>
+                <li>&bull; <strong>Data, Sync, PBS, Health, Export &amp; Performance Fixes:</strong> Preserved milestone <code class="px-1 rounded bg-white font-mono">dependsOn</code> dependencies, added conflict-free per-department 3-way merge for check-in timestamps, fixed What-If reload and auto-merge undo resets, fixed PBS <strong>Discard &amp; Load Shared</strong> conflict recovery and zero-child SWaP-C rollups, prevented deleted People Directory entries from resurrecting, reconciled Full Plan department rows in Spending Split and Health sub-tab visibility, respected tentative/milestone filters &amp; default day rates in PDF/CSV exports, preserved mobile move comments, fixed future-week task deferrals, reduced background observer/serialization overhead, and updated the Service Worker for non-blocking cache writes.</li>
+              </ul>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="font-bold text-slate-900">Previous release (v9.1-secure)</div>
               <ul class="space-y-1.5 text-slate-700 leading-relaxed">
                 <li>&bull; <strong>Weekly Task Tracker &amp; Say-Do Metrics:</strong> Track tasks per weekly allocation with automatic rollover of open tasks into the next week, Say-Do completion metrics, and PDF export. Task status now appears in the detailed <strong>Roadmap</strong> row headers and in the <strong>Cell Detail</strong> dialog, and tasks that were missed stay visible as read-only traces across rolled weeks and count in the past-week Say-Do figure.</li>
                 <li>&bull; <strong>Pareto Charts for PBS and Health &amp; Evolution:</strong> Rank the 80/20 vital few in the <strong>PBS</strong> dialog across <em>Cost</em>, <em>Mass</em> and <em>Power</em> (grouped by item, subsystem or department, with a Top-N &ldquo;Others&rdquo; bucket) and add them to the PBS PDF report. In <strong>Health &amp; Evolution</strong>, the Pareto analysis of departments and external consultants follows the same project and period scope as the Organisation Load chart, uses consultant colours, refreshes automatically when inputs change, spreads project-wide consultant costs across the project&rsquo;s weeks, and lets you choose which Pareto charts to include in the exported PDF.</li>
@@ -47050,10 +47059,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   else start();
 })();
 
-/* Ensure PP_BUILD_INFO reports v9.1-secure even on local builds run without scripts/verify-sri.mjs --apply. */
-(function ppVersion91Module() {
+/* Ensure PP_BUILD_INFO reports v9.2-secure even on local builds run without scripts/verify-sri.mjs --apply. */
+(function ppVersion92Module() {
   if (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && typeof PP_BUILD_INFO === 'object') {
-    PP_BUILD_INFO.version = 'v9.1-secure';
+    PP_BUILD_INFO.version = 'v9.2-secure';
   }
 })();
 

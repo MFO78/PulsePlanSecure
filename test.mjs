@@ -3234,9 +3234,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v9.1-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v9.2-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v9.1.0-secure-icons'), 'Service worker CACHE_NAME bumped to v9.1.0');
+  assert.ok(swText.includes('pulseplan-v9.2.0-secure-icons'), 'Service worker CACHE_NAME bumped to v9.2.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3337,16 +3337,19 @@ test('PBS fullscreen expand button, PDF custom field selector, v9.1-secure versi
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v9.1-secure', 'PP_BUILD_INFO.version updated to v9.1-secure');
-  assert.ok(out.buildId.includes('v9.1'), 'PULSEPLAN_BUILD_ID updated to v9.1');
-  assert.ok(out.wnTitle.includes('v9.1-secure'), 'Manual What\'s New title updated to v9.1-secure');
+  assert.equal(out.appVersion, 'v9.2-secure', 'PP_BUILD_INFO.version updated to v9.2-secure');
+  assert.ok(out.buildId.includes('v9.2'), 'PULSEPLAN_BUILD_ID updated to v9.2');
+  assert.ok(out.wnTitle.includes('v9.2-secure'), 'Manual What\'s New title updated to v9.2-secure');
   assert.ok(
-    out.wnBody.includes('Multi-User Access Control')
+    out.wnBody.includes('v9.2-secure Highlights')
+    && out.wnBody.includes('Weekly Ops Focus Mode')
+    && out.wnBody.includes('Split-DEK Cryptographic Isolation')
+    && out.wnBody.includes('Multi-User Access Control')
     && out.wnBody.includes('Finance Vault')
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes all recent v9 updates'
+    'Manual What\'s New includes v9.2-secure highlights and historical v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -6826,7 +6829,7 @@ test('Batch 2: Full removal of + Update Cell, matrix empty-cell/filter guardrail
   const htmlNow = fs.readFileSync('index.html', 'utf8');
   assert.ok(!htmlNow.includes('id="desktopAllocateBtn"'), 'Compiled index.html removes #desktopAllocateBtn');
   assert.ok(!htmlNow.includes('id="desktopAllocateBtnLabel"'), 'Compiled index.html removes #desktopAllocateBtnLabel');
-  assert.ok(!htmlNow.includes('>+ Update Cell<'), 'Compiled index.html removes + Update Cell button');
+  assert.ok(!/<button[^>]*>\s*\+\s*Update Cell\s*<\/button>/.test(htmlNow), 'Compiled index.html removes + Update Cell button');
   assert.ok(!htmlNow.includes('Allocate / Update Cell'), 'Compiled index.html removes Allocate / Update Cell palette label');
   assert.ok(htmlNow.includes("id: 'act:alloc'") && htmlNow.includes("label: 'Allocate Manpower'"), 'Command Palette retains Allocate Manpower action');
 
@@ -7416,7 +7419,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v9.1.0-secure-icons-r2')
+    swText.includes('pulseplan-v9.2.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
