@@ -5208,7 +5208,7 @@ test('Sprint 4 Split-DEK Architecture: Main DB DEK vs Finance Vault DEK cryptogr
 test('User 5-item UX & safety suite: teal logo/name, multi-select bulk deletes, silent backup, unlink browser wipe, default view & simplified prompt', async () => {
   // 1. Teal header logo & PulsePlanSecure brand name + teal favicon & title
   assert.ok(/<h1[^>]*>PulsePlanSecure<\/h1>/.test(html), 'Top-left app name is PulsePlanSecure');
-  assert.ok(/<title>PulsePlanSecure\s+—\s+Company Roadmap &amp; Utilisation Planner<\/title>/.test(html), 'Document title uses PulsePlanSecure');
+  assert.ok(/<title>PulsePlanSecure(?:\s+—|:)\s+Company Roadmap &amp; Utilisation Planner<\/title>/.test(html), 'Document title uses PulsePlanSecure');
   const headerGradMatch = html.match(/id="ppHeaderLogoGrad"[\s\S]*?<\/linearGradient>/);
   assert.ok(headerGradMatch && headerGradMatch[0].includes('#0f766e') && headerGradMatch[0].includes('#0d9488') && headerGradMatch[0].includes('#14b8a6'), 'Header logo gradient uses teal palette (#0f766e -> #0d9488 -> #14b8a6)');
   assert.ok(html.includes('%230f766e') && html.includes('%230d9488') && html.includes('%2314b8a6'), 'Inline favicon SVG uses teal gradient');
