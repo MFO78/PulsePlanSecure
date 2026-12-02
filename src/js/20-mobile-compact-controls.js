@@ -29,12 +29,15 @@
     const select = document.getElementById('pp-mobile-layout');
     const chip = document.getElementById('mobileHeaderModeChip');
     if (!select || !chip) return;
+    const themeKey = document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    if (select.dataset && select.dataset.ppFontSynced === themeKey) return;
     const live = window.getComputedStyle(chip);
     /* Preserve typography family/weight without forcing sub-16px font-size that triggers iOS Safari auto-zoom. */
     ['font-family', 'font-weight', 'letter-spacing'].forEach(property => {
       const value = live.getPropertyValue(property);
       if (value) select.style.setProperty(property, value);
     });
+    if (select.dataset) select.dataset.ppFontSynced = themeKey;
   }
   syncMobileControlsUI = function(db) { const result = sync(db); matchLive(); return result; };
   function abbreviateActions(pair) {

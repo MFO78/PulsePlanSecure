@@ -308,6 +308,7 @@
     else rafId = setTimeout(cb, 30);
   }
 
+  let _healthObserver = null;
   function init() {
     enhanceHealthAndEvolution(document);
     if (typeof MutationObserver === 'function' && document.body) {
@@ -320,6 +321,8 @@
         }
       });
       obs.observe(document.body, { childList: true, subtree: true });
+      _healthObserver = obs;
+      if (globalThis.ppTableSort) globalThis.ppTableSort._healthObserver = obs;
     }
   }
 
@@ -334,5 +337,6 @@
     enhanceHealthAndEvolution,
     parseSortValue,
     compareParsed,
+    _healthObserver,
   };
 })();

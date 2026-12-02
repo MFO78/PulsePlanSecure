@@ -211,6 +211,10 @@
   }
 
   function init() {
+    if (globalThis.ppTableSort && globalThis.ppTableSort._healthObserver) {
+      try { globalThis.ppTableSort._healthObserver.disconnect(); } catch (_e) {}
+      globalThis.ppTableSort._healthObserver = null;
+    }
     enhanceAllTables(document);
     if (typeof MutationObserver === 'function' && document.body) {
       const obs = new MutationObserver((mutations) => {

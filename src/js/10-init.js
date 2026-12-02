@@ -612,7 +612,10 @@
           if (focusables.length === 0) return;
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
+          if (!card.contains(document.activeElement) || document.activeElement === card) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
             last.focus();
           } else if (!e.shiftKey && document.activeElement === last) {
@@ -752,6 +755,7 @@
             if (inp) { inp.focus(); inp.select(); }
           }, 20);
         } else if (lower === 'a') {
+          if (ui.presentMode) return;
           e.preventDefault();
           openAllocationModal();
         } else if (lower === 'w') {

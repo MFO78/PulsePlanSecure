@@ -1089,7 +1089,7 @@
     });
     if (!ok) return;
     pushUndo('Load shared folder');
-    await C().syncFromFolder({});
+    await C().syncFromFolder({ forceDiscard: true });
     syncPopulatedColGroups(true);
     render();
   }

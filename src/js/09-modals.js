@@ -243,7 +243,8 @@
         dlg.addEventListener('click', (ev) => { if (ev.target === dlg) finish(false); });
         dlg.querySelector('#ppConfirmPwForm')?.addEventListener('submit', async (ev) => {
           ev.preventDefault();
-          const val = (inp?.value || '').trim();
+          const rawVal = inp?.value || '';
+          const val = needsPassword ? rawVal : rawVal.trim();
           if (needsPassword) {
             let valid = false;
             try {
@@ -2608,13 +2609,14 @@
       if (!name) { showToast('Department name is required.', 'warning'); return; }
 
       pushUndoState(`${id ? 'Update' : 'Add'} department [${code}]`);
+      const finVaultActive = Boolean(db?.settings?.financeVault?.enabled);
       if (id) {
         const d = db.departments.find(x => x.id === id);
         if (d) Object.assign(d, { name, code, defaultCapacity, manager, color, dayRate });
-        recordChange('Department', `Updated department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
+        recordChange('Department', `Updated department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
       } else {
         db.departments.push({ id: uid('d'), name, code, defaultCapacity, manager, color, dayRate });
-        recordChange('Department', `Added department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
+        recordChange('Department', `Added department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
       }
       closeModal();
       renderAll();
@@ -3131,7 +3133,19 @@
       const usersNote = (!isDemo && Array.isArray(liveDB?.accessControl?.users) && liveDB.accessControl.users.length > 0)
         ? `\n\nThis will also remove all ${liveDB.accessControl.users.length} team user login(s) and reset permissions.`
         : '';
-      const expectedPass = (!isDemo && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8) ? ppSyncPassphrase : '';
+      const hasEnc = !isDemo && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8;
+      const adminSlot = hasEnc ? (liveDB?.accessControl?.adminKeySlot || null) : null;
+      const verifyAdminFn = (adminSlot && typeof ppUnwrapAdminMainKey === 'function')
+        ? async (pw) => {
+            try {
+              const unwrapped = await ppUnwrapAdminMainKey(adminSlot, pw);
+              return unwrapped === ppSyncPassphrase;
+            } catch (_e) {
+              return false;
+            }
+          }
+        : null;
+      const expectedPass = (hasEnc && !verifyAdminFn) ? ppSyncPassphrase : '';
 
       const ok = isDemo
         ? await ppConfirmAction({
@@ -3144,6 +3158,7 @@
             message: `This will permanently erase ALL departments, projects, allocations, milestones, and snapshots in the ${modeName}.${usersNote}${linkedNote}`,
             confirmLabel: 'Clear Entire Database',
             expectedPassword: expectedPass,
+            verifyFn: verifyAdminFn,
             requireWord: 'CLEAR',
           });
       if (!ok) return;

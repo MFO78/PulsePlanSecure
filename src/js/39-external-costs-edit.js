@@ -525,7 +525,7 @@
         spend += wkDays * rate;
       });
       totalFullPlanDays += days;
-      if (d.name) deptByName.set(String(d.name).trim(), { days, spend });
+      if (d.name) deptByName.set(String(d.name).trim(), { dept: d, rate, days, spend });
     });
 
     const totals = getCostSplitTotals(db);
@@ -533,12 +533,14 @@
 
     const tbody = splitCard.querySelector('tbody');
     if (tbody) {
+      const matchedNames = new Set();
       Array.from(tbody.querySelectorAll('tr')).forEach((tr) => {
         if (tr.hasAttribute('data-pp-ext-split-row') || tr.hasAttribute('data-pp-pbs-split-row')) return;
         const cells = tr.children;
         if (cells.length < 3) return;
         const label = String(cells[0].textContent || '').trim();
         if (!deptByName.has(label)) return;
+        matchedNames.add(label);
         const entry = deptByName.get(label);
         if (!(entry.spend > 0.005) && !(entry.days > 0.001)) return;
 
@@ -567,6 +569,57 @@
           if (pctLabel) pctLabel.textContent = `${sharePct}%`;
         }
       });
+
+      const missingEntries = [];
+      deptByName.forEach((entry, name) => {
+        if (!matchedNames.has(name) && (entry.days > 0.001 || entry.spend > 0.005)) {
+          missingEntries.push(entry);
+        }
+      });
+      if (missingEntries.length > 0) {
+        const placeholderRow = tbody.querySelector('td[colspan]')?.closest('tr');
+        if (placeholderRow) placeholderRow.remove();
+        const thCount = splitCard.querySelectorAll('thead th').length;
+        const isCostTable = thCount >= 5 || (grandTotal > 0.005 && missingEntries.some(e => e.spend > 0.005));
+        const insertBeforeRow = Array.from(tbody.querySelectorAll('tr')).find((tr) => {
+          if (tr.hasAttribute('data-pp-pbs-split-row') || tr.hasAttribute('data-pp-ext-split-row')) return true;
+          const thTxt = String(tr.querySelector('th')?.textContent || '');
+          return /PBS Materials|External Consultants/i.test(thTxt);
+        }) || null;
+        missingEntries.sort((a, b) => (isCostTable ? (b.spend - a.spend) : (b.days - a.days)) || (b.days - a.days));
+        missingEntries.forEach((entry) => {
+          const denom = isCostTable ? grandTotal : totalFullPlanDays;
+          const num = isCostTable ? entry.spend : entry.days;
+          const sharePct = denom > 0 ? Math.round((num / denom) * 1000) / 10 : 0;
+          const color = esc(entry.dept.color || '#6366f1');
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
+          tr.setAttribute('data-pp-fullplan-dept-row', entry.dept.id);
+          tr.innerHTML = `
+            <th scope="row" class="px-3 py-2 text-left font-semibold text-slate-800 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}" aria-hidden="true"></span>
+                <span>${esc(entry.dept.name)}</span>
+              </span>
+            </th>
+            ${isCostTable ? `<td class="px-3 py-2 text-right tabular-nums text-slate-500">${esc(fmtMoney(entry.rate, db))}/d</td>` : ''}
+            <td class="px-3 py-2 text-right tabular-nums text-slate-700" data-sort-value="${entry.days}">${esc(fmtDaysSafe(entry.days))}</td>
+            ${isCostTable ? `<td class="px-3 py-2 text-right tabular-nums font-bold text-slate-900" data-sort-value="${entry.spend}" title="${esc(fmtMoneyExact(entry.spend, db))}">${esc(fmtMoney4(entry.spend, db))}</td>` : ''}
+            <td class="px-3 py-2" data-sort-value="${sharePct}">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+                  <div class="h-full rounded-full" style="width:${Math.min(100, sharePct)}%;background:${color}"></div>
+                </div>
+                <span class="text-[11px] font-bold tabular-nums text-slate-700 w-11 text-right">${sharePct}%</span>
+              </div>
+            </td>`;
+          if (insertBeforeRow && insertBeforeRow.parentElement === tbody) {
+            tbody.insertBefore(tr, insertBeforeRow);
+          } else {
+            tbody.appendChild(tr);
+          }
+        });
+      }
     }
 
     const tfootRow = splitCard.querySelector('tfoot tr');
@@ -984,7 +1037,8 @@
       rec.amount = Math.round(newAmount * 100) / 100;
 
       if (typeof recordChange === 'function') {
-        recordChange('Finance', `Updated external cost: ${rec.label} (${fmtMoney(rec.amount, freshDb)})`);
+        const finVaultActive = Boolean(freshDb?.settings?.financeVault?.enabled);
+        recordChange('Finance', finVaultActive ? `Updated external cost: ${rec.label}` : `Updated external cost: ${rec.label} (${fmtMoney(rec.amount, freshDb)})`);
       } else if (typeof touchDBAndSave === 'function') {
         touchDBAndSave();
       }

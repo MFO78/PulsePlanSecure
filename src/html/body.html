@@ -37,11 +37,13 @@
       </div>
 
       <!-- Desktop Navigation Tabs (Hidden on Mobile — replaced by Fixed Bottom Tab Bar) -->
-      <nav aria-label="Primary workspace navigation" role="tablist" class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
-        <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
-        <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
-        <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
-        <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
+      <nav aria-label="Primary workspace navigation" class="hidden md:flex shrink-0">
+        <div role="tablist" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+          <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
+          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
+          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
+          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
+        </div>
       </nav>
 
       <!-- Right Controls: Compact, Consistent Single-Row Style across Standard & Meeting View -->
@@ -375,12 +377,6 @@
               <button id="btnRedo" type="button" onclick="redoLastChange()" disabled title="Redo (Ctrl+Y)" aria-label="Redo last undone change"
                 class="px-2 py-1.5 hover:bg-slate-50 text-slate-700 border-l border-slate-200 disabled:opacity-25 disabled:pointer-events-none text-xs font-bold transition">&#8631;</button>
             </div>
-
-            <!-- Primary Allocate Button (hidden in Present fullscreen mode) -->
-            <button id="desktopAllocateBtn" type="button" onclick="openAllocationModal()" class="present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap">
-              <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-              <span id="desktopAllocateBtnLabel">Allocate</span>
-            </button>
 
             <!-- Unified Actions & Export Popover (Milestone, Snapshot, Print Slide, Vector PDF) -->
             <div id="roadmapActionsWrap" class="relative">
@@ -1301,9 +1297,9 @@
   </main>
 
   <!-- ==================== PATTERN 2: MOBILE APP-SHELL BOTTOM NAVIGATION BAR ==================== -->
-  <nav id="mobileBottomNav" aria-label="Mobile workspace navigation" role="tablist"
+  <nav id="mobileBottomNav" aria-label="Mobile workspace navigation"
     class="md:hidden bg-white border-t border-slate-200 mobile-bottom-nav">
-    <div class="grid grid-cols-4 gap-1 px-2 pt-1">
+    <div role="tablist" class="grid grid-cols-4 gap-1 px-2 pt-1">
       <button id="mnav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')"
         class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-bold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

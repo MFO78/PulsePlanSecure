@@ -519,6 +519,9 @@
           linkedAt: String(rawSet.pbsFolder?.linkedAt || ''),
         },
       };
+      if (Array.isArray(rawSet.peopleDirectoryRemoved) && rawSet.peopleDirectoryRemoved.length > 0) {
+        db.settings.peopleDirectoryRemoved = [...new Set(rawSet.peopleDirectoryRemoved.map(s => String(s || '').trim().toLowerCase()).filter(Boolean))];
+      }
 
       const rawDepts = Array.isArray(src.departments)
         ? src.departments
@@ -724,6 +727,10 @@
           };
           if (m.externalUid) rec.externalUid = String(m.externalUid).trim().slice(0, 120);
           if (m.externalSource) rec.externalSource = String(m.externalSource).trim().slice(0, 40);
+          if (Array.isArray(m.dependsOn)) {
+            const deps = [...new Set(m.dependsOn.map(id => String(id || '').trim()).filter(id => id && id !== rec.id))];
+            if (deps.length > 0) rec.dependsOn = deps;
+          }
           return rec;
         });
       };
@@ -910,10 +917,11 @@
       };
     }
 
-    function enforceRollingHistory(db, { dryRun = false, limits = null } = {}) {
+    function enforceRollingHistory(db, { dryRun = false, limits = null, measureBytes = false } = {}) {
       if (!db) return { prunedLog: 0, prunedSnaps: 0, prunedDumps: 0, orphansRemoved: 0, savedBytes: 0, retiredArchive: null };
       const ret = limits ? { ...getRetentionSettings(db), ...limits } : getRetentionSettings(db);
-      const beforeBytes = JSON.stringify(db).length;
+      const shouldMeasure = Boolean(measureBytes || dryRun || limits);
+      const beforeBytes = shouldMeasure ? JSON.stringify(db).length : 0;
 
       const deptIds = new Set((db.departments || []).map(d => d.id));
       const projIds = new Set((db.projects || []).map(p => p.id));
@@ -1001,16 +1009,18 @@
         }
       }
 
-      const afterBytes = dryRun
-        ? Math.max(0, beforeBytes - JSON.stringify(retiredLog).length - JSON.stringify(retiredSnaps).length - JSON.stringify(retiredDumps).length)
-        : JSON.stringify(db).length;
+      const afterBytes = !shouldMeasure
+        ? 0
+        : (dryRun
+            ? Math.max(0, beforeBytes - JSON.stringify(retiredLog).length - JSON.stringify(retiredSnaps).length - JSON.stringify(retiredDumps).length)
+            : JSON.stringify(db).length);
 
       return {
         prunedLog: retiredLog.length,
         prunedSnaps: retiredSnaps.length,
         prunedDumps: retiredDumps.length,
         orphansRemoved,
-        savedBytes: Math.max(0, beforeBytes - afterBytes),
+        savedBytes: shouldMeasure ? Math.max(0, beforeBytes - afterBytes) : 0,
         retiredArchive,
       };
     }

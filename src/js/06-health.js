@@ -60,7 +60,7 @@
       toggleId('healthHeatmapCard', active === 'capacity');
       toggleId('ppHealthBurnBudgetFrame', active === 'budget');
       toggleId('ppHealthParetoCard', active === 'budget');
-      toggleId('ppHealthPbsLeadFrame', active === 'budget');
+      toggleId('ppHealthPbsLeadCard', active === 'budget');
       toggleId('healthEvolutionCard', active === 'evolution');
       toggleId('healthChangeLogCard', active === 'evolution');
     }
@@ -126,7 +126,7 @@
       const getScopedProjCost = (projId) => {
         if (!deptIdSet) return getProjectTotalPlannedCost(projId, db);
         const dpw = Number(db?.settings?.daysPerWeek) || 5;
-        const rateByDept = new Map(visibleDepts.map(d => [d.id, Number(d.dayRate) || 0]));
+        const rateByDept = new Map(visibleDepts.map(d => [d.id, typeof getEffectiveDeptDayRate === 'function' ? getEffectiveDeptDayRate(d, db) : (Number(d.dayRate) || Number(db?.settings?.defaultDayRate) || 0)]));
         let cost = 0;
         Object.entries(db?.allocations || {}).forEach(([key, fte]) => {
           const parts = key.split('::');

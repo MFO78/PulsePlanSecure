@@ -666,14 +666,17 @@
     const anchorCard = anchor.closest('div.bg-white, section') || anchor.parentElement;
     if (!anchorCard || !anchorCard.parentElement) return;
 
+    const hasFinance = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+    const hidePareto = !hasFinance || (typeof ui !== 'undefined' && ui.healthSubTab && ui.healthSubTab !== 'budget');
+    const paretoCls = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start' + (hidePareto ? ' hidden' : '');
     let card = document.getElementById('ppHealthParetoCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
+      card.className = paretoCls;
       anchorCard.insertAdjacentElement('afterend', card);
     } else {
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
+      card.className = paretoCls;
     }
 
     const db = getActiveDB();

@@ -71,6 +71,30 @@
     } catch (_e) {}
   }
 
+  function markPeopleRemoved(names) {
+    const db = getDb();
+    if (!db || typeof db !== 'object') return;
+    if (!db.settings || typeof db.settings !== 'object') db.settings = {};
+    const cur = new Set(Array.isArray(db.settings.peopleDirectoryRemoved)
+      ? db.settings.peopleDirectoryRemoved.map(s => String(s || '').trim().toLowerCase()).filter(Boolean)
+      : []);
+    (names || []).forEach(n => {
+      const k = String(n || '').trim().toLowerCase();
+      if (k) cur.add(k);
+    });
+    if (cur.size > 0) db.settings.peopleDirectoryRemoved = [...cur];
+  }
+
+  function unmarkPersonRemoved(name) {
+    const db = getDb();
+    if (!db || !db.settings || !Array.isArray(db.settings.peopleDirectoryRemoved)) return;
+    const key = String(name || '').trim().toLowerCase();
+    if (!key) return;
+    const next = db.settings.peopleDirectoryRemoved.filter(s => String(s || '').trim().toLowerCase() !== key);
+    if (next.length > 0) db.settings.peopleDirectoryRemoved = next;
+    else delete db.settings.peopleDirectoryRemoved;
+  }
+
   function seedPeopleFromProjects() {
     const db = getDb();
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
@@ -89,13 +113,14 @@
     const prevSerialized = JSON.stringify(peopleList);
     peopleList = nextList;
     const existingNames = new Map(peopleList.map(p => [p.name.trim().toLowerCase(), p]));
+    const suppressed = new Set(((db && db.settings && db.settings.peopleDirectoryRemoved) || []).map(s => String(s || '').trim().toLowerCase()));
     let addedFromProjs = false;
     (db.projects || []).forEach(p => {
       const owner = String(p.owner || p.projectOwner || '').trim();
       const lead = String(p.techLead || p.technicalLead || p.lead || '').trim();
       if (owner) {
         const key = owner.toLowerCase();
-        if (!existingNames.has(key)) {
+        if (!existingNames.has(key) && !suppressed.has(key)) {
           const rec = { id: makeId('ppl'), name: owner, role: lead.toLowerCase() === key ? 'Both' : 'Project Owner' };
           peopleList.push(rec);
           existingNames.set(key, rec);
@@ -104,12 +129,12 @@
       }
       if (lead) {
         const key = lead.toLowerCase();
-        if (!existingNames.has(key)) {
+        if (!existingNames.has(key) && !suppressed.has(key)) {
           const rec = { id: makeId('ppl'), name: lead, role: 'Technical Lead' };
           peopleList.push(rec);
           existingNames.set(key, rec);
           addedFromProjs = true;
-        } else if (existingNames.get(key).role === 'Project Owner') {
+        } else if (existingNames.has(key) && existingNames.get(key).role === 'Project Owner') {
           existingNames.get(key).role = 'Both';
           addedFromProjs = true;
         }
@@ -248,6 +273,7 @@
         return;
       }
       peopleList.push({ id: makeId('ppl'), name, role });
+      unmarkPersonRemoved(name);
       savePeople();
       renderPeopleDirectorySection();
       toast(`Added ${name} (${role}).`, 'success');
@@ -279,6 +305,7 @@
           : true;
         if (!ok) return;
         peopleList = peopleList.filter(p => p.id !== id);
+        markPeopleRemoved([target.name]);
         savePeople();
         renderPeopleDirectorySection();
         toast(`Deleted ${target.name} from directory.`, 'info');
@@ -286,7 +313,9 @@
     });
 
     wireBulkEventsForList(card, 'people', (ids) => {
+      const deletedNames = peopleList.filter(p => ids.has(p.id)).map(p => p.name);
       peopleList = peopleList.filter(p => !ids.has(p.id));
+      markPeopleRemoved(deletedNames);
       savePeople();
       renderPeopleDirectorySection();
       toast(`Deleted ${ids.size} person(s).`, 'success');

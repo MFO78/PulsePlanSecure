@@ -935,7 +935,7 @@
         ${mobileMilestonesFieldHtml}
         ${collapseBarHtml}
         <div class="space-y-3" ontouchstart="handleMobileDeckTouchStart(event)" ontouchend="handleMobileDeckTouchEnd(event)">
-          ${accordionCardsHtml || '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters()" class="ml-1 font-bold text-indigo-600 underline">Reset</button></div>'}
+          ${accordionCardsHtml || `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters()" class="ml-1 font-bold text-indigo-600 underline">Reset</button> <button type="button" onclick="openAllocationModal('', '', getMobileSelectedPeriod())" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button></div>`}
         </div>`;
     }
 
@@ -1026,7 +1026,11 @@
       const srcCmt = (db.comments || {})[getCommentKey(deptId, projId, srcPeriodKey)];
       if (srcCmt) {
         const dstKey = getCommentKey(deptId, projId, targetPk);
-        if (!db.comments[dstKey]) db.comments[dstKey] = srcCmt;
+        if (!db.comments[dstKey]) {
+          db.comments[dstKey] = srcCmt;
+        } else if (String(db.comments[dstKey]).trim() !== String(srcCmt).trim()) {
+          db.comments[dstKey] = `${db.comments[dstKey]}\n${srcCmt}`;
+        }
         if (!isCopy) delete db.comments[getCommentKey(deptId, projId, srcPeriodKey)];
       }
       if (typeof ppMoveOrCopyCellTasks === 'function') {
@@ -2019,12 +2023,12 @@
                       <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
                         <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                         ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -2049,12 +2053,12 @@
                     <div class="flex items-center gap-0.5 shrink-0">
                       ${spotlightBtn}
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
                       <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                       ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -2102,10 +2106,13 @@
                    <div class="h-full ${barColor} rounded-full transition-all" style="width: ${Math.min(100, pct)}%"></div>
                  </div>`;
 
+            const addBtnVisCls = pills
+              ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
+              : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
             const addBtnHtml = !isPresent
               ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '', '${pk}')"
                    title="Allocate a project to ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 opacity-70 sm:opacity-0 group-hover/cell:opacity-100 transition flex items-center justify-center gap-1">
+                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
                    <span>+ Add</span>
                  </button>`
               : '';
@@ -2627,13 +2634,13 @@
                         ${bottleneckTagFilled}
                       </div>
                       <div class="flex items-center gap-0.5 shrink-0">
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
+                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
                         <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
-                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
+                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -2655,13 +2662,13 @@
                       ${bottleneckTagAccent}
                     </div>
                     <div class="flex items-center gap-0.5 shrink-0">
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
+                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
                       <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
-                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
+                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -2694,9 +2701,12 @@
                    </div>
                  </div>`;
 
+            const addBtnVisCls = (pills || msHtml)
+              ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
+              : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
             const addBtnHtml = !isPresent
               ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('', '${row.id}', '${pk}')"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 opacity-70 sm:opacity-0 group-hover/cell:opacity-100 transition flex items-center justify-center gap-1">
+                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
                    <span>${isAdminProjRow ? '+ Add Note' : '+ Add'}</span>
                  </button>`
               : '';
@@ -2907,7 +2917,7 @@
             </tr>
           </thead>
           <tbody>
-            ${deptMilestonesRowHtml}${bodyRows || `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters(); if (ui.hideEmptyRows) toggleHideEmptyRows();" class="ml-1 font-bold text-indigo-600 hover:underline">Reset filters</button></td></tr>`}
+            ${deptMilestonesRowHtml}${bodyRows || `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters(); if (ui.hideEmptyRows) toggleHideEmptyRows();" class="ml-1 font-bold text-indigo-600 hover:underline">Reset filters</button>${!isPresent ? ' <button type="button" onclick="openAllocationModal()" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button>' : ''}</td></tr>`}
           </tbody>
           ${footerHtml}
         </table>`;

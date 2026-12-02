@@ -305,10 +305,10 @@
       seen.delete(item.id);
 
       const q = effQty(item);
-      const hasOwnM = isNum(item.mass); const hasDescM = dmc > 0;
-      const hasOwnPc = isNum(item.powerConsumption); const hasDescPc = dpcc > 0;
-      const hasOwnPd = isNum(item.powerDissipation); const hasDescPd = dpdc > 0;
-      const hasOwnUc = isNum(item.unitCost); const hasDescUc = ducc > 0;
+      const hasOwnM = isNum(item.mass) && item.mass > 0; const hasDescM = dmc > 0;
+      const hasOwnPc = isNum(item.powerConsumption) && item.powerConsumption > 0; const hasDescPc = dpcc > 0;
+      const hasOwnPd = isNum(item.powerDissipation) && item.powerDissipation > 0; const hasDescPd = dpdc > 0;
+      const hasOwnUc = isNum(item.unitCost) && item.unitCost > 0; const hasDescUc = ducc > 0;
 
       const massOverlap = hasOwnM && hasDescM;
       const powerConsOverlap = hasOwnPc && hasDescPc;

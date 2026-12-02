@@ -669,10 +669,13 @@
     async function handleEncryptedShareSaveJson() {
       const dbObj = ppGetCurrentDbRef();
       if (!dbObj) return;
-      const payload = JSON.parse(JSON.stringify(dbObj));
+      let payload = JSON.parse(JSON.stringify(dbObj));
       const incSnap = document.getElementById('chkExportIncludeSnapshots') || document.getElementById('exportIncludeSnapshots');
       if (incSnap && !incSnap.checked) {
         payload.snapshots = [];
+      }
+      if ((typeof ui === 'undefined' || !ui?.demoMode) && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function') {
+        payload = window.ppGetStrippedCloneForMainSync(payload);
       }
       resetPassphraseAutoLock();
       const envelope = await encryptPulsePlanData(payload, ppSyncPassphrase);
@@ -817,15 +820,30 @@
               try { rawStr = await data.text(); } catch (_e) {}
             }
             if (ppSyncPassphrase && typeof rawStr === 'string' && rawStr.trim().startsWith('{')) {
+              let parsed = null;
+              let isMainDbPayload = false;
               try {
-                const parsed = JSON.parse(rawStr);
-                if (parsed && parsed.format !== PP_ENC_FORMAT && parsed.type !== 'pulseplan-finance-vault' && parsed.type !== 'pulseplan-pbs' && (parsed.departments || parsed.projects)) {
-                  resetPassphraseAutoLock();
-                  const envelope = await encryptPulsePlanData(parsed, ppSyncPassphrase);
-                  return origWrite(JSON.stringify(envelope, null, 2));
+                parsed = JSON.parse(rawStr);
+                isMainDbPayload = Boolean(
+                  parsed &&
+                  parsed.format !== PP_ENC_FORMAT &&
+                  parsed.type !== 'pulseplan-finance-vault' &&
+                  parsed.type !== 'pulseplan-pbs' &&
+                  (parsed.departments || parsed.projects)
+                );
+              } catch (_parseErr) {
+                isMainDbPayload = false;
+              }
+              if (isMainDbPayload) {
+                resetPassphraseAutoLock();
+                let envelope;
+                try {
+                  envelope = await encryptPulsePlanData(parsed, ppSyncPassphrase);
+                } catch (encErr) {
+                  try { if (typeof writable.abort === 'function') await writable.abort(); } catch (_abortErr) {}
+                  throw new Error(`Encryption failed — plaintext write blocked (${encErr?.message || 'crypto error'}).`);
                 }
-              } catch (_err) {
-                // Fall through to original write if not PulsePlan JSON
+                return origWrite(JSON.stringify(envelope, null, 2));
               }
             }
             return origWrite(data);
@@ -1192,6 +1210,8 @@
                   u.keySlot = null;
                   u.needsAdminKeyReset = true;
                   u.mustChangePassword = true;
+                  u.financeKeySlot = null;
+                  u.needsFinanceKeyReset = Boolean(u.isAdmin || u.permissions?.finance);
                 }
               });
             }

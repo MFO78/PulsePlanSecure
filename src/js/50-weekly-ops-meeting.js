@@ -468,7 +468,7 @@
               ${deptOptionsHtml}
             </select>
             ${stats && (stats.sayDoDenominator > 0 || stats.currentWeekTotal > 0) ? `
-              <span class="pp-fac-kpi">Last Wk Say-Do <strong>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</strong></span>
+              <span class="pp-fac-kpi">${stats.sayDoBasis === 'current' ? 'This Wk Say-Do' : 'Last Wk Say-Do'} <strong>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</strong></span>
               ${stats.currentWeekTotal > 0 ? `<span class="pp-fac-kpi">This Wk <strong>${stats.currentWeekDone}/${stats.currentWeekTotal}</strong></span>` : ''}
             ` : ''}
           </div>
@@ -482,8 +482,6 @@
               </div>` : ''}
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal(${scopeDeptAttr})"
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
-            <button type="button" onclick="openAllocationModal()"
-              class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">+ Update Cell</button>
             ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
               ? `<button type="button" onclick="if(typeof ppOpenPasswordActionModal==='function')ppOpenPasswordActionModal()" title="Account, password &amp; sign out"
                    class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition">${esc((ui.userName || 'Account').trim())}</button>`
@@ -531,16 +529,6 @@
 
     const triageCount = ppGetCarryOverTriageItems(db, dept.id).length;
     const upcomingMs = getUpcomingDeptMilestones(db, dept.id);
-    const adminProjs = (visibleProjs || db.projects || []).filter(p => p && !p.archived && typeof isNonFteProject === 'function' && isNonFteProject(p));
-    let adminNoteCount = 0;
-    adminProjs.forEach(ap => {
-      [win.prevWeek, win.curWeek].forEach(wk => {
-        if (typeof getCellProjectComments === 'function') {
-          const c = getCellProjectComments(dept.id, ap.id, wk, 'week', db);
-          if (c && c.hasAny) adminNoteCount++;
-        }
-      });
-    });
 
     const activeProjs = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || [])).filter(p => p && !p.archived);
     const defaultCaptureProj = activeProjs.find(p => typeof isNonFteProject === 'function' && isNonFteProject(p)) || activeProjs[0];

@@ -299,6 +299,13 @@
       if (getMasterKeyActive()) {
         ppApplyAuthenticatedSession('admin', null, ac.adminName);
       } else {
+        const hasLockedEncHandle = (typeof linkedFileHandle !== 'undefined' && Boolean(linkedFileHandle))
+          && Boolean(ppLockedState && (ppLockedState.hadLinkedFile || ppLockedState.envelope));
+        if (hasLockedEncHandle) {
+          ppAuthSession.mode = 'locked';
+          if (typeof renderLockedScreenUI === 'function') renderLockedScreenUI();
+          return { revoked: true };
+        }
         ppApplyAuthenticatedSession('open');
       }
       return { revoked: false };
@@ -536,7 +543,7 @@
     });
     lockEl.querySelector('#ppLockedImportFileBtn')?.addEventListener('click', () => {
       if (typeof triggerJsonImportPicker === 'function') triggerJsonImportPicker();
-      else document.getElementById('jsonImportInput')?.click();
+      else document.getElementById('importJsonFileInput')?.click();
     });
     lockEl.querySelector('#ppLockedFreshBtn')?.addEventListener('click', async () => {
       if (typeof ppConfirmAction === 'function') {

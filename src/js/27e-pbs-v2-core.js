@@ -608,7 +608,7 @@
         silentPrompt: Boolean(opts.silentErrors),
       });
       if (isSessionLocked() || S.activeProjectId !== targetProjectId) return false;
-      if (S.dirtyProjectIds.has(targetProjectId) && S.activeDoc) {
+      if (!opts.forceDiscard && S.dirtyProjectIds.has(targetProjectId) && S.activeDoc) {
         const diff = D().computeConflictDiff(S.activeDoc, doc, getDb());
         const differs = diff.addedRemote.length > 0 || diff.modifiedBoth.length > 0 || diff.onlyLocal.length > 0;
         if (differs) {

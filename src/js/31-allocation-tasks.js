@@ -848,7 +848,10 @@
 
     const delta = Math.max(1, Math.min(12, parseInt(weeksDelta, 10) || 1));
     const nowWk = safeTodayWeek();
-    const targetWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, delta) : nowWk;
+    const baseWk = (isValidWeekKey(task.currentWeek) && ppWeeksBetweenIsoWeeks(nowWk, task.currentWeek) > 0)
+      ? task.currentWeek
+      : nowWk;
+    const targetWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(baseWk, delta) : baseWk;
     if (!isValidWeekKey(targetWk) || targetWk === task.currentWeek) return task;
 
     if (typeof pushUndoState === 'function') pushUndoState('Defer Weekly Task');
@@ -1342,7 +1345,7 @@
           <p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate and unchecked tasks automatically carried forward across weeks.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold">Window Say-Do: ${stats.done}/${stats.activeTotal} (${stats.sayDoPct}%)</span>
+          <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
           <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
           ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
         </div>

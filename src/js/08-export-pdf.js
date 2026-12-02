@@ -10,20 +10,20 @@
       }
       const includeSnaps = document.getElementById('chkExportIncludeSnapshots')?.checked ?? true;
       const exportPayload = includeSnaps ? db : { ...db, snapshots: [] };
+      const strippedPayload = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+        ? window.ppGetStrippedCloneForMainSync(exportPayload)
+        : exportPayload;
 
       const hasEncKey = !ui.demoMode && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8 && typeof encryptPulsePlanData === 'function';
       let jsonStr = '';
       let fname = `pulseplan_${ui.demoMode ? 'demo' : 'live'}_${new Date().toISOString().slice(0, 10)}.json`;
       if (hasEncKey) {
         if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
-        const envelope = await encryptPulsePlanData(JSON.parse(JSON.stringify(exportPayload)), ppSyncPassphrase);
+        const envelope = await encryptPulsePlanData(JSON.parse(JSON.stringify(strippedPayload)), ppSyncPassphrase);
         jsonStr = JSON.stringify(envelope, null, 2);
         fname = `pulseplan_encrypted_${new Date().toISOString().slice(0, 10)}.json`;
       } else {
-        const toExport = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
-          ? window.ppGetStrippedCloneForMainSync(exportPayload)
-          : exportPayload;
-        jsonStr = JSON.stringify(toExport, null, 2);
+        jsonStr = JSON.stringify(strippedPayload, null, 2);
       }
 
       const shareOpts = silent ? { mode: 'download' } : (opts && opts.mode ? { mode: opts.mode } : {});
@@ -94,6 +94,11 @@
           if (typeof PP_ENC_FORMAT === 'string' && rawText.includes(PP_ENC_FORMAT)) {
             isEncryptedImport = true;
           }
+          if (wasLocked && !isEncryptedImport) {
+            ppDebug('WARN', 'Blocked unencrypted JSON import while session is locked', { name: file.name });
+            showToast('Session is locked. Import an encrypted PulsePlan (.json) file, sign in to unlock, or click "Start Empty Workspace" first.', 'warning');
+            return;
+          }
           if (isEncryptedImport && ui.demoMode) {
             showToast('Exit Demo Mode first before importing an encrypted database.', 'warning');
             return;
@@ -136,6 +141,13 @@
         }
 
         try {
+          if (wasLocked && !ui.demoMode) {
+            if (typeof stopFilePolling === 'function') stopFilePolling();
+            linkedFileHandle = null;
+            lastSyncedSnapshot = null;
+            pendingAutoReload = false;
+            saveQueued = false;
+          }
           if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppResetFinanceVaultForDbSwitch === 'function') {
             window.ppResetFinanceVaultForDbSwitch();
           }
@@ -179,16 +191,6 @@
       reader.readAsText(file);
     }
 
-    function downloadCSV(csvContent, filename) {
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
     async function exportMatrixCSV() {
       const db = getActiveDB();
       const periods = getVisiblePeriods();
@@ -220,12 +222,12 @@
 
         // Project allocation rows
         sortedProjs.forEach(p => {
-          if (!isProjectIncludedInPlan(p)) return;
+          if (!p || p.archived || isNonFteProject(p) || !isProjectIncludedInPlan(p)) return;
           const vals = [];
           const notes = [];
           let rowCost = 0;
           const dpw = Number(db.settings.daysPerWeek) || 5;
-          const rate = Number(d.dayRate) || 0;
+          const rate = typeof getEffectiveDeptDayRate === 'function' ? getEffectiveDeptDayRate(d, db) : (Number(d.dayRate) || 0);
           periods.forEach(pk => {
             const a = getAllocationForPeriod(d.id, p.id, pk, ui.timeUnit, db.allocations);
             vals.push(a.hasData ? formatValue(fteToDisplayValue(a.avgFte, pk, ui.timeUnit), ui.manpowerUnit, false) : '0');
@@ -1451,7 +1453,9 @@
         const colsPerPage = Math.max(3, Math.min(6, parseInt(opts.colsPerPage, 10) || 6));
 
         const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
-        const visibleProjs = getSortedProjects(db).filter(p => (!p.archived || ui.filterProj === p.id) && (ui.filterProj === 'all' || p.id === ui.filterProj));
+        const visibleProjs = getSortedProjects(db).filter(p => (!p.archived || ui.filterProj === p.id) && (ui.includeTentative || !p.tentative || ui.filterProj === p.id) && (ui.filterProj === 'all' || p.id === ui.filterProj));
+        const visProjIds = new Set(visibleProjs.map(p => p.id));
+        const visibleMilestones = (db.milestones || []).filter(m => (!m.projectId || visProjIds.has(m.projectId)) && (ui.filterProj === 'all' || m.projectId === ui.filterProj) && (ui.filterDept === 'all' || !m.deptId || m.deptId === ui.filterDept));
         const rows = ui.axis === 'department' ? visibleDepts : visibleProjs;
 
         const ensureSpace = (neededMm, curY) => {
@@ -1546,7 +1550,7 @@
         });
 
         const avgOrgPct = sumCapFte > 0 ? Math.round((sumAllocFte / sumCapFte) * 100) : 0;
-        const slippedMs = db.milestones.filter(m => getMilestoneDriftDays(m) > 0 && m.status !== 'Completed').length;
+        const slippedMs = visibleMilestones.filter(m => getMilestoneDriftDays(m) > 0 && m.status !== 'Completed').length;
         const totalAllocLabel = ui.manpowerUnit === 'fte'
           ? `${formatValue(periods.length ? sumAllocFte / periods.length : 0, 'fte')} avg`
           : formatValue(sumAllocDisp);
@@ -1822,9 +1826,9 @@
           currentY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 7 : currentY + 35;
         }
 
-        if (opts.includeMilestones && db.milestones.length > 0) {
+        if (opts.includeMilestones && visibleMilestones.length > 0) {
           currentY = drawSectionHeading('Milestones & Schedule Drift Summary', 'Comparison of current target dates against original baselines.', currentY);
-          const msBody = db.milestones.map(m => {
+          const msBody = visibleMilestones.map(m => {
             const p = db.projects.find(x => x.id === m.projectId);
             const d = db.departments.find(x => x.id === m.deptId);
             const drift = getMilestoneDriftDays(m);
@@ -1907,7 +1911,7 @@
 
             currentY = drawSectionHeading(
               'Weekly Allocation Tasks & Carry-Over Log',
-              `Say-Do Completion: ${tStats.done}/${tStats.activeTotal} (${tStats.sayDoPct}%)  |  Open: ${tStats.open}  |  Rolled Over: ${tStats.rolledOpen}  |  Aging (>=2x): ${tStats.agingOpen}`,
+              `Say-Do Completion: ${tStats.sayDoDone}/${tStats.sayDoDenominator} (${tStats.sayDoPct}%)  |  Open: ${tStats.open}  |  Rolled Over: ${tStats.rolledOpen}  |  Aging (>=2x): ${tStats.agingOpen}`,
               currentY
             );
             doc.autoTable({

@@ -85,6 +85,16 @@
     return Boolean(proj.nonFte || proj.category === 'admin');
   }
 
+  function isSimplifiedAllocModal(modalCard) {
+    if (modalCard && typeof modalCard.querySelector === 'function' && modalCard.querySelector('[data-pp-simplified-modal="1"]')) {
+      return true;
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('[data-pp-simplified-modal="1"]')) {
+      return true;
+    }
+    return false;
+  }
+
   function isNullishOrBlank(val) {
     if (val === null || val === undefined) return true;
     const s = String(val).trim().toLowerCase();
@@ -134,6 +144,7 @@
       // Only guard against onAllocModalContextChange() blanking out #mAllocValue when switching Dept/Proj/Period
       const isContextSelect = ev.target === els.deptEl || ev.target === els.projEl || ev.target === els.periodEl;
       if (!isContextSelect) return;
+      if (isSimplifiedAllocModal(els.modalCard)) return;
 
       const preserveVal = (!isNullishOrBlank(els.valEl.value) && Number(els.valEl.value) > 0)
         ? String(els.valEl.value).trim()
@@ -143,6 +154,7 @@
         const cur = getAllocationModalEls();
         if (!cur) return;
         if (isSelectedProjAdmin(cur.projEl.value)) return;
+        if (isSimplifiedAllocModal(cur.modalCard)) return;
         // If onAllocModalContextChange cleared #mAllocValue because the newly selected cell is empty, restore desired value
         if (isNullishOrBlank(cur.valEl.value)) {
           const fallback = (!isNullishOrBlank(preserveVal) && Number(preserveVal) > 0)
@@ -166,6 +178,7 @@
     const els = getAllocationModalEls();
     if (!els) return;
     if (isSelectedProjAdmin(els.projEl.value)) return;
+    if (isSimplifiedAllocModal(els.modalCard)) return;
 
     const existingVal = String(els.valEl.value ?? '').trim();
     const hasExisting = cellHasExistingAllocation(els.deptEl.value, els.projEl.value, els.periodEl.value);
@@ -189,15 +202,6 @@
     openAllocationModal = function (...args) {
       const res = nativeOpenAlloc.apply(this, args);
       applyDefaultFteIfNew();
-      return res;
-    };
-  }
-
-  if (typeof renderRoadmap === 'function') {
-    const nativeRenderRoadmap = renderRoadmap;
-    renderRoadmap = function (...args) {
-      const res = nativeRenderRoadmap.apply(this, args);
-      applyPriorityColorsToRoadmap();
       return res;
     };
   }

@@ -224,17 +224,6 @@
         const focusedDefault = typeof ppIsFocusedDefaultViewActive === 'function' && ppIsFocusedDefaultViewActive();
         document.body.classList.toggle('pp-focused-default-view', Boolean(focusedDefault && ui.activeTab === 'matrix'));
       }
-      const allocBtnLbl = document.getElementById('desktopAllocateBtnLabel');
-      const checkInBtn = document.getElementById('btnWeeklyCheckIn');
-      const simplifiedPrompt = typeof ppIsSimplifiedCheckInUser === 'function' && ppIsSimplifiedCheckInUser();
-      if (allocBtnLbl) {
-        allocBtnLbl.textContent = simplifiedPrompt ? 'Update Cell' : 'Allocate';
-      }
-      if (checkInBtn) {
-        checkInBtn.className = simplifiedPrompt
-          ? 'present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap'
-          : 'present-hide px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition flex items-center gap-1 whitespace-nowrap';
-      }
 
       const userName = (ui.userName || 'Project Mgr').trim();
       const avatarEl = document.getElementById('headerUserAvatar');

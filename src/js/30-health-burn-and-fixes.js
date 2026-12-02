@@ -142,11 +142,21 @@
 
   function wireDomObserver() {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || document.__ppUserDefaultViewObserver) return;
-    document.__ppUserDefaultViewObserver = new MutationObserver(() => {
+    let pending = false;
+    const runScan = () => {
+      pending = false;
       if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
       if (document.querySelector('article.pp-user-card[data-pp-user-row]')) {
         injectUserDefaultViewCheckboxes();
       }
+    };
+    document.__ppUserDefaultViewObserver = new MutationObserver(() => {
+      if (typeof ui !== 'undefined' && ui && ui.activeTab && ui.activeTab !== 'data') return;
+      if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
+      if (pending) return;
+      pending = true;
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(runScan);
+      else setTimeout(runScan, 16);
     });
     if (document.body) {
       document.__ppUserDefaultViewObserver.observe(document.body, { childList: true, subtree: true });
@@ -1209,7 +1219,10 @@
           amount: Math.round(amount * 100) / 100,
           period,
         });
-        if (typeof recordChange === 'function') recordChange('Finance', `Added external cost: ${label} (${fmtMoney(amount, db)})`);
+        if (typeof recordChange === 'function') {
+          const finVaultActive = Boolean(db?.settings?.financeVault?.enabled);
+          recordChange('Finance', finVaultActive ? `Added external cost: ${label}` : `Added external cost: ${label} (${fmtMoney(amount, db)})`);
+        }
         else if (typeof touchDBAndSave === 'function') touchDBAndSave();
         if (typeof showToast === 'function') showToast(`Saved external cost: ${label}`, 'success', { undoable: true });
         if (typeof renderHealthDashboard === 'function') renderHealthDashboard();

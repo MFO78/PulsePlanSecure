@@ -79,7 +79,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Present Mode (F)</div>
-              <p class="text-slate-600 leading-relaxed">Click <strong>Present</strong> in the roadmap toolbar (or press <code class="px-1 rounded bg-white font-mono">F</code>) to enter distraction-free fullscreen. Editing chrome (+ Allocate, Undo/Redo, hover steppers, cell bars, and totals footer) hides automatically while keeping your exact horizon, filters, and card colours. Press <code class="px-1 rounded bg-white font-mono">Esc</code> or <code class="px-1 rounded bg-white font-mono">F</code> to exit.</p>
+              <p class="text-slate-600 leading-relaxed">Click <strong>Present</strong> in the roadmap toolbar (or press <code class="px-1 rounded bg-white font-mono">F</code>) to enter distraction-free fullscreen. Editing chrome (Undo/Redo, hover steppers, cell bars, and totals footer) hides automatically while keeping your exact horizon, filters, and card colours. Press <code class="px-1 rounded bg-white font-mono">Esc</code> or <code class="px-1 rounded bg-white font-mono">F</code> to exit.</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Project Spotlight (&#9678;)</div>

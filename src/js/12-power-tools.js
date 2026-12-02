@@ -1579,7 +1579,7 @@
         const tStats = ppComputeWeeklyTaskStats(db, periods, ui.timeUnit, visibleDepts.map(d => d.id), visibleProjs.map(p => p.id));
         if (tStats.total > 0) {
           lines.push('');
-          lines.push(`WEEKLY TASKS (SAY-DO): ${tStats.done}/${tStats.activeTotal} done (${tStats.sayDoPct}%) | ${tStats.open} open | ${tStats.rolledOpen} rolled${tStats.agingOpen > 0 ? ` (${tStats.agingOpen} aging >=2x)` : ''}`);
+          lines.push(`WEEKLY TASKS (SAY-DO): ${tStats.sayDoDone}/${tStats.sayDoDenominator} done (${tStats.sayDoPct}%) | ${tStats.open} open | ${tStats.rolledOpen} rolled${tStats.agingOpen > 0 ? ` (${tStats.agingOpen} aging >=2x)` : ''}`);
           tStats.topAgingTasks.slice(0, 6).forEach(t => {
             const d = visibleDepts.find(x => x.id === t.deptId);
             const p = visibleProjs.find(x => x.id === t.projectId);

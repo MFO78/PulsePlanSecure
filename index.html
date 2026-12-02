@@ -522,6 +522,7 @@ img, video { max-width: 100%; height: auto; }
 .mb-2 { margin-bottom: 0.5rem; }
 .ml-1 { margin-left: 0.25rem; }
 .ml-1\.5 { margin-left: 0.375rem; }
+.ml-2 { margin-left: 0.5rem; }
 .ml-3 { margin-left: 0.75rem; }
 .ml-auto { margin-left: auto; }
 .mr-0\.5 { margin-right: 0.125rem; }
@@ -661,6 +662,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 .focus\:top-2:focus { top: 0.5rem; }
 .focus\:underline:focus { text-decoration-line: underline; }
 .focus\:z-50:focus { z-index: 50; }
+.focus-visible\:opacity-100:focus-visible { opacity: 1; }
 .active\:cursor-grabbing:active { cursor: grabbing; }
 .disabled\:cursor-not-allowed:disabled { cursor: not-allowed; }
 .disabled\:opacity-25:disabled { opacity: 0.25; }
@@ -692,6 +694,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   .sm\:items-center { align-items: center; }
   .sm\:min-w-\[200px\] { min-width: 200px; }
   .sm\:opacity-0 { opacity: 0; }
+  .sm\:opacity-45 { opacity: 0.45; }
   .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
   .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
   .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
@@ -2478,12 +2481,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     .pp-sync-tile + .pp-sync-tile {
       border-left: 1px solid var(--border-subtle, #e2e8f0);
     }
-    @media (max-width: 1023px) {
-      .pp-sync-tile + .pp-sync-tile {
-        border-left: 0;
-        border-top: 1px solid var(--border-subtle, #e2e8f0);
-      }
-    }
     .pp-sync-tile-kicker {
       font-size: 10px;
       font-weight: 800;
@@ -3154,8 +3151,8 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     html.pp-accent-teal input[type="radio"] {
       accent-color: #0d9488;
     }
-    html.pp-accent-teal .bg-indigo-600 { background-color: #0d9488 !important; }
-    html.pp-accent-teal .hover\:bg-indigo-700:hover { background-color: #0f766e !important; }
+    html.pp-accent-teal .bg-indigo-600 { background-color: #0f766e !important; }
+    html.pp-accent-teal .hover\:bg-indigo-700:hover { background-color: #115e59 !important; }
     html.pp-accent-teal .bg-indigo-50 { background-color: #f0fdfa !important; }
     html.pp-accent-teal .bg-indigo-50\/70 { background-color: rgba(240, 253, 250, 0.72) !important; }
     html.pp-accent-teal .bg-indigo-50\/80 { background-color: rgba(240, 253, 250, 0.84) !important; }
@@ -3165,9 +3162,9 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     html.pp-accent-teal .border-indigo-200 { border-color: #99f6e4 !important; }
     html.pp-accent-teal .border-indigo-300 { border-color: #5eead4 !important; }
     html.pp-accent-teal .hover\:border-indigo-300:hover { border-color: #5eead4 !important; }
-    html.pp-accent-teal .text-indigo-600 { color: #0d9488 !important; }
-    html.pp-accent-teal .text-indigo-700 { color: #0f766e !important; }
-    html.pp-accent-teal .hover\:text-indigo-700:hover { color: #0f766e !important; }
+    html.pp-accent-teal .text-indigo-600 { color: #0f766e !important; }
+    html.pp-accent-teal .text-indigo-700 { color: #115e59 !important; }
+    html.pp-accent-teal .hover\:text-indigo-700:hover { color: #115e59 !important; }
     html.pp-accent-teal .text-indigo-800,
     html.pp-accent-teal .text-indigo-900,
     html.pp-accent-teal .text-indigo-950 { color: #134e4a !important; }
@@ -3330,11 +3327,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       </div>
 
       <!-- Desktop Navigation Tabs (Hidden on Mobile — replaced by Fixed Bottom Tab Bar) -->
-      <nav aria-label="Primary workspace navigation" role="tablist" class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
-        <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
-        <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
-        <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
-        <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
+      <nav aria-label="Primary workspace navigation" class="hidden md:flex shrink-0">
+        <div role="tablist" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+          <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
+          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
+          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
+          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
+        </div>
       </nav>
 
       <!-- Right Controls: Compact, Consistent Single-Row Style across Standard & Meeting View -->
@@ -3668,12 +3667,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
               <button id="btnRedo" type="button" onclick="redoLastChange()" disabled title="Redo (Ctrl+Y)" aria-label="Redo last undone change"
                 class="px-2 py-1.5 hover:bg-slate-50 text-slate-700 border-l border-slate-200 disabled:opacity-25 disabled:pointer-events-none text-xs font-bold transition">&#8631;</button>
             </div>
-
-            <!-- Primary Allocate Button (hidden in Present fullscreen mode) -->
-            <button id="desktopAllocateBtn" type="button" onclick="openAllocationModal()" class="present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap">
-              <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-              <span id="desktopAllocateBtnLabel">Allocate</span>
-            </button>
 
             <!-- Unified Actions & Export Popover (Milestone, Snapshot, Print Slide, Vector PDF) -->
             <div id="roadmapActionsWrap" class="relative">
@@ -4594,9 +4587,9 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   </main>
 
   <!-- ==================== PATTERN 2: MOBILE APP-SHELL BOTTOM NAVIGATION BAR ==================== -->
-  <nav id="mobileBottomNav" aria-label="Mobile workspace navigation" role="tablist"
+  <nav id="mobileBottomNav" aria-label="Mobile workspace navigation"
     class="md:hidden bg-white border-t border-slate-200 mobile-bottom-nav">
-    <div class="grid grid-cols-4 gap-1 px-2 pt-1">
+    <div role="tablist" class="grid grid-cols-4 gap-1 px-2 pt-1">
       <button id="mnav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')"
         class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-bold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -6036,6 +6029,9 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           linkedAt: String(rawSet.pbsFolder?.linkedAt || ''),
         },
       };
+      if (Array.isArray(rawSet.peopleDirectoryRemoved) && rawSet.peopleDirectoryRemoved.length > 0) {
+        db.settings.peopleDirectoryRemoved = [...new Set(rawSet.peopleDirectoryRemoved.map(s => String(s || '').trim().toLowerCase()).filter(Boolean))];
+      }
 
       const rawDepts = Array.isArray(src.departments)
         ? src.departments
@@ -6241,6 +6237,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           };
           if (m.externalUid) rec.externalUid = String(m.externalUid).trim().slice(0, 120);
           if (m.externalSource) rec.externalSource = String(m.externalSource).trim().slice(0, 40);
+          if (Array.isArray(m.dependsOn)) {
+            const deps = [...new Set(m.dependsOn.map(id => String(id || '').trim()).filter(id => id && id !== rec.id))];
+            if (deps.length > 0) rec.dependsOn = deps;
+          }
           return rec;
         });
       };
@@ -6427,10 +6427,11 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       };
     }
 
-    function enforceRollingHistory(db, { dryRun = false, limits = null } = {}) {
+    function enforceRollingHistory(db, { dryRun = false, limits = null, measureBytes = false } = {}) {
       if (!db) return { prunedLog: 0, prunedSnaps: 0, prunedDumps: 0, orphansRemoved: 0, savedBytes: 0, retiredArchive: null };
       const ret = limits ? { ...getRetentionSettings(db), ...limits } : getRetentionSettings(db);
-      const beforeBytes = JSON.stringify(db).length;
+      const shouldMeasure = Boolean(measureBytes || dryRun || limits);
+      const beforeBytes = shouldMeasure ? JSON.stringify(db).length : 0;
 
       const deptIds = new Set((db.departments || []).map(d => d.id));
       const projIds = new Set((db.projects || []).map(p => p.id));
@@ -6518,16 +6519,18 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         }
       }
 
-      const afterBytes = dryRun
-        ? Math.max(0, beforeBytes - JSON.stringify(retiredLog).length - JSON.stringify(retiredSnaps).length - JSON.stringify(retiredDumps).length)
-        : JSON.stringify(db).length;
+      const afterBytes = !shouldMeasure
+        ? 0
+        : (dryRun
+            ? Math.max(0, beforeBytes - JSON.stringify(retiredLog).length - JSON.stringify(retiredSnaps).length - JSON.stringify(retiredDumps).length)
+            : JSON.stringify(db).length);
 
       return {
         prunedLog: retiredLog.length,
         prunedSnaps: retiredSnaps.length,
         prunedDumps: retiredDumps.length,
         orphansRemoved,
-        savedBytes: Math.max(0, beforeBytes - afterBytes),
+        savedBytes: shouldMeasure ? Math.max(0, beforeBytes - afterBytes) : 0,
         retiredArchive,
       };
     }
@@ -7629,17 +7632,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       if (typeof document !== 'undefined' && document.body && document.body.classList) {
         const focusedDefault = typeof ppIsFocusedDefaultViewActive === 'function' && ppIsFocusedDefaultViewActive();
         document.body.classList.toggle('pp-focused-default-view', Boolean(focusedDefault && ui.activeTab === 'matrix'));
-      }
-      const allocBtnLbl = document.getElementById('desktopAllocateBtnLabel');
-      const checkInBtn = document.getElementById('btnWeeklyCheckIn');
-      const simplifiedPrompt = typeof ppIsSimplifiedCheckInUser === 'function' && ppIsSimplifiedCheckInUser();
-      if (allocBtnLbl) {
-        allocBtnLbl.textContent = simplifiedPrompt ? 'Update Cell' : 'Allocate';
-      }
-      if (checkInBtn) {
-        checkInBtn.className = simplifiedPrompt
-          ? 'present-hide px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1 whitespace-nowrap'
-          : 'present-hide px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition flex items-center gap-1 whitespace-nowrap';
       }
 
       const userName = (ui.userName || 'Project Mgr').trim();
@@ -8925,7 +8917,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         ${mobileMilestonesFieldHtml}
         ${collapseBarHtml}
         <div class="space-y-3" ontouchstart="handleMobileDeckTouchStart(event)" ontouchend="handleMobileDeckTouchEnd(event)">
-          ${accordionCardsHtml || '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters()" class="ml-1 font-bold text-indigo-600 underline">Reset</button></div>'}
+          ${accordionCardsHtml || `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters()" class="ml-1 font-bold text-indigo-600 underline">Reset</button> <button type="button" onclick="openAllocationModal('', '', getMobileSelectedPeriod())" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button></div>`}
         </div>`;
     }
 
@@ -9016,7 +9008,11 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       const srcCmt = (db.comments || {})[getCommentKey(deptId, projId, srcPeriodKey)];
       if (srcCmt) {
         const dstKey = getCommentKey(deptId, projId, targetPk);
-        if (!db.comments[dstKey]) db.comments[dstKey] = srcCmt;
+        if (!db.comments[dstKey]) {
+          db.comments[dstKey] = srcCmt;
+        } else if (String(db.comments[dstKey]).trim() !== String(srcCmt).trim()) {
+          db.comments[dstKey] = `${db.comments[dstKey]}\n${srcCmt}`;
+        }
         if (!isCopy) delete db.comments[getCommentKey(deptId, projId, srcPeriodKey)];
       }
       if (typeof ppMoveOrCopyCellTasks === 'function') {
@@ -10009,12 +10005,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                       <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
                         <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                         ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -10039,12 +10035,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                     <div class="flex items-center gap-0.5 shrink-0">
                       ${spotlightBtn}
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
                       <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                       ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -10092,10 +10088,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                    <div class="h-full ${barColor} rounded-full transition-all" style="width: ${Math.min(100, pct)}%"></div>
                  </div>`;
 
+            const addBtnVisCls = pills
+              ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
+              : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
             const addBtnHtml = !isPresent
               ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '', '${pk}')"
                    title="Allocate a project to ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 opacity-70 sm:opacity-0 group-hover/cell:opacity-100 transition flex items-center justify-center gap-1">
+                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
                    <span>+ Add</span>
                  </button>`
               : '';
@@ -10617,13 +10616,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                         ${bottleneckTagFilled}
                       </div>
                       <div class="flex items-center gap-0.5 shrink-0">
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
+                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
                         <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
-                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period"
-                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
+                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                          class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -10645,13 +10644,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                       ${bottleneckTagAccent}
                     </div>
                     <div class="flex items-center gap-0.5 shrink-0">
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
+                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
                       <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
-                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')"
-                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
+                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                        class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -10684,9 +10683,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                    </div>
                  </div>`;
 
+            const addBtnVisCls = (pills || msHtml)
+              ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
+              : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
             const addBtnHtml = !isPresent
               ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('', '${row.id}', '${pk}')"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 opacity-70 sm:opacity-0 group-hover/cell:opacity-100 transition flex items-center justify-center gap-1">
+                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
                    <span>${isAdminProjRow ? '+ Add Note' : '+ Add'}</span>
                  </button>`
               : '';
@@ -10897,7 +10899,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
             </tr>
           </thead>
           <tbody>
-            ${deptMilestonesRowHtml}${bodyRows || `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters(); if (ui.hideEmptyRows) toggleHideEmptyRows();" class="ml-1 font-bold text-indigo-600 hover:underline">Reset filters</button></td></tr>`}
+            ${deptMilestonesRowHtml}${bodyRows || `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters(); if (ui.hideEmptyRows) toggleHideEmptyRows();" class="ml-1 font-bold text-indigo-600 hover:underline">Reset filters</button>${!isPresent ? ' <button type="button" onclick="openAllocationModal()" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button>' : ''}</td></tr>`}
           </tbody>
           ${footerHtml}
         </table>`;
@@ -11333,7 +11335,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       toggleId('healthHeatmapCard', active === 'capacity');
       toggleId('ppHealthBurnBudgetFrame', active === 'budget');
       toggleId('ppHealthParetoCard', active === 'budget');
-      toggleId('ppHealthPbsLeadFrame', active === 'budget');
+      toggleId('ppHealthPbsLeadCard', active === 'budget');
       toggleId('healthEvolutionCard', active === 'evolution');
       toggleId('healthChangeLogCard', active === 'evolution');
     }
@@ -11399,7 +11401,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       const getScopedProjCost = (projId) => {
         if (!deptIdSet) return getProjectTotalPlannedCost(projId, db);
         const dpw = Number(db?.settings?.daysPerWeek) || 5;
-        const rateByDept = new Map(visibleDepts.map(d => [d.id, Number(d.dayRate) || 0]));
+        const rateByDept = new Map(visibleDepts.map(d => [d.id, typeof getEffectiveDeptDayRate === 'function' ? getEffectiveDeptDayRate(d, db) : (Number(d.dayRate) || Number(db?.settings?.defaultDayRate) || 0)]));
         let cost = 0;
         Object.entries(db?.allocations || {}).forEach(([key, fte]) => {
           const parts = key.split('::');
@@ -14070,7 +14072,49 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       const mAlloc = mergeMapThreeWay(baseDB.allocations, localDB.allocations, diskDB.allocations, 'allocations');
       const mCap = mergeMapThreeWay(baseDB.capacityOverrides, localDB.capacityOverrides, diskDB.capacityOverrides, 'capacityOverrides');
       const mCmt = mergeMapThreeWay(baseDB.comments, localDB.comments, diskDB.comments, 'comments');
-      const mSet = mergeMapThreeWay(baseDB.settings, localDB.settings, diskDB.settings, 'settings');
+      const stripSet = (s) => {
+        const c = { ...(s || {}) };
+        delete c.deptLastCheckIn;
+        delete c.peopleDirectoryRemoved;
+        return c;
+      };
+      const mSet = mergeMapThreeWay(stripSet(baseDB.settings), stripSet(localDB.settings), stripSet(diskDB.settings), 'settings');
+      const bCi = (baseDB.settings && baseDB.settings.deptLastCheckIn) || {};
+      const lCi = (localDB.settings && localDB.settings.deptLastCheckIn) || {};
+      const dCi = (diskDB.settings && diskDB.settings.deptLastCheckIn) || {};
+      const ciKeys = new Set([...Object.keys(bCi), ...Object.keys(lCi), ...Object.keys(dCi)]);
+      const mergedCheckIn = {};
+      ciKeys.forEach(dk => {
+        const bv = bCi[dk];
+        const lv = lCi[dk];
+        const dv = dCi[dk];
+        const lChg = !syncValuesEqual(bv, lv);
+        const dChg = !syncValuesEqual(bv, dv);
+        let chosen;
+        if (!lChg && !dChg) chosen = dv;
+        else if (lChg && !dChg) chosen = lv;
+        else if (!lChg && dChg) chosen = dv;
+        else chosen = String(lv?.at || '') >= String(dv?.at || '') ? lv : dv;
+        if (chosen !== undefined) mergedCheckIn[dk] = chosen;
+      });
+      if (Object.keys(mergedCheckIn).length > 0) {
+        mSet.merged.deptLastCheckIn = mergedCheckIn;
+      }
+      const toSet = (arr) => new Set(Array.isArray(arr) ? arr.map(s => String(s || '').trim().toLowerCase()).filter(Boolean) : []);
+      const bRem = toSet(baseDB.settings?.peopleDirectoryRemoved);
+      const lRem = toSet(localDB.settings?.peopleDirectoryRemoved);
+      const dRem = toSet(diskDB.settings?.peopleDirectoryRemoved);
+      const mergedRem = new Set([...lRem, ...dRem]);
+      bRem.forEach(item => {
+        const localUnchanged = lRem.has(item);
+        const diskUnchanged = dRem.has(item);
+        if ((!localUnchanged && diskUnchanged) || (!diskUnchanged && localUnchanged)) {
+          mergedRem.delete(item);
+        }
+      });
+      if (mergedRem.size > 0) {
+        mSet.merged.peopleDirectoryRemoved = [...mergedRem];
+      }
       const mDept = mergeArrayByIdThreeWay(baseDB.departments, localDB.departments, diskDB.departments, 'departments');
       const mProj = mergeArrayByIdThreeWay(baseDB.projects, localDB.projects, diskDB.projects, 'projects');
       const mMs = mergeArrayByIdThreeWay(baseDB.milestones, localDB.milestones, diskDB.milestones, 'milestones');
@@ -14276,6 +14320,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                     by: extMeta.lastModifiedBy,
                   });
                   liveDB = mergeRes.mergedDB;
+                  if (typeof clearUndoHistory === 'function') clearUndoHistory();
                   if (typeof ppSyncAuthAfterDbLoad === 'function') {
                     const authRes = ppSyncAuthAfterDbLoad(liveDB);
                     if (authRes && authRes.revoked) {
@@ -14479,6 +14524,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
               const mergeRes = tryThreeWayAutoMerge(lastSyncedSnapshot, localSnap, diskDB);
               if (mergeRes.ok) {
                 liveDB = mergeRes.mergedDB;
+                if (typeof clearUndoHistory === 'function') clearUndoHistory();
                 if (typeof ppSyncAuthAfterDbLoad === 'function') {
                   const authRes = ppSyncAuthAfterDbLoad(liveDB);
                   if (authRes && authRes.revoked) return;
@@ -14538,6 +14584,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           confirmLabel: 'Reload Latest',
         });
         if (!ok) return;
+      }
+      if (ui.whatIfMode) {
+        ui.whatIfMode = false;
+        whatIfDB = null;
       }
       document.getElementById('externalUpdateBanner')?.classList.add('hidden');
       await attachAndLoadFileHandle(linkedFileHandle, false, true);
@@ -15030,20 +15080,20 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       }
       const includeSnaps = document.getElementById('chkExportIncludeSnapshots')?.checked ?? true;
       const exportPayload = includeSnaps ? db : { ...db, snapshots: [] };
+      const strippedPayload = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+        ? window.ppGetStrippedCloneForMainSync(exportPayload)
+        : exportPayload;
 
       const hasEncKey = !ui.demoMode && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8 && typeof encryptPulsePlanData === 'function';
       let jsonStr = '';
       let fname = `pulseplan_${ui.demoMode ? 'demo' : 'live'}_${new Date().toISOString().slice(0, 10)}.json`;
       if (hasEncKey) {
         if (typeof resetPassphraseAutoLock === 'function') resetPassphraseAutoLock();
-        const envelope = await encryptPulsePlanData(JSON.parse(JSON.stringify(exportPayload)), ppSyncPassphrase);
+        const envelope = await encryptPulsePlanData(JSON.parse(JSON.stringify(strippedPayload)), ppSyncPassphrase);
         jsonStr = JSON.stringify(envelope, null, 2);
         fname = `pulseplan_encrypted_${new Date().toISOString().slice(0, 10)}.json`;
       } else {
-        const toExport = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
-          ? window.ppGetStrippedCloneForMainSync(exportPayload)
-          : exportPayload;
-        jsonStr = JSON.stringify(toExport, null, 2);
+        jsonStr = JSON.stringify(strippedPayload, null, 2);
       }
 
       const shareOpts = silent ? { mode: 'download' } : (opts && opts.mode ? { mode: opts.mode } : {});
@@ -15114,6 +15164,11 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           if (typeof PP_ENC_FORMAT === 'string' && rawText.includes(PP_ENC_FORMAT)) {
             isEncryptedImport = true;
           }
+          if (wasLocked && !isEncryptedImport) {
+            ppDebug('WARN', 'Blocked unencrypted JSON import while session is locked', { name: file.name });
+            showToast('Session is locked. Import an encrypted PulsePlan (.json) file, sign in to unlock, or click "Start Empty Workspace" first.', 'warning');
+            return;
+          }
           if (isEncryptedImport && ui.demoMode) {
             showToast('Exit Demo Mode first before importing an encrypted database.', 'warning');
             return;
@@ -15156,6 +15211,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         }
 
         try {
+          if (wasLocked && !ui.demoMode) {
+            if (typeof stopFilePolling === 'function') stopFilePolling();
+            linkedFileHandle = null;
+            lastSyncedSnapshot = null;
+            pendingAutoReload = false;
+            saveQueued = false;
+          }
           if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppResetFinanceVaultForDbSwitch === 'function') {
             window.ppResetFinanceVaultForDbSwitch();
           }
@@ -15199,16 +15261,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       reader.readAsText(file);
     }
 
-    function downloadCSV(csvContent, filename) {
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
     async function exportMatrixCSV() {
       const db = getActiveDB();
       const periods = getVisiblePeriods();
@@ -15240,12 +15292,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
         // Project allocation rows
         sortedProjs.forEach(p => {
-          if (!isProjectIncludedInPlan(p)) return;
+          if (!p || p.archived || isNonFteProject(p) || !isProjectIncludedInPlan(p)) return;
           const vals = [];
           const notes = [];
           let rowCost = 0;
           const dpw = Number(db.settings.daysPerWeek) || 5;
-          const rate = Number(d.dayRate) || 0;
+          const rate = typeof getEffectiveDeptDayRate === 'function' ? getEffectiveDeptDayRate(d, db) : (Number(d.dayRate) || 0);
           periods.forEach(pk => {
             const a = getAllocationForPeriod(d.id, p.id, pk, ui.timeUnit, db.allocations);
             vals.push(a.hasData ? formatValue(fteToDisplayValue(a.avgFte, pk, ui.timeUnit), ui.manpowerUnit, false) : '0');
@@ -16471,7 +16523,9 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         const colsPerPage = Math.max(3, Math.min(6, parseInt(opts.colsPerPage, 10) || 6));
 
         const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
-        const visibleProjs = getSortedProjects(db).filter(p => (!p.archived || ui.filterProj === p.id) && (ui.filterProj === 'all' || p.id === ui.filterProj));
+        const visibleProjs = getSortedProjects(db).filter(p => (!p.archived || ui.filterProj === p.id) && (ui.includeTentative || !p.tentative || ui.filterProj === p.id) && (ui.filterProj === 'all' || p.id === ui.filterProj));
+        const visProjIds = new Set(visibleProjs.map(p => p.id));
+        const visibleMilestones = (db.milestones || []).filter(m => (!m.projectId || visProjIds.has(m.projectId)) && (ui.filterProj === 'all' || m.projectId === ui.filterProj) && (ui.filterDept === 'all' || !m.deptId || m.deptId === ui.filterDept));
         const rows = ui.axis === 'department' ? visibleDepts : visibleProjs;
 
         const ensureSpace = (neededMm, curY) => {
@@ -16566,7 +16620,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         });
 
         const avgOrgPct = sumCapFte > 0 ? Math.round((sumAllocFte / sumCapFte) * 100) : 0;
-        const slippedMs = db.milestones.filter(m => getMilestoneDriftDays(m) > 0 && m.status !== 'Completed').length;
+        const slippedMs = visibleMilestones.filter(m => getMilestoneDriftDays(m) > 0 && m.status !== 'Completed').length;
         const totalAllocLabel = ui.manpowerUnit === 'fte'
           ? `${formatValue(periods.length ? sumAllocFte / periods.length : 0, 'fte')} avg`
           : formatValue(sumAllocDisp);
@@ -16842,9 +16896,9 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           currentY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 7 : currentY + 35;
         }
 
-        if (opts.includeMilestones && db.milestones.length > 0) {
+        if (opts.includeMilestones && visibleMilestones.length > 0) {
           currentY = drawSectionHeading('Milestones & Schedule Drift Summary', 'Comparison of current target dates against original baselines.', currentY);
-          const msBody = db.milestones.map(m => {
+          const msBody = visibleMilestones.map(m => {
             const p = db.projects.find(x => x.id === m.projectId);
             const d = db.departments.find(x => x.id === m.deptId);
             const drift = getMilestoneDriftDays(m);
@@ -16927,7 +16981,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
             currentY = drawSectionHeading(
               'Weekly Allocation Tasks & Carry-Over Log',
-              `Say-Do Completion: ${tStats.done}/${tStats.activeTotal} (${tStats.sayDoPct}%)  |  Open: ${tStats.open}  |  Rolled Over: ${tStats.rolledOpen}  |  Aging (>=2x): ${tStats.agingOpen}`,
+              `Say-Do Completion: ${tStats.sayDoDone}/${tStats.sayDoDenominator} (${tStats.sayDoPct}%)  |  Open: ${tStats.open}  |  Rolled Over: ${tStats.rolledOpen}  |  Aging (>=2x): ${tStats.agingOpen}`,
               currentY
             );
             doc.autoTable({
@@ -17312,7 +17366,8 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         dlg.addEventListener('click', (ev) => { if (ev.target === dlg) finish(false); });
         dlg.querySelector('#ppConfirmPwForm')?.addEventListener('submit', async (ev) => {
           ev.preventDefault();
-          const val = (inp?.value || '').trim();
+          const rawVal = inp?.value || '';
+          const val = needsPassword ? rawVal : rawVal.trim();
           if (needsPassword) {
             let valid = false;
             try {
@@ -18685,9 +18740,11 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       if (codeBadge && proj) {
         codeBadge.textContent = isAdminProj ? `Admin: ${proj.code}` : `Code: ${proj.code}`;
         codeBadge.classList.add('accent-card');
-        codeBadge.style.setProperty('--accent-color', proj.color);
-        codeBadge.style.setProperty('--accent-w', '3px');
-        codeBadge.style.borderLeft = `3px solid ${proj.color}`;
+        if (codeBadge.style && typeof codeBadge.style.setProperty === 'function') {
+          codeBadge.style.setProperty('--accent-color', proj.color);
+          codeBadge.style.setProperty('--accent-w', '3px');
+        }
+        if (codeBadge.style) codeBadge.style.borderLeft = `3px solid ${proj.color}`;
       }
       if (!box || !pk) return;
 
@@ -19675,13 +19732,14 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       if (!name) { showToast('Department name is required.', 'warning'); return; }
 
       pushUndoState(`${id ? 'Update' : 'Add'} department [${code}]`);
+      const finVaultActive = Boolean(db?.settings?.financeVault?.enabled);
       if (id) {
         const d = db.departments.find(x => x.id === id);
         if (d) Object.assign(d, { name, code, defaultCapacity, manager, color, dayRate });
-        recordChange('Department', `Updated department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
+        recordChange('Department', `Updated department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
       } else {
         db.departments.push({ id: uid('d'), name, code, defaultCapacity, manager, color, dayRate });
-        recordChange('Department', `Added department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
+        recordChange('Department', `Added department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
       }
       closeModal();
       renderAll();
@@ -20198,7 +20256,19 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       const usersNote = (!isDemo && Array.isArray(liveDB?.accessControl?.users) && liveDB.accessControl.users.length > 0)
         ? `\n\nThis will also remove all ${liveDB.accessControl.users.length} team user login(s) and reset permissions.`
         : '';
-      const expectedPass = (!isDemo && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8) ? ppSyncPassphrase : '';
+      const hasEnc = !isDemo && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8;
+      const adminSlot = hasEnc ? (liveDB?.accessControl?.adminKeySlot || null) : null;
+      const verifyAdminFn = (adminSlot && typeof ppUnwrapAdminMainKey === 'function')
+        ? async (pw) => {
+            try {
+              const unwrapped = await ppUnwrapAdminMainKey(adminSlot, pw);
+              return unwrapped === ppSyncPassphrase;
+            } catch (_e) {
+              return false;
+            }
+          }
+        : null;
+      const expectedPass = (hasEnc && !verifyAdminFn) ? ppSyncPassphrase : '';
 
       const ok = isDemo
         ? await ppConfirmAction({
@@ -20211,6 +20281,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
             message: `This will permanently erase ALL departments, projects, allocations, milestones, and snapshots in the ${modeName}.${usersNote}${linkedNote}`,
             confirmLabel: 'Clear Entire Database',
             expectedPassword: expectedPass,
+            verifyFn: verifyAdminFn,
             requireWord: 'CLEAR',
           });
       if (!ok) return;
@@ -21115,7 +21186,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           if (focusables.length === 0) return;
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
+          if (!card.contains(document.activeElement) || document.activeElement === card) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
             last.focus();
           } else if (!e.shiftKey && document.activeElement === last) {
@@ -21255,6 +21329,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
             if (inp) { inp.focus(); inp.select(); }
           }, 20);
         } else if (lower === 'a') {
+          if (ui.presentMode) return;
           e.preventDefault();
           openAllocationModal();
         } else if (lower === 'w') {
@@ -21560,7 +21635,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Present Mode (F)</div>
-              <p class="text-slate-600 leading-relaxed">Click <strong>Present</strong> in the roadmap toolbar (or press <code class="px-1 rounded bg-white font-mono">F</code>) to enter distraction-free fullscreen. Editing chrome (+ Allocate, Undo/Redo, hover steppers, cell bars, and totals footer) hides automatically while keeping your exact horizon, filters, and card colours. Press <code class="px-1 rounded bg-white font-mono">Esc</code> or <code class="px-1 rounded bg-white font-mono">F</code> to exit.</p>
+              <p class="text-slate-600 leading-relaxed">Click <strong>Present</strong> in the roadmap toolbar (or press <code class="px-1 rounded bg-white font-mono">F</code>) to enter distraction-free fullscreen. Editing chrome (Undo/Redo, hover steppers, cell bars, and totals footer) hides automatically while keeping your exact horizon, filters, and card colours. Press <code class="px-1 rounded bg-white font-mono">Esc</code> or <code class="px-1 rounded bg-white font-mono">F</code> to exit.</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Project Spotlight (&#9678;)</div>
@@ -23365,7 +23440,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         const tStats = ppComputeWeeklyTaskStats(db, periods, ui.timeUnit, visibleDepts.map(d => d.id), visibleProjs.map(p => p.id));
         if (tStats.total > 0) {
           lines.push('');
-          lines.push(`WEEKLY TASKS (SAY-DO): ${tStats.done}/${tStats.activeTotal} done (${tStats.sayDoPct}%) | ${tStats.open} open | ${tStats.rolledOpen} rolled${tStats.agingOpen > 0 ? ` (${tStats.agingOpen} aging >=2x)` : ''}`);
+          lines.push(`WEEKLY TASKS (SAY-DO): ${tStats.sayDoDone}/${tStats.sayDoDenominator} done (${tStats.sayDoPct}%) | ${tStats.open} open | ${tStats.rolledOpen} rolled${tStats.agingOpen > 0 ? ` (${tStats.agingOpen} aging >=2x)` : ''}`);
           tStats.topAgingTasks.slice(0, 6).forEach(t => {
             const d = visibleDepts.find(x => x.id === t.deptId);
             const p = visibleProjs.find(x => x.id === t.projectId);
@@ -24217,10 +24292,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     async function handleEncryptedShareSaveJson() {
       const dbObj = ppGetCurrentDbRef();
       if (!dbObj) return;
-      const payload = JSON.parse(JSON.stringify(dbObj));
+      let payload = JSON.parse(JSON.stringify(dbObj));
       const incSnap = document.getElementById('chkExportIncludeSnapshots') || document.getElementById('exportIncludeSnapshots');
       if (incSnap && !incSnap.checked) {
         payload.snapshots = [];
+      }
+      if ((typeof ui === 'undefined' || !ui?.demoMode) && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function') {
+        payload = window.ppGetStrippedCloneForMainSync(payload);
       }
       resetPassphraseAutoLock();
       const envelope = await encryptPulsePlanData(payload, ppSyncPassphrase);
@@ -24365,15 +24443,30 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
               try { rawStr = await data.text(); } catch (_e) {}
             }
             if (ppSyncPassphrase && typeof rawStr === 'string' && rawStr.trim().startsWith('{')) {
+              let parsed = null;
+              let isMainDbPayload = false;
               try {
-                const parsed = JSON.parse(rawStr);
-                if (parsed && parsed.format !== PP_ENC_FORMAT && parsed.type !== 'pulseplan-finance-vault' && parsed.type !== 'pulseplan-pbs' && (parsed.departments || parsed.projects)) {
-                  resetPassphraseAutoLock();
-                  const envelope = await encryptPulsePlanData(parsed, ppSyncPassphrase);
-                  return origWrite(JSON.stringify(envelope, null, 2));
+                parsed = JSON.parse(rawStr);
+                isMainDbPayload = Boolean(
+                  parsed &&
+                  parsed.format !== PP_ENC_FORMAT &&
+                  parsed.type !== 'pulseplan-finance-vault' &&
+                  parsed.type !== 'pulseplan-pbs' &&
+                  (parsed.departments || parsed.projects)
+                );
+              } catch (_parseErr) {
+                isMainDbPayload = false;
+              }
+              if (isMainDbPayload) {
+                resetPassphraseAutoLock();
+                let envelope;
+                try {
+                  envelope = await encryptPulsePlanData(parsed, ppSyncPassphrase);
+                } catch (encErr) {
+                  try { if (typeof writable.abort === 'function') await writable.abort(); } catch (_abortErr) {}
+                  throw new Error(`Encryption failed — plaintext write blocked (${encErr?.message || 'crypto error'}).`);
                 }
-              } catch (_err) {
-                // Fall through to original write if not PulsePlan JSON
+                return origWrite(JSON.stringify(envelope, null, 2));
               }
             }
             return origWrite(data);
@@ -24740,6 +24833,8 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
                   u.keySlot = null;
                   u.needsAdminKeyReset = true;
                   u.mustChangePassword = true;
+                  u.financeKeySlot = null;
+                  u.needsFinanceKeyReset = Boolean(u.isAdmin || u.permissions?.finance);
                 }
               });
             }
@@ -26264,12 +26359,15 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     const select = document.getElementById('pp-mobile-layout');
     const chip = document.getElementById('mobileHeaderModeChip');
     if (!select || !chip) return;
+    const themeKey = document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    if (select.dataset && select.dataset.ppFontSynced === themeKey) return;
     const live = window.getComputedStyle(chip);
     /* Preserve typography family/weight without forcing sub-16px font-size that triggers iOS Safari auto-zoom. */
     ['font-family', 'font-weight', 'letter-spacing'].forEach(property => {
       const value = live.getPropertyValue(property);
       if (value) select.style.setProperty(property, value);
     });
+    if (select.dataset) select.dataset.ppFontSynced = themeKey;
   }
   syncMobileControlsUI = function(db) { const result = sync(db); matchLive(); return result; };
   function abbreviateActions(pair) {
@@ -27207,6 +27305,30 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     } catch (_e) {}
   }
 
+  function markPeopleRemoved(names) {
+    const db = getDb();
+    if (!db || typeof db !== 'object') return;
+    if (!db.settings || typeof db.settings !== 'object') db.settings = {};
+    const cur = new Set(Array.isArray(db.settings.peopleDirectoryRemoved)
+      ? db.settings.peopleDirectoryRemoved.map(s => String(s || '').trim().toLowerCase()).filter(Boolean)
+      : []);
+    (names || []).forEach(n => {
+      const k = String(n || '').trim().toLowerCase();
+      if (k) cur.add(k);
+    });
+    if (cur.size > 0) db.settings.peopleDirectoryRemoved = [...cur];
+  }
+
+  function unmarkPersonRemoved(name) {
+    const db = getDb();
+    if (!db || !db.settings || !Array.isArray(db.settings.peopleDirectoryRemoved)) return;
+    const key = String(name || '').trim().toLowerCase();
+    if (!key) return;
+    const next = db.settings.peopleDirectoryRemoved.filter(s => String(s || '').trim().toLowerCase() !== key);
+    if (next.length > 0) db.settings.peopleDirectoryRemoved = next;
+    else delete db.settings.peopleDirectoryRemoved;
+  }
+
   function seedPeopleFromProjects() {
     const db = getDb();
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
@@ -27225,13 +27347,14 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     const prevSerialized = JSON.stringify(peopleList);
     peopleList = nextList;
     const existingNames = new Map(peopleList.map(p => [p.name.trim().toLowerCase(), p]));
+    const suppressed = new Set(((db && db.settings && db.settings.peopleDirectoryRemoved) || []).map(s => String(s || '').trim().toLowerCase()));
     let addedFromProjs = false;
     (db.projects || []).forEach(p => {
       const owner = String(p.owner || p.projectOwner || '').trim();
       const lead = String(p.techLead || p.technicalLead || p.lead || '').trim();
       if (owner) {
         const key = owner.toLowerCase();
-        if (!existingNames.has(key)) {
+        if (!existingNames.has(key) && !suppressed.has(key)) {
           const rec = { id: makeId('ppl'), name: owner, role: lead.toLowerCase() === key ? 'Both' : 'Project Owner' };
           peopleList.push(rec);
           existingNames.set(key, rec);
@@ -27240,12 +27363,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       }
       if (lead) {
         const key = lead.toLowerCase();
-        if (!existingNames.has(key)) {
+        if (!existingNames.has(key) && !suppressed.has(key)) {
           const rec = { id: makeId('ppl'), name: lead, role: 'Technical Lead' };
           peopleList.push(rec);
           existingNames.set(key, rec);
           addedFromProjs = true;
-        } else if (existingNames.get(key).role === 'Project Owner') {
+        } else if (existingNames.has(key) && existingNames.get(key).role === 'Project Owner') {
           existingNames.get(key).role = 'Both';
           addedFromProjs = true;
         }
@@ -27384,6 +27507,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         return;
       }
       peopleList.push({ id: makeId('ppl'), name, role });
+      unmarkPersonRemoved(name);
       savePeople();
       renderPeopleDirectorySection();
       toast(`Added ${name} (${role}).`, 'success');
@@ -27415,6 +27539,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           : true;
         if (!ok) return;
         peopleList = peopleList.filter(p => p.id !== id);
+        markPeopleRemoved([target.name]);
         savePeople();
         renderPeopleDirectorySection();
         toast(`Deleted ${target.name} from directory.`, 'info');
@@ -27422,7 +27547,9 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     });
 
     wireBulkEventsForList(card, 'people', (ids) => {
+      const deletedNames = peopleList.filter(p => ids.has(p.id)).map(p => p.name);
       peopleList = peopleList.filter(p => !ids.has(p.id));
+      markPeopleRemoved(deletedNames);
       savePeople();
       renderPeopleDirectorySection();
       toast(`Deleted ${ids.size} person(s).`, 'success');
@@ -27815,6 +27942,16 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     return Boolean(proj.nonFte || proj.category === 'admin');
   }
 
+  function isSimplifiedAllocModal(modalCard) {
+    if (modalCard && typeof modalCard.querySelector === 'function' && modalCard.querySelector('[data-pp-simplified-modal="1"]')) {
+      return true;
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('[data-pp-simplified-modal="1"]')) {
+      return true;
+    }
+    return false;
+  }
+
   function isNullishOrBlank(val) {
     if (val === null || val === undefined) return true;
     const s = String(val).trim().toLowerCase();
@@ -27864,6 +28001,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       // Only guard against onAllocModalContextChange() blanking out #mAllocValue when switching Dept/Proj/Period
       const isContextSelect = ev.target === els.deptEl || ev.target === els.projEl || ev.target === els.periodEl;
       if (!isContextSelect) return;
+      if (isSimplifiedAllocModal(els.modalCard)) return;
 
       const preserveVal = (!isNullishOrBlank(els.valEl.value) && Number(els.valEl.value) > 0)
         ? String(els.valEl.value).trim()
@@ -27873,6 +28011,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         const cur = getAllocationModalEls();
         if (!cur) return;
         if (isSelectedProjAdmin(cur.projEl.value)) return;
+        if (isSimplifiedAllocModal(cur.modalCard)) return;
         // If onAllocModalContextChange cleared #mAllocValue because the newly selected cell is empty, restore desired value
         if (isNullishOrBlank(cur.valEl.value)) {
           const fallback = (!isNullishOrBlank(preserveVal) && Number(preserveVal) > 0)
@@ -27896,6 +28035,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     const els = getAllocationModalEls();
     if (!els) return;
     if (isSelectedProjAdmin(els.projEl.value)) return;
+    if (isSimplifiedAllocModal(els.modalCard)) return;
 
     const existingVal = String(els.valEl.value ?? '').trim();
     const hasExisting = cellHasExistingAllocation(els.deptEl.value, els.projEl.value, els.periodEl.value);
@@ -27919,15 +28059,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     openAllocationModal = function (...args) {
       const res = nativeOpenAlloc.apply(this, args);
       applyDefaultFteIfNew();
-      return res;
-    };
-  }
-
-  if (typeof renderRoadmap === 'function') {
-    const nativeRenderRoadmap = renderRoadmap;
-    renderRoadmap = function (...args) {
-      const res = nativeRenderRoadmap.apply(this, args);
-      applyPriorityColorsToRoadmap();
       return res;
     };
   }
@@ -30591,10 +30722,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       seen.delete(item.id);
 
       const q = effQty(item);
-      const hasOwnM = isNum(item.mass); const hasDescM = dmc > 0;
-      const hasOwnPc = isNum(item.powerConsumption); const hasDescPc = dpcc > 0;
-      const hasOwnPd = isNum(item.powerDissipation); const hasDescPd = dpdc > 0;
-      const hasOwnUc = isNum(item.unitCost); const hasDescUc = ducc > 0;
+      const hasOwnM = isNum(item.mass) && item.mass > 0; const hasDescM = dmc > 0;
+      const hasOwnPc = isNum(item.powerConsumption) && item.powerConsumption > 0; const hasDescPc = dpcc > 0;
+      const hasOwnPd = isNum(item.powerDissipation) && item.powerDissipation > 0; const hasDescPd = dpdc > 0;
+      const hasOwnUc = isNum(item.unitCost) && item.unitCost > 0; const hasDescUc = ducc > 0;
 
       const massOverlap = hasOwnM && hasDescM;
       const powerConsOverlap = hasOwnPc && hasDescPc;
@@ -33448,7 +33579,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         silentPrompt: Boolean(opts.silentErrors),
       });
       if (isSessionLocked() || S.activeProjectId !== targetProjectId) return false;
-      if (S.dirtyProjectIds.has(targetProjectId) && S.activeDoc) {
+      if (!opts.forceDiscard && S.dirtyProjectIds.has(targetProjectId) && S.activeDoc) {
         const diff = D().computeConflictDiff(S.activeDoc, doc, getDb());
         const differs = diff.addedRemote.length > 0 || diff.modifiedBoth.length > 0 || diff.onlyLocal.length > 0;
         if (differs) {
@@ -36087,7 +36218,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     });
     if (!ok) return;
     pushUndo('Load shared folder');
-    await C().syncFromFolder({});
+    await C().syncFromFolder({ forceDiscard: true });
     syncPopulatedColGroups(true);
     render();
   }
@@ -37112,6 +37243,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       if (getMasterKeyActive()) {
         ppApplyAuthenticatedSession('admin', null, ac.adminName);
       } else {
+        const hasLockedEncHandle = (typeof linkedFileHandle !== 'undefined' && Boolean(linkedFileHandle))
+          && Boolean(ppLockedState && (ppLockedState.hadLinkedFile || ppLockedState.envelope));
+        if (hasLockedEncHandle) {
+          ppAuthSession.mode = 'locked';
+          if (typeof renderLockedScreenUI === 'function') renderLockedScreenUI();
+          return { revoked: true };
+        }
         ppApplyAuthenticatedSession('open');
       }
       return { revoked: false };
@@ -37349,7 +37487,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     });
     lockEl.querySelector('#ppLockedImportFileBtn')?.addEventListener('click', () => {
       if (typeof triggerJsonImportPicker === 'function') triggerJsonImportPicker();
-      else document.getElementById('jsonImportInput')?.click();
+      else document.getElementById('importJsonFileInput')?.click();
     });
     lockEl.querySelector('#ppLockedFreshBtn')?.addEventListener('click', async () => {
       if (typeof ppConfirmAction === 'function') {
@@ -40451,11 +40589,21 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
   function wireDomObserver() {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || document.__ppUserDefaultViewObserver) return;
-    document.__ppUserDefaultViewObserver = new MutationObserver(() => {
+    let pending = false;
+    const runScan = () => {
+      pending = false;
       if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
       if (document.querySelector('article.pp-user-card[data-pp-user-row]')) {
         injectUserDefaultViewCheckboxes();
       }
+    };
+    document.__ppUserDefaultViewObserver = new MutationObserver(() => {
+      if (typeof ui !== 'undefined' && ui && ui.activeTab && ui.activeTab !== 'data') return;
+      if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
+      if (pending) return;
+      pending = true;
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(runScan);
+      else setTimeout(runScan, 16);
     });
     if (document.body) {
       document.__ppUserDefaultViewObserver.observe(document.body, { childList: true, subtree: true });
@@ -41518,7 +41666,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           amount: Math.round(amount * 100) / 100,
           period,
         });
-        if (typeof recordChange === 'function') recordChange('Finance', `Added external cost: ${label} (${fmtMoney(amount, db)})`);
+        if (typeof recordChange === 'function') {
+          const finVaultActive = Boolean(db?.settings?.financeVault?.enabled);
+          recordChange('Finance', finVaultActive ? `Added external cost: ${label}` : `Added external cost: ${label} (${fmtMoney(amount, db)})`);
+        }
         else if (typeof touchDBAndSave === 'function') touchDBAndSave();
         if (typeof showToast === 'function') showToast(`Saved external cost: ${label}`, 'success', { undoable: true });
         if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
@@ -42560,7 +42711,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
     const delta = Math.max(1, Math.min(12, parseInt(weeksDelta, 10) || 1));
     const nowWk = safeTodayWeek();
-    const targetWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, delta) : nowWk;
+    const baseWk = (isValidWeekKey(task.currentWeek) && ppWeeksBetweenIsoWeeks(nowWk, task.currentWeek) > 0)
+      ? task.currentWeek
+      : nowWk;
+    const targetWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(baseWk, delta) : baseWk;
     if (!isValidWeekKey(targetWk) || targetWk === task.currentWeek) return task;
 
     if (typeof pushUndoState === 'function') pushUndoState('Defer Weekly Task');
@@ -42861,7 +43015,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     const pk = document.getElementById('mAllocPeriod')?.value;
     if (!inp || !deptId || !projId || !pk) return;
     const txt = inp.value.trim();
-    if (!txt) { inp.focus(); return; }
+    if (!txt) { if (typeof inp.focus === 'function') inp.focus(); return; }
     const requestedWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
     const created = ppAddAllocationTask(deptId, projId, pk, txt);
     inp.value = '';
@@ -42872,7 +43026,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     if (typeof renderAllocModalRecentProjectsStrip === 'function') renderAllocModalRecentProjectsStrip();
     if (typeof refreshAllocModalPrevContext === 'function') refreshAllocModalPrevContext();
     const nextInp = document.getElementById('mAllocNewTaskInput');
-    if (nextInp) nextInp.focus();
+    if (nextInp && typeof nextInp.focus === 'function') nextInp.focus();
   }
 
   function ppFlushPendingModalTask(deptId, projId, pk) {
@@ -43054,7 +43208,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           <p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate and unchecked tasks automatically carried forward across weeks.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold">Window Say-Do: ${stats.done}/${stats.activeTotal} (${stats.sayDoPct}%)</span>
+          <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
           <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
           ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
         </div>
@@ -43105,72 +43259,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 })();
 
 /* Phase 1: Sticky vertical column headers for PBS tables.
- * Uses #ppPbsDialog specificity so rules apply cleanly regardless of style injection order.
- * Safe in Node.js test environments (guards document/head). */
-(function ppPbsStickyHeaders() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('pp-pbs-sticky-headers-style')) return;
-
-  const style = document.createElement('style');
-  style.id = 'pp-pbs-sticky-headers-style';
-  style.textContent = `
-    #ppPbsDialog .pp-pbs-table-wrap {
-      overflow: auto;
-      max-height: calc(92vh - 240px);
-      max-height: calc(92dvh - 240px);
-      min-height: 220px;
-      border: 1px solid var(--border-subtle, #e2e8f0);
-      border-radius: .6rem;
-    }
-    #ppPbsDialog.pp-pbs-expanded .pp-pbs-table-wrap {
-      max-height: calc(100vh - 250px);
-      max-height: calc(100dvh - 250px);
-    }
-    #ppPbsDialog .pp-pbs-table {
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-    #ppPbsDialog .pp-pbs-table thead th {
-      position: sticky;
-      top: 0;
-      z-index: 3;
-      background: var(--surface-subtle, #f8fafc);
-      box-shadow: inset 0 -1px 0 var(--border-subtle, #e2e8f0), 0 3px 8px -4px rgba(15, 23, 42, .14);
-    }
-    #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-code,
-    #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-name {
-      z-index: 6;
-      background: var(--surface-subtle, #f8fafc);
-    }
-    @media (min-width: 900px) {
-      #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-actions {
-        z-index: 6;
-        background: var(--surface-subtle, #f8fafc);
-      }
-    }
-    html.dark #ppPbsDialog .pp-pbs-table-wrap,
-    body.dark #ppPbsDialog .pp-pbs-table-wrap {
-      border-color: #334155;
-    }
-    html.dark #ppPbsDialog .pp-pbs-table thead th,
-    body.dark #ppPbsDialog .pp-pbs-table thead th,
-    html.dark #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-code,
-    body.dark #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-code,
-    html.dark #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-name,
-    body.dark #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-name {
-      background: #1e293b;
-      box-shadow: inset 0 -1px 0 #334155, 0 3px 10px -4px rgba(0, 0, 0, .55);
-    }
-    @media (min-width: 900px) {
-      html.dark #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-actions,
-      body.dark #ppPbsDialog .pp-pbs-table.pp-pbs-sticky thead th.pp-pbs-th-actions {
-        background: #1e293b;
-        box-shadow: inset 0 -1px 0 #334155, 0 3px 10px -4px rgba(0, 0, 0, .55);
-      }
-    }
-  `;
-  document.head.appendChild(style);
-})();
+ * Rules consolidated into src/styles/app.css (CONSOLIDATED OVERLAY LAYOUT RULES). */
 
 /* Phase 2: Reusable accessible table sorting utility + auto-enhancement for Health & Evolution tables.
  * View-layer only: preserves underlying state, pins total/summary rows, supports typed numeric/currency/percentage/date/period sorting.
@@ -43482,6 +43571,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     else rafId = setTimeout(cb, 30);
   }
 
+  let _healthObserver = null;
   function init() {
     enhanceHealthAndEvolution(document);
     if (typeof MutationObserver === 'function' && document.body) {
@@ -43494,6 +43584,8 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         }
       });
       obs.observe(document.body, { childList: true, subtree: true });
+      _healthObserver = obs;
+      if (globalThis.ppTableSort) globalThis.ppTableSort._healthObserver = obs;
     }
   }
 
@@ -43508,6 +43600,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     enhanceHealthAndEvolution,
     parseSortValue,
     compareParsed,
+    _healthObserver,
   };
 })();
 
@@ -43724,6 +43817,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   }
 
   function init() {
+    if (globalThis.ppTableSort && globalThis.ppTableSort._healthObserver) {
+      try { globalThis.ppTableSort._healthObserver.disconnect(); } catch (_e) {}
+      globalThis.ppTableSort._healthObserver = null;
+    }
     enhanceAllTables(document);
     if (typeof MutationObserver === 'function' && document.body) {
       const obs = new MutationObserver((mutations) => {
@@ -44663,14 +44760,17 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     const anchorCard = anchor.closest('div.bg-white, section') || anchor.parentElement;
     if (!anchorCard || !anchorCard.parentElement) return;
 
+    const hasFinance = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+    const hidePareto = !hasFinance || (typeof ui !== 'undefined' && ui.healthSubTab && ui.healthSubTab !== 'budget');
+    const paretoCls = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start' + (hidePareto ? ' hidden' : '');
     let card = document.getElementById('ppHealthParetoCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
+      card.className = paretoCls;
       anchorCard.insertAdjacentElement('afterend', card);
     } else {
-      card.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start';
+      card.className = paretoCls;
     }
 
     const db = getActiveDB();
@@ -45659,7 +45759,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         spend += wkDays * rate;
       });
       totalFullPlanDays += days;
-      if (d.name) deptByName.set(String(d.name).trim(), { days, spend });
+      if (d.name) deptByName.set(String(d.name).trim(), { dept: d, rate, days, spend });
     });
 
     const totals = getCostSplitTotals(db);
@@ -45667,12 +45767,14 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
     const tbody = splitCard.querySelector('tbody');
     if (tbody) {
+      const matchedNames = new Set();
       Array.from(tbody.querySelectorAll('tr')).forEach((tr) => {
         if (tr.hasAttribute('data-pp-ext-split-row') || tr.hasAttribute('data-pp-pbs-split-row')) return;
         const cells = tr.children;
         if (cells.length < 3) return;
         const label = String(cells[0].textContent || '').trim();
         if (!deptByName.has(label)) return;
+        matchedNames.add(label);
         const entry = deptByName.get(label);
         if (!(entry.spend > 0.005) && !(entry.days > 0.001)) return;
 
@@ -45701,6 +45803,57 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
           if (pctLabel) pctLabel.textContent = `${sharePct}%`;
         }
       });
+
+      const missingEntries = [];
+      deptByName.forEach((entry, name) => {
+        if (!matchedNames.has(name) && (entry.days > 0.001 || entry.spend > 0.005)) {
+          missingEntries.push(entry);
+        }
+      });
+      if (missingEntries.length > 0) {
+        const placeholderRow = tbody.querySelector('td[colspan]')?.closest('tr');
+        if (placeholderRow) placeholderRow.remove();
+        const thCount = splitCard.querySelectorAll('thead th').length;
+        const isCostTable = thCount >= 5 || (grandTotal > 0.005 && missingEntries.some(e => e.spend > 0.005));
+        const insertBeforeRow = Array.from(tbody.querySelectorAll('tr')).find((tr) => {
+          if (tr.hasAttribute('data-pp-pbs-split-row') || tr.hasAttribute('data-pp-ext-split-row')) return true;
+          const thTxt = String(tr.querySelector('th')?.textContent || '');
+          return /PBS Materials|External Consultants/i.test(thTxt);
+        }) || null;
+        missingEntries.sort((a, b) => (isCostTable ? (b.spend - a.spend) : (b.days - a.days)) || (b.days - a.days));
+        missingEntries.forEach((entry) => {
+          const denom = isCostTable ? grandTotal : totalFullPlanDays;
+          const num = isCostTable ? entry.spend : entry.days;
+          const sharePct = denom > 0 ? Math.round((num / denom) * 1000) / 10 : 0;
+          const color = esc(entry.dept.color || '#6366f1');
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-slate-100 hover:bg-slate-50/70';
+          tr.setAttribute('data-pp-fullplan-dept-row', entry.dept.id);
+          tr.innerHTML = `
+            <th scope="row" class="px-3 py-2 text-left font-semibold text-slate-800 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}" aria-hidden="true"></span>
+                <span>${esc(entry.dept.name)}</span>
+              </span>
+            </th>
+            ${isCostTable ? `<td class="px-3 py-2 text-right tabular-nums text-slate-500">${esc(fmtMoney(entry.rate, db))}/d</td>` : ''}
+            <td class="px-3 py-2 text-right tabular-nums text-slate-700" data-sort-value="${entry.days}">${esc(fmtDaysSafe(entry.days))}</td>
+            ${isCostTable ? `<td class="px-3 py-2 text-right tabular-nums font-bold text-slate-900" data-sort-value="${entry.spend}" title="${esc(fmtMoneyExact(entry.spend, db))}">${esc(fmtMoney4(entry.spend, db))}</td>` : ''}
+            <td class="px-3 py-2" data-sort-value="${sharePct}">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+                  <div class="h-full rounded-full" style="width:${Math.min(100, sharePct)}%;background:${color}"></div>
+                </div>
+                <span class="text-[11px] font-bold tabular-nums text-slate-700 w-11 text-right">${sharePct}%</span>
+              </div>
+            </td>`;
+          if (insertBeforeRow && insertBeforeRow.parentElement === tbody) {
+            tbody.insertBefore(tr, insertBeforeRow);
+          } else {
+            tbody.appendChild(tr);
+          }
+        });
+      }
     }
 
     const tfootRow = splitCard.querySelector('tfoot tr');
@@ -46118,7 +46271,8 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       rec.amount = Math.round(newAmount * 100) / 100;
 
       if (typeof recordChange === 'function') {
-        recordChange('Finance', `Updated external cost: ${rec.label} (${fmtMoney(rec.amount, freshDb)})`);
+        const finVaultActive = Boolean(freshDb?.settings?.financeVault?.enabled);
+        recordChange('Finance', finVaultActive ? `Updated external cost: ${rec.label}` : `Updated external cost: ${rec.label} (${fmtMoney(rec.amount, freshDb)})`);
       } else if (typeof touchDBAndSave === 'function') {
         touchDBAndSave();
       }
@@ -46574,25 +46728,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 })();
 
 /* Pareto Analysis (80/20 Drivers) + Pareto Breakdown: equal-height frames.
- * 37-health-pareto.js lays the two frames out in a grid with items-start so each sizes to its own content.
- * This rule overrides that on desktop so both frames stretch to the taller of the two for the CURRENT grouping only
- * (pure CSS grid stretch: no JavaScript height syncing and no cross-grouping padding). On small screens the frames stack.
- * Safe in Node.js test environments (guards document/head). */
-(function ppParetoEqualFramesModule() {
-  if (typeof document === 'undefined' || !document.head) return;
-  const STYLE_ID = 'pp-pareto-equal-frames-style';
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-    @media (min-width: 1024px) {
-      #ppHealthParetoCard { align-items: stretch !important; }
-      #ppHealthParetoCard > [data-pp-pareto-chart-frame],
-      #ppHealthParetoCard > [data-pp-pareto-breakdown-frame] { height: 100%; }
-    }
-  `;
-  document.head.appendChild(style);
-})();
+ * Rules consolidated into src/styles/app.css (CONSOLIDATED OVERLAY LAYOUT RULES). */
 
 /* Project cost alignment: one definition of "project cost" for every budget comparison.
  * Health & Evolution (30-health-burn-and-fixes.js) already compares labour + PBS materials + external consultants with
@@ -46729,27 +46865,8 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   getProjectTotalPlannedCost.__ppAligned = true;
 })();
 
-/* Layout for the Burn & Budget KPI row once the "Cost split" card (39-external-costs-edit.js) is added:
- * Budget, Window Burn, Over Budget, Avg Burn / Week and Cost split share one line on wide screens.
- * The row is found through the card itself (:has), so no markup of 30-health-burn-and-fixes.js is touched.
- * Below 1024px the row keeps its own layout and the Cost split card spans the full row. */
-(function ppCostSplitLayoutModule() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('ppCostSplitLayoutStyle')) return;
-  const style = document.createElement('style');
-  style.id = 'ppCostSplitLayoutStyle';
-  style.textContent = `
-    #ppHealthBurnBudgetFrame [data-pp-cost-split] { grid-column: 1 / -1; min-width: 0; }
-    @media (min-width: 1024px) {
-      #ppHealthBurnBudgetFrame div:has(> [data-pp-cost-split]) {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-      }
-      #ppHealthBurnBudgetFrame [data-pp-cost-split] { grid-column: auto; }
-    }
-  `;
-  document.head.appendChild(style);
-})();
+/* Layout for the Burn & Budget KPI row once the "Cost split" card (39-external-costs-edit.js) is added.
+ * Rules consolidated into src/styles/app.css (CONSOLIDATED OVERLAY LAYOUT RULES). */
 
 /* Silent backup before destructive deletes.
  * Deleting a project, department or milestone silently downloads a JSON backup of the database first
@@ -47425,7 +47542,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       if (!isWeeklyOpsOnly) {
         items.push({ id: 'act:monthly_preset', group: 'Actions', label: 'Monthly Loading Preset (4 Months)', hint: 'Shortcut: M · 4M dept loading grid', run: () => typeof ppApplyMeetingPreset === 'function' && ppApplyMeetingPreset('monthly') });
       }
-      items.push({ id: 'act:alloc', group: 'Actions', label: 'Allocate / Update Cell', hint: 'Shortcut: A', run: () => typeof openAllocationModal === 'function' && openAllocationModal() });
+      items.push({ id: 'act:alloc', group: 'Actions', label: 'Allocate Manpower', hint: 'Shortcut: A', run: () => typeof openAllocationModal === 'function' && openAllocationModal() });
       if (!isWeeklyOpsOnly) {
         items.push({ id: 'act:today', group: 'Actions', label: 'Jump Roadmap to Today', hint: 'Shortcut: T', run: () => typeof jumpToToday === 'function' && jumpToToday() });
       }
@@ -47517,9 +47634,11 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
     showModal(`
       <div class="p-4 space-y-3 text-xs">
+        <h2 id="modalTitle" class="sr-only">Command Palette</h2>
         <div class="flex items-center gap-2 border-b border-slate-200 pb-2.5">
           <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
-          <input id="ppCmdInput" type="text" autofocus placeholder="Jump to project, PBS, department, tab, or action..."
+          <input id="ppCmdInput" type="text" autofocus role="combobox" aria-expanded="true" aria-controls="ppCmdResults" aria-autocomplete="list"
+            placeholder="Jump to project, PBS, department, tab, or action..."
             class="flex-1 bg-transparent text-sm font-medium text-slate-900 focus:outline-none" aria-label="Command palette search" />
           <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-500">Esc</kbd>
         </div>
@@ -48148,7 +48267,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
               ${deptOptionsHtml}
             </select>
             ${stats && (stats.sayDoDenominator > 0 || stats.currentWeekTotal > 0) ? `
-              <span class="pp-fac-kpi">Last Wk Say-Do <strong>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</strong></span>
+              <span class="pp-fac-kpi">${stats.sayDoBasis === 'current' ? 'This Wk Say-Do' : 'Last Wk Say-Do'} <strong>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</strong></span>
               ${stats.currentWeekTotal > 0 ? `<span class="pp-fac-kpi">This Wk <strong>${stats.currentWeekDone}/${stats.currentWeekTotal}</strong></span>` : ''}
             ` : ''}
           </div>
@@ -48162,8 +48281,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
               </div>` : ''}
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal(${scopeDeptAttr})"
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
-            <button type="button" onclick="openAllocationModal()"
-              class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">+ Update Cell</button>
             ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
               ? `<button type="button" onclick="if(typeof ppOpenPasswordActionModal==='function')ppOpenPasswordActionModal()" title="Account, password &amp; sign out"
                    class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition">${esc((ui.userName || 'Account').trim())}</button>`
@@ -48211,16 +48328,6 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
     const triageCount = ppGetCarryOverTriageItems(db, dept.id).length;
     const upcomingMs = getUpcomingDeptMilestones(db, dept.id);
-    const adminProjs = (visibleProjs || db.projects || []).filter(p => p && !p.archived && typeof isNonFteProject === 'function' && isNonFteProject(p));
-    let adminNoteCount = 0;
-    adminProjs.forEach(ap => {
-      [win.prevWeek, win.curWeek].forEach(wk => {
-        if (typeof getCellProjectComments === 'function') {
-          const c = getCellProjectComments(dept.id, ap.id, wk, 'week', db);
-          if (c && c.hasAny) adminNoteCount++;
-        }
-      });
-    });
 
     const activeProjs = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || [])).filter(p => p && !p.archived);
     const defaultCaptureProj = activeProjs.find(p => typeof isNonFteProject === 'function' && isNonFteProject(p)) || activeProjs[0];

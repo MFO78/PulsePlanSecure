@@ -56,7 +56,7 @@
       if (!isWeeklyOpsOnly) {
         items.push({ id: 'act:monthly_preset', group: 'Actions', label: 'Monthly Loading Preset (4 Months)', hint: 'Shortcut: M · 4M dept loading grid', run: () => typeof ppApplyMeetingPreset === 'function' && ppApplyMeetingPreset('monthly') });
       }
-      items.push({ id: 'act:alloc', group: 'Actions', label: 'Allocate / Update Cell', hint: 'Shortcut: A', run: () => typeof openAllocationModal === 'function' && openAllocationModal() });
+      items.push({ id: 'act:alloc', group: 'Actions', label: 'Allocate Manpower', hint: 'Shortcut: A', run: () => typeof openAllocationModal === 'function' && openAllocationModal() });
       if (!isWeeklyOpsOnly) {
         items.push({ id: 'act:today', group: 'Actions', label: 'Jump Roadmap to Today', hint: 'Shortcut: T', run: () => typeof jumpToToday === 'function' && jumpToToday() });
       }
@@ -148,9 +148,11 @@
 
     showModal(`
       <div class="p-4 space-y-3 text-xs">
+        <h2 id="modalTitle" class="sr-only">Command Palette</h2>
         <div class="flex items-center gap-2 border-b border-slate-200 pb-2.5">
           <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
-          <input id="ppCmdInput" type="text" autofocus placeholder="Jump to project, PBS, department, tab, or action..."
+          <input id="ppCmdInput" type="text" autofocus role="combobox" aria-expanded="true" aria-controls="ppCmdResults" aria-autocomplete="list"
+            placeholder="Jump to project, PBS, department, tab, or action..."
             class="flex-1 bg-transparent text-sm font-medium text-slate-900 focus:outline-none" aria-label="Command palette search" />
           <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-500">Esc</kbd>
         </div>

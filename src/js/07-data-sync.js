@@ -1802,7 +1802,49 @@
       const mAlloc = mergeMapThreeWay(baseDB.allocations, localDB.allocations, diskDB.allocations, 'allocations');
       const mCap = mergeMapThreeWay(baseDB.capacityOverrides, localDB.capacityOverrides, diskDB.capacityOverrides, 'capacityOverrides');
       const mCmt = mergeMapThreeWay(baseDB.comments, localDB.comments, diskDB.comments, 'comments');
-      const mSet = mergeMapThreeWay(baseDB.settings, localDB.settings, diskDB.settings, 'settings');
+      const stripSet = (s) => {
+        const c = { ...(s || {}) };
+        delete c.deptLastCheckIn;
+        delete c.peopleDirectoryRemoved;
+        return c;
+      };
+      const mSet = mergeMapThreeWay(stripSet(baseDB.settings), stripSet(localDB.settings), stripSet(diskDB.settings), 'settings');
+      const bCi = (baseDB.settings && baseDB.settings.deptLastCheckIn) || {};
+      const lCi = (localDB.settings && localDB.settings.deptLastCheckIn) || {};
+      const dCi = (diskDB.settings && diskDB.settings.deptLastCheckIn) || {};
+      const ciKeys = new Set([...Object.keys(bCi), ...Object.keys(lCi), ...Object.keys(dCi)]);
+      const mergedCheckIn = {};
+      ciKeys.forEach(dk => {
+        const bv = bCi[dk];
+        const lv = lCi[dk];
+        const dv = dCi[dk];
+        const lChg = !syncValuesEqual(bv, lv);
+        const dChg = !syncValuesEqual(bv, dv);
+        let chosen;
+        if (!lChg && !dChg) chosen = dv;
+        else if (lChg && !dChg) chosen = lv;
+        else if (!lChg && dChg) chosen = dv;
+        else chosen = String(lv?.at || '') >= String(dv?.at || '') ? lv : dv;
+        if (chosen !== undefined) mergedCheckIn[dk] = chosen;
+      });
+      if (Object.keys(mergedCheckIn).length > 0) {
+        mSet.merged.deptLastCheckIn = mergedCheckIn;
+      }
+      const toSet = (arr) => new Set(Array.isArray(arr) ? arr.map(s => String(s || '').trim().toLowerCase()).filter(Boolean) : []);
+      const bRem = toSet(baseDB.settings?.peopleDirectoryRemoved);
+      const lRem = toSet(localDB.settings?.peopleDirectoryRemoved);
+      const dRem = toSet(diskDB.settings?.peopleDirectoryRemoved);
+      const mergedRem = new Set([...lRem, ...dRem]);
+      bRem.forEach(item => {
+        const localUnchanged = lRem.has(item);
+        const diskUnchanged = dRem.has(item);
+        if ((!localUnchanged && diskUnchanged) || (!diskUnchanged && localUnchanged)) {
+          mergedRem.delete(item);
+        }
+      });
+      if (mergedRem.size > 0) {
+        mSet.merged.peopleDirectoryRemoved = [...mergedRem];
+      }
       const mDept = mergeArrayByIdThreeWay(baseDB.departments, localDB.departments, diskDB.departments, 'departments');
       const mProj = mergeArrayByIdThreeWay(baseDB.projects, localDB.projects, diskDB.projects, 'projects');
       const mMs = mergeArrayByIdThreeWay(baseDB.milestones, localDB.milestones, diskDB.milestones, 'milestones');
@@ -2008,6 +2050,7 @@
                     by: extMeta.lastModifiedBy,
                   });
                   liveDB = mergeRes.mergedDB;
+                  if (typeof clearUndoHistory === 'function') clearUndoHistory();
                   if (typeof ppSyncAuthAfterDbLoad === 'function') {
                     const authRes = ppSyncAuthAfterDbLoad(liveDB);
                     if (authRes && authRes.revoked) {
@@ -2211,6 +2254,7 @@
               const mergeRes = tryThreeWayAutoMerge(lastSyncedSnapshot, localSnap, diskDB);
               if (mergeRes.ok) {
                 liveDB = mergeRes.mergedDB;
+                if (typeof clearUndoHistory === 'function') clearUndoHistory();
                 if (typeof ppSyncAuthAfterDbLoad === 'function') {
                   const authRes = ppSyncAuthAfterDbLoad(liveDB);
                   if (authRes && authRes.revoked) return;
@@ -2270,6 +2314,10 @@
           confirmLabel: 'Reload Latest',
         });
         if (!ok) return;
+      }
+      if (ui.whatIfMode) {
+        ui.whatIfMode = false;
+        whatIfDB = null;
       }
       document.getElementById('externalUpdateBanner')?.classList.add('hidden');
       await attachAndLoadFileHandle(linkedFileHandle, false, true);
