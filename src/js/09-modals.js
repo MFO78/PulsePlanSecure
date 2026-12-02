@@ -974,8 +974,246 @@
 
     /* ---------- Allocation Modal (Touch-Ready Numeric Keypad & Steppers) ---------- */
 
+    function classifyAllocModalProjects(db, deptId, sortedProjs, curPeriod) {
+      const prevPeriod = ui.timeUnit === 'month'
+        ? addMonthsToMonthKey(curPeriod, -1)
+        : addWeeksToWeekKey(curPeriod, -1);
+      const recentProjs = [];
+      const otherProjs = [];
+
+      sortedProjs.forEach((p, naturalIdx) => {
+        const lwAlloc = getAllocationForPeriod(deptId, p.id, prevPeriod, ui.timeUnit, db.allocations);
+        const cwAlloc = getAllocationForPeriod(deptId, p.id, curPeriod, ui.timeUnit, db.allocations);
+        const lwCmt = String((db.comments && db.comments[getCommentKey(deptId, p.id, prevPeriod)]) || '').trim();
+        const cwCmt = String((db.comments && db.comments[getCommentKey(deptId, p.id, curPeriod)]) || '').trim();
+        const lwTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(deptId, p.id, prevPeriod, ui.timeUnit, db) : [];
+        const cwTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(deptId, p.id, curPeriod, ui.timeUnit, db) : [];
+
+        const rolledCount = cwTasks.filter(t => !t.isMissedTrace && !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0).length;
+        const blockedCount = cwTasks.filter(t => !t.isMissedTrace && !t.done && !t.dropped && Boolean(t.blocked)).length;
+        const openCount = cwTasks.filter(t => !t.isMissedTrace && !t.done && !t.dropped).length;
+        const inLastWeek = Boolean(lwAlloc.hasData || lwCmt || lwTasks.length > 0);
+        const inCurWeek = Boolean(cwAlloc.hasData || cwCmt || cwTasks.length > 0);
+
+        const entry = {
+          proj: p,
+          naturalIdx,
+          inLastWeek,
+          inCurWeek,
+          lwFte: lwAlloc.hasData ? lwAlloc.avgFte : 0,
+          lwHasData: lwAlloc.hasData,
+          cwHasData: cwAlloc.hasData,
+          rolledCount,
+          blockedCount,
+          openCount,
+          prevPeriod,
+        };
+        if (inLastWeek || inCurWeek) recentProjs.push(entry);
+        else otherProjs.push(entry);
+      });
+
+      recentProjs.sort((a, b) => {
+        if (a.inLastWeek !== b.inLastWeek) return a.inLastWeek ? -1 : 1;
+        const urgA = (a.blockedCount * 10) + a.rolledCount;
+        const urgB = (b.blockedCount * 10) + b.rolledCount;
+        if (urgA !== urgB) return urgB - urgA;
+        return a.naturalIdx - b.naturalIdx;
+      });
+
+      return {
+        prevPeriod,
+        recentProjs,
+        otherProjs,
+        recentSet: new Set(recentProjs.map(r => r.proj.id)),
+      };
+    }
+
+    function buildAllocModalProjectSelectOptions(db, deptId, sortedProjs, curPeriod, preferredProjId = '', preferRecentOnSwitch = false) {
+      const info = classifyAllocModalProjects(db, deptId, sortedProjs, curPeriod);
+      const validSet = new Set(sortedProjs.map(p => p.id));
+      let selectedProjId = (preferredProjId && validSet.has(preferredProjId)) ? preferredProjId : '';
+      if (!selectedProjId || (preferRecentOnSwitch && !info.recentSet.has(selectedProjId) && info.recentProjs.length > 0)) {
+        selectedProjId = (info.recentProjs[0] && info.recentProjs[0].proj.id)
+          || (sortedProjs[0] && sortedProjs[0].id)
+          || '';
+      }
+
+      const fmtRecentOption = (e) => {
+        const hints = [];
+        if (e.inLastWeek) {
+          hints.push(e.lwHasData ? `LW ${formatValue(fteToDisplayValue(e.lwFte, e.prevPeriod, ui.timeUnit))}` : 'LW active');
+        } else {
+          hints.push('This Wk');
+        }
+        if (e.rolledCount > 0) hints.push(`↻${e.rolledCount}`);
+        if (e.blockedCount > 0) hints.push(`${e.blockedCount} blocked`);
+        return `<option value="${e.proj.id}" ${e.proj.id === selectedProjId ? 'selected' : ''}>${escapeHtml(formatProjectOptionLabel(e.proj))} (${escapeHtml(hints.join(' · '))})</option>`;
+      };
+
+      const prevLbl = ui.timeUnit === 'month' ? 'Last Month' : 'Last Week';
+      let html = '';
+      if (info.recentProjs.length > 0) {
+        html += `<optgroup label="${prevLbl} &amp; Active Projects (${info.recentProjs.length})">${info.recentProjs.map(fmtRecentOption).join('')}</optgroup>`;
+        if (info.otherProjs.length > 0) {
+          html += `<optgroup label="+ Add Another Project (${info.otherProjs.length})">${info.otherProjs.map(e => `<option value="${e.proj.id}" ${e.proj.id === selectedProjId ? 'selected' : ''}>${escapeHtml(formatProjectOptionLabel(e.proj))}</option>`).join('')}</optgroup>`;
+        }
+      } else {
+        html = sortedProjs.map(p => `<option value="${p.id}" ${p.id === selectedProjId ? 'selected' : ''}>${escapeHtml(formatProjectOptionLabel(p))}</option>`).join('');
+      }
+
+      return { html, selectedProjId, info };
+    }
+
+    function renderAllocModalRecentProjectsStrip() {
+      const host = document.getElementById('mAllocRecentProjStrip');
+      const deptSel = document.getElementById('mAllocDept');
+      const projSel = document.getElementById('mAllocProj');
+      const pkSel = document.getElementById('mAllocPeriod');
+      if (!host || !deptSel || !projSel || !pkSel) return;
+      const db = getActiveDB();
+      const sortedProjs = getSortedProjects(db).filter(p => !p.archived || p.id === projSel.value);
+      const info = classifyAllocModalProjects(db, deptSel.value, sortedProjs, pkSel.value);
+      const prevShort = ui.timeUnit === 'month' ? 'Last Mo' : 'Last Wk';
+
+      if (!info.recentProjs.length && !info.otherProjs.length) {
+        host.innerHTML = '';
+        return;
+      }
+
+      const pillsHtml = info.recentProjs.map(e => {
+        const p = e.proj;
+        const active = p.id === projSel.value;
+        const badges = [];
+        if (e.rolledCount > 0) badges.push(`<span class="px-1 rounded text-[9.5px] font-extrabold ${active ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'}">&#8635;${e.rolledCount}</span>`);
+        if (e.blockedCount > 0) badges.push(`<span class="px-1 rounded text-[9.5px] font-extrabold ${active ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'}">!</span>`);
+        return `<button type="button" data-pp-alloc-proj-pill="${escapeHtml(p.id)}" onclick="ppSelectAllocModalProject('${escapeHtml(p.id)}')"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold transition cursor-pointer ${active ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/70'}">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${active ? '#ffffff' : p.color}" aria-hidden="true"></span>
+          <span class="font-mono">${escapeHtml(p.code)}</span>
+          ${badges.join('')}
+        </button>`;
+      }).join('');
+
+      const otherBtnHtml = info.otherProjs.length > 0
+        ? `<button type="button" onclick="const s=document.getElementById('mAllocProj'); if(s){s.focus();}" title="Pick from ${info.otherProjs.length} other project(s) in dropdown above"
+             class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-600 hover:text-indigo-700 text-[10.5px] font-semibold transition cursor-pointer">+ Add Project (${info.otherProjs.length})</button>`
+        : '';
+
+      host.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">${info.recentProjs.length ? `${prevShort} &amp; Active:` : 'Quick Pick:'}</span>
+          ${pillsHtml || '<span class="text-[10.5px] text-slate-400">None in this dept yet</span>'}
+          ${otherBtnHtml}
+        </div>`;
+    }
+
+    function refreshAllocModalPrevContext() {
+      const host = document.getElementById('mAllocPrevContext');
+      const deptId = document.getElementById('mAllocDept')?.value;
+      const projId = document.getElementById('mAllocProj')?.value;
+      const pk = document.getElementById('mAllocPeriod')?.value;
+      if (!host || !deptId || !projId || !pk) return;
+      const db = getActiveDB();
+      const proj = db.projects.find(p => p.id === projId);
+      const isAdminProj = isNonFteProject(proj);
+
+      if (ui.timeUnit === 'week') {
+        const curWk = getCurrentWeekKey();
+        if (typeof ppWeeksBetweenIsoWeeks === 'function' && ppWeeksBetweenIsoWeeks(pk, curWk) > 0) {
+          host.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 text-[11px]">
+              <span><strong>Past week (${escapeHtml(pk)}):</strong> New open tasks automatically roll into <strong>This Week (${escapeHtml(curWk)})</strong>.</span>
+              <button type="button" onclick="ppSwitchAllocModalPeriod('${escapeHtml(curWk)}')"
+                class="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10.5px] shrink-0 transition cursor-pointer">Switch to This Week</button>
+            </div>`;
+          return;
+        }
+      }
+
+      const prevPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(pk, -1) : addWeeksToWeekKey(pk, -1);
+      const prevHdr = formatPeriodHeader(prevPk, ui.timeUnit);
+      const lwAlloc = getAllocationForPeriod(deptId, projId, prevPk, ui.timeUnit, db.allocations);
+      const lwCmt = String((db.comments && db.comments[getCommentKey(deptId, projId, prevPk)]) || '').trim();
+      const lwTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(deptId, projId, prevPk, ui.timeUnit, db) : [];
+      const curTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db) : [];
+      const rolledToHere = curTasks.filter(t => !t.isMissedTrace && !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0).length;
+
+      if (!lwAlloc.hasData && !lwCmt && lwTasks.length === 0 && rolledToHere === 0) {
+        host.innerHTML = '';
+        return;
+      }
+
+      const parts = [];
+      if (!isAdminProj && lwAlloc.hasData) {
+        parts.push(`<strong>${formatValue(fteToDisplayValue(lwAlloc.avgFte, prevPk, ui.timeUnit))}</strong>`);
+      }
+      if (lwTasks.length > 0) {
+        const lwDone = lwTasks.filter(t => !t.isMissedTrace && t.done).length;
+        const lwMissed = lwTasks.filter(t => t.isMissedTrace).length;
+        parts.push(`Tasks ${lwDone}/${lwTasks.length}${lwMissed > 0 ? ` (${lwMissed} rolled)` : ''}`);
+      }
+      if (rolledToHere > 0) {
+        parts.push(`<span class="text-amber-800 font-bold">&#8635; ${rolledToHere} rolled here</span>`);
+      }
+      if (lwCmt) {
+        const snippet = lwCmt.replace(/\s+/g, ' ').slice(0, 75) + (lwCmt.length > 75 ? '...' : '');
+        parts.push(`<span class="italic text-slate-600">&ldquo;${escapeHtml(snippet)}&rdquo;</span>`);
+      }
+
+      const rawValStr = String(document.getElementById('mAllocValue')?.value ?? '').trim();
+      const canCopyLwFte = !isAdminProj && lwAlloc.hasData && lwAlloc.avgFte > 0 && (rawValStr === '' || parseFloat(rawValStr) === 0);
+
+      host.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/90 text-[11px] text-slate-700">
+          <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span class="font-bold text-slate-800 shrink-0">${escapeHtml(prevHdr.title)} Reference:</span>
+            ${parts.join('<span class="text-slate-300">&bull;</span>')}
+          </div>
+          ${canCopyLwFte ? `<button type="button" onclick="ppCopyLastWeekFteToAllocModal()" class="px-2 py-0.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-[10.5px] shrink-0 transition cursor-pointer">Copy LW FTE</button>` : ''}
+        </div>`;
+    }
+
+    function ppSelectAllocModalProject(projId) {
+      const sel = document.getElementById('mAllocProj');
+      if (!sel || !projId) return;
+      sel.value = projId;
+      onAllocModalContextChange('proj');
+    }
+
+    function ppSwitchAllocModalPeriod(periodKey) {
+      const sel = document.getElementById('mAllocPeriod');
+      if (!sel || !periodKey) return;
+      if (!Array.from(sel.options || []).some(o => o.value === periodKey)) {
+        const opt = document.createElement('option');
+        opt.value = periodKey;
+        const h = formatPeriodHeader(periodKey, ui.timeUnit);
+        opt.textContent = `${h.title} (${h.dateRange || h.sub})`;
+        sel.appendChild(opt);
+      }
+      sel.value = periodKey;
+      onAllocModalContextChange('period');
+    }
+
+    function ppCopyLastWeekFteToAllocModal() {
+      const deptId = document.getElementById('mAllocDept')?.value;
+      const projId = document.getElementById('mAllocProj')?.value;
+      const pk = document.getElementById('mAllocPeriod')?.value;
+      const valInp = document.getElementById('mAllocValue');
+      if (!deptId || !projId || !pk || !valInp) return;
+      const db = getActiveDB();
+      const prevPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(pk, -1) : addWeeksToWeekKey(pk, -1);
+      const lwAlloc = getAllocationForPeriod(deptId, projId, prevPk, ui.timeUnit, db.allocations);
+      if (!lwAlloc.hasData) return;
+      valInp.value = String(Math.round(fteToDisplayValue(lwAlloc.avgFte, pk, ui.timeUnit) * 100) / 100);
+      const optDetails = document.getElementById('mAllocOptionalManpower');
+      if (optDetails) optDetails.open = true;
+      refreshAllocModalPreview();
+      refreshAllocModalPrevContext();
+    }
+
     function openAllocationModal(preDept = '', preProj = '', prePeriod = '', opts = {}) {
       const db = getActiveDB();
+      if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
       if (db.departments.length === 0 || db.projects.length === 0) {
         showToast('Please add at least one Department and one Project in Setup first.', 'warning');
         switchTab('data');
@@ -990,10 +1228,43 @@
         return;
       }
       const periods = getVisiblePeriods();
-      const selDept = preDept || sortedDepts[0].id;
-      const selProj = preProj || sortedProjs[0].id;
-      const selPeriod = prePeriod || (shouldRenderMobileCards() ? getMobileSelectedPeriod() : periods[0]);
-      const modalPeriods = periods.includes(selPeriod) ? periods : [selPeriod, ...periods];
+      const deptIdSet = new Set(sortedDepts.map(d => d.id));
+      let matchedUserDeptId = '';
+      if (typeof ppGetAuthSession === 'function' && typeof ppResolveUserDepartment === 'function') {
+        const sess = ppGetAuthSession();
+        if (sess && sess.mode === 'user' && sess.userId) {
+          const userRec = (db.accessControl?.users || []).find(u => u && u.id === sess.userId);
+          const md = userRec ? ppResolveUserDepartment(userRec, db) : null;
+          if (md && deptIdSet.has(md.id)) matchedUserDeptId = md.id;
+        }
+      }
+      const selDept = (preDept && deptIdSet.has(preDept))
+        ? preDept
+        : ((ui.filterDept && ui.filterDept !== 'all' && deptIdSet.has(ui.filterDept))
+          ? ui.filterDept
+          : (matchedUserDeptId || sortedDepts[0].id));
+
+      const curPeriodKey = ui.timeUnit === 'month' ? getCurrentMonthKey() : getCurrentWeekKey();
+      const prevPeriodKey = ui.timeUnit === 'month' ? addMonthsToMonthKey(curPeriodKey, -1) : addWeeksToWeekKey(curPeriodKey, -1);
+      const nextPeriodKey = ui.timeUnit === 'month' ? addMonthsToMonthKey(curPeriodKey, 1) : addWeeksToWeekKey(curPeriodKey, 1);
+
+      const selPeriod = prePeriod
+        || ((periods.includes(curPeriodKey) || (ui.timeUnit === 'week' && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode)))
+          ? curPeriodKey
+          : (shouldRenderMobileCards() ? getMobileSelectedPeriod() : periods[0]));
+
+      const periodSet = new Set(periods);
+      periodSet.add(selPeriod);
+      if (ui.timeUnit === 'week') {
+        periodSet.add(prevPeriodKey);
+        periodSet.add(curPeriodKey);
+        periodSet.add(nextPeriodKey);
+      }
+      const modalPeriods = [...periodSet].sort();
+
+      const explicitProjPref = preProj || (ui.filterProj && ui.filterProj !== 'all' ? ui.filterProj : '');
+      const projOptRes = buildAllocModalProjectSelectOptions(db, selDept, sortedProjs, selPeriod, explicitProjPref, false);
+      const selProj = projOptRes.selectedProjId;
 
       const existing = getAllocationForPeriod(selDept, selProj, selPeriod, ui.timeUnit, db.allocations);
       const dispVal = existing.hasData
@@ -1004,17 +1275,25 @@
       const initIsAdmin = isNonFteProject(selProjObj);
       const simplified = !initIsAdmin && !opts?.forceFull && (typeof ppIsSimplifiedCheckInUser === 'function' && ppIsSimplifiedCheckInUser());
 
+      const renderPeriodOptionsHtml = () => modalPeriods.map(pk => {
+        const h = formatPeriodHeader(pk, ui.timeUnit);
+        const tag = ui.timeUnit === 'week'
+          ? (pk === curPeriodKey ? ' — This Week' : (pk === prevPeriodKey ? ' — Last Week' : (pk === nextPeriodKey ? ' — Next Week' : '')))
+          : (pk === curPeriodKey ? ' — Current' : '');
+        return `<option value="${pk}" ${pk === selPeriod ? 'selected' : ''}>${escapeHtml(h.title)}${tag} (${escapeHtml(h.dateRange || h.sub)})</option>`;
+      }).join('');
+
       if (simplified) {
         const currentAllocText = dispVal !== ''
           ? `${dispVal} ${unitShortLabel()}`
           : 'None';
         showModal(`
-          <div data-pp-simplified-modal="1" class="p-5 space-y-4 text-xs">
+          <div data-pp-simplified-modal="1" class="p-5 space-y-3.5 text-xs">
             <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
             <div class="flex items-start justify-between gap-2">
               <div>
                 <h3 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Ops &mdash; Comments &amp; Tasks</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Add comments or manage weekly tasks. Manpower allocation is optional below.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Defaults to This Week with Last Week&rsquo;s active projects on top. Manpower is optional below.</p>
               </div>
               <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
             </div>
@@ -1022,7 +1301,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label for="mAllocDept" class="block font-semibold text-slate-700 mb-1">Department</label>
-                <select id="mAllocDept" onchange="onAllocModalContextChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                <select id="mAllocDept" onchange="onAllocModalContextChange('dept')" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
                   ${sortedDepts.map(d => `<option value="${d.id}" ${d.id === selDept ? 'selected' : ''}>${escapeHtml(d.name)} [${escapeHtml(d.code)}]</option>`).join('')}
                 </select>
               </div>
@@ -1031,17 +1310,20 @@
                   <label for="mAllocProj" class="block font-semibold text-slate-700">Project</label>
                   <span id="mAllocProjCodeBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
                 </div>
-                <select id="mAllocProj" onchange="onAllocModalContextChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
-                  ${sortedProjs.map(p => `<option value="${p.id}" ${p.id === selProj ? 'selected' : ''}>${escapeHtml(formatProjectOptionLabel(p))}</option>`).join('')}
+                <select id="mAllocProj" onchange="onAllocModalContextChange('proj')" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                  ${projOptRes.html}
                 </select>
               </div>
               <div>
                 <label for="mAllocPeriod" class="block font-semibold text-slate-700 mb-1">${ui.timeUnit === 'month' ? 'Month' : 'ISO Week'}</label>
-                <select id="mAllocPeriod" onchange="onAllocModalContextChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
-                  ${modalPeriods.map(pk => `<option value="${pk}" ${pk === selPeriod ? 'selected' : ''}>${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)} (${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).dateRange || formatPeriodHeader(pk, ui.timeUnit).sub)})</option>`).join('')}
+                <select id="mAllocPeriod" onchange="onAllocModalContextChange('period')" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                  ${renderPeriodOptionsHtml()}
                 </select>
               </div>
             </div>
+
+            <div id="mAllocRecentProjStrip"></div>
+            <div id="mAllocPrevContext"></div>
 
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
@@ -1111,6 +1393,8 @@
           </div>`);
 
         rebuildAllocEndPeriodOptions();
+        renderAllocModalRecentProjectsStrip();
+        refreshAllocModalPrevContext();
         refreshAllocModalPreview();
         if (typeof ppRenderAllocModalTasks === 'function') ppRenderAllocModalTasks();
         return;
@@ -1127,7 +1411,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="mAllocDept" class="block font-semibold text-slate-700 mb-1">Department</label>
-              <select id="mAllocDept" onchange="onAllocModalContextChange()" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+              <select id="mAllocDept" onchange="onAllocModalContextChange('dept')" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
                 ${sortedDepts.map(d => `<option value="${d.id}" ${d.id === selDept ? 'selected' : ''}>${escapeHtml(d.name)} [${escapeHtml(d.code)}]</option>`).join('')}
               </select>
             </div>
@@ -1136,17 +1420,20 @@
                 <label for="mAllocProj" class="block font-semibold text-slate-700">Project</label>
                 <span id="mAllocProjCodeBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
               </div>
-              <select id="mAllocProj" onchange="onAllocModalContextChange()" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
-                ${sortedProjs.map(p => `<option value="${p.id}" ${p.id === selProj ? 'selected' : ''}>${escapeHtml(formatProjectOptionLabel(p))}</option>`).join('')}
+              <select id="mAllocProj" onchange="onAllocModalContextChange('proj')" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                ${projOptRes.html}
               </select>
             </div>
           </div>
 
+          <div id="mAllocRecentProjStrip"></div>
+          <div id="mAllocPrevContext"></div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="mAllocPeriod" class="block font-semibold text-slate-700 mb-1">${ui.timeUnit === 'month' ? 'Month' : 'ISO Week'}</label>
-              <select id="mAllocPeriod" onchange="onAllocModalContextChange()" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
-                ${modalPeriods.map(pk => `<option value="${pk}" ${pk === selPeriod ? 'selected' : ''}>${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)} (${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).dateRange || formatPeriodHeader(pk, ui.timeUnit).sub)})</option>`).join('')}
+              <select id="mAllocPeriod" onchange="onAllocModalContextChange('period')" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium">
+                ${renderPeriodOptionsHtml()}
               </select>
             </div>
             <div id="mAllocFteFieldWrap" class="${initIsAdmin ? 'hidden' : ''}">
@@ -1208,6 +1495,8 @@
         </div>`);
 
       rebuildAllocEndPeriodOptions();
+      renderAllocModalRecentProjectsStrip();
+      refreshAllocModalPrevContext();
       refreshAllocModalPreview();
       if (typeof ppRenderAllocModalTasks === 'function') ppRenderAllocModalTasks();
     }
@@ -1249,11 +1538,25 @@
       stepNumericInput('mAllocValue', dir * step, 0, 10000, decimals, refreshAllocModalPreview);
     }
 
-    function onAllocModalContextChange() {
+    function onAllocModalContextChange(changedField = '') {
       const db = getActiveDB();
-      const deptId = document.getElementById('mAllocDept')?.value;
-      const projId = document.getElementById('mAllocProj')?.value;
-      const pk = document.getElementById('mAllocPeriod')?.value;
+      const deptSel = document.getElementById('mAllocDept');
+      const projSel = document.getElementById('mAllocProj');
+      const pkSel = document.getElementById('mAllocPeriod');
+      const deptId = deptSel?.value;
+      const pk = pkSel?.value;
+      let projId = projSel?.value;
+
+      if (deptId && projSel && pk) {
+        const sortedProjs = getSortedProjects(db).filter(p => !p.archived || p.id === projId);
+        const optRes = buildAllocModalProjectSelectOptions(db, deptId, sortedProjs, pk, projId, changedField === 'dept');
+        projSel.innerHTML = optRes.html;
+        if (optRes.selectedProjId) {
+          projSel.value = optRes.selectedProjId;
+          projId = optRes.selectedProjId;
+        }
+      }
+
       const valInput = document.getElementById('mAllocValue');
       const cmtInput = document.getElementById('mAllocComment');
 
@@ -1269,6 +1572,8 @@
         }
       }
       rebuildAllocEndPeriodOptions();
+      renderAllocModalRecentProjectsStrip();
+      refreshAllocModalPrevContext();
       refreshAllocModalPreview();
       if (typeof ppRenderAllocModalTasks === 'function') ppRenderAllocModalTasks();
     }
@@ -1352,18 +1657,19 @@
       const repeat = Math.max(1, Math.min(24, parseInt(document.getElementById('mAllocRepeat')?.value, 10) || 1));
       const isSimplified = Boolean(document.querySelector('[data-pp-simplified-modal="1"]'));
 
-      if (typeof ppFlushPendingModalTask === 'function') {
-        ppFlushPendingModalTask(deptId, projId, startPk);
-      }
+      const flushedTask = typeof ppFlushPendingModalTask === 'function'
+        ? Boolean(ppFlushPendingModalTask(deptId, projId, startPk))
+        : false;
 
       const proj = db.projects.find(p => p.id === projId);
       const dCode = db.departments.find(d => d.id === deptId)?.code || deptId;
       const pCode = proj?.code || projId;
+      const prevComment = (db.comments && db.comments[getCommentKey(deptId, projId, startPk)]) || '';
+      const hasCellTasksNow = typeof ppGetCellTasks === 'function' && ppGetCellTasks(deptId, projId, startPk, ui.timeUnit, db).length > 0;
 
       if (isNonFteProject(proj)) {
         const cleanNote = commentTxt.trim();
-        const hasTasksForAdmin = typeof ppGetCellTasks === 'function' && ppGetCellTasks(deptId, projId, startPk, ui.timeUnit, db).length > 0;
-        if (!cleanNote && !hasTasksForAdmin) {
+        if (!cleanNote && !hasCellTasksNow) {
           showToast('Enter departmental issues, requested meetings, or a weekly task, or click Remove Note.', 'warning');
           return;
         }
@@ -1382,15 +1688,15 @@
         return;
       }
 
-      // Simplified check-in users may save comments/tasks without touching or specifying manpower allocation
-      if (isSimplified && rawValStr === '') {
-        pushUndoState(`Update check-in notes [${dCode} -> ${pCode}]`);
+      // Allow saving comments & tasks without touching or re-entering manpower allocation
+      if (rawValStr === '' && (isSimplified || flushedTask || commentTxt.trim() !== String(prevComment).trim() || hasCellTasksNow)) {
+        pushUndoState(`Update cell notes [${dCode} -> ${pCode}]`);
         setCellProjectComment(deptId, projId, startPk, commentTxt, db);
-        recordChange('Comment', `Updated check-in comments/tasks [${dCode} -> ${pCode}] in ${startPk}`);
+        recordChange('Comment', `Updated cell comments/tasks [${dCode} -> ${pCode}] in ${startPk}`);
         triggerHaptic(10);
         closeModal();
         renderAll();
-        showToast('Check-in updated', 'success', { undoable: true });
+        showToast('Cell updated', 'success', { undoable: true });
         return;
       }
 

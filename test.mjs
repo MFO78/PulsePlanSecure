@@ -6427,6 +6427,95 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
       ppTriageResetAck();
       showModal = origShowModalTriage;
 
+      // 3f. + Update Cell defaults to active dept & This Week, groups Last Week projects first, surfaces rolled tasks, and saves blank-FTE updates
+      const origShowModalUc = showModal;
+      const origQuerySelUc = document.querySelector;
+      const ucProj0 = testDeptDb.projects[0];
+      const ucProj1 = testDeptDb.projects[1] || ucProj0;
+      const ucCurWk = getCurrentWeekKey();
+      const ucPrevWk = addWeeksToWeekKey(ucCurWk, -1);
+      setAllocationForPeriod(dept1.id, ucProj1.id, ucPrevWk, 'week', 1.5, testDeptDb);
+      testDeptDb.allocationTasks = [
+        { id: 'uc_roll_p1', deptId: dept1.id, projectId: ucProj1.id, originWeek: ucPrevWk, currentWeek: ucCurWk, text: 'Carry on p1', done: false, rollCount: 1, dropped: false },
+        { id: 'uc_blk_p0', deptId: dept1.id, projectId: ucProj0.id, originWeek: ucPrevWk, currentWeek: ucCurWk, text: 'Other proj blocker', done: false, rollCount: 1, dropped: false, blocked: true },
+      ];
+      let allocModalHtml = '';
+      const ucStubKeys = [
+        'mAllocDept', 'mAllocProj', 'mAllocPeriod', 'mAllocValue', 'mAllocComment',
+        'mAllocRepeat', 'mAllocEndPeriod', 'mAllocConversionPreview', 'mAllocTasksWrap',
+        'mAllocRecentProjStrip', 'mAllocPrevContext', 'mAllocProjCodeBadge', 'modalTitle',
+        'mAllocSaveBtn', 'mAllocDeleteBtn', 'mAllocOptionalSummaryBadge', 'mAllocNewTaskInput',
+      ];
+      ucStubKeys.forEach(k => { stubMap[k] = makeRealDomLikeBtn(k); });
+      stubMap.mAllocRepeat.value = '1';
+      stubMap.mAllocValue.value = '';
+      stubMap.mAllocComment.value = '';
+      stubMap.mAllocNewTaskInput.value = '';
+      const pickSelOpt = (htmlStr, selId) => {
+        const m = String(htmlStr || '').match(new RegExp('<select id="' + selId + '"[^>]*>([\\s\\S]*?)<\\/select>'));
+        if (!m) return '';
+        const sm = m[1].match(/<option value="([^"]*)"[^>]*selected/);
+        if (sm) return sm[1];
+        const fm = m[1].match(/<option value="([^"]*)"/);
+        return fm ? fm[1] : '';
+      };
+      showModal = (h) => {
+        allocModalHtml = String(h || '');
+        stubMap.mAllocDept.value = pickSelOpt(allocModalHtml, 'mAllocDept');
+        stubMap.mAllocProj.value = pickSelOpt(allocModalHtml, 'mAllocProj');
+        stubMap.mAllocPeriod.value = pickSelOpt(allocModalHtml, 'mAllocPeriod');
+        stubMap.mAllocValue.value = '';
+        stubMap.mAllocComment.value = '';
+        stubMap.mAllocRepeat.value = '1';
+      };
+      document.querySelector = (sel) => null;
+
+      liveDB = testDeptDb;
+      auth.ppApplyAuthenticatedSession('open');
+      ui.timeUnit = 'week';
+      ui.horizon = 2;
+      ui.startWeek = ucPrevWk;
+      ui.weeklyOpsFocusMode = true;
+      ui.filterDept = dept1.id;
+      ui.filterProj = 'all';
+
+      openAllocationModal();
+      const ucDefaultsThisWeekAndDept = stubMap.mAllocDept.value === dept1.id
+        && stubMap.mAllocPeriod.value === ucCurWk
+        && stubMap.mAllocProj.value === ucProj1.id
+        && allocModalHtml.includes('<optgroup label="Last Week')
+        && (testDeptDb.projects.length <= 2 || allocModalHtml.includes('+ Add Another Project'))
+        && String(stubMap.mAllocRecentProjStrip.innerHTML || '').includes(ucProj1.code)
+        && String(stubMap.mAllocPrevContext.innerHTML || '').includes('ppCopyLastWeekFteToAllocModal');
+
+      const tasksWrapInitial = String(stubMap.mAllocTasksWrap.innerHTML || '');
+      const ucShowsRolledAndCrossProj = tasksWrapInitial.includes('Carry on p1')
+        && tasksWrapInitial.includes("ppModalDeferTask('uc_roll_p1')")
+        && (ucProj0.id === ucProj1.id || (tasksWrapInitial.includes('Other Projects') && tasksWrapInitial.includes('Other proj blocker')));
+
+      stubMap.mAllocNewTaskInput.value = 'Added from Update Cell';
+      ppModalAddTask();
+      const tasksWrapAfterAdd = String(stubMap.mAllocTasksWrap.innerHTML || '');
+      const ucAddTaskPersistedAndVisible = tasksWrapAfterAdd.includes('Added from Update Cell')
+        && testDeptDb.allocationTasks.some(t => t.deptId === dept1.id && t.projectId === ucProj1.id && t.currentWeek === ucCurWk && t.text === 'Added from Update Cell');
+
+      ppModalDeferTask('uc_roll_p1');
+      const ucDeferredNextWeek = testDeptDb.allocationTasks.find(t => t.id === 'uc_roll_p1').currentWeek === addWeeksToWeekKey(ucCurWk, 1);
+
+      stubMap.mAllocValue.value = '';
+      stubMap.mAllocComment.value = 'Progress note without FTE edit';
+      stubMap.mAllocNewTaskInput.value = 'Pending on Save';
+      saveAllocationModal();
+      const ucBlankFteSaveOk = testDeptDb.allocationTasks.some(t => t.deptId === dept1.id && t.projectId === ucProj1.id && t.currentWeek === ucCurWk && t.text === 'Pending on Save')
+        && (testDeptDb.comments[getCommentKey(dept1.id, ucProj1.id, ucCurWk)] || '') === 'Progress note without FTE edit';
+
+      ucStubKeys.forEach(k => { delete stubMap[k]; });
+      testDeptDb.allocationTasks = [];
+      ui.weeklyOpsFocusMode = false;
+      ui.filterDept = 'all';
+      showModal = origShowModalUc;
+      document.querySelector = origQuerySelUc;
+
       // 4. Sticky top bar offsets floating matrix column header cleanly
       const fakeFloating = { style: {}, classList: { add: () => fakeFloating._hidden = true, remove: () => fakeFloating._hidden = false, contains: () => Boolean(fakeFloating._hidden) }, _hidden: true };
       const fakeInner = { scrollLeft: 0, querySelector: (sel) => (sel === 'table' ? { style: {}, querySelectorAll: () => [] } : null) };
@@ -6453,6 +6542,7 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
         defaultDeptIdPreserved, explicitOverrideWorks, explicitAllWorks, loginExplicitAllUsesAll, uniquePartialWorks, ambiguousNotGuessed, dbLoadFilteredDept, barSelectedDeptOk, weeklyOpsOnlyHidesExit, weeklyOpsOnlyCannotExit, multiTabShowsExitBtn, exitedResetOk, reEnterFilteredDept, openAdminStaysAll,
         demoDeptPickerOk, userCardPickerDefaultsAndAllDepts, userCardDeptAddRerenders,
         triageMarksVisible, triageUndoRestored,
+        ucDefaultsThisWeekAndDept, ucShowsRolledAndCrossProj, ucAddTaskPersistedAndVisible, ucDeferredNextWeek, ucBlankFteSaveOk,
         stickyOffsetApplied,
       };
     } finally {
@@ -6482,6 +6572,7 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
   assert.equal(out.exitedResetOk && out.reEnterFilteredDept && out.openAdminStaysAll, true, 'Re-entering Weekly Ops re-filters default-Weekly-Ops user dept while open admin stays on All Departments');
   assert.equal(out.demoDeptPickerOk && out.userCardPickerDefaultsAndAllDepts && out.userCardDeptAddRerenders, true, 'Team Users Add-User & card department pickers pre-select user dept, show All + every department even in Demo Mode, and update when departments change');
   assert.equal(out.triageMarksVisible && out.triageUndoRestored, true, 'Triage decisions keep tasks visible in place with distinct Done/Keep/Defer/Drop/Unblocked badges and working Undo');
+  assert.equal(out.ucDefaultsThisWeekAndDept && out.ucShowsRolledAndCrossProj && out.ucAddTaskPersistedAndVisible && out.ucDeferredNextWeek && out.ucBlankFteSaveOk, true, '+ Update Cell defaults to This Week + active dept, prioritizes Last Week projects, shows rolled/cross-project tasks, and saves blank-FTE task updates');
   assert.equal(out.stickyOffsetApplied, true, 'Floating column header docks cleanly below sticky Weekly Ops / Facilitator bar');
 });
 

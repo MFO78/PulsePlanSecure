@@ -961,6 +961,7 @@
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!deptId || !projId || !pk || !db) { wrap.innerHTML = ''; return; }
 
+    ppAutoRolloverAllocationTasks(db);
     const tasks = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db);
     const liveTasks = tasks.filter(t => !t.isMissedTrace);
     const ctxKey = `${deptId}::${projId}::${pk}`;
@@ -977,6 +978,8 @@
     }
     const active = tasks.filter(t => t.isMissedTrace || !t.dropped);
     const doneCnt = active.filter(t => !t.isMissedTrace && t.done).length;
+    const rolledOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0).length;
+    const blockedOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && Boolean(t.blocked)).length;
     const targetWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
     const allLiveSelected = liveTasks.length > 0 && liveTasks.every(t => modalSelectedTaskIds.has(t.id));
 
@@ -1017,9 +1020,17 @@
           const safeId = escapeHtml(t.id);
           const originNote = t.rollCount > 0 ? `Started ${t.originWeek} • Rolled ${t.rollCount}×` : `Origin ${t.originWeek}`;
           const selChecked = modalSelectedTaskIds.has(t.id);
+          const isRolledOpen = !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0;
           const showMetaRow = !t.dropped;
-          const showRollReason = !t.done && !t.dropped && (t.rollCount >= 2 || Boolean(t.carryReason));
-          return `<div class="p-2 rounded-xl border space-y-1.5 ${selChecked ? 'border-rose-300 bg-rose-50/50 dark:bg-rose-950/20' : (t.blocked && !t.done && !t.dropped ? 'border-rose-200 bg-rose-50/25 dark:bg-slate-900 dark:border-rose-800/70' : 'border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700')}">
+          const showRollReason = isRolledOpen || (!t.done && !t.dropped && Boolean(t.carryReason));
+          const cardToneCls = selChecked
+            ? 'border-rose-300 bg-rose-50/50 dark:bg-rose-950/20'
+            : (t.blocked && !t.done && !t.dropped
+                ? 'border-rose-200 bg-rose-50/25 dark:bg-slate-900 dark:border-rose-800/70'
+                : (isRolledOpen
+                    ? 'border-amber-300 bg-amber-50/45 dark:bg-amber-950/20 dark:border-amber-800/70'
+                    : 'border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700'));
+          return `<div class="p-2 rounded-xl border space-y-1.5 ${cardToneCls}">
             <div class="flex items-center gap-2">
               ${modalTaskSelectMode ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
               <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped ? 'disabled' : ''}
@@ -1033,6 +1044,8 @@
                 </div>
               </div>
               ${renderRollBadgeHtml(t)}
+              ${!t.done && !t.dropped ? `<button type="button" onclick="ppModalDeferTask('${safeId}')" title="Defer task to Next Week"
+                class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:text-indigo-300 shrink-0">Next Wk &rarr;</button>` : ''}
               <button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
                 class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>
               <button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
@@ -1072,12 +1085,45 @@
         </div>
       </div>` : '';
 
+    const deptObj = (db.departments || []).find(d => d && d.id === deptId);
+    const deptCode = deptObj ? deptObj.code : deptId;
+    const projMap = new Map((db.projects || []).map(p => [p.id, p]));
+    const otherDeptCarry = (db.allocationTasks || [])
+      .filter(t => t && !t.done && !t.dropped && t.deptId === deptId && t.projectId !== projId && ((Number(t.rollCount) || 0) > 0 || Boolean(t.blocked)))
+      .sort((a, b) => ((b.blocked ? 1 : 0) - (a.blocked ? 1 : 0)) || ((Number(b.rollCount) || 0) - (Number(a.rollCount) || 0)));
+
+    const otherCarryHtml = otherDeptCarry.length > 0
+      ? `<div class="mt-2 p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800/60 space-y-1.5">
+           <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold text-amber-900 dark:text-amber-200">
+             <span>&#8635; Carried-Over &amp; Blocked on Other Projects in [${escapeHtml(deptCode)}] (${otherDeptCarry.length})</span>
+           </div>
+           <div class="space-y-1 max-h-32 overflow-y-auto pr-0.5">
+             ${otherDeptCarry.map(ot => {
+               const safeOId = escapeHtml(ot.id);
+               const op = projMap.get(ot.projectId);
+               const opCode = op ? op.code : ot.projectId;
+               return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-200/80 text-[11px]">
+                 <input type="checkbox" class="pp-task-cb" onchange="ppModalToggleTask('${safeOId}')" aria-label="Mark task done" />
+                 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-bold text-[10px] shrink-0">${escapeHtml(opCode)}</span>
+                 ${renderRollBadgeHtml(ot)}
+                 ${ot.blocked ? '<span class="pp-task-blocked-pill shrink-0">Blocked</span>' : ''}
+                 <span class="flex-1 min-w-0 truncate font-medium text-slate-800 dark:text-slate-100" title="${escapeHtml(ot.text)}">${escapeHtml(ot.text)}</span>
+                 <button type="button" onclick="if(typeof ppSelectAllocModalProject==='function')ppSelectAllocModalProject('${escapeHtml(ot.projectId)}')"
+                   class="px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-indigo-700 font-bold text-[10px] shrink-0">Open &rarr;</button>
+               </div>`;
+             }).join('')}
+           </div>
+         </div>`
+      : '';
+
     wrap.innerHTML = `
       <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 dark:bg-slate-800/60 dark:border-slate-700 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <label for="mAllocNewTaskInput" class="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="mAllocNewTaskInput" class="font-semibold text-slate-700 dark:text-slate-200 flex flex-wrap items-center gap-1.5">
             <span>Weekly Tasks (${escapeHtml(targetWk)})</span>
             ${active.length ? `<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-extrabold">${doneCnt}/${active.length}</span>` : ''}
+            ${rolledOpenCnt > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">&#8635;${rolledOpenCnt} rolled</span>` : ''}
+            ${blockedOpenCnt > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">&#9888; ${blockedOpenCnt} blocked</span>` : ''}
           </label>
           <div class="flex items-center gap-2">
             ${selectToggleBtn}
@@ -1092,7 +1138,8 @@
             class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700 text-xs" />
           <button type="button" onclick="ppModalAddTask()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">+ Add</button>
         </div>
-      </div>`;
+      </div>
+      ${otherCarryHtml}`;
   }
 
   function ppModalAddTask() {
@@ -1103,19 +1150,37 @@
     if (!inp || !deptId || !projId || !pk) return;
     const txt = inp.value.trim();
     if (!txt) { inp.focus(); return; }
-    ppAddAllocationTask(deptId, projId, pk, txt);
+    const requestedWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
+    const created = ppAddAllocationTask(deptId, projId, pk, txt);
+    inp.value = '';
+    if (created && created.currentWeek !== requestedWk && typeof showToast === 'function') {
+      showToast(`Added task & rolled forward to This Week (${created.currentWeek})`, 'info', { undoable: true });
+    }
     ppRenderAllocModalTasks();
+    if (typeof renderAllocModalRecentProjectsStrip === 'function') renderAllocModalRecentProjectsStrip();
+    if (typeof refreshAllocModalPrevContext === 'function') refreshAllocModalPrevContext();
     const nextInp = document.getElementById('mAllocNewTaskInput');
     if (nextInp) nextInp.focus();
   }
 
   function ppFlushPendingModalTask(deptId, projId, pk) {
     const inp = document.getElementById('mAllocNewTaskInput');
-    if (!inp) return;
+    if (!inp) return false;
     const txt = inp.value.trim();
-    if (!txt) return;
+    if (!txt) return false;
     inp.value = '';
-    ppAddAllocationTask(deptId, projId, pk, txt);
+    return Boolean(ppAddAllocationTask(deptId, projId, pk, txt));
+  }
+
+  function ppModalDeferTask(taskId) {
+    const res = ppDeferAllocationTask(taskId, 1);
+    ppRenderAllocModalTasks();
+    if (typeof renderAllocModalRecentProjectsStrip === 'function') renderAllocModalRecentProjectsStrip();
+    if (typeof refreshAllocModalPrevContext === 'function') refreshAllocModalPrevContext();
+    if (res && typeof showToast === 'function') {
+      showToast(`Deferred task to ${res.currentWeek}`, 'info', { undoable: true });
+    }
+    return res;
   }
 
   function ppModalToggleTask(taskId) {
@@ -1316,6 +1381,7 @@
   globalThis.ppModalUpdateTaskMeta = ppModalUpdateTaskMeta;
   globalThis.ppModalToggleTaskBlocked = ppModalToggleTaskBlocked;
   globalThis.ppModalToggleDropTask = ppModalToggleDropTask;
+  globalThis.ppModalDeferTask = ppModalDeferTask;
   globalThis.ppModalDeleteTask = ppModalDeleteTask;
   globalThis.ppModalToggleTaskSelectMode = ppModalToggleTaskSelectMode;
   globalThis.ppModalToggleTaskSelect = ppModalToggleTaskSelect;
