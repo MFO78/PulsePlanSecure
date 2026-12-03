@@ -836,10 +836,10 @@
         <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Carry-Over &amp; Blocker Triage
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Carry-Over &amp; Blocker Triage
               ${pendingCount > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">${pendingCount} pending</span>` : ''}
               ${decidedCount > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">${decidedCount} decided</span>` : ''}
-            </h3>
+            </h2>
             <p class="text-[11px] text-slate-500 mt-0.5">Clear last week&rsquo;s unfinished &amp; blocked items in 60 seconds: Done, Keep, Defer to Next Week, or Drop.</p>
           </div>
           <div class="flex items-center gap-2">
@@ -1084,7 +1084,7 @@
       showModal(`
         <div class="p-5 space-y-3 text-xs">
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Meeting Minutes</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Meeting Minutes</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <p class="text-[11px] text-slate-500">Copy the Markdown summary below for email, Teams, or Confluence:</p>

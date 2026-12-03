@@ -354,7 +354,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="flex items-center justify-between">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Export Comprehensive PDF Report</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Export Comprehensive PDF Report</h2>
               <p class="text-[11px] text-slate-500">Vector-drawn colorful cards with automatic zero-overflow layout.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold leading-none">&times;</button>

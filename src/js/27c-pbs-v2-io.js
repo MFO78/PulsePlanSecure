@@ -107,7 +107,7 @@
         fmt(item.mass), fmt(item.powerConsumption), fmt(item.powerDissipation), fmt(item.mtbf),
         item.lru || '', item.spareAvailable || '', item.spareToDeliver || '',
         fmt(item.leadTime), item.componentAlt || '', item.qty != null ? String(item.qty) : '',
-        (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()) ? '' : fmt(item.unitCost),
+        ((typeof globalThis.ppCanAccessPbsCost === 'function' ? !globalThis.ppCanAccessPbsCost() : (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()))) ? '' : fmt(item.unitCost),
       ].map(csvCell).join(','));
     });
     return '\uFEFF' + lines.join('\r\n');

@@ -20,10 +20,10 @@
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="font-bold text-slate-900">Hardened Architecture (PulsePlanSecure ${PP_BUILD_INFO.version})</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>Tamper-Proof CDN Scripts (SRI):</strong> External PDF libraries (<code class="px-1 rounded bg-white font-mono">jsPDF</code> and <code class="px-1 rounded bg-white font-mono">jsPDF-AutoTable</code>) are cryptographically verified by the browser against SHA-384 Subresource Integrity hashes before execution, blocking compromised CDN code from accessing roadmap data or local files.</li>
-                <li>&bull; <strong>Privacy &amp; CORS Isolation:</strong> External scripts load with <code class="px-1 rounded bg-white font-mono">crossorigin="anonymous"</code> and <code class="px-1 rounded bg-white font-mono">referrerpolicy="no-referrer"</code> so no credentials or page URLs leak to third-party servers.</li>
-                <li>&bull; <strong>Halved PWA Cache &amp; HTML5 Cleanup:</strong> The Service Worker caches a single canonical <code class="px-1 rounded bg-white font-mono">./index.html</code> app shell instead of two duplicate 1.1 MB copies, aligns <code class="px-1 rounded bg-white font-mono">manifest.webmanifest</code> theme colour, preserves the <code class="px-1 rounded bg-white font-mono">&lt;nav&gt;</code> landmark, and removes obsolete HTML4 link tags.</li>
-                <li>&bull; <strong>Automated CI/CD &amp; Revision Tracking:</strong> GitHub Actions automatically verifies SRI hashes, stamps the build revision in <strong>Appearance &amp; Help</strong>, runs cryptography and app test suites, optimises <code class="px-1 rounded bg-white font-mono">index.html</code>, and deploys to GitHub Pages on every push.</li>
+                <li>&bull; <strong>Self-Hosted PDF Libraries with SRI:</strong> Bundled local PDF libraries (<code class="px-1 rounded bg-white font-mono">jsPDF</code> and <code class="px-1 rounded bg-white font-mono">jsPDF-AutoTable</code> in <code class="px-1 rounded bg-white font-mono">./vendor/</code>) are verified by SHA-384 Subresource Integrity hashes and work 100% offline with zero third-party requests.</li>
+                <li>&bull; <strong>Zero Third-Party Network Origins (EU GDPR Compliant):</strong> All external font and CDN connections are eliminated; fonts use the native system UI stack and <code class="px-1 rounded bg-white font-mono">connect-src 'none'</code> blocks outbound requests.</li>
+                <li>&bull; <strong>Canonical PWA Cache &amp; HTML5 Cleanup:</strong> The Service Worker precaches a single canonical <code class="px-1 rounded bg-white font-mono">./</code> app shell and local PDF libraries (deduplicating <code class="px-1 rounded bg-white font-mono">./index.html</code>), aligns <code class="px-1 rounded bg-white font-mono">manifest.webmanifest</code> theme colour, preserves <code class="px-1 rounded bg-white font-mono">&lt;nav&gt;</code> landmarks, and uses native HTML5 dialogs and popovers.</li>
+                <li>&bull; <strong>Automated CI/CD &amp; Revision Tracking:</strong> GitHub Actions automatically verifies local vendor SRI hashes, enforces zero third-party origins, stamps the build revision in <strong>Appearance &amp; Help</strong>, runs cryptography and app test suites, optimises <code class="px-1 rounded bg-white font-mono">index.html</code>, and deploys to GitHub Pages on every push.</li>
               </ul>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
@@ -655,7 +655,32 @@
       try {
         if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
           const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) await reg.update();
+          if (reg) {
+            let reloaded = false;
+            const onControllerChange = () => {
+              if (reloaded) return;
+              reloaded = true;
+              window.location.reload();
+            };
+            if (typeof navigator.serviceWorker.addEventListener === 'function') {
+              navigator.serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true });
+            }
+            await reg.update();
+            const pending = reg.waiting || reg.installing;
+            if (pending && typeof pending.postMessage === 'function') {
+              try { pending.postMessage({ type: 'SKIP_WAITING' }); } catch (_e) {}
+            }
+            if (typeof showToast === 'function') {
+              showToast(`Checked for updates (${PP_BUILD_INFO.version} · ${PP_BUILD_INFO.sha}). Reloading...`, 'info');
+            }
+            setTimeout(() => {
+              if (!reloaded) {
+                reloaded = true;
+                window.location.reload();
+              }
+            }, 900);
+            return;
+          }
         }
         if (typeof showToast === 'function') {
           showToast(`Checked for updates (${PP_BUILD_INFO.version} · ${PP_BUILD_INFO.sha}). Reloading...`, 'info');

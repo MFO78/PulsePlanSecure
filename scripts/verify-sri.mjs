@@ -13,10 +13,14 @@ import zlib from 'node:zlib';
 const PINNED_SCRIPTS = [
   {
     url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+    localPath: path.join('src', 'vendor', 'jspdf.umd.min.js'),
+    publicPath: './vendor/jspdf.umd.min.js',
     integrity: 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk',
   },
   {
     url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',
+    localPath: path.join('src', 'vendor', 'jspdf.plugin.autotable.min.js'),
+    publicPath: './vendor/jspdf.plugin.autotable.min.js',
     integrity: 'sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3',
   },
 ];
@@ -124,32 +128,46 @@ function generateEmeraldIconPng(size) {
 
 const apply = process.argv.includes('--apply');
 const updateHashes = process.argv.includes('--update-hashes');
+const fetchVendor = process.argv.includes('--fetch-vendor');
 const buildPath = path.join(process.cwd(), 'build.mjs');
 let buildSrc = apply ? fs.readFileSync(buildPath, 'utf8') : '';
 
-for (const { url, integrity: expected } of PINNED_SCRIPTS) {
-  const res = await fetch(url);
-  if (!res.ok) {
-    console.error(`Failed to fetch ${url}: HTTP ${res.status}`);
-    process.exit(1);
+for (const { url, localPath, publicPath, integrity: expected } of PINNED_SCRIPTS) {
+  const absLocal = path.join(process.cwd(), localPath);
+  let bytes;
+  if (fetchVendor || !fs.existsSync(absLocal)) {
+    if (!fetchVendor) {
+      console.error(`Missing vendored script ${localPath}. Run with --fetch-vendor to download it.`);
+      process.exit(1);
+    }
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.error(`Failed to fetch ${url}: HTTP ${res.status}`);
+      process.exit(1);
+    }
+    bytes = new Uint8Array(await res.arrayBuffer());
+    fs.mkdirSync(path.dirname(absLocal), { recursive: true });
+    fs.writeFileSync(absLocal, bytes);
+  } else {
+    bytes = fs.readFileSync(absLocal);
   }
-  const bytes = new Uint8Array(await res.arrayBuffer());
   const hash = createHash('sha384').update(bytes).digest('base64');
   const actual = `sha384-${hash}`;
   if (!updateHashes && actual !== expected) {
-    console.error(`SRI hash mismatch for ${url}:\n  expected: ${expected}\n  actual:   ${actual}\nRefusing to update build.mjs without --update-hashes.`);
+    console.error(`SRI hash mismatch for ${localPath}:\n  expected: ${expected}\n  actual:   ${actual}\nRefusing to update build.mjs without --update-hashes.`);
     process.exit(1);
   }
-  const tag = `<script defer src="${url}" integrity="${actual}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`;
+  const tag = `<script defer src="${publicPath}" integrity="${actual}"></script>`;
   console.log(tag);
 
   if (apply) {
     const escapedUrl = url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`<script[^>]*src="${escapedUrl}"[^>]*><\\/script>`);
+    const escapedPub = publicPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`<script[^>]*src="(?:${escapedUrl}|${escapedPub})"[^>]*><\\/script>`);
     if (re.test(buildSrc)) {
       buildSrc = buildSrc.replace(re, tag);
-    } else {
-      console.error(`Could not locate script tag for ${url} in build.mjs`);
+    } else if (!buildSrc.includes('${pdfVendorTags}')) {
+      console.error(`Could not locate script tag for ${publicPath} in build.mjs`);
       process.exit(1);
     }
   }

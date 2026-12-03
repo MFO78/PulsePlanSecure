@@ -148,7 +148,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Shift Project Schedule</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Shift Project Schedule</h2>
               <p class="text-[11px] text-slate-500 mt-0.5">Move all allocations, notes, and milestones for <strong>[${escapeHtml(p.code)}] ${escapeHtml(p.name)}</strong> together.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -409,7 +409,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Variable Capacity &amp; Holidays</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Variable Capacity &amp; Holidays</h2>
               <p class="text-[11px] text-slate-500 mt-0.5">Define either a company-wide holiday / shutdown percentage or a momentary FTE override for a specific department.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0">&times;</button>
@@ -765,7 +765,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Saved Views &amp; Presets</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Saved Views &amp; Presets</h2>
               <p class="text-[11px] text-slate-500 mt-0.5">Bookmark filter combinations, horizons, row label styles, and card colours for instant switching.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -1108,7 +1108,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Import from Excel / CSV</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Import from Excel / CSV</h2>
               <p id="mCsvFormatHint" class="text-[11px] text-slate-500 mt-0.5">Columns: <code class="font-mono">Department, Project, Period, Value</code> (matches by Code or Name; Period: <code class="font-mono">YYYY-MM</code> or <code class="font-mono">YYYY-Www</code>).</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -1360,7 +1360,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-rose-700">Resolve Bottleneck — ${escapeHtml(plan.dept.name)}</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-rose-700">Resolve Bottleneck — ${escapeHtml(plan.dept.name)}</h2>
               <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(hdr.title)}: Allocated <strong>${formatValue(fteToDisplayValue(plan.allocFte, pk, ui.timeUnit))}</strong> vs. Capacity <strong>${formatValue(fteToDisplayValue(plan.capFte, pk, ui.timeUnit))}</strong> (<strong class="text-rose-600">${plan.pct}%</strong>, excess +${formatValue(fteToDisplayValue(plan.excessFte, pk, ui.timeUnit))}).</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -1609,7 +1609,7 @@
       showModal(`
         <div class="p-5 space-y-3 text-xs">
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Executive Summary Briefing</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Executive Summary Briefing</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <p class="text-slate-500">Select all and copy (<code class="font-mono">Ctrl+C</code> / <code class="font-mono">Cmd+C</code>) to share in Email, Slack, or Teams:</p>
@@ -1706,7 +1706,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Duplicate Project</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Duplicate Project</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <input type="hidden" id="mDupProjId" value="${src.id}" />

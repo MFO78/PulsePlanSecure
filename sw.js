@@ -5,9 +5,12 @@ const ASSETS = [
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
-  './icon-maskable-512.png'
+  './icon-maskable-512.png',
+  './vendor/jspdf.umd.min.js',
+  './vendor/jspdf.plugin.autotable.min.js'
 ];
 const scopeUrl = new URL(self.registration.scope);
+const CANONICAL_SHELL_URL = new URL('./', scopeUrl).href;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -25,6 +28,12 @@ self.addEventListener('activate', event => {
   })());
 });
 
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -36,18 +45,22 @@ self.addEventListener('fetch', event => {
       const response = await fetch(isNav ? new Request(event.request, { cache: 'no-cache' }) : event.request);
       if (response.ok) {
         const copy = response.clone();
-        event.waitUntil(cache.put(event.request, copy).catch(() => {}));
+        const cacheKey = isNav ? CANONICAL_SHELL_URL : event.request;
+        event.waitUntil(cache.put(cacheKey, copy).catch(() => {}));
         return response;
       }
-      const cached = await cache.match(event.request);
+      const cached = isNav
+        ? ((await cache.match(CANONICAL_SHELL_URL, { ignoreSearch: true })) || (await cache.match(event.request, { ignoreSearch: true })))
+        : (await cache.match(event.request));
       return cached || response;
     } catch {
-      const cached = await cache.match(event.request);
-      if (cached) return cached;
       if (isNav) {
-        const shell = (await cache.match(new URL('./', scopeUrl).href))
-          || (await cache.match(new URL('./index.html', scopeUrl).href));
+        const shell = (await cache.match(CANONICAL_SHELL_URL, { ignoreSearch: true }))
+          || (await cache.match(new URL('./index.html', scopeUrl).href, { ignoreSearch: true }));
         if (shell) return shell;
+      } else {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
       }
       return Response.error();
     }

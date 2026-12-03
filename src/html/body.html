@@ -38,11 +38,11 @@
 
       <!-- Desktop Navigation Tabs (Hidden on Mobile — replaced by Fixed Bottom Tab Bar) -->
       <nav aria-label="Primary workspace navigation" class="hidden md:flex shrink-0">
-        <div role="tablist" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
-          <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
-          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
-          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
-          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
+        <div role="tablist" aria-label="Primary workspace views" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+          <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
+          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
+          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
+          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
         </div>
       </nav>
 
@@ -83,7 +83,7 @@
 
         <!-- Unified Workspace, Theme, Sandbox & Help Menu Trigger -->
         <div id="headerMenuWrap" class="relative">
-          <button id="headerMenuBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="headerWorkspacePopover" onclick="toggleHeaderWorkspaceMenu(event)"
+          <button id="headerMenuBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="headerWorkspacePopover" popovertarget="headerWorkspacePopover"
             title="Workspace menu: User, What-If, Demo Mode, Dark Mode &amp; User Manual (?)"
             class="flex items-center gap-1.5 px-2 h-9 md:h-auto md:py-1 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-slate-700 transition cursor-pointer">
             <span id="headerUserAvatar" class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 font-extrabold text-[10px] flex items-center justify-center shrink-0">PM</span>
@@ -92,8 +92,8 @@
             <span id="headerMenuChevron" class="text-[10px] text-slate-400 shrink-0" aria-hidden="true">&#9662;</span>
           </button>
 
-          <!-- Collapsible Workspace & Preferences Popover (matches Filters & Display style) -->
-          <div id="headerWorkspacePopover" class="hidden absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white shadow-xl p-2.5 space-y-2.5 text-xs z-40">
+          <!-- Collapsible Workspace & Preferences Popover (Native Popover API) -->
+          <div id="headerWorkspacePopover" popover="auto" class="hidden w-64 rounded-2xl border border-slate-200 bg-white shadow-xl p-2.5 space-y-2.5 text-xs">
             <!-- Group 1: User Account & Sign In -->
             <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
@@ -262,6 +262,7 @@
     <!-- ==================== END OF PART 1/6 (STITCH PART 2/6 IMMEDIATELY BELOW) ==================== -->
     <!-- ==================== TAB 1: ROADMAP MATRIX ==================== -->
     <section id="tab-matrix" role="tabpanel" aria-labelledby="nav-matrix" class="space-y-3 md:space-y-4">
+      <h2 class="sr-only">Roadmap Matrix</h2>
 
       <!-- COMPACT MOBILE CONTROL BAR (Pattern 2 — visible on <768px) -->
       <div id="mobileMatrixBar" class="md:hidden bg-white rounded-2xl border border-slate-200 p-1.5 shadow-xs flex items-center justify-between gap-1 min-w-0">
@@ -380,13 +381,13 @@
 
             <!-- Unified Actions & Export Popover (Milestone, Snapshot, Print Slide, Vector PDF) -->
             <div id="roadmapActionsWrap" class="relative">
-              <button id="roadmapActionsBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="roadmapActionsPopover" onclick="toggleRoadmapActionsMenu(event)"
+              <button id="roadmapActionsBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="roadmapActionsPopover" popovertarget="roadmapActionsPopover"
                 title="Add Milestone, Save Snapshot, Print Slide, or Export Vector PDF"
                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap">
                 <span>Actions</span>
                 <span id="roadmapActionsChevron" class="text-[10px] text-slate-400" aria-hidden="true">&#9662;</span>
               </button>
-              <div id="roadmapActionsPopover" class="hidden absolute right-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-2 space-y-2 text-xs z-40">
+              <div id="roadmapActionsPopover" popover="auto" class="hidden w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-2 space-y-2 text-xs">
                 <div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
                   <div class="px-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Plan &amp; Baseline</div>
                   <button type="button" onclick="closeRoadmapActionsMenu(); openMilestoneModal();"
@@ -616,9 +617,9 @@
       <!-- Health Sub-tabs Bar -->
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Health and Evolution sections" class="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
-          <button id="healthSubnav-capacity" type="button" role="tab" aria-selected="true" onclick="switchHealthSubTab('capacity')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap">Capacity &amp; Tasks</button>
-          <button id="healthSubnav-budget" type="button" role="tab" aria-selected="false" onclick="switchHealthSubTab('budget')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Budget &amp; PBS Risks</button>
-          <button id="healthSubnav-evolution" type="button" role="tab" aria-selected="false" onclick="switchHealthSubTab('evolution')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Snapshots &amp; Audit</button>
+          <button id="healthSubnav-capacity" type="button" role="tab" aria-controls="healthKpis" aria-selected="true" tabindex="0" onclick="switchHealthSubTab('capacity')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap">Capacity &amp; Tasks</button>
+          <button id="healthSubnav-budget" type="button" role="tab" aria-controls="ppHealthBurnBudgetFrame" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('budget')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Budget &amp; PBS Risks</button>
+          <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="healthEvolutionCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Snapshots &amp; Audit</button>
         </div>
       </div>
 
@@ -718,11 +719,11 @@
 
         <!-- Comparison Sub-View Tabs (horizontally scrollable on mobile) -->
         <div id="snapshotCompareTabs" role="tablist" aria-label="Snapshot comparison views" class="hidden flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto no-scrollbar">
-          <button id="snapTab-deptPeriod" type="button" role="tab" aria-selected="true" onclick="setSnapshotCompareTab('deptPeriod')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Period Heat-Diff</button>
-          <button id="snapTab-project" type="button" role="tab" aria-selected="false" onclick="setSnapshotCompareTab('project')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">By Project</button>
-          <button id="snapTab-cells" type="button" role="tab" aria-selected="false" onclick="setSnapshotCompareTab('cells')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Cell Changes</button>
-          <button id="snapTab-milestones" type="button" role="tab" aria-selected="false" onclick="setSnapshotCompareTab('milestones')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Milestones</button>
-          <button id="snapTab-capacity" type="button" role="tab" aria-selected="false" onclick="setSnapshotCompareTab('capacity')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Capacity</button>
+          <button id="snapTab-deptPeriod" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="true" tabindex="0" onclick="setSnapshotCompareTab('deptPeriod')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Period Heat-Diff</button>
+          <button id="snapTab-project" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('project')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">By Project</button>
+          <button id="snapTab-cells" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('cells')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Cell Changes</button>
+          <button id="snapTab-milestones" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('milestones')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Milestones</button>
+          <button id="snapTab-capacity" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('capacity')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Capacity</button>
         </div>
 
         <!-- Comparison Table / Mobile Cards Output -->
@@ -755,10 +756,10 @@
       <!-- Sub-tabs Bar (2x2 clean grid on mobile, inline pill strip on sm+) -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Data and setup sections" class="grid grid-cols-2 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
-          <button id="subnav-departments" type="button" role="tab" aria-controls="subtab-departments" aria-selected="true" onclick="switchDataSubTab('departments')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Departments</button>
-          <button id="subnav-projects" type="button" role="tab" aria-controls="subtab-projects" aria-selected="false" onclick="switchDataSubTab('projects')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Projects</button>
-          <button id="subnav-milestones" type="button" role="tab" aria-controls="subtab-milestones" aria-selected="false" onclick="switchDataSubTab('milestones')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Milestones</button>
-          <button id="subnav-settings" type="button" role="tab" aria-controls="subtab-settings" aria-selected="false" onclick="switchDataSubTab('settings')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Units &amp; Thresholds</button>
+          <button id="subnav-departments" type="button" role="tab" aria-controls="subtab-departments" aria-selected="true" tabindex="0" onclick="switchDataSubTab('departments')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Departments</button>
+          <button id="subnav-projects" type="button" role="tab" aria-controls="subtab-projects" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('projects')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Projects</button>
+          <button id="subnav-milestones" type="button" role="tab" aria-controls="subtab-milestones" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('milestones')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Milestones</button>
+          <button id="subnav-settings" type="button" role="tab" aria-controls="subtab-settings" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('settings')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Units &amp; Thresholds</button>
         </div>
 
         <div id="dataSubTabAction" class="w-full sm:w-auto"></div>
@@ -766,6 +767,7 @@
 
       <!-- Departments Panel -->
       <div id="subtab-departments" role="tabpanel" aria-labelledby="subnav-departments" class="space-y-4">
+        <h2 class="sr-only">Departments Setup</h2>
         <div class="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 sm:p-4 text-xs text-indigo-950 flex items-start gap-3">
           <svg class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
@@ -831,6 +833,7 @@
 
       <!-- Projects Panel -->
       <div id="subtab-projects" role="tabpanel" aria-labelledby="subnav-projects" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <h2 class="sr-only">Projects Setup</h2>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <caption class="sr-only">Configured company projects</caption>
@@ -853,6 +856,7 @@
 
       <!-- Milestones Panel -->
       <div id="subtab-milestones" role="tabpanel" aria-labelledby="subnav-milestones" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <h2 class="sr-only">Milestones Setup</h2>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <caption class="sr-only">Project milestones and baseline drift</caption>
@@ -875,6 +879,7 @@
 
       <!-- Settings Panel (Units, Thresholds, Mod 4 3-Level Scheme & Mod 3 Rolling Retention) -->
       <div id="subtab-settings" role="tabpanel" aria-labelledby="subnav-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs max-w-3xl space-y-6">
+        <h2 class="sr-only">Workspace Settings</h2>
         <fieldset class="space-y-4">
           <legend class="text-base font-bold text-slate-900">Conversion Factors &amp; Health Thresholds</legend>
           <p class="text-xs text-slate-500">Controls automatic conversion between FTE, Person-Days, and Hours across Weekly and Monthly views.</p>
@@ -1299,22 +1304,22 @@
   <!-- ==================== PATTERN 2: MOBILE APP-SHELL BOTTOM NAVIGATION BAR ==================== -->
   <nav id="mobileBottomNav" aria-label="Mobile workspace navigation"
     class="md:hidden bg-white border-t border-slate-200 mobile-bottom-nav">
-    <div role="tablist" class="grid grid-cols-4 gap-1 px-2 pt-1">
-      <button id="mnav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" onclick="switchTab('matrix')"
+    <div role="tablist" aria-label="Mobile workspace views" class="grid grid-cols-4 gap-1 px-2 pt-1">
+      <button id="mnav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')"
         class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-bold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
         </svg>
         <span>Roadmap</span>
       </button>
-      <button id="mnav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" onclick="switchTab('health')"
+      <button id="mnav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')"
         class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
         </svg>
         <span>Health</span>
       </button>
-      <button id="mnav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" onclick="switchTab('data')"
+      <button id="mnav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')"
         class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
@@ -1322,7 +1327,7 @@
         </svg>
         <span>Setup</span>
       </button>
-      <button id="mnav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" onclick="switchTab('sync')"
+      <button id="mnav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')"
         class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold transition relative">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -1530,11 +1535,12 @@
     <div id="mobileCardActionBody" class="p-4 mobile-sheet-body space-y-3 text-xs"></div>
   </dialog>
 
-  <!-- ==================== MODAL OVERLAY (WAI-ARIA Dialog) ==================== -->
-  <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target === this) closeModal()">
+  <!-- ==================== MODAL DIALOG (Native HTML5 <dialog> Top-Layer) ==================== -->
+  <dialog id="modalOverlay" aria-labelledby="modalTitle" class="hidden fixed inset-0 z-50 bg-transparent flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target === this) closeModal()">
     <div id="modalCard" class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain"></div>
-  </div>
+  </dialog>
 
-  <!-- ==================== TOAST CONTAINER (Accessible Live Region) ==================== -->
+  <!-- ==================== TOAST & LIVE ANNOUNCER REGIONS ==================== -->
+  <div id="ppSrAnnouncer" role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
   <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 

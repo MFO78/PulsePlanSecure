@@ -164,6 +164,24 @@
       showToast(`Accent theme: ${ui.accentTheme === 'teal' ? 'Teal (PulsePlanSecure)' : 'Indigo'}`, 'info');
     }
 
+    function positionHeaderPopover(pop, btn) {
+      if (!pop || !btn || typeof btn.getBoundingClientRect !== 'function') return;
+      const rect = btn.getBoundingClientRect();
+      const vw = typeof window !== 'undefined' ? (window.innerWidth || 1024) : 1024;
+      const top = Math.max(8, Math.round(rect.bottom + 8));
+      const right = Math.max(8, Math.round(vw - rect.right));
+      pop.style.top = `${top}px`;
+      pop.style.right = `${right}px`;
+      pop.style.left = 'auto';
+    }
+
+    function syncPopoverTriggerUI(pop, btn, chev, isOpen) {
+      if (pop) pop.classList.toggle('hidden', !isOpen);
+      if (btn) btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+      if (chev) chev.textContent = isOpen ? '▴' : '▾';
+      if (isOpen) positionHeaderPopover(pop, btn);
+    }
+
     function toggleHeaderWorkspaceMenu(event) {
       if (event) event.stopPropagation();
       closeRoadmapActionsMenu();
@@ -171,19 +189,34 @@
       const btn = document.getElementById('headerMenuBtn');
       const chev = document.getElementById('headerMenuChevron');
       if (!pop || !btn) return;
+      if (typeof pop.showPopover === 'function' && typeof pop.hidePopover === 'function') {
+        try {
+          const isOpen = pop.matches(':popover-open');
+          if (isOpen) pop.hidePopover();
+          else {
+            positionHeaderPopover(pop, btn);
+            pop.showPopover();
+          }
+          return;
+        } catch (_e) {}
+      }
       const willOpen = pop.classList.contains('hidden');
-      pop.classList.toggle('hidden', !willOpen);
-      btn.setAttribute('aria-expanded', String(willOpen));
-      if (chev) chev.textContent = willOpen ? '▴' : '▾';
+      syncPopoverTriggerUI(pop, btn, chev, willOpen);
     }
 
-    function closeHeaderWorkspaceMenu() {
+    function closeHeaderWorkspaceMenu(restoreFocus = false) {
       const pop = document.getElementById('headerWorkspacePopover');
       const btn = document.getElementById('headerMenuBtn');
       const chev = document.getElementById('headerMenuChevron');
-      if (pop) pop.classList.add('hidden');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-      if (chev) chev.textContent = '▾';
+      if (pop && typeof pop.hidePopover === 'function') {
+        try {
+          if (pop.matches(':popover-open')) pop.hidePopover();
+        } catch (_e) {}
+      }
+      syncPopoverTriggerUI(pop, btn, chev, false);
+      if (restoreFocus && btn && typeof btn.focus === 'function') {
+        try { btn.focus(); } catch (_e) {}
+      }
     }
 
     function toggleRoadmapActionsMenu(event) {
@@ -193,19 +226,34 @@
       const btn = document.getElementById('roadmapActionsBtn');
       const chev = document.getElementById('roadmapActionsChevron');
       if (!pop || !btn) return;
+      if (typeof pop.showPopover === 'function' && typeof pop.hidePopover === 'function') {
+        try {
+          const isOpen = pop.matches(':popover-open');
+          if (isOpen) pop.hidePopover();
+          else {
+            positionHeaderPopover(pop, btn);
+            pop.showPopover();
+          }
+          return;
+        } catch (_e) {}
+      }
       const willOpen = pop.classList.contains('hidden');
-      pop.classList.toggle('hidden', !willOpen);
-      btn.setAttribute('aria-expanded', String(willOpen));
-      if (chev) chev.textContent = willOpen ? '▴' : '▾';
+      syncPopoverTriggerUI(pop, btn, chev, willOpen);
     }
 
-    function closeRoadmapActionsMenu() {
+    function closeRoadmapActionsMenu(restoreFocus = false) {
       const pop = document.getElementById('roadmapActionsPopover');
       const btn = document.getElementById('roadmapActionsBtn');
       const chev = document.getElementById('roadmapActionsChevron');
-      if (pop) pop.classList.add('hidden');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-      if (chev) chev.textContent = '▾';
+      if (pop && typeof pop.hidePopover === 'function') {
+        try {
+          if (pop.matches(':popover-open')) pop.hidePopover();
+        } catch (_e) {}
+      }
+      syncPopoverTriggerUI(pop, btn, chev, false);
+      if (restoreFocus && btn && typeof btn.focus === 'function') {
+        try { btn.focus(); } catch (_e) {}
+      }
     }
 
     function setNoteSize(size) {
@@ -541,6 +589,7 @@
         toast.remove();
       };
       container.appendChild(toast);
+      if (typeof ppAnnounceStatus === 'function') ppAnnounceStatus(msg);
       const durationMs = opts && opts.durationMs
         ? opts.durationMs
         : opts && opts.undoable
@@ -591,12 +640,38 @@
         });
       });
 
+      const modalOverlayEl = document.getElementById('modalOverlay');
+      if (modalOverlayEl && typeof modalOverlayEl.addEventListener === 'function') {
+        modalOverlayEl.addEventListener('cancel', (ev) => {
+          ev.preventDefault();
+          closeModal();
+        });
+      }
+
+      const wireNativePopover = (popId, btnId, chevId, toggleFn) => {
+        const pop = document.getElementById(popId);
+        const btn = document.getElementById(btnId);
+        const chev = document.getElementById(chevId);
+        if (!pop || !btn) return;
+        const supportsPopover = typeof pop.showPopover === 'function';
+        if (supportsPopover && typeof pop.addEventListener === 'function') {
+          pop.addEventListener('toggle', (ev) => {
+            const isOpen = ev?.newState === 'open' || (typeof pop.matches === 'function' && pop.matches(':popover-open'));
+            syncPopoverTriggerUI(pop, btn, chev, isOpen);
+          });
+        } else if (typeof btn.addEventListener === 'function') {
+          btn.addEventListener('click', toggleFn);
+        }
+      };
+      wireNativePopover('headerWorkspacePopover', 'headerMenuBtn', 'headerMenuChevron', toggleHeaderWorkspaceMenu);
+      wireNativePopover('roadmapActionsPopover', 'roadmapActionsBtn', 'roadmapActionsChevron', toggleRoadmapActionsMenu);
+
       document.addEventListener('keydown', (e) => {
         if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) {
           return;
         }
         if (e.key === 'Escape' && isModalOpen()) {
-          if (document.querySelector('dialog[open]')) return;
+          if (document.querySelector('dialog[open]:not(#modalOverlay)')) return;
           const forcedPwForm = document.querySelector('#ppChangeMyPwForm[data-forced="1"]');
           if (forcedPwForm) return;
           closeModal();
@@ -604,7 +679,7 @@
         }
 
         // Keep Tab focus trapped cleanly inside open modal dialog (WCAG 2.4.3)
-        if (e.key === 'Tab' && isModalOpen() && !document.querySelector('dialog[open]')) {
+        if (e.key === 'Tab' && isModalOpen() && !document.querySelector('dialog[open]:not(#modalOverlay)')) {
           const card = document.getElementById('modalCard');
           if (!card) return;
           const focusables = [...card.querySelectorAll('a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
@@ -656,17 +731,20 @@
           }
         }
 
-        // ArrowLeft / ArrowRight navigation for WAI-ARIA role="tablist"
-        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active && active.getAttribute('role') === 'tab') {
+        // ArrowLeft / ArrowRight / Home / End navigation for WAI-ARIA role="tablist"
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) && active && active.getAttribute('role') === 'tab') {
           const tablist = active.closest('[role="tablist"]');
           if (tablist) {
-            const tabs = [...tablist.querySelectorAll('[role="tab"]:not([disabled])')];
+            const tabs = [...tablist.querySelectorAll('[role="tab"]:not([disabled])')]
+              .filter(t => !(t.classList && typeof t.classList.contains === 'function' && t.classList.contains('hidden')));
             const idx = tabs.indexOf(active);
-            if (idx !== -1) {
+            if (idx !== -1 && tabs.length > 0) {
               e.preventDefault();
-              const nextIdx = e.key === 'ArrowRight'
-                ? (idx + 1) % tabs.length
-                : (idx - 1 + tabs.length) % tabs.length;
+              let nextIdx = idx;
+              if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+              else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+              else if (e.key === 'Home') nextIdx = 0;
+              else if (e.key === 'End') nextIdx = tabs.length - 1;
               tabs[nextIdx].focus();
               tabs[nextIdx].click();
               return;
@@ -686,13 +764,13 @@
 
         if (e.key === 'Escape') {
           const actionsPop = document.getElementById('roadmapActionsPopover');
-          if (actionsPop && !actionsPop.classList.contains('hidden')) {
-            closeRoadmapActionsMenu();
+          if (actionsPop && (!actionsPop.classList.contains('hidden') || (typeof actionsPop.matches === 'function' && actionsPop.matches(':popover-open')))) {
+            closeRoadmapActionsMenu(true);
             return;
           }
           const pop = document.getElementById('headerWorkspacePopover');
-          if (pop && !pop.classList.contains('hidden')) {
-            closeHeaderWorkspaceMenu();
+          if (pop && (!pop.classList.contains('hidden') || (typeof pop.matches === 'function' && pop.matches(':popover-open')))) {
+            closeHeaderWorkspaceMenu(true);
             return;
           }
           if (ui.activeTab === 'matrix') {
@@ -824,6 +902,13 @@
           if (!Array.isArray(ui.removedUsers)) ui.removedUsers = [];
           if (!Array.isArray(ui.expandedOverrideGroups)) ui.expandedOverrideGroups = [];
           if (!ui.linkedFilePaths || typeof ui.linkedFilePaths !== 'object' || Array.isArray(ui.linkedFilePaths)) ui.linkedFilePaths = {};
+          const isUnsafeUi = (v) => typeof v === 'string' && /['"`\\<>&\u0000-\u001f\u007f]/.test(v);
+          if (typeof ui.filterDept !== 'string' || isUnsafeUi(ui.filterDept)) ui.filterDept = 'all';
+          if (typeof ui.filterProj !== 'string' || isUnsafeUi(ui.filterProj)) ui.filterProj = 'all';
+          if (ui.startWeek && !/^\d{4}-W\d{2}$/.test(String(ui.startWeek))) ui.startWeek = getCurrentWeekKey();
+          if (ui.startMonth && !/^\d{4}-\d{2}$/.test(String(ui.startMonth))) ui.startMonth = getCurrentMonthKey();
+          if (typeof ui.compareSnapshotId !== 'string' || isUnsafeUi(ui.compareSnapshotId)) ui.compareSnapshotId = '';
+          if (typeof ui.compareTargetId !== 'string' || isUnsafeUi(ui.compareTargetId)) ui.compareTargetId = '__CURRENT__';
         } else {
           ui.pdfOptions = { colorMode: 'match', periodCount: 'match', colsPerPage: 6, ...ui.pdfOptions };
         }
@@ -954,6 +1039,25 @@
         if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
           navigator.serviceWorker.register('./sw.js').then((reg) => {
             ppDebug('INFO', 'Service Worker registered', { scope: reg?.scope });
+            if (reg && typeof reg.addEventListener === 'function') {
+              reg.addEventListener('updatefound', () => {
+                const installing = reg.installing;
+                if (!installing || typeof installing.addEventListener !== 'function') return;
+                installing.addEventListener('statechange', () => {
+                  if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                    if (typeof showToast === 'function') {
+                      showToast('A new version of PulsePlanSecure is ready.', 'info', {
+                        actionLabel: 'Reload',
+                        onAction: () => {
+                          try { installing.postMessage({ type: 'SKIP_WAITING' }); } catch (_e) {}
+                          window.location.reload();
+                        },
+                      });
+                    }
+                  }
+                });
+              });
+            }
             try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e) {}
           }).catch((swErr) => {
             ppDebug('WARN', 'Service Worker registration skipped/failed', { message: swErr?.message });

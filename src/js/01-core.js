@@ -200,6 +200,18 @@
         .replace(/'/g, '&#039;');
     }
 
+    function ppAnnounceStatus(msg) {
+      if (typeof document === 'undefined' || !document.getElementById) return;
+      const el = document.getElementById('ppSrAnnouncer');
+      if (!el) return;
+      const text = String(msg || '').trim();
+      el.textContent = '';
+      if (!text) return;
+      setTimeout(() => {
+        if (el) el.textContent = text;
+      }, 20);
+    }
+
     function csvCell(val) {
       let s = val === null || val === undefined ? '' : String(val);
       if (/^[\t\r\n]|^\s*[=+@]|^\s*-(?!\d+(?:\.\d+)?$)/.test(s)) {

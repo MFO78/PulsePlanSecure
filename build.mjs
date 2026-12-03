@@ -8,6 +8,7 @@
  * Usage: node build.mjs
  */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -226,7 +227,7 @@ function compileUtilityDecl(util) {
     'font-bold': 'font-weight: 700;',
     'font-extrabold': 'font-weight: 800;',
     'font-mono': 'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;',
-    'font-sans': "font-family: 'Inter', system-ui, -apple-system, sans-serif;",
+    'font-sans': "font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;",
     'leading-none': 'line-height: 1;',
     'leading-tight': 'line-height: 1.25;',
     'leading-snug': 'line-height: 1.375;',
@@ -525,7 +526,7 @@ function compileToken(token) {
 
 const PREFLIGHT_CSS = `/* Pre-compiled Tailwind Preflight & Offline Utility Stylesheet */
 *, ::before, ::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: #e2e8f0; }
-html { line-height: 1.5; -webkit-text-size-adjust: 100%; tab-size: 4; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+html { line-height: 1.5; -webkit-text-size-adjust: 100%; tab-size: 4; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
 body { margin: 0; line-height: inherit; }
 hr { height: 0; color: inherit; border-top-width: 1px; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; margin: 0; }
@@ -621,11 +622,25 @@ function build() {
   const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none"><defs><linearGradient id="g" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0f766e"/><stop offset="55%" stop-color="#0d9488"/><stop offset="100%" stop-color="#14b8a6"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="10" fill="url(#g)"/><rect x="7" y="9" width="14" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity=".6"/><rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity=".6"/><rect x="18" y="27.5" width="15" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><path d="M6.5 20.5H13L16.2 13.5L20.4 26.5L23.8 17.5L26.5 20.5H33.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33.5" cy="20.5" r="2.4" fill="#34d399"/></svg>`;
   const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`;
 
+  // Copy local vendored PDF libraries to ./vendor/ and compute verified SHA-384 SRI tags
+  const vendorSrcDir = path.join(SRC_DIR, 'vendor');
+  const vendorOutDir = path.join(ROOT, 'vendor');
+  fs.mkdirSync(vendorOutDir, { recursive: true });
+  const vendorFiles = ['jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js'];
+  const pdfVendorTags = vendorFiles.map((fileName) => {
+    const srcFile = path.join(vendorSrcDir, fileName);
+    const destFile = path.join(vendorOutDir, fileName);
+    const bytes = fs.readFileSync(srcFile);
+    fs.writeFileSync(destFile, bytes);
+    const integrity = `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
+    return `<script defer src="./vendor/${fileName}" integrity="${integrity}"></script>`;
+  }).join('\n  ');
+
   const outputHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -635,13 +650,8 @@ function build() {
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="${faviconHref}" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
-  <!-- Optional jsPDF & AutoTable for direct vector PDF export (gracefully falls back to browser print when offline) -->
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <!-- Optional Inter Font (gracefully falls back to system UI font when offline) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Self-hosted local jsPDF & AutoTable with SHA-384 SRI (zero third-party requests, GDPR & offline ready) -->
+  ${pdfVendorTags}
   <style id="pulseplan-offline-tailwind">
 ${tailwindCss}
   </style>

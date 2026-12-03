@@ -45,6 +45,7 @@
         if (!btn) return;
         const isActive = key === active;
         btn.setAttribute('aria-selected', String(isActive));
+        btn.setAttribute('tabindex', isActive ? '0' : '-1');
         btn.className = isActive
           ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap'
           : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap';
@@ -645,6 +646,7 @@
           if (!btn) return;
           const active = ui.compareSubTab === key;
           btn.setAttribute('aria-selected', String(active));
+          btn.setAttribute('tabindex', active ? '0' : '-1');
           btn.textContent = tabLabels[key] + tabCounts[key];
           btn.className = active
             ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition whitespace-nowrap'

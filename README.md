@@ -4,9 +4,10 @@ Hardened, HTML5-modernised edition of PulsePlan (Company Roadmap & Utilisation P
 
 ## Included Improvements
 
-- **Service Worker (`sw.js`):** Deduplicated `CORE_ASSETS` to cache `./index.html` as the single canonical app shell instead of storing two separate 1.1 MB copies for `./` and `./index.html`.
+- **Service Worker (`sw.js`):** Precaches `./` as the single canonical app shell alongside self-hosted `./vendor/jspdf.umd.min.js` and `./vendor/jspdf.plugin.autotable.min.js`, canonicalizing `./index.html` and query-string navigation writes to `./` instead of storing duplicate copies.
+- **Zero Third-Party Network Origins (GDPR & Air-Gap Ready):** Bundles `jsPDF` and `jsPDF-AutoTable` locally in `src/vendor/` with verified SHA-384 `integrity` attributes (`scripts/verify-sri.mjs`) and uses the native system UI font stack, eliminating external CDN and Google Fonts connections.
 - **Web App Manifest (`manifest.webmanifest`):** Aligned `theme_color` with the light-mode `<meta name="theme-color">` value to avoid splash-screen colour mismatches.
-- **Subresource Integrity (`scripts/verify-sri.mjs`):** Zero-dependency Node.js utility to compute verified SHA-384 `integrity` attributes for `jspdf` and `jspdf-autotable` directly from the bytes served by `cdnjs.cloudflare.com`.
+- **Subresource Integrity (`scripts/verify-sri.mjs`):** Zero-dependency Node.js utility to verify SHA-384 `integrity` hashes against the vendored PDF libraries in `src/vendor/` (with optional `--fetch-vendor` refresh).
 - **Automated CI (`.github/workflows/ci.yml`):** Runs `node build.mjs` and `node test.mjs` automatically on every push and pull request to `main`.
 
 ## Importing Source Files Locally

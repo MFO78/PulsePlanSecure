@@ -233,7 +233,7 @@
           <div class="flex items-start justify-between gap-3">
             <div>
               <div class="flex items-center gap-2">
-                <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlan User Manual</h3>
+                <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlan User Manual</h2>
                 <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">Offline-Ready</span>
               </div>
               <p class="text-[11px] text-slate-500 mt-0.5">Complete guide to roadmap planning, Meeting View, analytics, file sync, and shortcuts.</p>

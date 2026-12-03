@@ -180,6 +180,7 @@
         if (btn) {
           btn.classList.toggle('hidden', !allowed);
           btn.setAttribute('aria-selected', String(active));
+          btn.setAttribute('tabindex', active ? '0' : '-1');
           if (allowed) {
             btn.className = active
               ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition whitespace-nowrap'
@@ -189,6 +190,7 @@
         if (mBtn) {
           mBtn.classList.toggle('hidden', !allowed);
           mBtn.setAttribute('aria-selected', String(active));
+          mBtn.setAttribute('tabindex', active ? '0' : '-1');
           if (allowed) {
             mBtn.className = active
               ? 'flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-extrabold text-indigo-600 bg-indigo-50/80 transition relative'

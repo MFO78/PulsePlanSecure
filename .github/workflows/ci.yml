@@ -40,11 +40,12 @@ jobs:
       - name: Optimise index.html payload
         run: node scripts/minify-html.mjs
 
-      - name: Verify SRI hashes are present in built index.html
+      - name: Verify SRI hashes and zero third-party origins in built index.html
         run: |
           grep -q 'integrity="sha384-' index.html
           ! grep -q 'rel="shortcut icon"' index.html
-          echo "Verified: SRI hashes present and obsolete shortcut icon removed."
+          ! grep -Eq 'cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com' index.html
+          echo "Verified: SRI hashes present, obsolete shortcut icon removed, zero third-party origins."
 
       - name: Run AES-256-GCM cryptography tests
         run: node scripts/test-crypto.mjs
@@ -57,6 +58,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png _site/
+          cp -r vendor _site/vendor
           cp LICENSE _site/LICENSE.txt
 
       - name: Upload GitHub Pages artifact

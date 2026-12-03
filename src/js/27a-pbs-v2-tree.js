@@ -481,7 +481,9 @@
   ];
 
   function canAccessParetoFinance() {
-    return typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+    return typeof globalThis.ppCanAccessPbsCost === 'function'
+      ? globalThis.ppCanAccessPbsCost()
+      : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance());
   }
 
   function getAvailableParetoMetrics() {

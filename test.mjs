@@ -9,6 +9,7 @@
  * Usage: node test.mjs
  */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -7503,6 +7504,497 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
   assert.equal(out.cmdAriaOk, true, 'Command Palette includes #modalTitle and combobox ARIA attributes');
   assert.equal(out.matrixA11yOk, true, 'Matrix card steppers include focus-visible:opacity-100 and aria-label on Project axis');
   assert.equal(out.rollingMeasureOk, true, 'enforceRollingHistory skips byte measurement by default and computes savedBytes for dryRun/limits');
+});
+
+test('Batch 5a: Zero-CDN GDPR compliance, local vendor SRI verification, and 47-security-hardening runtime guards', async () => {
+  const htmlNow = fs.readFileSync('index.html', 'utf8');
+
+  // 1. Zero third-party CDN or Google Fonts origins & tight CSP
+  assert.ok(!/cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(htmlNow), 'Built index.html contains zero third-party CDN or Google Fonts origins');
+  const cspMatch = htmlNow.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.ok(cspMatch, 'Built index.html contains CSP meta tag');
+  assert.ok(!/https?:\/\//i.test(cspMatch[1]), 'CSP meta tag permits zero external HTTP(S) origins');
+  assert.ok(cspMatch[1].includes("connect-src 'none'"), 'CSP enforces connect-src none');
+
+  // 2. Local vendor scripts exist and their SHA-384 hashes match index.html integrity attributes
+  for (const file of ['vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js']) {
+    const bytes = fs.readFileSync(file);
+    const expectedSri = 'sha384-' + createHash('sha384').update(bytes).digest('base64');
+    assert.ok(htmlNow.includes(`src="./${file}" integrity="${expectedSri}"`), `Built index.html embeds verified local SRI for ./${file}`);
+  }
+
+  // 3. 47-security-hardening.js PBKDF2 subtle wrapper, normalizeAndMigrateDB ID rejection & Pareto lock guard
+  const secRes = await vm.runInContext(`(async () => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDB = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevGetById = document.getElementById;
+
+    try {
+      const dummyKey = await crypto.subtle.importKey('raw', new TextEncoder().encode('TestPass#2026'), 'PBKDF2', false, ['deriveKey', 'deriveBits']);
+      const salt = new Uint8Array(16);
+
+      let lowRejected = false;
+      try {
+        await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 1000, hash: 'SHA-256' }, dummyKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+      } catch (e) {
+        if (/Unsupported PBKDF2 iteration count/.test(e.message)) lowRejected = true;
+      }
+
+      let highRejected = false;
+      try {
+        await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 5000000, hash: 'SHA-256' }, dummyKey, 256);
+      } catch (e) {
+        if (/Unsupported PBKDF2 iteration count/.test(e.message)) highRejected = true;
+      }
+
+      // normalizeAndMigrateDB rejects poisoned IDs across all protected collections
+      const makeBad = (mutator) => {
+        const d = createSampleDemoDB();
+        mutator(d);
+        return normalizeAndMigrateDB(d) === null;
+      };
+      const rejectedMap = {
+        dept: makeBad(d => { d.departments[0].id = "d_1');alert(1)//"; }),
+        proj: makeBad(d => { d.projects[0].id = 'p_<script>'; }),
+        msDep: makeBad(d => { d.milestones[0].dependsOn = ["ms_bad'"]; }),
+        taskId: makeBad(d => { d.allocationTasks = [{ id: "t_bad'", deptId: d.departments[0].id, projectId: d.projects[0].id, originWeek: '2026-W01', currentWeek: '2026-W01', text: 'x' }]; }),
+        extCost: makeBad(d => { d.externalCosts = [{ id: 'ec' + String.fromCharCode(96) + '1', projectId: d.projects[0].id, label: 'x', amount: 10, period: '' }]; }),
+        people: makeBad(d => { d.peopleDirectory = [{ id: 'peo\\\\1', name: 'A', role: 'B' }]; }),
+        user: makeBad(d => { d.accessControl = { version: 1, adminName: 'Admin', users: [{ id: 'u"bad', name: 'X', enabled: true, permissions: { tabs: { matrix: true } } }] }; }),
+        log: makeBad(d => { d.changeLog = [{ id: 'chg&1', timestamp: new Date().toISOString(), user: 'A', type: 'T', summary: 'S' }]; }),
+        allocKey: makeBad(d => { d.allocations["d_bad'::p::2026-W01"] = 1; }),
+      };
+      const rawTaskWeekFlagged = typeof ppFindUnsafeIds === 'function'
+        && ppFindUnsafeIds({ allocationTasks: [{ id: 't1', originWeek: '2026-W01"' }] }) === true;
+
+      // Session lock guard on ppGetHealthParetoData + renderHealthDashboard
+      liveDB = createSampleDemoDB();
+      ui.demoMode = false;
+      await auth.ppSignOutAndLockSession('manual', { skipFlush: true, skipEnvelope: true });
+      const fakeParetoCard = { innerHTML: 'stale', hidden: false, remove: () => {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false } };
+      document.getElementById = (id) => (id === 'ppHealthParetoCard' ? fakeParetoCard : prevGetById.call(document, id));
+      const lockedPareto = globalThis.ppGetHealthParetoData(createSampleDemoDB(), ['2026-W47']);
+      renderHealthDashboard();
+      const cardClearedAndHidden = fakeParetoCard.innerHTML === '' && fakeParetoCard.hidden === true;
+      auth.ppApplyAuthenticatedSession('open');
+
+      return {
+        guardedFlag: Boolean(crypto.subtle.__ppPbkdf2Guarded),
+        lowRejected,
+        highRejected,
+        rejectedMap,
+        rawTaskWeekFlagged,
+        lockedRowsLen: lockedPareto.rows.length,
+        lockedTotal: lockedPareto.total,
+        cardClearedAndHidden,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      liveDB = prevLiveDB;
+      ui.demoMode = prevDemoMode;
+      auth.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(secRes.guardedFlag, true, '47-security-hardening wraps crypto.subtle in browser-like runtime');
+  assert.equal(secRes.lowRejected, true, 'crypto.subtle.deriveKey rejects PBKDF2 iterations < 100000');
+  assert.equal(secRes.highRejected, true, 'crypto.subtle.deriveBits rejects PBKDF2 iterations > 2000000');
+  for (const [k, v] of Object.entries(secRes.rejectedMap)) {
+    assert.equal(v, true, `normalizeAndMigrateDB rejects poisoned ID in ${k}`);
+  }
+  assert.equal(secRes.rawTaskWeekFlagged, true, 'ppFindUnsafeIds catches unsafe characters in allocationTasks week fields');
+  assert.equal(secRes.lockedRowsLen, 0, 'ppGetHealthParetoData returns empty rows while session is locked');
+  assert.equal(secRes.lockedTotal, 0, 'ppGetHealthParetoData returns 0 total while session is locked');
+  assert.equal(secRes.cardClearedAndHidden, true, 'renderHealthDashboard clears and hides #ppHealthParetoCard when locked');
+});
+
+test('Batch 5b: XSS escaping, PBS Cost RBAC isolation (no global mutation), and tab-level RBAC enforcement', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const P = globalThis.__ppPbsV2;
+    const prevLiveDB = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevActiveTab = ui.activeTab;
+
+    try {
+      const db = createSampleDemoDB();
+      liveDB = db;
+      ui.demoMode = false;
+
+      // 1. escapeHtml & PBS renderTextOrLink URI sanitization
+      const escOut = escapeHtml('<img src=x onerror="alert(\\'1\\')">&');
+      const pbsDoc = {
+        schema: 'pulseplan-pbs-v1',
+        projectId: db.projects[0].id,
+        meta: { revision: 1 },
+        items: [{ id: 'i1', parentId: null, code: '1', name: 'Item', maturity: 'CDR', refDoc: 'javascript:alert(1)', unitCost: 250, qty: 2 }],
+      };
+      const summary = P.tree.computeMaturitySummary(pbsDoc, db.milestones || [], '2026-12-03');
+      const rollups = P.tree.computeSwpRollups(pbsDoc);
+      const rows = P.tree.getFilteredTreeRows(pbsDoc, {}, new Set(), { summary, rollups });
+      const dlgHtml = P.view.buildDialogHtml({
+        project: db.projects[0],
+        doc: pbsDoc,
+        db,
+        summary,
+        rollups,
+        filteredRollups: null,
+        isFiltered: false,
+        matchedCount: pbsDoc.items.length,
+        rows,
+        collapsedIds: new Set(),
+        colGroups: { docs: true, proc: true, swp: true },
+        filter: {},
+        edit: null,
+        pasteOpen: false,
+        isExpanded: false,
+        isDark: false,
+        pdfExport: { open: false, selectedFields: new Set(), populatedFields: new Set(), paretoMetrics: new Set(), paretoCounts: {} },
+        pareto: { open: false },
+        canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', conflict: null, notices: [],
+        owners: [], manufacturers: [], procStatuses: [], projectMilestones: [], cloneSources: [],
+        canDirSync: false, dirName: '', hasRemembered: false, status: { text: 'Saved', tone: 'ok' },
+      });
+      const jsUriBlocked = !dlgHtml.includes('href="javascript:') && dlgHtml.includes('javascript:alert(1)');
+
+      // 2. Non-finance user WITH Setup & Data tab access sees PBS unit cost without mutating ppCanAccessFinance()
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_data_only',
+        name: 'Setup Engineer',
+        enabled: true,
+        isAdmin: false,
+        permissions: { tabs: { matrix: true, health: true, data: true, sync: false }, finance: false },
+      });
+      const finBefore = ppCanAccessFinance();
+      const pbsCostAllowed = ppCanAccessPbsCost();
+      const csvWithDataAccess = P.io.buildPbsCsv(pbsDoc, db);
+      const reportWithDataAccess = P.report.buildReportModel(pbsDoc, db.projects[0], db, 'Setup', '2026-12-03');
+      const finAfter = ppCanAccessFinance();
+
+      // 3. Non-finance user WITHOUT Data tab access cannot access PBS unit cost
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_matrix_only',
+        name: 'Viewer',
+        enabled: true,
+        isAdmin: false,
+        permissions: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false },
+      });
+      const pbsCostBlockedForViewer = ppCanAccessPbsCost();
+      ui.activeTab = 'data';
+      renderAll();
+      const redirectedFromDataTab = ui.activeTab === 'matrix';
+
+      // 4. Locked session blocks ppCanAccessPbsCost even when previously authorized
+      await auth.ppSignOutAndLockSession('manual', { skipFlush: true, skipEnvelope: true });
+      const pbsCostBlockedLocked = ppCanAccessPbsCost();
+
+      return {
+        escOut,
+        jsUriBlocked,
+        finBefore,
+        pbsCostAllowed,
+        csvHasCost: csvWithDataAccess.includes(',250'),
+        reportHasCost: reportWithDataAccess.head.includes('Unit Cost'),
+        finAfter,
+        pbsCostBlockedForViewer,
+        redirectedFromDataTab,
+        pbsCostBlockedLocked,
+      };
+    } finally {
+      liveDB = prevLiveDB;
+      ui.demoMode = prevDemoMode;
+      ui.activeTab = prevActiveTab;
+      auth.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(out.escOut, '&lt;img src=x onerror=&quot;alert(&#039;1&#039;)&quot;&gt;&amp;', 'escapeHtml escapes all HTML & quote metacharacters');
+  assert.equal(out.jsUriBlocked, true, 'PBS renderTextOrLink does not emit href="javascript:..."');
+  assert.equal(out.finBefore, false, 'ppCanAccessFinance is false for non-finance Setup user');
+  assert.equal(out.pbsCostAllowed, true, 'ppCanAccessPbsCost allows Setup/Data user to view PBS unit costs');
+  assert.equal(out.csvHasCost, true, 'Setup/Data user PBS CSV export includes unitCost');
+  assert.equal(out.reportHasCost, true, 'Setup/Data user PBS report includes Unit Cost');
+  assert.equal(out.finAfter, false, 'ppCanAccessFinance remains false after PBS operations (no global mutation)');
+  assert.equal(out.pbsCostBlockedForViewer, false, 'ppCanAccessPbsCost blocks users without Data tab or Finance access');
+  assert.equal(out.redirectedFromDataTab, true, 'renderAll redirects unauthorized user away from Data tab');
+  assert.equal(out.pbsCostBlockedLocked, false, 'ppCanAccessPbsCost returns false when session is locked');
+});
+
+test('Batch 5c: Native <dialog>, Popover API, WCAG 2.2 AA tablist keyboard nav, roving tabindex & focus trap', () => {
+  const htmlNow = fs.readFileSync('index.html', 'utf8');
+
+  // Static HTML5 & WCAG 2.2 structural assertions
+  assert.ok(htmlNow.includes('<dialog id="modalOverlay"'), '#modalOverlay uses native HTML5 <dialog>');
+  assert.ok(htmlNow.includes('popover="auto"') && htmlNow.includes('popovertarget="headerWorkspacePopover"') && htmlNow.includes('popovertarget="roadmapActionsPopover"'), 'Header & Actions menus use native Popover API');
+  assert.ok(htmlNow.includes('id="ppSrAnnouncer"') && htmlNow.includes('aria-live="polite"'), 'Accessible #ppSrAnnouncer live region present');
+  assert.ok(htmlNow.includes('aria-label="Primary workspace views"') && htmlNow.includes('aria-label="Mobile workspace views"'), 'Tablists carry explicit aria-labels');
+  assert.ok(htmlNow.includes('id="healthSubnav-capacity"') && htmlNow.includes('aria-controls="healthKpis"'), 'Health sub-tabs carry aria-controls');
+  assert.ok(htmlNow.includes('id="snapTab-deptPeriod"') && htmlNow.includes('aria-controls="snapshotCompareContent"'), 'Snapshot tabs carry aria-controls');
+  assert.ok(!/<h3[^>]*id="modalTitle"/.test(htmlNow), 'No <h3 id="modalTitle"> remains (upgraded to <h2>)');
+
+  // Runtime test for roving tabindex, ArrowLeft/ArrowRight/Home/End tablist nav, and modal Tab focus trap
+  const a11y = vm.runInContext(`(() => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const prevGetById = document.getElementById;
+    const prevQuerySel = document.querySelector;
+    const prevAddListener = document.addEventListener;
+    const prevActiveTab = ui.activeTab;
+
+    const listeners = {};
+    const mkBtn = (id, role = 'tab') => {
+      const attrs = { role };
+      const classes = new Set();
+      return {
+        id,
+        disabled: false,
+        focused: false,
+        clicked: 0,
+        className: '',
+        style: {},
+        offsetParent: {},
+        classList: {
+          add: (...c) => c.forEach(x => classes.add(x)),
+          remove: (...c) => c.forEach(x => classes.delete(x)),
+          toggle: (x, f) => { if (f === undefined) { if (classes.has(x)) classes.delete(x); else classes.add(x); } else if (f) classes.add(x); else classes.delete(x); },
+          contains: (x) => classes.has(x),
+        },
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        focus() { this.focused = true; document.activeElement = this; },
+        click() { this.clicked++; },
+        closest: (sel) => (sel === '[role="tablist"]' ? tablist : null),
+        addEventListener: () => {},
+      };
+    };
+
+    const navBtns = {
+      matrix: mkBtn('nav-matrix'),
+      health: mkBtn('nav-health'),
+      data: mkBtn('nav-data'),
+      sync: mkBtn('nav-sync'),
+    };
+    const tablist = {
+      querySelectorAll: () => [navBtns.matrix, navBtns.health, navBtns.data, navBtns.sync],
+    };
+
+    const modalBtnFirst = mkBtn('mFirst', 'button');
+    const modalBtnLast = mkBtn('mLast', 'button');
+    const modalOverlayEl = {
+      id: 'modalOverlay',
+      open: true,
+      classList: { contains: () => false, add: () => {}, remove: () => {} },
+      addEventListener: () => {},
+    };
+    const modalCardEl = {
+      contains: (el) => el === modalBtnFirst || el === modalBtnLast,
+      querySelectorAll: () => [modalBtnFirst, modalBtnLast],
+    };
+
+    try {
+      auth.ppApplyAuthenticatedSession('open');
+      document.getElementById = (id) => {
+        if (id.startsWith('nav-')) return navBtns[id.slice(4)] || null;
+        if (id === 'modalOverlay') return modalOverlayEl;
+        if (id === 'modalCard') return modalCardEl;
+        return prevGetById.call(document, id);
+      };
+      document.querySelector = (sel) => (sel === 'dialog[open]:not(#modalOverlay)' ? null : null);
+      document.addEventListener = (type, fn) => {
+        if (!listeners[type]) listeners[type] = [];
+        listeners[type].push(fn);
+      };
+
+      // Verify roving tabindex after renderAll
+      ui.activeTab = 'health';
+      renderAll();
+      const rovingOk = navBtns.health.getAttribute('tabindex') === '0'
+        && navBtns.matrix.getAttribute('tabindex') === '-1'
+        && navBtns.data.getAttribute('tabindex') === '-1'
+        && navBtns.sync.getAttribute('tabindex') === '-1';
+
+      // Wire keyboard nav and test ArrowRight, ArrowLeft, Home, End
+      setupAccessibleTablistKeyboardNav();
+      const keydownHandlers = listeners.keydown || [];
+      const dispatchKey = (key, shiftKey = false) => {
+        let prevented = false;
+        const ev = { key, shiftKey, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => { prevented = true; } };
+        keydownHandlers.forEach(fn => fn(ev));
+        return prevented;
+      };
+
+      // Start at matrix (idx 0): ArrowRight -> health (idx 1), End -> sync (idx 3), ArrowRight -> wraps to matrix (idx 0), ArrowLeft -> wraps to sync (idx 3), Home -> matrix (idx 0)
+      modalOverlayEl.open = false;
+      modalOverlayEl.classList.contains = () => true;
+      document.activeElement = navBtns.matrix;
+      dispatchKey('ArrowRight');
+      const afterRight = document.activeElement.id === 'nav-health' && navBtns.health.clicked === 1;
+      dispatchKey('End');
+      const afterEnd = document.activeElement.id === 'nav-sync' && navBtns.sync.clicked === 1;
+      dispatchKey('ArrowRight');
+      const afterWrapFwd = document.activeElement.id === 'nav-matrix' && navBtns.matrix.clicked === 1;
+      dispatchKey('ArrowLeft');
+      const afterWrapBack = document.activeElement.id === 'nav-sync' && navBtns.sync.clicked === 2;
+      dispatchKey('Home');
+      const afterHome = document.activeElement.id === 'nav-matrix' && navBtns.matrix.clicked === 2;
+
+      // Test modal Tab / Shift+Tab focus trap
+      modalOverlayEl.open = true;
+      modalOverlayEl.classList.contains = () => false;
+      document.activeElement = modalBtnLast;
+      const tabPrevented = dispatchKey('Tab', false);
+      const wrappedToFirst = document.activeElement === modalBtnFirst;
+      const shiftTabPrevented = dispatchKey('Tab', true);
+      const wrappedToLast = document.activeElement === modalBtnLast;
+
+      return {
+        rovingOk,
+        afterRight,
+        afterEnd,
+        afterWrapFwd,
+        afterWrapBack,
+        afterHome,
+        tabPrevented,
+        wrappedToFirst,
+        shiftTabPrevented,
+        wrappedToLast,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      document.querySelector = prevQuerySel;
+      document.addEventListener = prevAddListener;
+      document.activeElement = null;
+      ui.activeTab = prevActiveTab;
+    }
+  })()`, ctx);
+
+  assert.equal(a11y.rovingOk, true, 'renderAll applies roving tabindex (0 on active tab, -1 on inactive tabs)');
+  assert.equal(a11y.afterRight, true, 'Tablist ArrowRight moves focus & activates next tab');
+  assert.equal(a11y.afterEnd, true, 'Tablist End jumps to last visible tab');
+  assert.equal(a11y.afterWrapFwd, true, 'Tablist ArrowRight wraps from last tab to first');
+  assert.equal(a11y.afterWrapBack, true, 'Tablist ArrowLeft wraps from first tab to last');
+  assert.equal(a11y.afterHome, true, 'Tablist Home jumps to first visible tab');
+  assert.equal(a11y.tabPrevented && a11y.wrappedToFirst, true, 'Modal Tab on last focusable wraps to first');
+  assert.equal(a11y.shiftTabPrevented && a11y.wrappedToLast, true, 'Modal Shift+Tab on first focusable wraps to last');
+});
+
+test('Batch 5d: Service Worker runtime install, activate cleanup, canonical nav cache & offline fallback', async () => {
+  const swSrc = fs.readFileSync('sw.js', 'utf8');
+  const store = new Map();
+  const deletedCaches = [];
+  let skipWaitingCalled = false;
+  let claimCalled = false;
+  const handlers = {};
+
+  const makeCache = (name) => {
+    if (!store.has(name)) store.set(name, new Map());
+    const m = store.get(name);
+    return {
+      addAll: async (reqs) => {
+        for (const r of reqs) m.set(r.url, { url: r.url, ok: true, status: 200, clone() { return this; } });
+      },
+      put: async (req, res) => {
+        const k = typeof req === 'string' ? req : req.url;
+        m.set(k, res);
+      },
+      match: async (req) => {
+        const k = typeof req === 'string' ? req : req.url;
+        if (m.has(k)) return m.get(k);
+        return undefined;
+      },
+    };
+  };
+
+  store.set('pulseplan-v9.1.0-old', new Map([['old', {}]]));
+
+  let fetchBehavior = async (req) => ({ url: typeof req === 'string' ? req : req.url, ok: true, status: 200, clone() { return this; } });
+  const swSelf = {
+    registration: { scope: 'https://example.test/app/' },
+    clients: { claim: async () => { claimCalled = true; } },
+    skipWaiting: async () => { skipWaitingCalled = true; },
+    addEventListener: (ev, fn) => { handlers[ev] = fn; },
+  };
+
+  class MockRequest {
+    constructor(input, init = {}) {
+      this.url = typeof input === 'string' ? input : (input.href || input.url);
+      this.method = init.method || (typeof input === 'object' && input.method) || 'GET';
+      this.mode = init.mode || (typeof input === 'object' && input.mode) || 'cors';
+      this.cache = init.cache || 'default';
+    }
+  }
+
+  const swCtx = vm.createContext({
+    self: swSelf,
+    URL,
+    Request: MockRequest,
+    Response: { error: () => ({ ok: false, status: 0, isError: true }) },
+    caches: {
+      open: async (name) => makeCache(name),
+      keys: async () => [...store.keys()],
+      delete: async (k) => { deletedCaches.push(k); return store.delete(k); },
+    },
+    fetch: (req) => fetchBehavior(req),
+  });
+  vm.runInContext(swSrc, swCtx);
+
+  const waitPromises = (fn, extra = {}) => {
+    const pList = [];
+    fn({ ...extra, waitUntil: (p) => pList.push(p) });
+    return Promise.all(pList);
+  };
+
+  // 1. Install precaches ./ + vendor scripts
+  await waitPromises(handlers.install);
+  const currentCache = store.get('pulseplan-v9.2.0-secure-icons');
+  assert.ok(currentCache && currentCache.has('https://example.test/app/'), 'SW install precaches canonical ./');
+  assert.ok(currentCache.has('https://example.test/app/vendor/jspdf.umd.min.js'), 'SW install precaches local jspdf.umd.min.js');
+  assert.ok(currentCache.has('https://example.test/app/vendor/jspdf.plugin.autotable.min.js'), 'SW install precaches local jspdf.plugin.autotable.min.js');
+  assert.equal(skipWaitingCalled, true, 'SW install calls skipWaiting');
+
+  // 2. Activate removes old pulseplan-* caches
+  await waitPromises(handlers.activate);
+  assert.deepEqual(deletedCaches, ['pulseplan-v9.1.0-old'], 'SW activate deletes stale pulseplan-* caches');
+  assert.equal(claimCalled, true, 'SW activate claims clients');
+
+  // 3. Navigating to ./index.html?foo=1 online stores under canonical ./ (no duplicate cache entry)
+  const navReq = new MockRequest('https://example.test/app/index.html?foo=1', { method: 'GET', mode: 'navigate' });
+  let respPromise = null;
+  const bgList = [];
+  handlers.fetch({
+    request: navReq,
+    respondWith: (p) => { respPromise = p; },
+    waitUntil: (p) => { bgList.push(p); },
+  });
+  await respPromise;
+  await Promise.all(bgList);
+  assert.equal(currentCache.has('https://example.test/app/index.html?foo=1'), false, 'Navigation fetch does not create duplicate cache key for ./index.html?foo=1');
+  assert.equal(currentCache.has('https://example.test/app/'), true, 'Canonical ./ shell entry remains in cache');
+
+  // 4. Offline navigation falls back to canonical ./ shell
+  fetchBehavior = async () => { throw new Error('Network offline'); };
+  let offlineRespPromise = null;
+  handlers.fetch({
+    request: new MockRequest('https://example.test/app/index.html', { method: 'GET', mode: 'navigate' }),
+    respondWith: (p) => { offlineRespPromise = p; },
+    waitUntil: () => {},
+  });
+  const offlineResp = await offlineRespPromise;
+  assert.equal(offlineResp.ok, true, 'Offline navigation falls back to cached canonical shell');
+
+  // 5. Cross-origin request is ignored
+  let crossOriginHandled = false;
+  handlers.fetch({
+    request: new MockRequest('https://evil.example/track.js', { method: 'GET', mode: 'no-cors' }),
+    respondWith: () => { crossOriginHandled = true; },
+    waitUntil: () => {},
+  });
+  assert.equal(crossOriginHandled, false, 'SW ignores cross-origin requests');
+
+  // 6. SKIP_WAITING message triggers skipWaiting()
+  skipWaitingCalled = false;
+  handlers.message({ data: { type: 'SKIP_WAITING' } });
+  assert.equal(skipWaitingCalled, true, 'SW message SKIP_WAITING invokes self.skipWaiting()');
 });
 
 let passed = 0;

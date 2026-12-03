@@ -2505,3 +2505,71 @@
       border-color: rgba(167, 139, 250, 0.45);
     }
 
+    /* ==================== NATIVE HTML5 <dialog> & POPOVER API TOP-LAYER ==================== */
+    dialog#modalOverlay {
+      margin: 0;
+      border: 0;
+      width: 100vw;
+      max-width: none;
+      height: 100dvh;
+      max-height: none;
+      background: transparent;
+      padding: 0;
+    }
+    @media (min-width: 640px) {
+      dialog#modalOverlay {
+        padding: 1rem;
+      }
+    }
+    dialog#modalOverlay:not([open]),
+    dialog#modalOverlay.hidden {
+      display: none !important;
+    }
+    dialog#modalOverlay[open]:not(.hidden) {
+      display: flex;
+    }
+    dialog#modalOverlay::backdrop {
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+    }
+    dialog#ppAuthOverlay {
+      margin: 0;
+      border: 0;
+      width: 100vw;
+      max-width: none;
+      height: 100dvh;
+      max-height: none;
+      background: transparent;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    dialog#ppAuthOverlay::backdrop {
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
+    }
+    [popover]#headerWorkspacePopover,
+    [popover]#roadmapActionsPopover {
+      margin: 0;
+      inset: auto;
+      position: fixed;
+      z-index: 60;
+      max-height: calc(100dvh - 2rem);
+      overflow-y: auto;
+    }
+    [popover]#headerWorkspacePopover:popover-open,
+    [popover]#roadmapActionsPopover:popover-open {
+      display: block !important;
+    }
+    @supports not selector(:popover-open) {
+      [popover]#headerWorkspacePopover:not(.hidden),
+      [popover]#roadmapActionsPopover:not(.hidden) {
+        display: block;
+        position: absolute;
+        right: 0;
+        top: 100%;
+        margin-top: 0.5rem;
+      }
+    }
+

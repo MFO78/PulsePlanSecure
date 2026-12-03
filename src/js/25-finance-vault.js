@@ -1176,9 +1176,11 @@
         .pp-fin-lbl-full { display: none; }
         .pp-fin-lbl-short { display: inline; }
       }
+      dialog.pp-fin-modal-bg { position: fixed; inset: 0; margin: 0; border: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; background: transparent; display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; }
+      dialog.pp-fin-modal-bg::backdrop { background: rgba(15,23,42,.58); backdrop-filter: blur(4px); }
       .pp-fin-modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.58); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; }
       .pp-fin-modal { width: 100%; max-width: 520px; max-height: 90dvh; overflow-y: auto; border-radius: 1.15rem; background: var(--surface-card, #ffffff); color: var(--text-primary, #0f172a); border: 1px solid var(--border-subtle, #e2e8f0); padding: 1.3rem; box-shadow: 0 24px 56px rgba(15,23,42,.28); }
-      .pp-fin-modal h3 { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--text-heading, #0f172a); }
+      .pp-fin-modal h2, .pp-fin-modal h3 { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--text-heading, #0f172a); }
       .pp-fin-banner { margin-top: .8rem; padding: .7rem .85rem; border-radius: .75rem; border: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-subtle, #f8fafc); font-size: 11.5px; line-height: 1.5; color: var(--text-secondary, #334155); }
       .pp-fin-banner.pp-fin-ok { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
       html.dark .pp-fin-banner.pp-fin-ok { border-color: rgba(52, 211, 153, .35); background: rgba(16, 185, 129, .12); color: #a7f3d0; }
@@ -1242,7 +1244,12 @@
   }
 
   function closeFinanceVaultModal() {
-    document.getElementById('ppFinVaultModalBg')?.remove();
+    const dlg = document.getElementById('ppFinVaultModalBg');
+    if (!dlg) return;
+    if (typeof dlg.close === 'function' && dlg.open) {
+      try { dlg.close(); } catch (_e) {}
+    }
+    dlg.remove();
   }
 
   function openFinanceVaultModal() {
@@ -1273,14 +1280,15 @@
       ? `<div class="pp-fin-banner pp-fin-warn"><strong>${ui.demoMode ? 'Demo Sandbox Active' : 'What-If Mode Active'}:</strong> Finance Vault actions apply to your Live Database. Exit ${ui.demoMode ? 'Demo' : 'What-If'} mode before modifying financial files.</div>`
       : '';
 
-    const bg = document.createElement('div');
+    const bg = document.createElement('dialog');
     bg.id = 'ppFinVaultModalBg';
     bg.className = 'pp-fin-modal-bg';
+    bg.setAttribute('aria-labelledby', 'ppFinModalTitle');
     bg.innerHTML = `
-      <div class="pp-fin-modal" role="dialog" aria-modal="true" aria-label="Separate Finance Vault">
+      <div class="pp-fin-modal">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem">
           <div style="min-width:0">
-            <h3>${state.unlocked ? 'Finance Vault — Unlocked' : 'Separate Finance Database'}</h3>
+            <h2 id="ppFinModalTitle">${state.unlocked ? 'Finance Vault — Unlocked' : 'Separate Finance Database'}</h2>
             <div style="font-size:11.5px;color:var(--text-muted,#64748b);margin-top:.2rem">
               Keeps Department Day Rates &amp; Project Cost Budgets in a separate encrypted file (<code style="font-family:monospace">${esc(state.fileName)}</code>).
             </div>
@@ -1359,8 +1367,14 @@
         </div>
       </div>`;
 
+    bg.addEventListener('cancel', (ev) => { ev.preventDefault(); closeFinanceVaultModal(); });
     bg.addEventListener('click', (ev) => { if (ev.target === bg) closeFinanceVaultModal(); });
     document.body.appendChild(bg);
+    if (typeof bg.showModal === 'function') {
+      try { bg.showModal(); } catch (_e) { bg.setAttribute('open', 'open'); }
+    } else {
+      bg.setAttribute('open', 'open');
+    }
 
     bg.querySelector('#ppFinCloseTopBtn')?.addEventListener('click', closeFinanceVaultModal);
     bg.querySelector('#ppFinCloseBtn')?.addEventListener('click', closeFinanceVaultModal);

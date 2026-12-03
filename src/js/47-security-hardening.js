@@ -72,10 +72,14 @@
 
   function findUnsafeIdsInSnapData(data) {
     if (!data || typeof data !== 'object') return false;
+    const msDepsUnsafe = Array.isArray(data.milestones) && data.milestones.some(
+      (m) => m && Array.isArray(m.dependsOn) && m.dependsOn.some(isUnsafe)
+    );
     return arrayHasUnsafe(data.departments, ['id'])
       || arrayHasUnsafe(data.projects, ['id'])
       || arrayHasUnsafe(data.milestones, ['id', 'projectId', 'deptId'])
-      || arrayHasUnsafe(data.allocationTasks, ['id', 'deptId', 'projectId'])
+      || msDepsUnsafe
+      || arrayHasUnsafe(data.allocationTasks, ['id', 'deptId', 'projectId', 'originWeek', 'currentWeek', 'doneWeek'])
       || arrayHasUnsafe(data.externalCosts, ['id', 'projectId'])
       || arrayHasUnsafe(data.settings && data.settings.externalCosts, ['id', 'projectId'])
       || keysHaveUnsafe(data.allocations)
@@ -85,15 +89,20 @@
 
   function findUnsafeIds(db) {
     if (!db || typeof db !== 'object') return false;
+    const msDepsUnsafe = Array.isArray(db.milestones) && db.milestones.some(
+      (m) => m && Array.isArray(m.dependsOn) && m.dependsOn.some(isUnsafe)
+    );
     if (
       arrayHasUnsafe(db.departments, ['id'])
       || arrayHasUnsafe(db.projects, ['id'])
       || arrayHasUnsafe(db.milestones, ['id', 'projectId', 'deptId'])
-      || arrayHasUnsafe(db.allocationTasks, ['id', 'deptId', 'projectId'])
+      || msDepsUnsafe
+      || arrayHasUnsafe(db.allocationTasks, ['id', 'deptId', 'projectId', 'originWeek', 'currentWeek', 'doneWeek'])
       || arrayHasUnsafe(db.externalCosts, ['id', 'projectId'])
       || arrayHasUnsafe(db.settings && db.settings.externalCosts, ['id', 'projectId'])
       || arrayHasUnsafe(db.peopleDirectory, ['id'])
       || arrayHasUnsafe(db.snapshots, ['id'])
+      || arrayHasUnsafe(db.changeLog, ['id'])
       || arrayHasUnsafe(db.accessControl && db.accessControl.users, ['id'])
       || keysHaveUnsafe(db.allocations)
       || keysHaveUnsafe(db.capacityOverrides)
@@ -122,6 +131,7 @@
     normalizeAndMigrateDB.__ppIdGuarded = true;
   }
 
+  globalThis.ppIsUnsafeId = isUnsafe;
   globalThis.ppFindUnsafeIds = findUnsafeIds;
 
   /* ---------- 3. Session-lock guard for Health Pareto ---------- */

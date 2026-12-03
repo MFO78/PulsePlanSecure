@@ -16,6 +16,9 @@
       card.className = `bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full ${maxWidthClass} max-h-[90dvh] overflow-y-auto overscroll-contain mobile-sheet-body sm:pb-0`;
       card.innerHTML = innerHtml;
       overlay.classList.remove('hidden');
+      if (typeof overlay.showModal === 'function' && !overlay.open) {
+        try { overlay.showModal(); } catch (_e) {}
+      }
 
       // Focus first interactive element inside modal (skip auto-focusing text inputs on coarse touch to avoid sudden keyboard jump)
       setTimeout(() => {
@@ -35,7 +38,12 @@
       }
       const overlay = document.getElementById('modalOverlay');
       const card = document.getElementById('modalCard');
-      if (overlay) overlay.classList.add('hidden');
+      if (overlay) {
+        if (typeof overlay.close === 'function' && overlay.open) {
+          try { overlay.close(); } catch (_e) {}
+        }
+        overlay.classList.add('hidden');
+      }
       if (card) card.innerHTML = '';
       if (typeof _weeklyCheckInDrafts !== 'undefined') _weeklyCheckInDrafts = {};
       if (typeof _weeklyCheckInExtraProjs !== 'undefined') _weeklyCheckInExtraProjs = [];
@@ -137,7 +145,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">${escapeHtml(title)}</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">${escapeHtml(title)}</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <p class="text-slate-600 leading-relaxed text-sm sm:text-xs">${escapeHtml(message)}</p>
@@ -370,7 +378,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-rose-700">Sync Conflict Detected</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-rose-700">Sync Conflict Detected</h2>
               <p class="text-[11px] text-slate-500 mt-0.5">${sourceSubtitle}</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -417,7 +425,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Tune 3-Level Demand Thresholds</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Tune 3-Level Demand Thresholds</h2>
               <p class="text-[11px] text-slate-500">Highlight the most demanding projects with Green / Yellow / Red tiers.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -606,7 +614,7 @@
             <div class="flex items-center gap-2.5">
               <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-extrabold text-xs flex items-center justify-center">${escapeHtml(getUserInitials(current))}</span>
               <div>
-                <h3 id="modalTitle" class="text-base font-bold text-slate-900">Active User</h3>
+                <h2 id="modalTitle" class="text-base font-bold text-slate-900">Active User</h2>
                 <p class="text-[11px] text-slate-500">Shown in Change Log, Snapshots &amp; Sync metadata</p>
               </div>
             </div>
@@ -802,7 +810,7 @@
              <label for="cellAddCommentItemSelect" class="sr-only">Choose item to add comment box</label>
              <select id="cellAddCommentItemSelect" class="flex-1 px-3 py-2 sm:py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium">
                <option value="">+ Add comments for another ${isDeptAxis ? 'project' : 'department'}...</option>
-               ${unusedItems.map(it => `<option value="${it.id}">${escapeHtml(isDeptAxis ? formatProjectOptionLabel(it) : `${it.name} [${it.code}]`)}</option>`).join('')}
+               ${unusedItems.map(it => `<option value="${escapeHtml(it.id)}">${escapeHtml(isDeptAxis ? formatProjectOptionLabel(it) : `${it.name} [${it.code}]`)}</option>`).join('')}
              </select>
              <button type="button" onclick="addProjectCommentRowInModal('${rowId}', '${periodKey}')"
                class="px-3 py-2 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition shrink-0">Add Box</button>
@@ -816,7 +824,7 @@
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="w-3 h-3 rounded-full shrink-0" style="background:${primaryRow.color}" aria-hidden="true"></span>
-                <h3 id="modalTitle" class="text-base font-bold text-slate-900">[${escapeHtml(primaryRow.code)}] ${escapeHtml(primaryRow.name)} &times; ${escapeHtml(hdr.title)}</h3>
+                <h2 id="modalTitle" class="text-base font-bold text-slate-900">[${escapeHtml(primaryRow.code)}] ${escapeHtml(primaryRow.name)} &times; ${escapeHtml(hdr.title)}</h2>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[11px] text-slate-500">${ui.timeUnit === 'week' ? 'ISO Week' : 'Month'} (${escapeHtml(hdr.sub)})</span>
@@ -1293,7 +1301,7 @@
             <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
             <div class="flex items-start justify-between gap-2">
               <div>
-                <h3 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Ops &mdash; Comments &amp; Tasks</h3>
+                <h2 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Ops &mdash; Comments &amp; Tasks</h2>
                 <p class="text-[11px] text-slate-500 mt-0.5">Defaults to This Week with Last Week&rsquo;s active projects on top. Manpower is optional below.</p>
               </div>
               <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
@@ -1405,7 +1413,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">${initIsAdmin ? 'Admin — Issues &amp; Meetings' : 'Allocate Manpower'}</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">${initIsAdmin ? 'Admin — Issues &amp; Meetings' : 'Allocate Manpower'}</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
 
@@ -2068,7 +2076,7 @@
                   style="background:${escapeHtml(deptTheme.bg)}; color:${escapeHtml(deptTheme.text)};">${escapeHtml(deptObj.code)}</span>
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
-                    <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">Weekly Check-In &mdash; ${escapeHtml(deptObj.name)}</h3>
+                    <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">Weekly Check-In &mdash; ${escapeHtml(deptObj.name)}</h2>
                     ${readinessHtml}
                   </div>
                   <p class="text-[11px] text-slate-600 mt-0.5">${deptObj.manager ? `Lead: <strong>${escapeHtml(deptObj.manager)}</strong> &middot; ` : ''}Comments, deliverables &amp; optional ${unitShortLabel()} across ${useForward ? 'This Week & Next Week' : 'Last Week & This Week'}.</p>
@@ -2402,7 +2410,7 @@
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 id="modalTitle" class="text-base font-bold text-slate-900">Variable Capacity — ${escapeHtml(dept.name)}</h3>
+              <h2 id="modalTitle" class="text-base font-bold text-slate-900">Variable Capacity — ${escapeHtml(dept.name)}</h2>
               <p class="text-[11px] text-slate-500 mt-0.5">Base capacity: <strong>${dept.defaultCapacity} FTE</strong>. Define exact start &amp; end range for hiring ramps, PTO dips, or contractors.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0">&times;</button>
@@ -2545,7 +2553,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">${d ? 'Edit Department' : 'New Department'}</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">${d ? 'Edit Department' : 'New Department'}</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <input type="hidden" id="mDeptId" value="${d ? d.id : ''}" />
@@ -2664,7 +2672,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">${p ? 'Edit Project' : 'New Project'}</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">${p ? 'Edit Project' : 'New Project'}</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <input type="hidden" id="mProjId" value="${p ? p.id : ''}" />
@@ -2853,7 +2861,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">${ms ? 'Edit Milestone' : 'New Milestone'}</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">${ms ? 'Edit Milestone' : 'New Milestone'}</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <input type="hidden" id="mMsId" value="${ms ? ms.id : ''}" />
@@ -2965,7 +2973,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Save Baseline Snapshot</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Save Baseline Snapshot</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <div>
@@ -3218,7 +3226,7 @@
               </div>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 id="modalTitle" class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">Welcome to PulsePlan</h3>
+                  <h2 id="modalTitle" class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">Welcome to PulsePlan</h2>
                   <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">100% Offline &amp; Private</span>
                 </div>
                 <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Company Roadmap, Capacity &amp; Utilisation Planner — all data stays on your device or your shared JSON file.</p>
@@ -3439,7 +3447,7 @@
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between gap-2">
-            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Install PulsePlan App (PWA)</h3>
+            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Install PulsePlan App (PWA)</h2>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           ${bodyHtml}

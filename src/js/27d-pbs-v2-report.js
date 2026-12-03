@@ -285,7 +285,10 @@
     if (n.partNumber) lines.push(`Part Number: ${n.partNumber}`);
     if (n.procurementStatus) lines.push(`Procurement: ${n.procurementStatus}`);
     if (isNum(n.leadTime)) lines.push(`Lead Time: ${fmtNum(n.leadTime)} wks`);
-    if ((typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance()) && isNum(n.unitCost)) lines.push(`Unit Cost: ${fmtNum(n.unitCost)}`);
+    const allowCost = typeof globalThis.ppCanAccessPbsCost === 'function'
+      ? globalThis.ppCanAccessPbsCost()
+      : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance());
+    if (allowCost && isNum(n.unitCost)) lines.push(`Unit Cost: ${fmtNum(n.unitCost)}`);
     if (n.componentAlt) lines.push(`Alternative: ${n.componentAlt}`);
     if (isNum(n.qty) && n.qty > 1) lines.push(`Quantity: ${n.qty}`);
     if (isNum(n.mass)) lines.push(`Mass: ${fmtNum(n.mass)} kg`);
@@ -407,7 +410,7 @@
     { key: 'partNumber', label: 'Part No.', group: 'proc', w: 80, has: it => Boolean(it.partNumber) },
     { key: 'procurementStatus', label: 'Proc. Status', group: 'proc', w: 66, has: it => Boolean(it.procurementStatus) },
     { key: 'leadTime', label: 'Lead (wks)', group: 'proc', w: 52, align: 'right', has: it => isNum(it.leadTime) },
-    { key: 'unitCost', label: 'Unit Cost', group: 'proc', w: 54, align: 'right', financeOnly: true, has: it => (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance()) && isNum(it.unitCost) },
+    { key: 'unitCost', label: 'Unit Cost', group: 'proc', w: 54, align: 'right', financeOnly: true, has: it => (typeof globalThis.ppCanAccessPbsCost === 'function' ? globalThis.ppCanAccessPbsCost() : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance())) && isNum(it.unitCost) },
     { key: 'componentAlt', label: 'Alternative', group: 'proc', w: 80, has: it => Boolean(it.componentAlt) },
     { key: 'qty', label: 'Qty', group: 'swp', w: 30, align: 'right', has: it => isNum(it.qty) && it.qty > 1 },
     { key: 'mass', label: 'Mass (kg)', group: 'swp', w: 54, align: 'right', has: it => isNum(it.mass) },
@@ -425,7 +428,9 @@
   /* options?: { selectedFieldKeys?: Set|Array, visibleOptKeys?: Set|Array, rowIds?: Set|Array, matchedIds?: Set|Array, todayIso?: string } */
   function buildReportModel(doc, project, db, userName, dateStr, options) {
     const opts = options || {};
-    const allowFin = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+    const allowFin = typeof globalThis.ppCanAccessPbsCost === 'function'
+      ? globalThis.ppCanAccessPbsCost()
+      : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance());
     const deptMap = new Map(((db && db.departments) || []).map(d => [d.id, d]));
     const msMap = new Map(((db && db.milestones) || []).map(m => [m.id, m]));
     const fullRollups = P.tree && typeof P.tree.computeSwpRollups === 'function' ? P.tree.computeSwpRollups(doc) : null;

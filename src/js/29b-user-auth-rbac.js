@@ -1420,14 +1420,21 @@
       document.removeEventListener('keydown', activeAuthKeyHandler, true);
       activeAuthKeyHandler = null;
     }
-    document.getElementById('ppAuthOverlay')?.remove();
+    const ov = document.getElementById('ppAuthOverlay');
+    if (ov) {
+      if (typeof ov.close === 'function' && ov.open) {
+        try { ov.close(); } catch (_e) {}
+      }
+      ov.remove();
+    }
   }
 
   function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, onAuthenticate, onCancel }) {
     removeAuthOverlay();
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
     overlay.id = 'ppAuthOverlay';
     overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center p-4';
+    overlay.setAttribute('aria-labelledby', 'ppLoginTitle');
     overlay.style.zIndex = '9999';
     overlay.style.background = 'rgba(15, 23, 42, 0.58)';
     overlay.style.backdropFilter = 'blur(4px)';
@@ -1472,8 +1479,7 @@
       : '';
 
     overlay.innerHTML = `
-      <div role="dialog" aria-modal="true" aria-labelledby="ppLoginTitle"
-        class="w-full max-w-md rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl overflow-hidden text-xs"
+      <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl overflow-hidden text-xs"
         style="background:var(--surface-card,#ffffff);color:var(--text-primary,#0f172a);border-color:var(--border-subtle,#cbd5e1)">
         <div class="p-5 space-y-4">
           <div class="flex items-start justify-between gap-3 pp-modal-header-row">
@@ -1523,7 +1529,13 @@
         </div>
       </div>`;
 
+    overlay.addEventListener('cancel', (ev) => { ev.preventDefault(); cancelAll(); });
     document.body.appendChild(overlay);
+    if (typeof overlay.showModal === 'function') {
+      try { overlay.showModal(); overlay.style.background = 'transparent'; } catch (_e) { overlay.setAttribute('open', 'open'); }
+    } else {
+      overlay.setAttribute('open', 'open');
+    }
 
     const acctSel = overlay.querySelector('#ppLoginAcctSelect');
     const previewEl = overlay.querySelector('#ppLoginSelectedPreview');
@@ -1735,7 +1747,7 @@
           <div class="flex items-start gap-2.5 min-w-0">
             <span class="pp-auth-avatar pp-auth-avatar-admin">AD</span>
             <div class="min-w-0">
-              <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">Change Administrator Password</h3>
+              <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">Change Administrator Password</h2>
               <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                 Verify your current Main Administrator password, then choose a new master password (min 8 chars). Synced main DB, Finance Vault, and PBS folder files re-encrypt automatically.
               </p>
@@ -1878,7 +1890,7 @@
           <div class="flex items-start gap-2.5 min-w-0">
             <span class="pp-auth-avatar ${ppIsDelegatedAdmin() ? 'pp-auth-avatar-admin' : ''}">${esc(getInitials(userName))}</span>
             <div class="min-w-0">
-              <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">${forced ? 'Choose Your Personal Password' : 'Change My Password'}</h3>
+              <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">${forced ? 'Choose Your Personal Password' : 'Change My Password'}</h2>
               <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                 ${forced
                   ? 'Your Administrator assigned a temporary password. Set your own private password now — only you will know it.'
@@ -2950,7 +2962,7 @@
         <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 pp-modal-header-row">
           <div class="flex items-center gap-2 min-w-0">
             <span class="pp-role-badge pp-role-admin shrink-0">${esc(roleLabel)}</span>
-            <h3 id="modalTitle" class="text-base font-extrabold text-slate-900 truncate">Team Access Manager</h3>
+            <h2 id="modalTitle" class="text-base font-extrabold text-slate-900 truncate">Team Access Manager</h2>
           </div>
           <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg font-bold shrink-0 cursor-pointer">&times;</button>
         </div>
@@ -3019,7 +3031,7 @@
             <div class="flex items-center gap-3 min-w-0">
               <span class="pp-auth-avatar">${esc(getInitials(current))}</span>
               <div class="min-w-0">
-                <h3 id="modalTitle" class="text-base font-extrabold text-slate-900">Account &amp; Sign In</h3>
+                <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">Account &amp; Sign In</h2>
                 <p class="text-[11px] text-slate-500">Shown in Change Log, Snapshots &amp; Sync metadata</p>
               </div>
             </div>
@@ -3089,7 +3101,7 @@
             <span class="pp-auth-avatar ${isAdmin ? 'pp-auth-avatar-admin' : ''}">${esc(getInitials(activeName))}</span>
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <h3 id="modalTitle" class="text-base font-extrabold text-slate-900 truncate">${esc(activeName)}</h3>
+                <h2 id="modalTitle" class="text-base font-extrabold text-slate-900 truncate">${esc(activeName)}</h2>
                 <span class="pp-role-badge ${isAdmin ? 'pp-role-admin' : 'pp-role-user'}">${esc(roleChipText)}</span>
               </div>
               <p class="text-[11px] text-slate-500 mt-0.5">${getMasterKeyActive() ? 'AES-256-GCM session active' : 'Encryption key locked'}</p>
