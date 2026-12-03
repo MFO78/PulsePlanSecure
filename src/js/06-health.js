@@ -47,8 +47,8 @@
         btn.setAttribute('aria-selected', String(isActive));
         btn.setAttribute('tabindex', isActive ? '0' : '-1');
         btn.className = isActive
-          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap'
-          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap';
+          ? 'pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-bold bg-indigo-600 text-white transition text-center'
+          : 'pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center';
       });
 
       const toggleId = (id, show) => {

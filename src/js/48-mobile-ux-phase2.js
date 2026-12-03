@@ -123,6 +123,17 @@
         }
 
         /* 4. Collapsible PBS summary, filters & column picker chrome */
+        #ppPbsDialog .pp-pbs-table-wrap {
+          max-height: none !important;
+          overflow: visible !important;
+          border: 0 !important;
+        }
+        #ppPbsDialog .pp-pbs-toolbar,
+        #ppPbsDialog .pp-pbs-colbar {
+          padding-right: 1.25rem;
+          -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+          mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+        }
         #ppPbsDialog .pp-pbs-mobile-chrome-toggle {
           display: flex;
           align-items: center;
@@ -185,6 +196,17 @@
     if (!isNarrowScreen()) drawer.open = true;
   }
 
+  function updatePbsChromeToggleLabel(dlg, btn) {
+    const activeFilterCount = dlg
+      ? Array.from(dlg.querySelectorAll('.pp-pbs-filters input, .pp-pbs-filters select')).filter((el) => String(el.value || '').trim() !== '').length
+      : 0;
+    const filterSuffix = (!pbsChromeOpen && activeFilterCount > 0) ? ` (${activeFilterCount} active)` : '';
+    btn.setAttribute('aria-expanded', pbsChromeOpen ? 'true' : 'false');
+    btn.textContent = pbsChromeOpen
+      ? '− Hide Summary, Filters & Columns'
+      : `+ Show Summary, Filters & Columns${filterSuffix}`;
+  }
+
   function enhancePbsMobileChrome() {
     const dlg = document.getElementById('ppPbsDialog');
     if (!dlg) return;
@@ -199,13 +221,11 @@
       btn.addEventListener('click', () => {
         pbsChromeOpen = !pbsChromeOpen;
         dlg.setAttribute('data-pp-pbs-chrome-open', pbsChromeOpen ? '1' : '0');
-        btn.setAttribute('aria-expanded', pbsChromeOpen ? 'true' : 'false');
-        btn.textContent = pbsChromeOpen ? 'Hide Summary, Filters & Columns' : 'Show Summary, Filters & Columns';
+        updatePbsChromeToggleLabel(dlg, btn);
       });
       toolbar.insertAdjacentElement('afterend', btn);
     }
-    btn.setAttribute('aria-expanded', pbsChromeOpen ? 'true' : 'false');
-    btn.textContent = pbsChromeOpen ? 'Hide Summary, Filters & Columns' : 'Show Summary, Filters & Columns';
+    updatePbsChromeToggleLabel(dlg, btn);
   }
 
   if (typeof renderHealthDashboard === 'function' && !renderHealthDashboard.__ppMobilePhase2Wrapped) {

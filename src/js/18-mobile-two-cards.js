@@ -17,15 +17,17 @@
 #pp-mobile-layout[hidden] { display: none; }
 .dark #pp-mobile-layout { background: #172334; color: #f1f5f9; border-color: #475569; }
 #pp-mobile-layout:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
-.pp-period-pair, .pp-period-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; align-items: start; min-width: 0; }
+.pp-period-pair, .pp-period-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; align-items: stretch; min-width: 0; }
 .pp-period-row { grid-column: 1 / -1; }
 .pp-period-column { min-width: 0; max-width: 100%; }
+.pp-period-pair > section.pp-period-column { display: flex; flex-direction: column; }
+.pp-period-pair > section.pp-period-column > [data-mobile-milestones-field="1"] { flex: 1 1 auto; }
 .pp-period-column :where(div,section,article,details,summary) { min-width: 0; max-width: 100%; }
 .pp-period-column :where(h2,h3,h4,p) { overflow-wrap: anywhere; }
 .pp-period-column :where(button,input,select,textarea) { max-width: 100%; box-sizing: border-box; }
 .pp-period-column button { white-space: normal; overflow-wrap: anywhere; }
 .pp-period-column > details { margin: 0; }
-.pp-pair-controls { grid-column: 1 / -1; }
+.pp-pair-controls { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 @media (max-width: 767px) {
   .pp-layout-header > :first-child { flex: 1 1 0%; min-width: 0; }
   .pp-layout-brand-copy { flex: 1 1 auto; min-width: 0; }

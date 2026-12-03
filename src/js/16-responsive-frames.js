@@ -57,11 +57,61 @@
     overflow-wrap: anywhere;
   }
   #modalCard .grid,
-  dialog.mobile-sheet .grid:not(.grid-cols-2):not(.grid-cols-3) {
+  dialog.mobile-sheet .grid:not(.grid-cols-2):not(.grid-cols-3):not(.grid-cols-4) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  dialog.mobile-sheet .grid-cols-4 > button {
+    padding: .45rem .2rem;
+    font-size: 11px;
+    white-space: nowrap;
   }
   #modalCard .flex, dialog.mobile-sheet .flex { flex-wrap: wrap; }
   #modalCard label.flex, dialog.mobile-sheet label.flex { flex-wrap: nowrap; }
+  #modalCard .flex:has(> button[aria-label="Close dialog"]) {
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+  #modalCard .flex:has(> button[aria-label="Close dialog"]) > :first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  #modalCard button[aria-label="Close dialog"] {
+    flex: 0 0 auto !important;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  #modalCard .flex:has(> input[type="number"]),
+  #modalCard .inline-flex:has(> input[type="number"]) {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    width: 100%;
+  }
+  #modalCard :where(.flex, .inline-flex):has(> input[type="number"]) > input[type="number"] {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  #modalCard :where(.flex, .inline-flex):has(> input[type="number"]) > button {
+    flex: 0 0 auto !important;
+    width: 42px;
+    min-width: 42px;
+  }
+  #modalCard :where([class*="max-h-"]):not(#ppCmdResults) {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+  #modalCard select, dialog.mobile-sheet select, #tab-health select {
+    height: 42px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #modalCard :where(input[type=checkbox], input[type=radio]),
   dialog.mobile-sheet :where(input[type=checkbox], input[type=radio]) { flex-shrink: 0; }
   #modalCard button, dialog.mobile-sheet button {
@@ -94,10 +144,14 @@
   dialog.mobile-sheet :where(select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])) {
     min-height: 44px;
   }
+  #modalCard select, dialog.mobile-sheet select, #tab-health select {
+    height: 44px;
+  }
   .pp-fin-pill {
-    min-height: 36px;
-    padding: .35rem .6rem;
-    font-size: 11px;
+    height: 2rem;
+    min-height: 32px;
+    padding: .2rem .42rem;
+    font-size: 10px;
   }
 }
 `;

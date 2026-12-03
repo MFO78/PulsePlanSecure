@@ -1000,9 +1000,11 @@
         revBtn.type = 'button';
         revBtn.title = 'Click to check for updates and refresh Service Worker cache';
         revBtn.className = 'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200/80 bg-slate-100/70 hover:bg-indigo-50 text-[10px] text-slate-500 hover:text-indigo-700 font-mono transition cursor-pointer';
+        const shaTxt = /^__PP_BUILD_/.test(String(PP_BUILD_INFO.sha || '')) ? '' : PP_BUILD_INFO.sha;
+        const builtTxt = /^__PP_BUILD_/.test(String(PP_BUILD_INFO.builtAt || '')) ? 'Local build' : PP_BUILD_INFO.builtAt;
         revBtn.innerHTML = `
-          <span>${PP_BUILD_INFO.version} &middot; ${PP_BUILD_INFO.sha}</span>
-          <span>${PP_BUILD_INFO.builtAt}</span>`;
+          <span class="min-w-0 truncate">${PP_BUILD_INFO.version}${shaTxt ? ` &middot; ${shaTxt}` : ''}</span>
+          <span class="shrink-0">${builtTxt}</span>`;
         revBtn.addEventListener('click', () => {
           if (typeof closeHeaderWorkspaceMenu === 'function') closeHeaderWorkspaceMenu();
           checkAppUpdate();

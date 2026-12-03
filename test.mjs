@@ -7997,6 +7997,61 @@ test('Batch 5d: Service Worker runtime install, activate cleanup, canonical nav 
   assert.equal(skipWaitingCalled, true, 'SW message SKIP_WAITING invokes self.skipWaiting()');
 });
 
+test('Mobile layout, overflow & responsiveness fixes across Header, Health, Cards2, Modals, PBS & Setup', () => {
+  // 1. Health sub-tabs use responsive wrapping classes without mobile whitespace-nowrap overflow
+  assert.ok(html.includes('pp-health-subtabs'), 'Health sub-tabs container carries .pp-health-subtabs');
+  assert.ok(html.includes('pp-health-subtab-btn'), 'Health sub-tab buttons carry .pp-health-subtab-btn');
+  assert.ok(html.includes('#snapshotCompareTabs') && !html.includes('id="snapshotCompareTabs" role="tablist" aria-label="Snapshot comparison views" class="hidden flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto'), 'Snapshot compare sub-tabs wrap cleanly on mobile');
+
+  // 2. Setup FTE3 Yellow/Red cutoff grids stack on mobile and keep full-size steppers
+  assert.ok(html.includes('id="fte3PctInputsWrap" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3"'), 'FTE3 % cutoffs stack 1-col on narrow phones');
+  assert.ok(html.includes('id="fte3AbsInputsWrap" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3"'), 'FTE3 absolute cutoffs stack 1-col on narrow phones');
+
+  // 3. Mobile modal, bottom-sheet, and paired-card CSS guards exist in compiled index.html
+  assert.ok(html.includes('button[aria-label="Close dialog"]'), 'Mobile modal header close button rule compiled');
+  assert.ok(html.includes(':has(> input[type="number"])'), 'Mobile modal horizontal numeric stepper rule compiled');
+  assert.ok(html.includes(':not(.grid-cols-2):not(.grid-cols-3):not(.grid-cols-4)'), 'Mobile sheet preserves 4-col colour scheme grid');
+  assert.ok(html.includes('.pp-period-pair .pp-mcard-stepper') && html.includes('.pp-period-pair .pp-compact-footer'), 'Paired mobile cards2 stepper and balanced footer rules compiled');
+
+  // 4. Mobile Quick Actions exposes Weekly Ops toggle and syncMobileControlsUI updates its label
+  assert.ok(html.includes('id="mWeeklyOpsQuickBtn"') && html.includes('ppToggleWeeklyOps'), 'Mobile Quick Actions exposes Weekly Ops Focus toggle');
+  const prevGetById = sandbox.document.getElementById;
+  const mockBtn = { classList: { toggle: (c, f) => { mockBtn._hidden = Boolean(f); } }, _hidden: false };
+  const mockLbl = { textContent: '' };
+  const mockHealthBtn = { className: '', setAttribute: noop, classList: { toggle: noop } };
+  sandbox.document.getElementById = (id) => {
+    if (id === 'mWeeklyOpsQuickBtn') return mockBtn;
+    if (id === 'mWeeklyOpsQuickLabel') return mockLbl;
+    if (id === 'healthSubnav-capacity' || id === 'healthSubnav-budget' || id === 'healthSubnav-evolution') return mockHealthBtn;
+    return null;
+  };
+  try {
+    const out = vm.runInContext(`(() => {
+      ui.weeklyOpsFocusMode = false;
+      syncMobileControlsUI(liveDB);
+      const labelWhenOff = document.getElementById('mWeeklyOpsQuickLabel').textContent;
+      ui.weeklyOpsFocusMode = true;
+      syncMobileControlsUI(liveDB);
+      const labelWhenOn = document.getElementById('mWeeklyOpsQuickLabel').textContent;
+      ui.weeklyOpsFocusMode = false;
+      syncHealthSubTabVisibility();
+      const healthBtnCls = document.getElementById('healthSubnav-capacity').className;
+      return { labelWhenOff, labelWhenOn, healthBtnCls };
+    })()`, ctx);
+    assert.equal(out.labelWhenOff, 'Enter Weekly Ops Focus');
+    assert.equal(out.labelWhenOn, 'Exit Weekly Ops Focus');
+    assert.ok(out.healthBtnCls.includes('pp-health-subtab-btn') && !out.healthBtnCls.includes('whitespace-nowrap'), 'syncHealthSubTabVisibility keeps .pp-health-subtab-btn without hardcoded whitespace-nowrap');
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+  }
+
+  // 5. PBS UI render() calls enhancePbsMobileChrome and build footer hides raw __PP_BUILD_* placeholders
+  const pbsUiSrc = fs.readFileSync('src/js/27g-pbs-v2-ui.js', 'utf8');
+  assert.ok(pbsUiSrc.includes('enhancePbsMobileChrome()'), 'PBS UI render() invokes enhancePbsMobileChrome() on every render');
+  const secSrc = fs.readFileSync('src/js/13-security-licence.js', 'utf8');
+  assert.ok(secSrc.includes('/^__PP_BUILD_/.test') && secSrc.includes("'Local build'"), 'Build footer suppresses raw unreplaced __PP_BUILD_* placeholders');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

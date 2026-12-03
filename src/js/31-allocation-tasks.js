@@ -29,7 +29,9 @@
       .pp-task-row { display: flex; align-items: flex-start; gap: .32rem; min-width: 0; }
       .pp-task-cb { width: 13px; height: 13px; margin-top: 1px; accent-color: #4f46e5; cursor: pointer; flex-shrink: 0; }
       .pp-task-txt { flex: 1 1 auto; min-width: 0; word-break: break-word; font-weight: 500; }
-      .pp-task-txt.is-done { text-decoration: line-through; opacity: .62; }
+      .pp-task-txt.is-done { text-decoration: line-through; opacity: .80; }
+      .pp-period-pair .pp-task-row { flex-wrap: wrap; row-gap: .15rem; }
+      .pp-period-pair .pp-task-txt { overflow-wrap: break-word; word-break: normal; flex: 1 1 calc(100% - 22px); }
       .pp-task-txt.is-dropped { text-decoration: line-through; font-style: italic; opacity: .52; }
       .pp-task-row.is-missed-trace { opacity: .82; }
       .pp-task-missed-icon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-top: 1px; font-size: 11px; font-weight: 800; color: #e11d48; flex-shrink: 0; line-height: 1; }

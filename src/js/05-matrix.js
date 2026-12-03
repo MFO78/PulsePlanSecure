@@ -409,7 +409,7 @@
           <div class="bg-slate-900 text-white rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-xs">
             <div class="min-w-0">
               <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Executive Timeline</div>
-              <div class="text-sm font-extrabold truncate">${escapeHtml(hdrStart)} &rarr; ${escapeHtml(hdrEnd)} (${periods.length} ${ui.timeUnit}${periods.length === 1 ? '' : 's'})</div>
+              <div class="text-sm font-extrabold leading-snug break-words">${escapeHtml(hdrStart)} &rarr; ${escapeHtml(hdrEnd)} (${periods.length} ${ui.timeUnit}${periods.length === 1 ? '' : 's'})</div>
             </div>
             ${(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? '' : `<div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden shrink-0">
               <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
@@ -563,10 +563,10 @@
                       <span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[9px] font-extrabold uppercase shrink-0">Admin</span>
                     </div>
                   </button>
-                  <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
+                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
                     <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1">Actions &#8943;</button>
+                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                   </div>
                   ${adminCmtHtml}${adminTasksHtml}
                 </div>`;
@@ -608,18 +608,18 @@
                       </div>
                     </div>
                   </button>
-                  <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/15">
-                    <div class="flex items-center gap-1.5">
+                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/15">
+                    <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
                       ${a.hasData ? `
                         <button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
-                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
-                        <span class="min-w-[56px] text-center text-xs font-extrabold tabular-nums">${valStr}</span>
+                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
+                        <span class="min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
-                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
+                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
                     </div>
                     <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                      class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
                   </div>
                   ${cmtHtml}${tasksHtml}
                 </div>`;
@@ -636,18 +636,18 @@
                     ${a.isUneven ? '<span>• Uneven wks</span>' : ''}
                   </div>
                 </button>
-                <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
-                  <div class="flex items-center gap-1.5">
+                <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+                  <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
                     ${a.hasData ? `
                       <button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
-                        class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-800 font-extrabold text-base flex items-center justify-center">&minus;</button>
-                      <span class="min-w-[56px] text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
+                        class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
+                      <span class="min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
-                        class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center">+</button>
+                        class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
                   </div>
                   <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                    class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1">Actions &#8943;</button>
+                    class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                 </div>
                 ${cmtHtml}${tasksHtml}
               </div>`;
@@ -729,10 +729,10 @@
                     <div class="text-sm font-bold text-slate-900 break-words leading-snug">${escapeHtml(d.name)}</div>
                     <div class="text-[11px] font-mono font-bold text-slate-500">[${escapeHtml(d.code)}]</div>
                   </button>
-                  <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
+                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
                     <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1">Actions &#8943;</button>
+                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                   </div>
                   ${adminCmtHtml}${adminTasksHtml}
                 </div>`;
@@ -761,18 +761,18 @@
                       <div class="text-[11px] font-mono font-bold" style="color:${filledTheme.mutedText};">[${escapeHtml(d.code)}]</div>
                     </div>
                   </button>
-                  <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/15">
-                    <div class="flex items-center gap-1.5">
+                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/15">
+                    <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
                       ${a.hasData ? `
                         <button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
-                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
-                        <span class="min-w-[56px] text-center text-xs font-extrabold tabular-nums">${valStr}</span>
+                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
+                        <span class="min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
-                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
+                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
                     </div>
                     <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                      class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
                   </div>
                   ${cmtHtml}${tasksHtml}
                 </div>`;
@@ -785,18 +785,18 @@
                   <div class="text-sm font-bold text-slate-900 break-words leading-snug">${escapeHtml(d.name)}</div>
                   <div class="text-[11px] font-mono font-bold text-slate-500">[${escapeHtml(d.code)}]</div>
                 </button>
-                <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
-                  <div class="flex items-center gap-1.5">
+                <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+                  <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
                     ${a.hasData ? `
                       <button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
-                        class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center">&minus;</button>
-                      <span class="min-w-[56px] text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
+                        class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
+                      <span class="min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
-                        class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center">+</button>
+                        class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
                   </div>
                   <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                    class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1">Actions &#8943;</button>
+                    class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                 </div>
                 ${cmtHtml}${tasksHtml}
               </div>`;
@@ -1172,7 +1172,7 @@
       const theadRect = realThead.getBoundingClientRect();
       const tableRect = realTable.getBoundingClientRect();
       const mainEl = document.getElementById('mainWorkspace');
-      let topBound = isMobileViewport() && mainEl ? Math.max(0, mainEl.getBoundingClientRect().top) : 0;
+      let topBound = isMobileViewport() && mainEl ? Math.max(0, Math.floor(mainEl.getBoundingClientRect().top)) : 0;
       const docEl = document.documentElement;
       const isFocusSticky = Boolean(docEl && docEl.classList && (docEl.classList.contains('pp-facilitator-focus') || docEl.classList.contains('pp-weekly-ops-focus')));
       if (isFocusSticky) {
@@ -1635,7 +1635,7 @@
              </div>`
           : '';
         return `
-          <th scope="col" class="matrix-snap-col group/col ${s.thCol} text-left border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : 'bg-slate-50'}">
+          <th scope="col" class="matrix-snap-col group/col relative z-20 ${s.thCol} text-left border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : 'bg-slate-50'}">
             <div class="flex items-center justify-between gap-1.5">
               <div class="flex items-center gap-1.5 min-w-0">
                 ${prevArrowHtml}
@@ -2910,7 +2910,7 @@
           ${colGroupHtml}
           <thead>
             <tr>
-              <th scope="col" class="sticky left-0 z-20 bg-slate-50 ${isCompactRow ? 'w-[62px] min-w-[62px] max-w-[62px]' : ''} ${s.thSticky} border-b border-slate-200 font-extrabold text-slate-700 uppercase tracking-wider sticky-col-shadow">
+              <th scope="col" class="sticky left-0 z-30 bg-slate-50 ${isCompactRow ? 'w-[62px] min-w-[62px] max-w-[62px]' : ''} ${s.thSticky} border-b border-slate-200 font-extrabold text-slate-700 uppercase tracking-wider sticky-col-shadow">
                 ${cornerLabel}
               </th>
               ${colHeaders}

@@ -433,6 +433,9 @@
     const tblScrollTop = tblWrap ? tblWrap.scrollTop : 0;
     const scrollLeft = tblWrap ? tblWrap.scrollLeft : 0;
     ui.dialog.innerHTML = V().buildDialogHtml(buildCtx());
+    if (globalThis.ppEnhanceMobilePhase2 && typeof globalThis.ppEnhanceMobilePhase2.enhancePbsMobileChrome === 'function') {
+      try { globalThis.ppEnhanceMobilePhase2.enhancePbsMobileChrome(); } catch (_e) {}
+    }
     const newBody = q('.pp-pbs-body');
     if (newBody) newBody.scrollTop = scrollTop;
     const newTblWrap = q('.pp-pbs-table-wrap');

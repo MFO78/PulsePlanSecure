@@ -157,6 +157,15 @@
           ? 'py-2.5 px-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-bold transition'
           : 'py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold transition';
       }
+
+      const mWeeklyOpsBtn = document.getElementById('mWeeklyOpsQuickBtn');
+      const mWeeklyOpsLbl = document.getElementById('mWeeklyOpsQuickLabel');
+      if (mWeeklyOpsBtn) {
+        const isWeeklyOnly = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
+        mWeeklyOpsBtn.classList.toggle('hidden', Boolean(isWeeklyOnly));
+        const weeklyActive = typeof ppIsWeeklyOpsActive === 'function' && ppIsWeeklyOpsActive();
+        if (mWeeklyOpsLbl) mWeeklyOpsLbl.textContent = weeklyActive ? 'Exit Weekly Ops Focus' : 'Enter Weekly Ops Focus';
+      }
     }
 
     function renderAll() {

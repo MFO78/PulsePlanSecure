@@ -218,26 +218,43 @@
         max-width: calc(100vw - 1.25rem);
       }
       header > .layout-container {
-        padding: 0.42rem 0.55rem !important;
-        gap: 0.3rem !important;
+        padding: 0.42rem 0.5rem !important;
+        gap: 0.25rem !important;
       }
       header > .layout-container > :first-child {
-        flex: 0 1 auto !important;
-        gap: 0.35rem !important;
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        overflow: hidden;
+        gap: 0.3rem !important;
       }
       header > .layout-container > :first-child > .w-8 {
-        width: 1.75rem !important;
-        height: 1.75rem !important;
+        width: 1.625rem !important;
+        height: 1.625rem !important;
+      }
+      header > .layout-container > :first-child > :nth-child(2) {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        overflow: hidden;
+      }
+      header > .layout-container > :first-child > :nth-child(2) > .flex {
+        min-width: 0;
+        flex-wrap: nowrap;
+      }
+      header > .layout-container > :last-child {
+        gap: 0.25rem !important;
       }
       header h1 {
-        font-size: 0.85rem !important;
-        flex-shrink: 0 !important;
-        overflow: visible !important;
+        font-size: 0.8125rem !important;
+        min-width: 0 !important;
+        flex: 0 1 auto !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
       }
       header #mobileHeaderModeChip {
         padding: 0.14rem 0.36rem !important;
         font-size: 9px !important;
         letter-spacing: 0.01em;
+        flex-shrink: 0;
       }
       header #headerMenuBtn {
         height: 2rem !important;
@@ -264,6 +281,49 @@
       .mobile-wrap-anywhere {
         overflow-wrap: anywhere;
         word-break: break-word;
+      }
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type="number"] {
+        -moz-appearance: textfield;
+      }
+      .pp-facilitator-bar {
+        padding: 0.6rem 0.7rem;
+      }
+      .pp-facilitator-bar #ppFacCapProj,
+      .pp-facilitator-bar #ppFacCapOwner,
+      .pp-facilitator-bar #ppFacCapText {
+        max-width: 100%;
+        min-width: 0 !important;
+        width: 100%;
+      }
+    }
+
+    /* Responsive Health sub-tabs (wrap cleanly on narrow phones, single-line pills on >=640px) */
+    @media (max-width: 639px) {
+      .pp-health-subtabs .pp-health-subtab-btn {
+        flex: 1 1 0%;
+        min-width: 0;
+        white-space: normal;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 38px;
+        overflow-wrap: break-word;
+      }
+      #snapshotCompareTabs > button {
+        flex: 1 1 auto;
+        text-align: center;
+        min-height: 34px;
+      }
+    }
+    @media (min-width: 640px) {
+      .pp-health-subtabs .pp-health-subtab-btn {
+        flex: none;
+        white-space: nowrap;
       }
     }
 
@@ -1008,6 +1068,9 @@
     #matrixWrapper td,
     #matrixFloatingHeader th {
       border-bottom-width: 1px;
+    }
+    #matrixFloatingHeader {
+      margin-top: 0 !important;
     }
     html.present-mode #matrixWrapper th,
     html.present-mode #matrixWrapper td,
