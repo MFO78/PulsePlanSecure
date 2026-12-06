@@ -639,7 +639,10 @@
             if (typeof recordDumpEvent === 'function') {
               recordDumpEvent('PDF', fname, pdfBlob.size || 0, `Gantt vector PDF (${model.rows.length} rows)`);
             }
-            showDialogFeedback(`Saved ${fname} (${model.rows.length} rows)`, 'success');
+            const doneMsg = (baseOpts && baseOpts.mobileReadOnly)
+              ? `Full Gantt PDF downloaded (${model.rows.length} rows, all options \u2014 read-only on mobile; edit on tablet/desktop).`
+              : `Saved ${fname} (${model.rows.length} rows)`;
+            showDialogFeedback(doneMsg, 'success');
           }
           return;
         }
@@ -652,7 +655,10 @@
           a.click();
           a.remove();
           setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 10000);
-          showDialogFeedback(`Saved ${fname}`, 'success');
+          const doneMsg = (baseOpts && baseOpts.mobileReadOnly)
+            ? `Full Gantt PDF downloaded (${model.rows.length} rows, all options \u2014 read-only on mobile; edit on tablet/desktop).`
+            : `Saved ${fname}`;
+          showDialogFeedback(doneMsg, 'success');
           return;
         }
         pdfDoc.save(fname);
@@ -1339,6 +1345,37 @@
     });
   }
 
+  async function exportFullPdfDirect(projectId) {
+    if (!C.isGanttModuleEnabled()) {
+      C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
+      return { exported: false, reason: 'disabled' };
+    }
+    const project = C.getProject(projectId);
+    if (!project) return { exported: false, reason: 'not-found' };
+    C.openSession(projectId);
+    if (C.state && C.state.dirHandle) {
+      await C.initFolder({ allowPrompt: false });
+    }
+    const tasks = (C.state && C.state.activeDoc && Array.isArray(C.state.activeDoc.tasks)) ? C.state.activeDoc.tasks : [];
+    if (tasks.length === 0) {
+      C.toast(`No Gantt tasks recorded for [${project.code || project.id}] yet. Open on a tablet or desktop to create or edit the schedule.`, 'info');
+      return { exported: false, reason: 'empty' };
+    }
+    const allOpts = {
+      format: 'a4',
+      scaleMode: 'fit',
+      highlightCritical: true,
+      showDeps: true,
+      includeCompleted: true,
+      showToday: true,
+      showBaseline: true,
+      colorByDept: true,
+      mobileReadOnly: true,
+    };
+    await exportActiveGanttPdf(allOpts, false);
+    return { exported: true, taskCount: tasks.length, opts: allOpts };
+  }
+
   async function openProjectGanttModal(projectId) {
     if (!C.isGanttModuleEnabled()) {
       C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
@@ -1346,6 +1383,9 @@
     }
     const project = C.getProject(projectId);
     if (!project) return;
+    if (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen()) {
+      return exportFullPdfDirect(projectId);
+    }
     uiState.selectedId = '';
     uiState.selectedIds = new Set();
     uiState.lastSelectedId = '';
@@ -1449,7 +1489,10 @@
       const cell = editBtn.closest('td');
       if (!cell) return;
       const count = C.getTaskCount(projId);
-      const label = count > 0 ? `Gantt (${count})` : 'Gantt';
+      const isPhone = typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen();
+      const label = isPhone
+        ? (count > 0 ? `Gantt PDF (${count})` : 'Gantt PDF')
+        : (count > 0 ? `Gantt (${count})` : 'Gantt');
       const project = C.getProject(projId);
       let btn = cell.querySelector(`button[data-pp-gantt-btn="${cssEsc(projId)}"]`);
       if (!btn) {
@@ -1458,7 +1501,6 @@
         btn.type = 'button';
         btn.className = 'pp-gt-trigger';
         btn.setAttribute('data-pp-gantt-btn', projId);
-        btn.title = 'Open per-project Microsoft Project-style Gantt schedule (encrypted sidecar)';
         btn.addEventListener('click', () => openProjectGanttModal(projId));
         const pbsBtn = cell.querySelector(`button[data-pp-pbs-btn="${cssEsc(projId)}"]`);
         if (typeof cell.insertBefore === 'function') {
@@ -1466,7 +1508,10 @@
           else cell.insertBefore(btn, cell.firstChild);
         }
       }
-      btn.setAttribute('aria-label', `Gantt schedule for ${project ? project.name : projId}${count > 0 ? `, ${count} task${count === 1 ? '' : 's'}` : ''}`);
+      btn.title = isPhone
+        ? 'Download complete Gantt PDF (read-only on mobile — open on tablet or desktop to edit)'
+        : 'Open per-project Microsoft Project-style Gantt schedule (encrypted sidecar)';
+      btn.setAttribute('aria-label', `${isPhone ? 'Download complete Gantt PDF' : 'Gantt schedule'} for ${project ? project.name : projId}${count > 0 ? `, ${count} task${count === 1 ? '' : 's'}` : ''}`);
       if (btn.textContent !== label) btn.textContent = label;
     });
   }
@@ -1629,12 +1674,20 @@
     };
   }
 
-  G.ui = { open: openProjectGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle };
+  G.ui = { open: openProjectGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle, exportFullPdfDirect };
   G.activated = true;
 
   if (!globalThis.__PP_TEST_MODE__) {
     refreshProjectsTableBadges();
     renderSettingsModuleToggle();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(max-width: 767px)');
+        if (mql && typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', () => refreshProjectsTableBadges());
+        }
+      } catch (_e) {}
+    }
     if (!(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && C.isGanttModuleEnabled()) {
       C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
     }

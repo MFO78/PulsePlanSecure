@@ -1074,6 +1074,13 @@
         ppDebug('ERROR', 'Initial renderAll error', { name: e?.name, message: e?.message });
       }
 
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('pp_mobile_pdf_notice_dismissed') === '1') {
+          const mobNotice = document.getElementById('ppMobilePdfDisclaimer');
+          if (mobNotice) mobNotice.classList.add('pp-mobile-notice-dismissed');
+        }
+      } catch (_e) {}
+
       // Hold Launch Splash until user clicks "Take Command" (or fallback directly if splash hidden)
       const splashActive = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
       if (!startProtectedLocked && splashActive) {

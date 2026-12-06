@@ -85,7 +85,10 @@
       const cell = editBtn.closest('td');
       if (!cell) return;
       const count = C.getItemCount(projId);
-      const label = count > 0 ? `PBS (${count})` : 'PBS';
+      const isPhone = typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen();
+      const label = isPhone
+        ? (count > 0 ? `PBS PDF (${count})` : 'PBS PDF')
+        : (count > 0 ? `PBS (${count})` : 'PBS');
       const project = C.getProject(projId);
       let btn = cell.querySelector(`button[data-pp-pbs-btn="${cssEsc(projId)}"]`);
       if (!btn) {
@@ -94,11 +97,13 @@
         btn.type = 'button';
         btn.className = 'pp-pbs-trigger pp-pbs-proj-btn';
         btn.setAttribute('data-pp-pbs-btn', projId);
-        btn.title = 'Open separate encrypted Product Breakdown Structure (PBS)';
         btn.addEventListener('click', () => openProjectPbsModal(projId));
         cell.insertBefore(btn, cell.firstChild);
       }
-      btn.setAttribute('aria-label', `Product Breakdown Structure for ${project ? project.name : projId}${count > 0 ? `, ${count} item${count === 1 ? '' : 's'}` : ''}`);
+      btn.title = isPhone
+        ? 'Download complete PBS PDF (read-only on mobile — open on tablet or desktop to edit)'
+        : 'Open separate encrypted Product Breakdown Structure (PBS)';
+      btn.setAttribute('aria-label', `${isPhone ? 'Download complete PBS PDF' : 'Product Breakdown Structure'} for ${project ? project.name : projId}${count > 0 ? `, ${count} item${count === 1 ? '' : 's'}` : ''}`);
       if (btn.textContent !== label) btn.textContent = label;
     });
   }
@@ -129,7 +134,7 @@
     try {
       const pending = P.ui.open(projectId);
       wireDialogExtras();
-      await pending;
+      return await pending;
     } catch (err) {
       if (typeof console !== 'undefined') console.error(err);
       C.toast((err && err.message) || 'Could not open the PBS dialog.', 'error');
@@ -284,6 +289,14 @@
   }
   P.activated = true;
   refreshProjectsTableBadges();
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    try {
+      const mql = window.matchMedia('(max-width: 767px)');
+      if (mql && typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', () => refreshProjectsTableBadges());
+      }
+    } catch (_e) {}
+  }
   if (!(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {
     C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
   }

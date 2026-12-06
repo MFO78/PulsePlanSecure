@@ -31,6 +31,12 @@
       <div class="pp-splash-pill">v10.0-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
       <h2 id="ppSplashTitle" class="pp-splash-title">PulsePlanSecure</h2>
       <p class="pp-splash-motto">Plan Every Team, Schedule &amp; Cost &mdash; 100% Local, Zero Cloud.</p>
+      <div id="ppSplashMobileNotice" class="pp-splash-mobile-notice" role="note" aria-label="Mobile screen notice">
+        <span class="pp-splash-mobile-notice-icon" aria-hidden="true">&#128241;</span>
+        <div class="pp-splash-mobile-notice-text">
+          <strong>Small Mobile Screen Mode:</strong> On phones, <strong>PBS</strong> and <strong>Gantt</strong> open directly as complete, read-only PDF downloads (all options included). Use a <strong>tablet or desktop</strong> for full interactive PBS &amp; Gantt editing.
+        </div>
+      </div>
       <div class="pp-splash-cta-wrap">
         <button type="button" id="ppSplashEnterBtn" class="pp-splash-cta" onclick="dismissBootSplash()" autofocus>
           <span>Take Command</span>
@@ -328,6 +334,12 @@
 
   <!-- ==================== MAIN WORKSPACE CONTAINER ==================== -->
   <main id="mainWorkspace" tabindex="-1" class="layout-container w-full max-w-none mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8 pt-3 md:pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-6 space-y-4 md:space-y-5 focus:outline-none">
+    <div id="ppMobilePdfDisclaimer" class="pp-mobile-pdf-disclaimer" role="note" aria-label="Mobile PBS and Gantt PDF notice">
+      <div class="pp-mobile-pdf-disclaimer-body">
+        <strong>Phone Mode (Read-Only PBS &amp; Gantt):</strong> Tapping <strong>PBS</strong> or <strong>Gantt</strong> immediately downloads the full PDF with all details &amp; options checked. Open on a <strong>tablet or desktop</strong> to edit.
+      </div>
+      <button type="button" class="pp-mobile-pdf-disclaimer-close" onclick="ppDismissMobilePdfDisclaimer()" aria-label="Dismiss mobile PBS and Gantt notice">&times;</button>
+    </div>
     <!-- ==================== END OF PART 1/6 (STITCH PART 2/6 IMMEDIATELY BELOW) ==================== -->
     <!-- ==================== TAB 1: ROADMAP MATRIX ==================== -->
     <section id="tab-matrix" role="tabpanel" aria-labelledby="nav-matrix" class="space-y-3 md:space-y-4">

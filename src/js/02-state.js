@@ -125,6 +125,22 @@
       return typeof window !== 'undefined' && window.innerWidth < 768;
     }
 
+    function ppIsSmallMobileScreen() {
+      if (typeof window === 'undefined') return false;
+      const w = Number(window.innerWidth);
+      return Number.isFinite(w) && w > 0 && w < 768;
+    }
+
+    function ppDismissMobilePdfDisclaimer() {
+      const el = typeof document !== 'undefined' ? document.getElementById('ppMobilePdfDisclaimer') : null;
+      if (el) el.classList.add('pp-mobile-notice-dismissed');
+      try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('pp_mobile_pdf_notice_dismissed', '1'); } catch (_e) {}
+    }
+    if (typeof globalThis !== 'undefined') {
+      globalThis.ppIsSmallMobileScreen = ppIsSmallMobileScreen;
+      globalThis.ppDismissMobilePdfDisclaimer = ppDismissMobilePdfDisclaimer;
+    }
+
     function shouldRenderMobileCards() {
       return isMobileViewport() && ui.mobileLayoutMode !== 'grid';
     }

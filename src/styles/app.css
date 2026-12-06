@@ -4225,4 +4225,94 @@
       }
       .pp-splash-pulse-path { stroke-dashoffset: 0; }
     }
+    .pp-splash-mobile-notice {
+      display: none;
+      align-items: flex-start;
+      gap: 0.65rem;
+      max-width: 28rem;
+      width: 100%;
+      margin: 0.35rem auto 0;
+      padding: 0.72rem 0.9rem;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fef3c7;
+      text-align: left;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      box-sizing: border-box;
+    }
+    #ppBootSplash[data-splash-theme="light"] .pp-splash-mobile-notice {
+      border-color: rgba(217, 119, 6, 0.42);
+      background: rgba(254, 243, 199, 0.92);
+      color: #78350f;
+    }
+    .pp-splash-mobile-notice-icon {
+      font-size: 1.05rem;
+      line-height: 1.25;
+      flex: 0 0 auto;
+    }
+    .pp-splash-mobile-notice-text {
+      min-width: 0;
+    }
+    .pp-mobile-pdf-disclaimer {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.62rem 0.8rem;
+      border-radius: 0.75rem;
+      border: 1px solid #fcd34d;
+      background: #fffbeb;
+      color: #78350f;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    html.dark .pp-mobile-pdf-disclaimer,
+    body.dark .pp-mobile-pdf-disclaimer {
+      border-color: rgba(251, 191, 36, 0.42);
+      background: rgba(120, 53, 15, 0.28);
+      color: #fef3c7;
+    }
+    .pp-mobile-pdf-disclaimer-body {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .pp-mobile-pdf-disclaimer-close {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.78;
+    }
+    .pp-mobile-pdf-disclaimer-close:hover {
+      opacity: 1;
+    }
+    .pp-mobile-pdf-disclaimer.pp-mobile-notice-dismissed {
+      display: none !important;
+    }
+    @media (max-width: 767px) {
+      #ppBootSplash { padding: 1rem 0.9rem; }
+      .pp-splash-inner { gap: 0.68rem; padding: 0.5rem 0.2rem; }
+      .pp-splash-logo-wrap { width: 80px; height: 80px; border-radius: 22px; }
+      .pp-splash-logo-svg { border-radius: 17px; }
+      .pp-splash-motto { font-size: 0.96rem; line-height: 1.38; }
+      .pp-splash-mobile-notice {
+        display: flex;
+      }
+      .pp-mobile-pdf-disclaimer {
+        display: flex;
+      }
+    }
 

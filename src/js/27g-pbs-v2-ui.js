@@ -1032,9 +1032,11 @@
         }
         const pCnt = Array.isArray(model.paretoCharts) ? model.paretoCharts.length : 0;
         const pSuffix = pCnt ? ` + ${pCnt} Pareto${pCnt === 1 ? '' : 's'}` : '';
-        const msg = selectedFieldKeys
-          ? `PBS PDF exported (${model.cols.length} field${model.cols.length === 1 ? '' : 's'}${pSuffix}).`
-          : (currentViewOnly ? 'PBS current-view PDF exported.' : 'PBS PDF report exported.');
+        const msg = (paretoConfig && paretoConfig.mobileReadOnly)
+          ? `Full PBS PDF downloaded (${model.cols.length} field${model.cols.length === 1 ? '' : 's'}${pSuffix} \u2014 read-only on mobile; edit on tablet/desktop).`
+          : (selectedFieldKeys
+            ? `PBS PDF exported (${model.cols.length} field${model.cols.length === 1 ? '' : 's'}${pSuffix}).`
+            : (currentViewOnly ? 'PBS current-view PDF exported.' : 'PBS PDF report exported.'));
         C().toast(msg, 'success');
         return;
       } catch (_e) { /* fall back to print preview */ }
@@ -1352,10 +1354,38 @@
 
   function closeDialog() { if (ui.dialog && ui.dialog.open) ui.dialog.close(); }
 
+  async function exportFullPdfDirect(projectId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return { exported: false, reason: 'locked' };
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C().toast('Projects or Setup & Data permission is required to export the PBS report.', 'warning');
+      return { exported: false, reason: 'forbidden' };
+    }
+    const core = C();
+    if (!core.openSession(projectId)) {
+      core.toast('Project not found.', 'error');
+      return { exported: false, reason: 'not-found' };
+    }
+    if (core.state && core.state.dirHandle) {
+      await core.initFolder({ allowPrompt: false });
+    }
+    const d = doc();
+    if (!d || !Array.isArray(d.items) || d.items.length === 0) {
+      core.toast('No PBS items recorded for this project yet. Open on a tablet or desktop to create or edit the PBS.', 'info');
+      return { exported: false, reason: 'empty' };
+    }
+    const allFieldKeys = Array.from(computePdfPresetFields('all', d));
+    const paretoMetrics = getAllowedParetoMetricKeys();
+    await exportPdf(false, allFieldKeys, false, { metrics: paretoMetrics, groupBy: 'leaves', mobileReadOnly: true }, false);
+    return { exported: true, fieldCount: allFieldKeys.length, paretoMetrics };
+  }
+
   async function open(projectId) {
+    if (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen()) {
+      return exportFullPdfDirect(projectId);
+    }
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
-    if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
-      C().toast('Setup & Data permission is required to open the PBS editor.', 'warning');
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C().toast('Projects or Setup & Data permission is required to open the PBS editor.', 'warning');
       return;
     }
     const mySeq = ++openSeq;
@@ -1383,7 +1413,7 @@
   }
 
   P.ui = {
-    open, close: closeDialog, isOpen, render, bulkDeleteSelected,
+    open, close: closeDialog, isOpen, render, bulkDeleteSelected, exportFullPdfDirect,
     getSelectedIds: () => Array.from(ui.selectedIds),
     toggleSelectId: (id, checked = true) => {
       if (!id) return;

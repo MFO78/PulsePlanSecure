@@ -5008,6 +5008,96 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       }
       .pp-splash-pulse-path { stroke-dashoffset: 0; }
     }
+    .pp-splash-mobile-notice {
+      display: none;
+      align-items: flex-start;
+      gap: 0.65rem;
+      max-width: 28rem;
+      width: 100%;
+      margin: 0.35rem auto 0;
+      padding: 0.72rem 0.9rem;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fef3c7;
+      text-align: left;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      box-sizing: border-box;
+    }
+    #ppBootSplash[data-splash-theme="light"] .pp-splash-mobile-notice {
+      border-color: rgba(217, 119, 6, 0.42);
+      background: rgba(254, 243, 199, 0.92);
+      color: #78350f;
+    }
+    .pp-splash-mobile-notice-icon {
+      font-size: 1.05rem;
+      line-height: 1.25;
+      flex: 0 0 auto;
+    }
+    .pp-splash-mobile-notice-text {
+      min-width: 0;
+    }
+    .pp-mobile-pdf-disclaimer {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.62rem 0.8rem;
+      border-radius: 0.75rem;
+      border: 1px solid #fcd34d;
+      background: #fffbeb;
+      color: #78350f;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    html.dark .pp-mobile-pdf-disclaimer,
+    body.dark .pp-mobile-pdf-disclaimer {
+      border-color: rgba(251, 191, 36, 0.42);
+      background: rgba(120, 53, 15, 0.28);
+      color: #fef3c7;
+    }
+    .pp-mobile-pdf-disclaimer-body {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .pp-mobile-pdf-disclaimer-close {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.78;
+    }
+    .pp-mobile-pdf-disclaimer-close:hover {
+      opacity: 1;
+    }
+    .pp-mobile-pdf-disclaimer.pp-mobile-notice-dismissed {
+      display: none !important;
+    }
+    @media (max-width: 767px) {
+      #ppBootSplash { padding: 1rem 0.9rem; }
+      .pp-splash-inner { gap: 0.68rem; padding: 0.5rem 0.2rem; }
+      .pp-splash-logo-wrap { width: 80px; height: 80px; border-radius: 22px; }
+      .pp-splash-logo-svg { border-radius: 17px; }
+      .pp-splash-motto { font-size: 0.96rem; line-height: 1.38; }
+      .pp-splash-mobile-notice {
+        display: flex;
+      }
+      .pp-mobile-pdf-disclaimer {
+        display: flex;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -5044,6 +5134,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       <div class="pp-splash-pill">v10.0-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
       <h2 id="ppSplashTitle" class="pp-splash-title">PulsePlanSecure</h2>
       <p class="pp-splash-motto">Plan Every Team, Schedule &amp; Cost &mdash; 100% Local, Zero Cloud.</p>
+      <div id="ppSplashMobileNotice" class="pp-splash-mobile-notice" role="note" aria-label="Mobile screen notice">
+        <span class="pp-splash-mobile-notice-icon" aria-hidden="true">&#128241;</span>
+        <div class="pp-splash-mobile-notice-text">
+          <strong>Small Mobile Screen Mode:</strong> On phones, <strong>PBS</strong> and <strong>Gantt</strong> open directly as complete, read-only PDF downloads (all options included). Use a <strong>tablet or desktop</strong> for full interactive PBS &amp; Gantt editing.
+        </div>
+      </div>
       <div class="pp-splash-cta-wrap">
         <button type="button" id="ppSplashEnterBtn" class="pp-splash-cta" onclick="dismissBootSplash()" autofocus>
           <span>Take Command</span>
@@ -5341,6 +5437,12 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
   <!-- ==================== MAIN WORKSPACE CONTAINER ==================== -->
   <main id="mainWorkspace" tabindex="-1" class="layout-container w-full max-w-none mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8 pt-3 md:pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-6 space-y-4 md:space-y-5 focus:outline-none">
+    <div id="ppMobilePdfDisclaimer" class="pp-mobile-pdf-disclaimer" role="note" aria-label="Mobile PBS and Gantt PDF notice">
+      <div class="pp-mobile-pdf-disclaimer-body">
+        <strong>Phone Mode (Read-Only PBS &amp; Gantt):</strong> Tapping <strong>PBS</strong> or <strong>Gantt</strong> immediately downloads the full PDF with all details &amp; options checked. Open on a <strong>tablet or desktop</strong> to edit.
+      </div>
+      <button type="button" class="pp-mobile-pdf-disclaimer-close" onclick="ppDismissMobilePdfDisclaimer()" aria-label="Dismiss mobile PBS and Gantt notice">&times;</button>
+    </div>
     <!-- ==================== END OF PART 1/6 (STITCH PART 2/6 IMMEDIATELY BELOW) ==================== -->
     <!-- ==================== TAB 1: ROADMAP MATRIX ==================== -->
     <section id="tab-matrix" role="tabpanel" aria-labelledby="nav-matrix" class="space-y-3 md:space-y-4">
@@ -7088,7 +7190,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 15000);
       return 'downloaded';
     }
 
@@ -7738,6 +7840,22 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
     function isMobileViewport() {
       return typeof window !== 'undefined' && window.innerWidth < 768;
+    }
+
+    function ppIsSmallMobileScreen() {
+      if (typeof window === 'undefined') return false;
+      const w = Number(window.innerWidth);
+      return Number.isFinite(w) && w > 0 && w < 768;
+    }
+
+    function ppDismissMobilePdfDisclaimer() {
+      const el = typeof document !== 'undefined' ? document.getElementById('ppMobilePdfDisclaimer') : null;
+      if (el) el.classList.add('pp-mobile-notice-dismissed');
+      try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('pp_mobile_pdf_notice_dismissed', '1'); } catch (_e) {}
+    }
+    if (typeof globalThis !== 'undefined') {
+      globalThis.ppIsSmallMobileScreen = ppIsSmallMobileScreen;
+      globalThis.ppDismissMobilePdfDisclaimer = ppDismissMobilePdfDisclaimer;
     }
 
     function shouldRenderMobileCards() {
@@ -24259,6 +24377,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         ppDebug('ERROR', 'Initial renderAll error', { name: e?.name, message: e?.message });
       }
 
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('pp_mobile_pdf_notice_dismissed') === '1') {
+          const mobNotice = document.getElementById('ppMobilePdfDisclaimer');
+          if (mobNotice) mobNotice.classList.add('pp-mobile-notice-dismissed');
+        }
+      } catch (_e) {}
+
       // Hold Launch Splash until user clicks "Take Command" (or fallback directly if splash hidden)
       const splashActive = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
       if (!startProtectedLocked && splashActive) {
@@ -39166,9 +39291,11 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         }
         const pCnt = Array.isArray(model.paretoCharts) ? model.paretoCharts.length : 0;
         const pSuffix = pCnt ? ` + ${pCnt} Pareto${pCnt === 1 ? '' : 's'}` : '';
-        const msg = selectedFieldKeys
-          ? `PBS PDF exported (${model.cols.length} field${model.cols.length === 1 ? '' : 's'}${pSuffix}).`
-          : (currentViewOnly ? 'PBS current-view PDF exported.' : 'PBS PDF report exported.');
+        const msg = (paretoConfig && paretoConfig.mobileReadOnly)
+          ? `Full PBS PDF downloaded (${model.cols.length} field${model.cols.length === 1 ? '' : 's'}${pSuffix} \u2014 read-only on mobile; edit on tablet/desktop).`
+          : (selectedFieldKeys
+            ? `PBS PDF exported (${model.cols.length} field${model.cols.length === 1 ? '' : 's'}${pSuffix}).`
+            : (currentViewOnly ? 'PBS current-view PDF exported.' : 'PBS PDF report exported.'));
         C().toast(msg, 'success');
         return;
       } catch (_e) { /* fall back to print preview */ }
@@ -39486,10 +39613,38 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 
   function closeDialog() { if (ui.dialog && ui.dialog.open) ui.dialog.close(); }
 
+  async function exportFullPdfDirect(projectId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return { exported: false, reason: 'locked' };
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C().toast('Projects or Setup & Data permission is required to export the PBS report.', 'warning');
+      return { exported: false, reason: 'forbidden' };
+    }
+    const core = C();
+    if (!core.openSession(projectId)) {
+      core.toast('Project not found.', 'error');
+      return { exported: false, reason: 'not-found' };
+    }
+    if (core.state && core.state.dirHandle) {
+      await core.initFolder({ allowPrompt: false });
+    }
+    const d = doc();
+    if (!d || !Array.isArray(d.items) || d.items.length === 0) {
+      core.toast('No PBS items recorded for this project yet. Open on a tablet or desktop to create or edit the PBS.', 'info');
+      return { exported: false, reason: 'empty' };
+    }
+    const allFieldKeys = Array.from(computePdfPresetFields('all', d));
+    const paretoMetrics = getAllowedParetoMetricKeys();
+    await exportPdf(false, allFieldKeys, false, { metrics: paretoMetrics, groupBy: 'leaves', mobileReadOnly: true }, false);
+    return { exported: true, fieldCount: allFieldKeys.length, paretoMetrics };
+  }
+
   async function open(projectId) {
+    if (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen()) {
+      return exportFullPdfDirect(projectId);
+    }
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
-    if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
-      C().toast('Setup & Data permission is required to open the PBS editor.', 'warning');
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C().toast('Projects or Setup & Data permission is required to open the PBS editor.', 'warning');
       return;
     }
     const mySeq = ++openSeq;
@@ -39517,7 +39672,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   }
 
   P.ui = {
-    open, close: closeDialog, isOpen, render, bulkDeleteSelected,
+    open, close: closeDialog, isOpen, render, bulkDeleteSelected, exportFullPdfDirect,
     getSelectedIds: () => Array.from(ui.selectedIds),
     toggleSelectId: (id, checked = true) => {
       if (!id) return;
@@ -39625,7 +39780,10 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
       const cell = editBtn.closest('td');
       if (!cell) return;
       const count = C.getItemCount(projId);
-      const label = count > 0 ? `PBS (${count})` : 'PBS';
+      const isPhone = typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen();
+      const label = isPhone
+        ? (count > 0 ? `PBS PDF (${count})` : 'PBS PDF')
+        : (count > 0 ? `PBS (${count})` : 'PBS');
       const project = C.getProject(projId);
       let btn = cell.querySelector(`button[data-pp-pbs-btn="${cssEsc(projId)}"]`);
       if (!btn) {
@@ -39634,11 +39792,13 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
         btn.type = 'button';
         btn.className = 'pp-pbs-trigger pp-pbs-proj-btn';
         btn.setAttribute('data-pp-pbs-btn', projId);
-        btn.title = 'Open separate encrypted Product Breakdown Structure (PBS)';
         btn.addEventListener('click', () => openProjectPbsModal(projId));
         cell.insertBefore(btn, cell.firstChild);
       }
-      btn.setAttribute('aria-label', `Product Breakdown Structure for ${project ? project.name : projId}${count > 0 ? `, ${count} item${count === 1 ? '' : 's'}` : ''}`);
+      btn.title = isPhone
+        ? 'Download complete PBS PDF (read-only on mobile — open on tablet or desktop to edit)'
+        : 'Open separate encrypted Product Breakdown Structure (PBS)';
+      btn.setAttribute('aria-label', `${isPhone ? 'Download complete PBS PDF' : 'Product Breakdown Structure'} for ${project ? project.name : projId}${count > 0 ? `, ${count} item${count === 1 ? '' : 's'}` : ''}`);
       if (btn.textContent !== label) btn.textContent = label;
     });
   }
@@ -39669,7 +39829,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
     try {
       const pending = P.ui.open(projectId);
       wireDialogExtras();
-      await pending;
+      return await pending;
     } catch (err) {
       if (typeof console !== 'undefined') console.error(err);
       C.toast((err && err.message) || 'Could not open the PBS dialog.', 'error');
@@ -39824,6 +39984,14 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
   }
   P.activated = true;
   refreshProjectsTableBadges();
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    try {
+      const mql = window.matchMedia('(max-width: 767px)');
+      if (mql && typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', () => refreshProjectsTableBadges());
+      }
+    } catch (_e) {}
+  }
   if (!(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {
     C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
   }
@@ -58094,7 +58262,10 @@ ${tasksXml}
             if (typeof recordDumpEvent === 'function') {
               recordDumpEvent('PDF', fname, pdfBlob.size || 0, `Gantt vector PDF (${model.rows.length} rows)`);
             }
-            showDialogFeedback(`Saved ${fname} (${model.rows.length} rows)`, 'success');
+            const doneMsg = (baseOpts && baseOpts.mobileReadOnly)
+              ? `Full Gantt PDF downloaded (${model.rows.length} rows, all options \u2014 read-only on mobile; edit on tablet/desktop).`
+              : `Saved ${fname} (${model.rows.length} rows)`;
+            showDialogFeedback(doneMsg, 'success');
           }
           return;
         }
@@ -58107,7 +58278,10 @@ ${tasksXml}
           a.click();
           a.remove();
           setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 10000);
-          showDialogFeedback(`Saved ${fname}`, 'success');
+          const doneMsg = (baseOpts && baseOpts.mobileReadOnly)
+            ? `Full Gantt PDF downloaded (${model.rows.length} rows, all options \u2014 read-only on mobile; edit on tablet/desktop).`
+            : `Saved ${fname}`;
+          showDialogFeedback(doneMsg, 'success');
           return;
         }
         pdfDoc.save(fname);
@@ -58794,6 +58968,37 @@ ${tasksXml}
     });
   }
 
+  async function exportFullPdfDirect(projectId) {
+    if (!C.isGanttModuleEnabled()) {
+      C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
+      return { exported: false, reason: 'disabled' };
+    }
+    const project = C.getProject(projectId);
+    if (!project) return { exported: false, reason: 'not-found' };
+    C.openSession(projectId);
+    if (C.state && C.state.dirHandle) {
+      await C.initFolder({ allowPrompt: false });
+    }
+    const tasks = (C.state && C.state.activeDoc && Array.isArray(C.state.activeDoc.tasks)) ? C.state.activeDoc.tasks : [];
+    if (tasks.length === 0) {
+      C.toast(`No Gantt tasks recorded for [${project.code || project.id}] yet. Open on a tablet or desktop to create or edit the schedule.`, 'info');
+      return { exported: false, reason: 'empty' };
+    }
+    const allOpts = {
+      format: 'a4',
+      scaleMode: 'fit',
+      highlightCritical: true,
+      showDeps: true,
+      includeCompleted: true,
+      showToday: true,
+      showBaseline: true,
+      colorByDept: true,
+      mobileReadOnly: true,
+    };
+    await exportActiveGanttPdf(allOpts, false);
+    return { exported: true, taskCount: tasks.length, opts: allOpts };
+  }
+
   async function openProjectGanttModal(projectId) {
     if (!C.isGanttModuleEnabled()) {
       C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
@@ -58801,6 +59006,9 @@ ${tasksXml}
     }
     const project = C.getProject(projectId);
     if (!project) return;
+    if (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen()) {
+      return exportFullPdfDirect(projectId);
+    }
     uiState.selectedId = '';
     uiState.selectedIds = new Set();
     uiState.lastSelectedId = '';
@@ -58904,7 +59112,10 @@ ${tasksXml}
       const cell = editBtn.closest('td');
       if (!cell) return;
       const count = C.getTaskCount(projId);
-      const label = count > 0 ? `Gantt (${count})` : 'Gantt';
+      const isPhone = typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen();
+      const label = isPhone
+        ? (count > 0 ? `Gantt PDF (${count})` : 'Gantt PDF')
+        : (count > 0 ? `Gantt (${count})` : 'Gantt');
       const project = C.getProject(projId);
       let btn = cell.querySelector(`button[data-pp-gantt-btn="${cssEsc(projId)}"]`);
       if (!btn) {
@@ -58913,7 +59124,6 @@ ${tasksXml}
         btn.type = 'button';
         btn.className = 'pp-gt-trigger';
         btn.setAttribute('data-pp-gantt-btn', projId);
-        btn.title = 'Open per-project Microsoft Project-style Gantt schedule (encrypted sidecar)';
         btn.addEventListener('click', () => openProjectGanttModal(projId));
         const pbsBtn = cell.querySelector(`button[data-pp-pbs-btn="${cssEsc(projId)}"]`);
         if (typeof cell.insertBefore === 'function') {
@@ -58921,7 +59131,10 @@ ${tasksXml}
           else cell.insertBefore(btn, cell.firstChild);
         }
       }
-      btn.setAttribute('aria-label', `Gantt schedule for ${project ? project.name : projId}${count > 0 ? `, ${count} task${count === 1 ? '' : 's'}` : ''}`);
+      btn.title = isPhone
+        ? 'Download complete Gantt PDF (read-only on mobile — open on tablet or desktop to edit)'
+        : 'Open per-project Microsoft Project-style Gantt schedule (encrypted sidecar)';
+      btn.setAttribute('aria-label', `${isPhone ? 'Download complete Gantt PDF' : 'Gantt schedule'} for ${project ? project.name : projId}${count > 0 ? `, ${count} task${count === 1 ? '' : 's'}` : ''}`);
       if (btn.textContent !== label) btn.textContent = label;
     });
   }
@@ -59084,12 +59297,20 @@ ${tasksXml}
     };
   }
 
-  G.ui = { open: openProjectGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle };
+  G.ui = { open: openProjectGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle, exportFullPdfDirect };
   G.activated = true;
 
   if (!globalThis.__PP_TEST_MODE__) {
     refreshProjectsTableBadges();
     renderSettingsModuleToggle();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(max-width: 767px)');
+        if (mql && typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', () => refreshProjectsTableBadges());
+        }
+      } catch (_e) {}
+    }
     if (!(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && C.isGanttModuleEnabled()) {
       C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
     }

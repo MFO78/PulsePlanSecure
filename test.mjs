@@ -9805,6 +9805,204 @@ test('PBS PDF Print Preview button, forced showcase unless opted out, confirm+Ba
   }
 });
 
+test('Small mobile screen (<768px) forces read-only full PDF download for PBS & Gantt while tablet/desktop get full interactive editors', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const prevWidth = window.innerWidth;
+    const prevJsPdf = window.jspdf;
+    const prevShare = shareOrDownloadFile;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevCreateEl = document.createElement;
+    const prevGetById = document.getElementById;
+    const createdEls = [];
+    const P = globalThis.__ppPbsV2;
+    const G = globalThis.__ppGantt;
+    const downloads = [];
+    const pbsTables = [];
+    const ganttTexts = [];
+
+    class MockJsPDF {
+      constructor(opts) {
+        const fmt = opts && opts.format;
+        const w = Array.isArray(fmt) ? Math.max(fmt[0], fmt[1]) : (fmt === 'a3' ? 1191 : (typeof fmt === 'string' ? 842 : 297));
+        const h = Array.isArray(fmt) ? Math.min(fmt[0], fmt[1]) : (fmt === 'a3' ? 842 : (typeof fmt === 'string' ? 595 : 210));
+        this.internal = { pageSize: { getWidth: () => w, getHeight: () => h } };
+        this.lastAutoTable = { finalY: 120 };
+      }
+      addPage() {}
+      setFillColor() {}
+      setDrawColor() {}
+      setTextColor() {}
+      setLineWidth() {}
+      setLineDashPattern() {}
+      setFont() {}
+      setFontSize() {}
+      setPage() {}
+      getTextWidth(t) { return String(t || '').length * 1.5; }
+      splitTextToSize(t) { return [String(t || '')]; }
+      rect() {}
+      roundedRect() {}
+      line() {}
+      lines() {}
+      triangle() {}
+      circle() {}
+      text(t) { ganttTexts.push(String(t || '')); }
+      autoTable(cfg) { pbsTables.push(cfg); this.lastAutoTable = { finalY: 140 }; }
+      output() { return { size: 128, type: 'application/pdf' }; }
+      save() {}
+    }
+
+    try {
+      window.innerWidth = 390;
+      const small390 = ppIsSmallMobileScreen();
+      window.innerWidth = 767;
+      const small767 = ppIsSmallMobileScreen();
+      window.innerWidth = 768;
+      const tablet768 = ppIsSmallMobileScreen();
+      window.innerWidth = 1440;
+      const desktop1440 = ppIsSmallMobileScreen();
+
+      window.jspdf = { jsPDF: MockJsPDF };
+      shareOrDownloadFile = async (_blob, filename, mime, title) => {
+        downloads.push({ filename, mime, title });
+        return 'downloaded';
+      };
+
+      liveDB = createSampleDemoDB();
+      ui.demoMode = true;
+      window.innerWidth = 390;
+
+      // 1. Small screen PBS click -> direct full PDF (no modal opened), with all fields & Paretos
+      const pbsRes = await openProjectPbsModal('p_nova');
+      const pbsDialogOpenOnPhone = P.ui.isOpen();
+      const pbsDlCountAfter = downloads.length;
+      const pbsHeaders = pbsTables.length ? (pbsTables[0].head && pbsTables[0].head[0] ? pbsTables[0].head[0].slice() : []) : [];
+
+      // 2. Unauthorized user (no Projects or Setup & Data access) is blocked, while Projects-only user is allowed
+      const auth = globalThis.__ppAuthRbacTestApi;
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_no_fin_mob', name: 'Viewer', roleTitle: 'Eng', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      });
+      ui.demoMode = true;
+      pbsTables.length = 0;
+      const pbsNoAccessRes = await openProjectPbsModal('p_nova');
+      const dlCountAfterDenied = downloads.length;
+
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_proj_mob', name: 'Proj Lead', roleTitle: 'Lead', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, projects: true, health: false, data: false, sync: false }, finance: false },
+      });
+      ui.demoMode = true;
+      const pbsProjOnlyRes = await openProjectPbsModal('p_nova');
+      const dlCountAfterProjOnly = downloads.length;
+      auth.ppApplyAuthenticatedSession('open');
+      ui.demoMode = true;
+
+      // 3. Small screen Gantt click -> direct full PDF with all options checked (no modal opened)
+      const ganttRes = await openProjectGanttModal('p_nova');
+      const ganttDialogOpenOnPhone = G.ui ? Boolean(document.getElementById('ppGanttDialog')?.open) : false;
+      const ganttDlCountAfter = downloads.length;
+
+      // 4. Empty PBS/Gantt project on phone returns empty notice & keeps dialogs closed
+      liveDB.projects.push({ id: 'p_empty_mob', code: 'EMP', name: 'Empty Mob', color: '#4f46e5', startMonth: '2026-12' });
+      ui.demoMode = false;
+      const emptyPbsRes = await P.ui.exportFullPdfDirect('p_empty_mob');
+      const emptyGanttRes = await G.ui.exportFullPdfDirect('p_empty_mob');
+
+      // 5. Tablet (768px) restores full interactive editors for both PBS and Gantt
+      ui.demoMode = true;
+      window.innerWidth = 768;
+      document.createElement = (tag) => {
+        const el = prevCreateEl.call(document, tag);
+        if (String(tag || '').toLowerCase() === 'dialog') {
+          if (typeof el.showModal !== 'function') el.showModal = function showModal() { this.open = true; if (typeof this.setAttribute === 'function') this.setAttribute('open', 'open'); };
+          if (typeof el.close !== 'function') el.close = function close() { this.open = false; if (typeof this.removeAttribute === 'function') this.removeAttribute('open'); };
+        }
+        createdEls.push(el);
+        return el;
+      };
+      document.getElementById = (id) => createdEls.find(e => e && e.id === id) || prevGetById.call(document, id);
+      await openProjectPbsModal('p_nova');
+      const pbsOpenedOnTablet = P.ui.isOpen();
+      P.ui.close();
+
+      await openProjectGanttModal('p_nova');
+      const ganttDlgTablet = document.getElementById('ppGanttDialog');
+      const ganttOpenedOnTablet = Boolean(ganttDlgTablet && (ganttDlgTablet.open || (typeof ganttDlgTablet.hasAttribute === 'function' && ganttDlgTablet.hasAttribute('open'))));
+      G.ui.close();
+
+      return {
+        small390,
+        small767,
+        tablet768,
+        desktop1440,
+        downloads,
+        pbsDialogOpenOnPhone,
+        pbsDlCountAfter,
+        pbsHeaders,
+        pbsFieldCount: pbsRes ? pbsRes.fieldCount : 0,
+        pbsParetoCount: pbsRes && Array.isArray(pbsRes.paretoMetrics) ? pbsRes.paretoMetrics.length : 0,
+        pbsNoAccessReason: pbsNoAccessRes ? pbsNoAccessRes.reason : '',
+        dlCountAfterDenied,
+        pbsProjOnlyExported: Boolean(pbsProjOnlyRes && pbsProjOnlyRes.exported),
+        dlCountAfterProjOnly,
+        ganttDialogOpenOnPhone,
+        ganttDlCountAfter,
+        ganttOpts: ganttRes ? ganttRes.opts : null,
+        emptyPbsReason: emptyPbsRes ? emptyPbsRes.reason : '',
+        emptyGanttReason: emptyGanttRes ? emptyGanttRes.reason : '',
+        pbsOpenedOnTablet,
+        ganttOpenedOnTablet,
+      };
+    } finally {
+      try { P.ui.close(); } catch (_e) {}
+      try { G.ui.close(); } catch (_e) {}
+      document.createElement = prevCreateEl;
+      document.getElementById = prevGetById;
+      window.innerWidth = prevWidth;
+      window.jspdf = prevJsPdf;
+      shareOrDownloadFile = prevShare;
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.small390, true);
+  assert.equal(out.small767, true);
+  assert.equal(out.tablet768, false);
+  assert.equal(out.desktop1440, false);
+
+  assert.equal(out.pbsDialogOpenOnPhone, false, 'Phone (<768px) does not open interactive PBS modal');
+  assert.equal(out.pbsDlCountAfter, 1, 'Phone PBS click downloads PDF directly');
+  assert.ok(out.downloads[0].filename.endsWith('.pdf') && out.downloads[0].filename.startsWith('pbs_'));
+  assert.ok(out.pbsFieldCount >= 18 && out.pbsParetoCount >= 3, 'Phone PBS export enables all allowed fields & Pareto diagrams automatically');
+  assert.ok(out.pbsHeaders.includes('Unit Cost'), 'Admin full mobile PBS PDF includes Unit Cost');
+  assert.equal(out.pbsNoAccessReason, 'forbidden', 'User without Projects or Setup & Data permission cannot trigger mobile PBS PDF download');
+  assert.equal(out.dlCountAfterDenied, 1, 'Denied mobile PBS PDF triggers zero downloads');
+  assert.equal(out.pbsProjOnlyExported, true, 'Projects-tab user without Setup tab can download mobile PBS PDF');
+  assert.equal(out.dlCountAfterProjOnly, 2, 'Projects-only user triggers mobile PBS PDF download');
+
+  assert.equal(out.ganttDialogOpenOnPhone, false, 'Phone (<768px) does not open interactive Gantt modal');
+  assert.equal(out.ganttDlCountAfter, 3, 'Phone Gantt click downloads PDF directly');
+  assert.ok(out.downloads[2].filename.endsWith('.pdf') && out.downloads[2].filename.startsWith('gantt_'));
+  assert.equal(Boolean(out.ganttOpts && out.ganttOpts.highlightCritical && out.ganttOpts.showDeps && out.ganttOpts.includeCompleted && out.ganttOpts.showToday && out.ganttOpts.showBaseline && out.ganttOpts.colorByDept), true, 'Phone Gantt PDF checks all 6 options automatically');
+
+  assert.equal(out.emptyPbsReason, 'empty');
+  assert.equal(out.emptyGanttReason, 'empty');
+  assert.equal(out.pbsOpenedOnTablet, true, 'Tablet (768px) opens full PBS dialog');
+  assert.equal(out.ganttOpenedOnTablet, true, 'Tablet (768px) opens full Gantt dialog');
+
+  assert.ok(
+    html.includes('id="ppSplashMobileNotice"')
+    && html.includes('id="ppMobilePdfDisclaimer"')
+    && html.includes('ppDismissMobilePdfDisclaimer()')
+    && html.includes('@media (max-width: 767px)')
+    && html.includes('URL.revokeObjectURL(url); } catch (_e) {} }, 15000)'),
+    'Compiled HTML includes startup splash, workspace small-mobile PDF disclaimers, and safe mobile Blob revoke timing'
+  );
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

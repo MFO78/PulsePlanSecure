@@ -329,7 +329,7 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 15000);
       return 'downloaded';
     }
 
