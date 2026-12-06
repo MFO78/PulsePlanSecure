@@ -929,13 +929,15 @@
           .filter(u => u && String(u.name || '').trim())
           .map(u => {
             const rawTabs = (u.permissions && u.permissions.tabs && typeof u.permissions.tabs === 'object') ? u.permissions.tabs : {};
+            const hasData = Boolean(rawTabs.data);
             const tabs = {
               matrix: rawTabs.matrix !== undefined ? Boolean(rawTabs.matrix) : true,
+              projects: rawTabs.projects !== undefined ? Boolean(rawTabs.projects) : hasData,
               health: rawTabs.health !== undefined ? Boolean(rawTabs.health) : true,
-              data: Boolean(rawTabs.data),
+              data: hasData,
               sync: Boolean(rawTabs.sync),
             };
-            if (!tabs.matrix && !tabs.health && !tabs.data && !tabs.sync) tabs.matrix = true;
+            if (!tabs.matrix && !tabs.projects && !tabs.health && !tabs.data && !tabs.sync) tabs.matrix = true;
             const isUserAdmin = Boolean(u.isAdmin);
             const hasFinPerm = Boolean(u.permissions && u.permissions.finance);
             const hasFinRight = isUserAdmin || hasFinPerm;

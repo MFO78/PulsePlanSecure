@@ -143,6 +143,14 @@
   function wireDomObserver() {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || document.__ppUserDefaultViewObserver) return;
     let pending = false;
+    const hasUninjectedUserCard = () => {
+      const cards = document.querySelectorAll('article.pp-user-card[data-pp-user-row]');
+      if (!cards || !cards.length) return false;
+      for (let i = 0; i < cards.length; i++) {
+        if (!cards[i].querySelector('.pp-user-default-view-row')) return true;
+      }
+      return false;
+    };
     const runScan = () => {
       pending = false;
       if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
@@ -151,9 +159,8 @@
       }
     };
     document.__ppUserDefaultViewObserver = new MutationObserver(() => {
-      if (typeof ui !== 'undefined' && ui && ui.activeTab && ui.activeTab !== 'data') return;
       if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
-      if (pending) return;
+      if (pending || !hasUninjectedUserCard()) return;
       pending = true;
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(runScan);
       else setTimeout(runScan, 16);
@@ -337,7 +344,8 @@
     if (!u || u.isAdmin || !u.defaultDeptRoadmapView) return false;
     const tabs = u.permissions && u.permissions.tabs && typeof u.permissions.tabs === 'object' ? u.permissions.tabs : null;
     if (!tabs) return false;
-    return tabs.matrix !== false && tabs.health === false && tabs.data === false && tabs.sync === false;
+    const hasProjects = tabs.projects !== undefined ? Boolean(tabs.projects) : Boolean(tabs.data);
+    return tabs.matrix !== false && !hasProjects && tabs.health === false && tabs.data === false && tabs.sync === false;
   }
 
   function ppIsSimplifiedCheckInUser() {
@@ -345,10 +353,11 @@
     return Boolean(u && u.simplifiedCheckInPrompt);
   }
 
-  /* Inject the per-user checkboxes directly inside each .pp-user-card (both Setup & Data and Team Users modal) */
-  function injectUserDefaultViewCheckboxes() {
+  /* Inject the per-user checkboxes directly inside each .pp-user-card (both Data & Sync Security card and Team Users modal) */
+  function injectUserDefaultViewCheckboxes(root) {
     if (typeof document === 'undefined') return;
     if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) return;
+    const scope = (root && typeof root.querySelectorAll === 'function') ? root : document;
     const db = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
     const users = db && db.accessControl && Array.isArray(db.accessControl.users) ? db.accessControl.users : [];
     if (!users.length) return;
@@ -375,6 +384,7 @@
       } else if (typeof touchDBAndSave === 'function') {
         touchDBAndSave();
       }
+      injectUserDefaultViewCheckboxes();
       if (!isNonLive && typeof linkedFileHandle !== 'undefined' && linkedFileHandle && typeof writeDBToLinkedFile === 'function') {
         try { await writeDBToLinkedFile(); } catch (_e) {}
       }
@@ -393,7 +403,7 @@
       : rawDepts;
     const deptSig = sortedDepts.map(d => `${d.id}:${d.code || ''}:${d.name || ''}`).join(',');
 
-    document.querySelectorAll('article.pp-user-card[data-pp-user-row]').forEach(card => {
+    scope.querySelectorAll('article.pp-user-card[data-pp-user-row]').forEach(card => {
       const uidVal = card.getAttribute('data-pp-user-row');
       const u = users.find(x => x && x.id === uidVal);
       if (!u) return;
@@ -1404,6 +1414,7 @@
   globalThis.ppIsWeeklyOpsOnlyUser = ppIsWeeklyOpsOnlyUser;
   globalThis.ppIsSimplifiedCheckInUser = ppIsSimplifiedCheckInUser;
   globalThis.ppResolveUserDepartment = resolveUserDepartment;
+  globalThis.ppInjectUserDefaultViewCheckboxes = injectUserDefaultViewCheckboxes;
   globalThis.ppResetStartupViewSessionLatch = () => { _lastAppliedSessionKey = null; };
   globalThis.ppEnsureStartupViewApplied = applySessionStartupAndDefaultView;
 
@@ -1414,6 +1425,7 @@
     matchExternalCostForPeriod,
     userHasRoadmapAccess,
     resolveUserDepartment,
+    injectUserDefaultViewCheckboxes,
     applySessionStartupAndDefaultView,
     ppIsFocusedDefaultViewActive,
     ppIsWeeklyOpsOnlyUser,

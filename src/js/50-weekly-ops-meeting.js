@@ -483,9 +483,14 @@
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal(${scopeDeptAttr})"
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
             ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
-              ? `<button type="button" onclick="if(typeof ppOpenPasswordActionModal==='function')ppOpenPasswordActionModal()" title="Account, password &amp; sign out"
-                   class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition">${esc((ui.userName || 'Account').trim())}</button>`
-              : `<button type="button" onclick="ppToggleWeeklyOps(false)" title="Exit Weekly Ops Focus Mode (W or Esc)"
+              ? `<button type="button" id="ppWeeklyOpsUserMenuBtn" aria-haspopup="dialog" onclick="if(typeof ppOpenWeeklyOpsUserMenu==='function')ppOpenWeeklyOpsUserMenu()" title="Account, appearance, help &amp; sign out"
+                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 text-[11px] font-bold transition cursor-pointer">
+                   <span class="w-4 h-4 rounded bg-indigo-100 text-indigo-700 text-[9px] font-extrabold inline-flex items-center justify-center shrink-0">${esc(typeof getInitials === 'function' ? getInitials((ui.userName || 'Account').trim()) : 'U')}</span>
+                   <span>${esc((ui.userName || 'Account').trim())}</span>
+                   <span class="text-[9px] text-slate-400" aria-hidden="true">&#9662;</span>
+                 </button>`
+              : `${(typeof ppCanAccessTab === 'function' && ppCanAccessTab('projects')) ? `<button type="button" onclick="if(typeof ui!=='undefined')ui.weeklyOpsFocusMode=false;if(typeof switchTab==='function')switchTab('projects')" title="Open Projects Hub (exit Weekly Ops Focus)"
+                   class="px-2.5 py-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold transition">Projects</button>` : ''}<button type="button" onclick="ppToggleWeeklyOps(false)" title="Exit Weekly Ops Focus Mode (W or Esc)"
                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-[11px] font-bold transition">Exit Weekly Ops</button>`}
           </div>
         </div>
@@ -1099,6 +1104,105 @@
     return minutes;
   }
 
+  /**
+   * Account, theme, help, and sign-out menu modal for simplified Weekly-Ops-only users
+   * whose main header and bottom nav are hidden in Weekly Ops Focus mode.
+   */
+  function ppOpenWeeklyOpsUserMenu() {
+    if (typeof showModal !== 'function') return;
+    const sess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
+    const activeName = String(
+      (sess && sess.userName) || (typeof ui !== 'undefined' && ui && ui.userName) || 'Team Member'
+    ).trim() || 'Team Member';
+    const initials = typeof getInitials === 'function' ? getInitials(activeName) : activeName.slice(0, 2).toUpperCase();
+    const roleSub = String((sess && sess.roleTitle) || 'Weekly Ops Focus').trim();
+    const isProtectedSession = Boolean(
+      (typeof getMasterKeyActive === 'function' && getMasterKeyActive())
+      || (sess && (sess.mode === 'user' || sess.mode === 'admin'))
+    );
+    const isDark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
+    const hasPwModal = typeof ppOpenChangeMyPasswordModal === 'function' || typeof ppOpenPasswordActionModal === 'function';
+    const hasPwaInstall = typeof promptPwaInstall === 'function';
+
+    showModal(`
+      <div class="p-4 sm:p-5 space-y-3 text-xs">
+        <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
+        <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 pp-modal-header-row">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-extrabold text-xs flex items-center justify-center shrink-0">${esc(initials)}</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 id="modalTitle" class="text-sm font-extrabold text-slate-900 truncate">${esc(activeName)}</h2>
+                <span class="pp-role-badge pp-role-user">Member</span>
+              </div>
+              <div class="text-[11px] text-slate-500 truncate mt-0.5">${esc(roleSub)}</div>
+            </div>
+          </div>
+          <button type="button" aria-label="Close dialog" onclick="closeModal()"
+            class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg font-bold shrink-0 cursor-pointer">&times;</button>
+        </div>
+
+        <!-- Group 1: Account & Access -->
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Account &amp; Access</div>
+          ${hasPwModal ? `
+            <button type="button" onclick="closeModal(); if (typeof ppOpenChangeMyPasswordModal === 'function') ppOpenChangeMyPasswordModal(false); else if (typeof ppOpenPasswordActionModal === 'function') ppOpenPasswordActionModal();"
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+              <span>Change My Password</span>
+              <span class="text-[10px] text-slate-400">Key</span>
+            </button>` : ''}
+          <button type="button" onclick="closeModal(); if (typeof ppOpenSwitchLoginModal === 'function') ppOpenSwitchLoginModal();"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+            <span>Switch Account / Sign In</span>
+            <span class="text-[10px] text-slate-400">Sign In</span>
+          </button>
+          ${isProtectedSession ? `
+            <button type="button" onclick="closeModal(); if (typeof ppSignOutAndLockSession === 'function') ppSignOutAndLockSession('manual');"
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 font-semibold transition cursor-pointer">
+              <span>Sign Out &amp; Lock</span>
+              <span class="text-[10px] font-bold">Lock</span>
+            </button>` : ''}
+        </div>
+
+        <!-- Group 2: Appearance & App -->
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Appearance &amp; App</div>
+          <button id="ppWoMenuDarkBtn" type="button" aria-pressed="${String(isDark)}"
+            onclick="if (typeof toggleDarkMode === 'function') toggleDarkMode(); const d = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode); this.setAttribute('aria-pressed', String(d)); const chip = document.getElementById('ppWoMenuDarkChip'); if (chip) { chip.textContent = d ? 'ON' : 'OFF'; chip.className = d ? 'text-[10px] font-bold text-indigo-600' : 'text-[10px] font-bold text-slate-400'; }"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition cursor-pointer">
+            <span>Dark Mode</span>
+            <span id="ppWoMenuDarkChip" class="text-[10px] font-bold ${isDark ? 'text-indigo-600' : 'text-slate-400'}">${isDark ? 'ON' : 'OFF'}</span>
+          </button>
+          ${hasPwaInstall ? `
+            <button type="button" onclick="closeModal(); promptPwaInstall();"
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+              <span>Install App</span>
+              <span class="text-[10px] font-bold text-indigo-600">PWA</span>
+            </button>` : ''}
+        </div>
+
+        <!-- Group 3: Help & Documentation -->
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Help &amp; Documentation</div>
+          <button type="button" onclick="closeModal(); if (typeof openWelcomeModal === 'function') openWelcomeModal(false);"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+            <span>Visual Quick Guide</span>
+            <span class="text-[10px] text-slate-400">Tour</span>
+          </button>
+          <button type="button" onclick="closeModal(); if (typeof openManualModal === 'function') openManualModal();"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+            <span>User Manual</span>
+            <code class="px-1 rounded bg-slate-100 font-mono text-[10px] text-slate-500">?</code>
+          </button>
+          <button type="button" onclick="closeModal(); if (typeof openLicenceDialog === 'function') openLicenceDialog();"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+            <span>EUPL-1.2 Licence</span>
+            <span class="text-[10px] text-slate-400">Licence</span>
+          </button>
+        </div>
+      </div>`, 'max-w-sm');
+  }
+
   globalThis.ppGetMondayWeeklyWindow = ppGetMondayWeeklyWindow;
   globalThis.ppIsWeeklyOpsActive = ppIsWeeklyOpsActive;
   globalThis.ppToggleWeeklyOps = ppToggleWeeklyOps;
@@ -1110,6 +1214,7 @@
   globalThis.ppStepFacilitatorDept = ppStepFacilitatorDept;
   globalThis.ppSelectFacilitatorDept = ppSelectFacilitatorDept;
   globalThis.ppRenderWeeklyOpsFocusBar = ppRenderWeeklyOpsFocusBar;
+  globalThis.ppOpenWeeklyOpsUserMenu = ppOpenWeeklyOpsUserMenu;
   globalThis.ppRenderWeeklyFacilitatorBar = ppRenderWeeklyFacilitatorBar;
   globalThis.ppCaptureFacilitatorAction = ppCaptureFacilitatorAction;
   globalThis.ppGetCarryOverTriageItems = ppGetCarryOverTriageItems;

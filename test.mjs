@@ -6335,7 +6335,7 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
       const barSelectedDeptOk = facBarForOnlyUser.includes('<option value="' + dept1.id + '" selected>');
       const weeklyOpsOnlyHidesExit = ppIsWeeklyOpsOnlyUser() === true
         && !facBarForOnlyUser.includes('Exit Weekly Ops')
-        && facBarForOnlyUser.includes('ppOpenPasswordActionModal');
+        && facBarForOnlyUser.includes('ppOpenWeeklyOpsUserMenu');
       ppToggleWeeklyOps(false);
       ppApplyMeetingPreset('monthly');
       const weeklyOpsOnlyCannotExit = ui.weeklyOpsFocusMode === true && ui.filterDept === dept1.id;
@@ -9170,6 +9170,56 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
       const canHealth = auth.ppCanAccessTab('health');
       const canPbsCost = typeof ppCanAccessPbsCost === 'function' ? ppCanAccessPbsCost() : false;
 
+      // Roadmap + Projects user survives normalizeAndMigrateDB(), is NOT trapped in WeeklyOpsOnly, and gets Projects + Exit buttons in Focus Bar
+      const prevLiveAc = liveDB.accessControl;
+      const prevWeeklyFocus = ui.weeklyOpsFocusMode;
+      const prevUsrName = ui.userName;
+      const focusWkKey = typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '2026-W20';
+      const migDb = normalizeAndMigrateDB({
+        departments: liveDB.departments || [],
+        projects: liveDB.projects || [],
+        accessControl: {
+          version: 1,
+          adminName: 'Admin',
+          users: [
+            {
+              id: 'u_rm_proj',
+              name: 'Roadmap Projects User',
+              enabled: true,
+              isAdmin: false,
+              defaultDeptRoadmapView: true,
+              simplifiedCheckInPrompt: true,
+              permissions: { tabs: { matrix: true, projects: true, health: false, data: false, sync: false }, finance: false },
+            },
+            {
+              id: 'u_rm_only',
+              name: 'Roadmap Only User',
+              enabled: true,
+              isAdmin: false,
+              defaultDeptRoadmapView: true,
+              simplifiedCheckInPrompt: true,
+              permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+            },
+          ],
+        },
+      });
+      const migRmProjUser = migDb.accessControl.users.find(u => u.id === 'u_rm_proj');
+      const migratedPreservesProjects = Boolean(migRmProjUser && migRmProjUser.permissions.tabs.projects === true && migRmProjUser.permissions.tabs.data === false);
+      liveDB.accessControl = migDb.accessControl;
+      auth.ppApplyAuthenticatedSession('user', migRmProjUser);
+      const canProjAfterMigrate = auth.ppCanAccessTab('projects');
+      const isWeeklyOnlyWithProj = typeof ppIsWeeklyOpsOnlyUser === 'function' ? ppIsWeeklyOpsOnlyUser() : true;
+      ui.weeklyOpsFocusMode = true;
+      const focusBarWithProjHtml = typeof ppRenderWeeklyOpsFocusBar === 'function'
+        ? ppRenderWeeklyOpsFocusBar(liveDB, [focusWkKey], liveDB.projects || [])
+        : '';
+      auth.ppApplyAuthenticatedSession('user', migDb.accessControl.users.find(u => u.id === 'u_rm_only'));
+      const isWeeklyOnlyWithoutProj = typeof ppIsWeeklyOpsOnlyUser === 'function' ? ppIsWeeklyOpsOnlyUser() : false;
+      ui.weeklyOpsFocusMode = prevWeeklyFocus;
+      liveDB.accessControl = prevLiveAc;
+      auth.ppApplyAuthenticatedSession('user', { id: 'u_proj_only', name: 'Proj Lead', isAdmin: false, permissions: projOnlyLead });
+      ui.userName = prevUsrName;
+
       // Command palette items for projects-only lead
       const prevProjects = liveDB.projects;
       const prevDemo = ui.demoMode;
@@ -9221,6 +9271,11 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
         canData,
         canHealth,
         canPbsCost,
+        migratedPreservesProjects,
+        canProjAfterMigrate,
+        isWeeklyOnlyWithProj,
+        isWeeklyOnlyWithoutProj,
+        focusBarHasProjAndExit: focusBarWithProjHtml.includes("switchTab('projects')") && focusBarWithProjHtml.includes('Exit Weekly Ops'),
         leadHasGanttCmd: cmdLabelsLead.some(l => l.startsWith('Open Gantt') && l.includes('Bar Labels')),
         leadHasPbsCmd: cmdLabelsLead.some(l => l.startsWith('Open PBS') && l.includes('Bar Labels')),
         leadOmitsSetupCmd: !cmdLabelsLead.some(l => l.startsWith('Setup:')),
@@ -9244,6 +9299,10 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
     assert.equal(out.projOnlyTabs.projects === true && out.projOnlyTabs.data === false, true, 'Independent projects checkbox persists projects=true with data=false');
     assert.equal(out.canProj === true && out.canData === false && out.canHealth === true, true, 'ppCanAccessTab enforces projects independently of data');
     assert.equal(out.canPbsCost, true, 'Projects-only lead can view PBS unit costs via ppCanAccessPbsCost');
+    assert.equal(out.migratedPreservesProjects && out.canProjAfterMigrate, true, 'normalizeAndMigrateDB preserves tabs.projects=true across saves/reloads when data=false');
+    assert.equal(out.isWeeklyOnlyWithProj, false, 'Roadmap + Projects user is not trapped as WeeklyOpsOnly even with simplified weekly view enabled');
+    assert.equal(out.isWeeklyOnlyWithoutProj, true, 'Roadmap-only user without Projects/Health/Setup/Sync remains WeeklyOpsOnly');
+    assert.equal(out.focusBarHasProjAndExit, true, 'Weekly Ops Focus Bar renders both Projects shortcut and Exit Weekly Ops for Roadmap + Projects users');
     assert.equal(out.leadHasGanttCmd && out.leadHasPbsCmd && out.leadOmitsSetupCmd, true, 'Command Palette includes Open Gantt + Open PBS and omits Setup for projects-only lead');
     assert.equal(out.adminHasNewNavs && out.adminOmitsOldPeopleNav, true, 'Command Palette includes updated 5-tab and Setup: People Directory routes');
     assert.equal(out.syncSubAfter === 'security' && out.projSubAfter === 'milestones' && out.healthSubAfter === 'delivery' && out.dataSubAfter === 'people', true, 'Sub-tab switchers update state cleanly');
@@ -10047,6 +10106,201 @@ test('Small mobile screen (<768px) forces read-only full PDF download for PBS & 
     && html.includes('URL.revokeObjectURL(url); } catch (_e) {} }, 15000)'),
     'Compiled HTML includes startup splash, workspace small-mobile PDF disclaimers, and safe mobile Blob revoke timing'
   );
+});
+
+test('Team Users default-view controls stay selectable across tabs and Weekly-Ops-only user menu includes account, theme, and help', async () => {
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
+  const scriptSrc = scriptMatch ? scriptMatch[1] : html;
+  const observerFnMatch = scriptSrc.match(/function wireDomObserver\(\)\s*\{[\s\S]*?\n  \}/);
+  assert.ok(observerFnMatch, 'Expected wireDomObserver in compiled bundle');
+  assert.equal(
+    observerFnMatch[0].includes("ui.activeTab !== 'data'"),
+    false,
+    'wireDomObserver must not abort when ui.activeTab !== "data"'
+  );
+
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    if (!authApi) throw new Error('Missing __ppAuthRbacTestApi');
+    const prevLiveDb = liveDB;
+    const prevDemoDb = demoDB;
+    const prevDemoMode = ui.demoMode;
+    const prevActiveTab = ui.activeTab;
+    const prevDarkMode = ui.darkMode;
+    const prevWeeklyOpsFocus = ui.weeklyOpsFocusMode;
+    const prevUserName = ui.userName;
+    const prevShowModal = showModal;
+    const prevDocQSA = document.querySelectorAll;
+    const prevDocCE = document.createElement;
+    const prevPassphrase = ppSyncPassphrase;
+
+    const makeInteractiveStub = () => {
+      const attrs = {};
+      const listeners = {};
+      const classSet = new Set();
+      const children = [];
+      const stub = {
+        _attrs: attrs,
+        _listeners: listeners,
+        _children: children,
+        checked: false,
+        disabled: false,
+        value: '',
+        className: '',
+        innerHTML: '',
+        textContent: '',
+        classList: {
+          add: (c) => classSet.add(c),
+          remove: (c) => classSet.delete(c),
+          toggle: (c, f) => { const next = f === undefined ? !classSet.has(c) : Boolean(f); if (next) classSet.add(c); else classSet.delete(c); return next; },
+          contains: (c) => classSet.has(c),
+        },
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+        dispatchChange: async () => {
+          const list = listeners.change || [];
+          for (let i = 0; i < list.length; i++) await list[i]({ target: stub });
+        },
+        appendChild: (el) => { children.push(el); return el; },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+      };
+      return stub;
+    };
+
+    try {
+      const baseDb = createSampleDemoDB();
+      const dept0 = baseDb.departments[0];
+      const u1 = {
+        id: 'usr_dv_test_1',
+        name: 'Elena Rostova',
+        roleTitle: 'Engineering Lead',
+        isAdmin: false,
+        enabled: true,
+        defaultDeptRoadmapView: false,
+        defaultDeptId: '',
+        simplifiedCheckInPrompt: false,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      baseDb.accessControl = {
+        adminName: 'Admin',
+        users: [u1],
+        autoLockMinutes: 0,
+      };
+      liveDB = baseDb;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+      authApi.ppApplyAuthenticatedSession('admin');
+
+      // Part A: Inject default-view controls on non-'data' tabs ('matrix' & 'sync') + persist toggle without disappearing
+      let appendedWrap = null;
+      const udvCb = makeInteractiveStub();
+      const udvDeptSel = makeInteractiveStub();
+      const ucpCb = makeInteractiveStub();
+
+      const wrapStub = makeInteractiveStub();
+      wrapStub.querySelector = (sel) => {
+        if (sel === '[data-pp-udv-cb]') return udvCb;
+        if (sel === '[data-pp-udv-dept]') return udvDeptSel;
+        if (sel === '[data-pp-ucp-cb]') return ucpCb;
+        return null;
+      };
+
+      const cardStub = makeInteractiveStub();
+      cardStub.setAttribute('data-pp-user-row', u1.id);
+      cardStub.querySelector = (sel) => (sel === '.pp-user-default-view-row' ? appendedWrap : null);
+      cardStub.appendChild = (el) => { appendedWrap = el; return el; };
+
+      const rootStub = {
+        querySelectorAll: (sel) => (sel === 'article.pp-user-card[data-pp-user-row]' ? [cardStub] : []),
+      };
+
+      document.querySelectorAll = (sel) => (sel === 'article.pp-user-card[data-pp-user-row]' ? [cardStub] : []);
+      document.createElement = (tag) => (tag === 'div' && !appendedWrap ? wrapStub : prevDocCE.call(document, tag));
+
+      ui.activeTab = 'matrix';
+      ppInjectUserDefaultViewCheckboxes(rootStub);
+      const injectedOnMatrix = Boolean(appendedWrap && String(appendedWrap.innerHTML || '').includes('data-pp-udv-cb="' + u1.id + '"'));
+      const cbSelectableOnMatrix = !String(appendedWrap && appendedWrap.innerHTML || '').includes('disabled');
+
+      // Toggle defaultDeptRoadmapView via injected checkbox listener and ensure wrap stays present on 'sync' tab
+      ui.activeTab = 'sync';
+      udvCb.checked = true;
+      await udvCb.dispatchChange();
+      const userFlagUpdated = liveDB.accessControl.users[0].defaultDeptRoadmapView === true;
+      const stillPresentAfterClick = Boolean(appendedWrap && String(appendedWrap.innerHTML || '').includes('data-pp-udv-cb="' + u1.id + '"') && String(appendedWrap.innerHTML || '').includes('checked'));
+
+      // Verify Team Users modal opens cleanly on non-Data tabs and includes container
+      let modalOpenedHtml = '';
+      showModal = (h) => { modalOpenedHtml = String(h || ''); };
+      ui.activeTab = 'matrix';
+      ppOpenTeamAccessModal();
+      const modalRenderedHeader = modalOpenedHtml.includes('Team Access Manager') && modalOpenedHtml.includes('id="ppTeamAccessModalBody"');
+
+      // Part B: Weekly-Ops-only simplified user menu
+      u1.defaultDeptRoadmapView = true;
+      u1.defaultDeptId = dept0.id;
+      u1.simplifiedCheckInPrompt = true;
+      authApi.ppApplyAuthenticatedSession('user', u1);
+      ui.weeklyOpsFocusMode = true;
+      const isOnlyUser = ppIsWeeklyOpsOnlyUser() === true;
+
+      let woMenuHtml = '';
+      showModal = (h) => { woMenuHtml = String(h || ''); };
+      ppOpenWeeklyOpsUserMenu();
+
+      const hasExpectedMenuItems = woMenuHtml.includes(u1.name)
+        && woMenuHtml.includes('ppOpenChangeMyPasswordModal')
+        && woMenuHtml.includes('ppOpenSwitchLoginModal')
+        && woMenuHtml.includes('ppSignOutAndLockSession')
+        && woMenuHtml.includes('ppWoMenuDarkBtn')
+        && woMenuHtml.includes('toggleDarkMode')
+        && woMenuHtml.includes('promptPwaInstall')
+        && woMenuHtml.includes('openWelcomeModal')
+        && woMenuHtml.includes('openManualModal')
+        && woMenuHtml.includes('openLicenceDialog');
+
+      const omitsRestrictedItems = !woMenuHtml.includes('ppOpenTeamAccessModal')
+        && !woMenuHtml.includes('toggleWhatIfMode')
+        && !woMenuHtml.includes('toggleDemoMode')
+        && !woMenuHtml.includes('openSyncEncryptionDialog')
+        && !woMenuHtml.includes("switchTab('data')");
+
+      return {
+        injectedOnMatrix,
+        cbSelectableOnMatrix,
+        userFlagUpdated,
+        stillPresentAfterClick,
+        modalRenderedHeader,
+        isOnlyUser,
+        hasExpectedMenuItems,
+        omitsRestrictedItems,
+      };
+    } finally {
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      demoDB = prevDemoDb;
+      ui.demoMode = prevDemoMode;
+      ui.activeTab = prevActiveTab;
+      ui.darkMode = prevDarkMode;
+      ui.weeklyOpsFocusMode = prevWeeklyOpsFocus;
+      ui.userName = prevUserName;
+      showModal = prevShowModal;
+      document.querySelectorAll = prevDocQSA;
+      document.createElement = prevDocCE;
+      ppSyncPassphrase = prevPassphrase;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.injectedOnMatrix, true, 'Default-view row is injected synchronously when ui.activeTab === "matrix"');
+  assert.equal(out.cbSelectableOnMatrix, true, 'Default-view controls are selectable (not disabled) for Roadmap users');
+  assert.equal(out.userFlagUpdated, true, 'Toggling default-view checkbox updates user.defaultDeptRoadmapView');
+  assert.equal(out.stillPresentAfterClick, true, 'Default-view controls remain visible and checked after clicking on "sync" tab');
+  assert.equal(out.modalRenderedHeader, true, 'ppOpenTeamAccessModal opens cleanly from non-Data tabs');
+  assert.equal(out.isOnlyUser, true, 'Weekly-Ops-only user detected accurately');
+  assert.equal(out.hasExpectedMenuItems, true, 'Weekly-Ops-only user menu includes password, switch, sign out, dark mode, install, guide, manual, and licence');
+  assert.equal(out.omitsRestrictedItems, true, 'Weekly-Ops-only user menu omits Admin, What-If, Demo, Encryption, and Setup items');
 });
 
 let passed = 0;

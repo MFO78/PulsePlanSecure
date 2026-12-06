@@ -271,7 +271,7 @@
       ppAuthSession.isAdmin = true;
       ppAuthSession.mustChangePassword = false;
       ppAuthSession.permissions = {
-        tabs: { matrix: true, health: true, data: true, sync: true },
+        tabs: { matrix: true, projects: true, health: true, data: true, sync: true },
         finance: true,
       };
       if (typeof ui !== 'undefined') {
@@ -286,7 +286,7 @@
       ppAuthSession.isAdmin = false;
       ppAuthSession.mustChangePassword = false;
       ppAuthSession.permissions = {
-        tabs: { matrix: true, health: true, data: true, sync: true },
+        tabs: { matrix: true, projects: true, health: true, data: true, sync: true },
         finance: true,
       };
     }
@@ -2696,6 +2696,10 @@
       ppRefreshSyncHubUI();
       toast(`Removed ${targets.length} user login${targets.length === 1 ? '' : 's'}.`, 'info');
     });
+
+    if (typeof ppInjectUserDefaultViewCheckboxes === 'function') {
+      ppInjectUserDefaultViewCheckboxes(listHost);
+    }
   }
 
   function wireTeamAccessContainer(container, onFullRerender, onUsersOnlyRerender) {
@@ -2809,6 +2813,23 @@
           adminBtn.innerHTML = newAdminState ? '&#9733; Admin Rights' : 'Grant Admin';
         }
         if (adminHint) adminHint.classList.toggle('hidden', !newAdminState);
+        const hasRoadmap = newAdminState || Boolean(newTabsState.matrix);
+        [defViewCb, simpCb].forEach(cbEl => {
+          if (!cbEl) return;
+          cbEl.disabled = !hasRoadmap;
+          if (!hasRoadmap) cbEl.checked = false;
+          const lbl = cbEl.parentElement;
+          if (lbl && lbl.classList) {
+            lbl.classList.toggle('opacity-50', !hasRoadmap);
+            lbl.classList.toggle('cursor-not-allowed', !hasRoadmap);
+            lbl.classList.toggle('cursor-pointer', hasRoadmap);
+          }
+        });
+        if (defDeptSel) {
+          defDeptSel.disabled = !hasRoadmap;
+          defDeptSel.classList.toggle('opacity-50', !hasRoadmap);
+          defDeptSel.classList.toggle('cursor-not-allowed', !hasRoadmap);
+        }
       };
 
       tabBtns.forEach(btn => {
