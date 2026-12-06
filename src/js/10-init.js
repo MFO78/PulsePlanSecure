@@ -734,7 +734,7 @@
 
         // Hold & dismiss Boot Splash on Enter / Space while preventing background hotkeys
         if (bootSplashOpen && !isModalOpen() && !document.querySelector('dialog[open]')) {
-          if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (!e.repeat && (e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) {
             if (!active || active.id !== 'ppSplashThemeBtn') {
               e.preventDefault();
               if (typeof dismissBootSplash === 'function') dismissBootSplash();
@@ -1133,10 +1133,7 @@
       applyPresentMode();
       updatePwaInstallUI();
       if (startProtectedLocked && typeof ppEnterInitialLockedGate === 'function') {
-        if (typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
-        ppEnterInitialLockedGate(secureFlag?.fileName || '', 'reconnect_required');
-      } else if (startProtectedLocked && typeof hideBootSplashImmediate === 'function') {
-        hideBootSplashImmediate();
+        ppEnterInitialLockedGate(secureFlag?.fileName || '', 'reconnect_required', { keepBootSplash: true });
       }
       try {
         renderAll();
@@ -1153,21 +1150,20 @@
 
       // Hold Launch Splash until user clicks "Take Command" (or fallback directly if splash hidden)
       const splashActive = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
-      if (!startProtectedLocked && splashActive) {
-        globalThis.__ppPendingPostUnlockShowcase = false;
+      globalThis.__ppPendingPostUnlockShowcase = Boolean(startProtectedLocked && !ui.landingSeen);
+      if (splashActive) {
         if (hasSavedUIPrefs && typeof applyBootSplashThemeAttr === 'function') {
           applyBootSplashThemeAttr(ui.darkMode ? 'dark' : 'light');
         }
-        globalThis.__ppPendingPostSplash = (!ui.landingSeen && typeof openLandingShowcase === 'function')
+        globalThis.__ppPendingPostSplash = (!startProtectedLocked && !ui.landingSeen && typeof openLandingShowcase === 'function')
           ? 'showcase'
-          : ((!ui.welcomeSeen && typeof openWelcomeModal === 'function') ? 'welcome' : null);
+          : ((!startProtectedLocked && !ui.welcomeSeen && typeof openWelcomeModal === 'function') ? 'welcome' : null);
         setTimeout(() => {
           const b = document.getElementById('ppSplashEnterBtn');
           if (b && typeof b.focus === 'function') b.focus();
         }, 60);
       } else {
         globalThis.__ppPendingPostSplash = null;
-        globalThis.__ppPendingPostUnlockShowcase = Boolean(startProtectedLocked && !ui.landingSeen);
         if (!startProtectedLocked && !ui.landingSeen && typeof openLandingShowcase === 'function') {
           setTimeout(() => {
             const isLocked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
@@ -1181,13 +1177,18 @@
         }
       }
 
-      // 8. Retrieve previously linked shared file handle (timeout-guarded IDB) & auto-reconnect on desktop
+      // 8. Retrieve previously linked shared file handle (timeout-guarded IDB); wait for splash dismissal before auto-reconnect prompts
       rememberedFileHandle = await loadRememberedHandle();
       if (startProtectedLocked && typeof ppRefreshLockedScreenUI === 'function') {
         ppRefreshLockedScreenUI();
       }
-      await autoReconnectSyncFile();
-      if (ui.activeTab === 'sync' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) renderSyncTab();
+      if (typeof isBootSplashOpen === 'function' && isBootSplashOpen()) {
+        globalThis.__ppPendingPostSplashReconnect = true;
+      } else {
+        globalThis.__ppPendingPostSplashReconnect = false;
+        await autoReconnectSyncFile();
+        if (ui.activeTab === 'sync' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) renderSyncTab();
+      }
 
       // 9. Register offline PWA Service Worker when served over HTTPS or localhost and trigger immediate update check
       try {

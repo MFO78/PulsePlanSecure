@@ -574,8 +574,8 @@
     });
   }
 
-  function ppEnterInitialLockedGate(fileName = '', reason = 'reconnect_required') {
-    if (typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
+  function ppEnterInitialLockedGate(fileName = '', reason = 'reconnect_required', opts = {}) {
+    if (!opts?.keepBootSplash && typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
     if (typeof ui !== 'undefined' && ui && !ui.landingSeen && typeof globalThis !== 'undefined') {
       globalThis.__ppPendingPostUnlockShowcase = true;
     }

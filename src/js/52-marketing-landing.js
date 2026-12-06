@@ -1325,7 +1325,11 @@
     }
 
     const nextAction = typeof globalThis !== 'undefined' ? globalThis.__ppPendingPostSplash : null;
-    if (typeof globalThis !== 'undefined') globalThis.__ppPendingPostSplash = null;
+    const pendingReconnect = typeof globalThis !== 'undefined' && Boolean(globalThis.__ppPendingPostSplashReconnect);
+    if (typeof globalThis !== 'undefined') {
+      globalThis.__ppPendingPostSplash = null;
+      globalThis.__ppPendingPostSplashReconnect = false;
+    }
     const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
     const modalOpen = typeof isModalOpen === 'function' && isModalOpen();
 
@@ -1335,6 +1339,14 @@
       openWelcomeModal(true);
     } else if (typeof renderAll === 'function') {
       renderAll();
+    }
+
+    if (pendingReconnect && typeof autoReconnectSyncFile === 'function') {
+      Promise.resolve(autoReconnectSyncFile()).then(() => {
+        if (typeof ui !== 'undefined' && ui && ui.activeTab === 'sync' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && typeof renderSyncTab === 'function') {
+          renderSyncTab();
+        }
+      }).catch(() => {});
     }
   }
 

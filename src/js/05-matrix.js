@@ -502,6 +502,12 @@
         return { fillHex: entityColor, tier3: null, showIdentityDot: false };
       };
 
+      const mobNoteSize = (ui.noteSize === 'sm' || ui.noteSize === 'lg') ? ui.noteSize : 'md';
+      const mobNoteCls = mobNoteSize === 'lg'
+        ? 'mt-2 px-3 py-2 text-base font-medium leading-relaxed'
+        : (mobNoteSize === 'sm'
+            ? 'mt-1.5 px-2 py-1 text-xs leading-snug'
+            : 'mt-2 px-2.5 py-1.5 text-sm leading-relaxed');
       const renderMobileCommentBlock = (cmtObj, filledTheme) => {
         if (!showComments || !cmtObj.hasAny) return '';
         const fmt = (txt, cls) => (typeof ppFormatRoadmapNoteHtml === 'function')
@@ -516,9 +522,9 @@
           parts.push(`<div class="space-y-0.5">${wkPrefix} ${fmt(we.text, 'whitespace-pre-line break-words mobile-wrap-anywhere inline')}</div>`);
         });
         if (filledTheme) {
-          return `<div class="mt-2 px-2.5 py-1.5 rounded-lg text-xs leading-relaxed space-y-0.5 break-words" style="background-color:${filledTheme.commentBg}; border:1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};">${parts.join('')}</div>`;
+          return `<div class="${mobNoteCls} rounded-lg space-y-0.5 break-words" style="background-color:${filledTheme.commentBg}; border:1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};">${parts.join('')}</div>`;
         }
-        return `<div class="accent-card-comment mt-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed space-y-0.5 break-words">${parts.join('')}</div>`;
+        return `<div class="accent-card-comment ${mobNoteCls} rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5 break-words">${parts.join('')}</div>`;
       };
 
       // 3. Semantic <details> Accordion Cards (Departments or Projects)

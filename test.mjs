@@ -11806,6 +11806,179 @@ test('Desktop header Brand & Encrypted shield badge are containment-locked and n
   assert.equal(/@media\s*\(max-width:\s*1360px\)[^}]*\.pp-fin-pill[\s\S]*\.pp-fin-lbl-short\s*\{\s*display:\s*inline/.test(scriptSrc), true, 'Finance Vault header pill switches to short label at <= 1360px');
 });
 
+test('Size control scales both Roadmap notes and tasks cleanly and Launch Splash always waits for user input before lock/reconnect', async () => {
+  assert.equal(html.includes('>Size</div>'), true, 'Roadmap Filters & Display labels control simply as "Size"');
+  assert.equal(html.includes('>Note Size</div>'), false, 'Legacy "Note Size" label is replaced by "Size"');
+  assert.equal(html.includes('aria-label="Notes and tasks text size"'), true, 'Size control aria-label covers both notes and tasks');
+
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
+  const scriptSrc = scriptMatch ? scriptMatch[1] : html;
+  assert.equal(scriptSrc.includes('.pp-cell-tasks.pp-tasks-sz-sm'), true, 'Task CSS defines sm scale class');
+  assert.equal(scriptSrc.includes('.pp-cell-tasks.pp-tasks-sz-md'), true, 'Task CSS defines md scale class');
+  assert.equal(scriptSrc.includes('.pp-cell-tasks.pp-tasks-sz-lg'), true, 'Task CSS defines lg scale class');
+  assert.equal(scriptSrc.includes('mobNoteSize'), true, 'Mobile Roadmap notes also obey ui.noteSize');
+
+  const taskScaleOut = vm.runInContext(`(() => {
+    const prevNoteSize = ui.noteSize;
+    const prevLive = liveDB;
+    try {
+      const db = createSampleDemoDB();
+      liveDB = db;
+      const sampleTasks = [{ id: 'tk_sz_1', deptId: db.departments[0].id, projectId: db.projects[0].id, originWeek: '2026-W50', currentWeek: '2026-W50', text: 'Inspect actuator logs', done: false, rollCount: 0 }];
+      ui.noteSize = 'sm';
+      const smHtml = ppRenderInlineCellTasksHtml(db.departments[0].id, db.projects[0].id, '2026-W50', sampleTasks, null, false, false);
+      ui.noteSize = 'md';
+      const mdHtml = ppRenderInlineCellTasksHtml(db.departments[0].id, db.projects[0].id, '2026-W50', sampleTasks, null, false, false);
+      ui.noteSize = 'lg';
+      const lgHtml = ppRenderInlineCellTasksHtml(db.departments[0].id, db.projects[0].id, '2026-W50', sampleTasks, null, false, false);
+      return {
+        hasSm: smHtml.includes('pp-tasks-sz-sm') && smHtml.includes('pp-task-hdr'),
+        hasMd: mdHtml.includes('pp-tasks-sz-md') && mdHtml.includes('pp-task-hdr'),
+        hasLg: lgHtml.includes('pp-tasks-sz-lg') && lgHtml.includes('pp-task-hdr'),
+      };
+    } finally {
+      ui.noteSize = prevNoteSize;
+      liveDB = prevLive;
+    }
+  })()`, sandbox);
+
+  assert.equal(taskScaleOut.hasSm, true, 'ppRenderInlineCellTasksHtml emits pp-tasks-sz-sm when ui.noteSize === "sm"');
+  assert.equal(taskScaleOut.hasMd, true, 'ppRenderInlineCellTasksHtml emits pp-tasks-sz-md when ui.noteSize === "md"');
+  assert.equal(taskScaleOut.hasLg, true, 'ppRenderInlineCellTasksHtml emits pp-tasks-sz-lg when ui.noteSize === "lg"');
+
+  const localMem = new Map();
+  const elMap = new Map();
+  const makeClassyEl = (id, initClasses = []) => {
+    const classes = new Set(initClasses);
+    const el = makeStubEl();
+    el.id = id;
+    el.attrs = {};
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.classList = {
+      add: (...c) => c.forEach(x => classes.add(x)),
+      remove: (...c) => c.forEach(x => classes.delete(x)),
+      toggle: (x, f) => {
+        if (f === undefined) {
+          if (classes.has(x)) classes.delete(x);
+          else classes.add(x);
+        } else if (f) {
+          classes.add(x);
+        } else {
+          classes.delete(x);
+        }
+      },
+      contains: (x) => classes.has(x),
+    };
+    el.querySelector = () => makeStubEl();
+    return el;
+  };
+  elMap.set('ppLandingOverlay', makeClassyEl('ppLandingOverlay', ['hidden']));
+  elMap.set('ppBootSplash', makeClassyEl('ppBootSplash', []));
+  elMap.set('ppLockedScreen', makeClassyEl('ppLockedScreen', ['hidden']));
+  elMap.set('modalOverlay', makeClassyEl('modalOverlay', ['hidden']));
+
+  const freshSandbox = {
+    __PP_TEST_MODE__: true,
+    console, Math, Date, JSON, Object, Array, Set, Map, Number, String, Boolean,
+    RegExp, Error, Promise, Uint8Array, TextEncoder, TextDecoder, btoa, atob,
+    Event: globalThis.Event,
+    crypto: globalThis.crypto,
+    parseInt, parseFloat, isNaN, isFinite, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0,
+    clearTimeout: noop,
+    setInterval: () => 0,
+    clearInterval: noop,
+    requestAnimationFrame: noop,
+    localStorage: {
+      getItem: (k) => (localMem.has(k) ? localMem.get(k) : null),
+      setItem: (k, v) => localMem.set(k, String(v)),
+      removeItem: (k) => localMem.delete(k),
+    },
+    navigator: { userAgent: 'PulsePlanTestRunner' },
+    document: {
+      documentElement: makeClassyEl('docEl', []),
+      head: makeStubEl(),
+      body: makeStubEl(),
+      activeElement: null,
+      fullscreenElement: null,
+      fonts: null,
+      getElementById: (id) => {
+        if (!elMap.has(id)) elMap.set(id, makeClassyEl(id, []));
+        return elMap.get(id);
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeClassyEl('dyn', []),
+      addEventListener: noop,
+      removeEventListener: noop,
+    },
+    window: {
+      innerWidth: 1440,
+      addEventListener: noop,
+      removeEventListener: noop,
+      matchMedia: () => ({ matches: false }),
+      print: noop,
+      scrollTo: noop,
+    },
+  };
+
+  const freshCtx = vm.createContext(freshSandbox);
+  vm.runInContext(testableCode, freshCtx);
+
+  const splashOut = await vm.runInContext(`(async () => {
+    let reconnectCalls = 0;
+    const origAutoReconnect = autoReconnectSyncFile;
+    autoReconnectSyncFile = async (...args) => {
+      reconnectCalls++;
+      return origAutoReconnect.apply(this, args);
+    };
+
+    // A. Protected boot keeps Boot Splash open and defers autoReconnectSyncFile until Take Command
+    localStorage.setItem(STORAGE_KEYS.UI_PREFS, JSON.stringify({ landingSeen: true, welcomeSeen: true, activeTab: 'matrix' }));
+    localStorage.setItem(STORAGE_KEYS.SECURE_MODE, JSON.stringify({ protected: true, fileName: 'company_live.json' }));
+    document.getElementById('ppBootSplash').classList.remove('hidden', 'is-leaving');
+    await initApp();
+    const protLockedWhileSplash = ppIsSessionLocked() === true;
+    const protSplashStillOpen = isBootSplashOpen() === true;
+    const protReconnectDeferred = reconnectCalls === 0 && globalThis.__ppPendingPostSplashReconnect === true;
+    dismissBootSplash();
+    await Promise.resolve();
+    const protSplashClosed = isBootSplashOpen() === false;
+    const protReconnectRanAfterClick = reconnectCalls === 1;
+
+    // B. Unencrypted boot keeps Boot Splash open and defers autoReconnectSyncFile until Take Command
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    authApi.ppApplyAuthenticatedSession('open');
+    localStorage.removeItem(STORAGE_KEYS.SECURE_MODE);
+    document.getElementById('ppBootSplash').classList.remove('hidden', 'is-leaving');
+    await initApp();
+    const unencSplashStillOpen = isBootSplashOpen() === true;
+    const unencReconnectDeferred = reconnectCalls === 1 && globalThis.__ppPendingPostSplashReconnect === true;
+    dismissBootSplash();
+    await Promise.resolve();
+    const unencReconnectRanAfterClick = reconnectCalls === 2;
+
+    return {
+      protLockedWhileSplash,
+      protSplashStillOpen,
+      protReconnectDeferred,
+      protSplashClosed,
+      protReconnectRanAfterClick,
+      unencSplashStillOpen,
+      unencReconnectDeferred,
+      unencReconnectRanAfterClick,
+    };
+  })()`, freshCtx);
+
+  assert.equal(splashOut.protLockedWhileSplash, true, 'Protected boot locks workspace behind splash');
+  assert.equal(splashOut.protSplashStillOpen, true, 'Protected boot keeps #ppBootSplash open waiting for user input');
+  assert.equal(splashOut.protReconnectDeferred, true, 'Protected boot defers autoReconnectSyncFile until splash is dismissed');
+  assert.equal(splashOut.protSplashClosed && splashOut.protReconnectRanAfterClick, true, 'Dismissing splash closes #ppBootSplash and triggers deferred reconnect');
+  assert.equal(splashOut.unencSplashStillOpen && splashOut.unencReconnectDeferred, true, 'Unencrypted boot keeps #ppBootSplash open and defers reconnect until user input');
+  assert.equal(splashOut.unencReconnectRanAfterClick, true, 'Unencrypted boot runs deferred reconnect after dismissing splash');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

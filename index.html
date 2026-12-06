@@ -5876,7 +5876,7 @@ max-width: 190px;
 
             <!-- Collapsible Filters & Display Settings Toggle -->
             <button id="matrixSettingsToggleBtn" type="button" aria-expanded="false" aria-controls="matrixSettingsDrawer" onclick="toggleMatrixSettingsDrawer()"
-              title="Open or collapse Search, Spotlight, Filters, Row Labels, Note Size, Units &amp; Color Scheme"
+              title="Open or collapse Search, Spotlight, Filters, Row Labels, Size, Units &amp; Color Scheme"
               class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition">
               <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
@@ -6000,9 +6000,9 @@ max-width: 190px;
               </div>
             </div>
 
-            <!-- Group 2: Display, Row Labels & Note Size -->
+            <!-- Group 2: Display, Row Labels & Size -->
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Display, Labels &amp; Notes</div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Display, Labels &amp; Size</div>
               <div role="group" aria-label="Cell card colour scheme" class="grid grid-cols-4 gap-1 rounded-lg bg-slate-200/60 p-0.5">
                 <button id="card-color-accent" type="button" aria-pressed="false" onclick="setCellColorMode('accent')" class="px-2 py-1 rounded-md text-[11px] font-semibold transition">Accent</button>
                 <button id="card-color-fill" type="button" aria-pressed="true" onclick="setCellColorMode('fill')" class="px-2 py-1 rounded-md text-[11px] font-semibold transition">Fill</button>
@@ -6018,8 +6018,8 @@ max-width: 190px;
                   </div>
                 </div>
                 <div class="space-y-1 min-w-0">
-                  <div class="text-[10px] font-bold text-slate-500">Note Size</div>
-                  <div role="group" aria-label="Note text size" class="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-200/60 p-0.5">
+                  <div class="text-[10px] font-bold text-slate-500">Size</div>
+                  <div role="group" aria-label="Notes and tasks text size" class="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-200/60 p-0.5">
                     <button id="note-size-sm" type="button" aria-pressed="false" onclick="setNoteSize('sm')" class="px-1 py-0.5 rounded-md text-[11px] font-semibold transition">Norm</button>
                     <button id="note-size-md" type="button" aria-pressed="true" onclick="setNoteSize('md')" class="px-1 py-0.5 rounded-md text-[11px] font-semibold transition">Large</button>
                     <button id="note-size-lg" type="button" aria-pressed="false" onclick="setNoteSize('lg')" class="px-1 py-0.5 rounded-md text-[11px] font-semibold transition">XL</button>
@@ -10805,6 +10805,12 @@ return { fillHex: getFteCardColor(fteVal, capFte), tier3: null, showIdentityDot:
 }
 return { fillHex: entityColor, tier3: null, showIdentityDot: false };
 };
+const mobNoteSize = (ui.noteSize === 'sm' || ui.noteSize === 'lg') ? ui.noteSize : 'md';
+const mobNoteCls = mobNoteSize === 'lg'
+? 'mt-2 px-3 py-2 text-base font-medium leading-relaxed'
+: (mobNoteSize === 'sm'
+? 'mt-1.5 px-2 py-1 text-xs leading-snug'
+: 'mt-2 px-2.5 py-1.5 text-sm leading-relaxed');
 const renderMobileCommentBlock = (cmtObj, filledTheme) => {
 if (!showComments || !cmtObj.hasAny) return '';
 const fmt = (txt, cls) => (typeof ppFormatRoadmapNoteHtml === 'function')
@@ -10819,9 +10825,9 @@ const wkPrefix = filledTheme
 parts.push(`<div class="space-y-0.5">${wkPrefix} ${fmt(we.text, 'whitespace-pre-line break-words mobile-wrap-anywhere inline')}</div>`);
 });
 if (filledTheme) {
-return `<div class="mt-2 px-2.5 py-1.5 rounded-lg text-xs leading-relaxed space-y-0.5 break-words" style="background-color:${filledTheme.commentBg}; border:1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};">${parts.join('')}</div>`;
+return `<div class="${mobNoteCls} rounded-lg space-y-0.5 break-words" style="background-color:${filledTheme.commentBg}; border:1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};">${parts.join('')}</div>`;
 }
-return `<div class="accent-card-comment mt-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed space-y-0.5 break-words">${parts.join('')}</div>`;
+return `<div class="accent-card-comment ${mobNoteCls} rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5 break-words">${parts.join('')}</div>`;
 };
 const accordionCardsHtml = rows.map((row, rowIdx) => {
 const isOpen = !collapsedSet.has(row.id);
@@ -23404,7 +23410,7 @@ const landingOpen = typeof isLandingShowcaseOpen === 'function' && isLandingShow
 const bootSplashOpen = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
 const anyDialogOpen = isModalOpen() || Boolean(document.querySelector('dialog[open]')) || landingOpen || bootSplashOpen;
 if (bootSplashOpen && !isModalOpen() && !document.querySelector('dialog[open]')) {
-if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+if (!e.repeat && (e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) {
 if (!active || active.id !== 'ppSplashThemeBtn') {
 e.preventDefault();
 if (typeof dismissBootSplash === 'function') dismissBootSplash();
@@ -23769,10 +23775,7 @@ applyDarkMode();
 applyPresentMode();
 updatePwaInstallUI();
 if (startProtectedLocked && typeof ppEnterInitialLockedGate === 'function') {
-if (typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
-ppEnterInitialLockedGate(secureFlag?.fileName || '', 'reconnect_required');
-} else if (startProtectedLocked && typeof hideBootSplashImmediate === 'function') {
-hideBootSplashImmediate();
+ppEnterInitialLockedGate(secureFlag?.fileName || '', 'reconnect_required', { keepBootSplash: true });
 }
 try {
 renderAll();
@@ -23786,21 +23789,20 @@ if (mobNotice) mobNotice.classList.add('pp-mobile-notice-dismissed');
 }
 } catch (_e) {}
 const splashActive = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
-if (!startProtectedLocked && splashActive) {
-globalThis.__ppPendingPostUnlockShowcase = false;
+globalThis.__ppPendingPostUnlockShowcase = Boolean(startProtectedLocked && !ui.landingSeen);
+if (splashActive) {
 if (hasSavedUIPrefs && typeof applyBootSplashThemeAttr === 'function') {
 applyBootSplashThemeAttr(ui.darkMode ? 'dark' : 'light');
 }
-globalThis.__ppPendingPostSplash = (!ui.landingSeen && typeof openLandingShowcase === 'function')
+globalThis.__ppPendingPostSplash = (!startProtectedLocked && !ui.landingSeen && typeof openLandingShowcase === 'function')
 ? 'showcase'
-: ((!ui.welcomeSeen && typeof openWelcomeModal === 'function') ? 'welcome' : null);
+: ((!startProtectedLocked && !ui.welcomeSeen && typeof openWelcomeModal === 'function') ? 'welcome' : null);
 setTimeout(() => {
 const b = document.getElementById('ppSplashEnterBtn');
 if (b && typeof b.focus === 'function') b.focus();
 }, 60);
 } else {
 globalThis.__ppPendingPostSplash = null;
-globalThis.__ppPendingPostUnlockShowcase = Boolean(startProtectedLocked && !ui.landingSeen);
 if (!startProtectedLocked && !ui.landingSeen && typeof openLandingShowcase === 'function') {
 setTimeout(() => {
 const isLocked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
@@ -23817,8 +23819,13 @@ rememberedFileHandle = await loadRememberedHandle();
 if (startProtectedLocked && typeof ppRefreshLockedScreenUI === 'function') {
 ppRefreshLockedScreenUI();
 }
+if (typeof isBootSplashOpen === 'function' && isBootSplashOpen()) {
+globalThis.__ppPendingPostSplashReconnect = true;
+} else {
+globalThis.__ppPendingPostSplashReconnect = false;
 await autoReconnectSyncFile();
 if (ui.activeTab === 'sync' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) renderSyncTab();
+}
 try {
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
 navigator.serviceWorker.register('./sw.js').then((reg) => {
@@ -23908,7 +23915,7 @@ bodyHtml: `
                 <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Focus Mode</strong>.</li>
                 <li>&bull; <strong>Weekly Task Checklists &amp; Owners:</strong> Track per-cell tasks with <code class="px-1 rounded bg-white font-mono">@Owner</code> badges, Blocked escalation alerts, carry reasons, and automatic rollover into the current week.</li>
                 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
-                <li>&bull; <strong>Row Labels &amp; Note Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes</strong> size (<strong>Norm / Large / XL</strong>).</li>
+                <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
               </ul>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
@@ -39026,8 +39033,8 @@ toast('Started a fresh empty workspace.', 'info');
 if (typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') ppMaybeOpenPendingShowcaseAfterUnlock();
 });
 }
-function ppEnterInitialLockedGate(fileName = '', reason = 'reconnect_required') {
-if (typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
+function ppEnterInitialLockedGate(fileName = '', reason = 'reconnect_required', opts = {}) {
+if (!opts?.keepBootSplash && typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
 if (typeof ui !== 'undefined' && ui && !ui.landingSeen && typeof globalThis !== 'undefined') {
 globalThis.__ppPendingPostUnlockShowcase = true;
 }
@@ -43217,6 +43224,36 @@ const style = document.createElement('style');
 style.id = 'ppAllocTaskStyles';
 style.textContent = `
       .pp-cell-tasks { margin-top: .32rem; padding: .3rem .4rem; border-radius: .5rem; font-size: 11px; line-height: 1.3; user-select: text; }
+      .pp-cell-tasks.pp-tasks-sz-sm { margin-top: .25rem; padding: .28rem .45rem; font-size: .75rem; line-height: 1.375; }
+      .pp-cell-tasks.pp-tasks-sz-sm .pp-task-list { gap: .2rem; }
+      .pp-cell-tasks.pp-tasks-sz-sm .pp-task-cb { width: 13px; height: 13px; margin-top: 2px; }
+      .pp-cell-tasks.pp-tasks-sz-sm .pp-task-hdr { font-size: 10px; }
+      .pp-cell-tasks.pp-tasks-sz-md { margin-top: .375rem; padding: .375rem .625rem; font-size: .875rem; line-height: 1.5; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-list { gap: .3rem; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-cb { width: 15px; height: 15px; margin-top: 3px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-hdr { font-size: 11px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-missed-icon { width: 15px; height: 15px; font-size: 13px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-roll,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-owner-pill,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-blocked-pill,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-missed-badge,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-wk-tag,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-reason-line { font-size: 10.5px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-add-btn { font-size: 11px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-quick-input { font-size: 13px; }
+      .pp-cell-tasks.pp-tasks-sz-lg { margin-top: .5rem; padding: .5rem .75rem; font-size: 1rem; line-height: 1.55; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-list { gap: .38rem; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-cb { width: 17px; height: 17px; margin-top: 3px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-hdr { font-size: 12px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-missed-icon { width: 17px; height: 17px; font-size: 14px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-roll,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-owner-pill,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-blocked-pill,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-missed-badge,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-wk-tag,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-reason-line { font-size: 11.5px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-add-btn { font-size: 11.5px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-quick-input { font-size: 14px; }
       .pp-cell-tasks-accent { background: #f8fafc; border: 1px solid #e2e8f0; color: #1e293b; }
       .pp-task-list { display: flex; flex-direction: column; gap: .22rem; }
       .pp-task-row { display: flex; align-items: flex-start; gap: .32rem; min-width: 0; }
@@ -43669,9 +43706,10 @@ const quickAddBtn = !isPresent
            onclick="ppOpenInlineTaskInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
            title="Add a weekly checkable task directly to this allocation">+ Task</button>`
 : '';
+const taskSize = (typeof ui !== 'undefined' && ui && (ui.noteSize === 'sm' || ui.noteSize === 'lg')) ? ui.noteSize : 'md';
 const missedTagHtml = missedCnt > 0 ? ` <span class="opacity-75">&middot; ${missedCnt} missed</span>` : '';
 const headerHtml = list.length
-? `<div class="flex items-center justify-between gap-1 mb-1 text-[10px] font-bold" style="opacity:.82">
+? `<div class="flex items-center justify-between gap-1 mb-1 pp-task-hdr font-bold" style="opacity:.82">
            <span>Tasks ${doneCnt}/${active.length}${missedTagHtml}</span>
            ${quickAddBtn}
          </div>`
@@ -43685,7 +43723,9 @@ return `<div class="mt-1 flex items-center justify-between" data-pp-task-slot="$
 const boxStyle = filledTheme
 ? `background-color:${filledTheme.commentBg}; border: 1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};`
 : '';
-const boxCls = filledTheme ? 'pp-cell-tasks' : 'pp-cell-tasks pp-cell-tasks-accent';
+const boxCls = filledTheme
+? `pp-cell-tasks pp-tasks-sz-${taskSize}`
+: `pp-cell-tasks pp-cell-tasks-accent pp-tasks-sz-${taskSize}`;
 return `<div class="${boxCls}" data-pp-task-slot="${escapeHtml(containerKey)}" style="${boxStyle}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
       ${headerHtml}
       <div class="pp-task-list">${rowsHtml}</div>
@@ -57973,7 +58013,11 @@ el.classList.remove('is-leaving');
 }, 320);
 }
 const nextAction = typeof globalThis !== 'undefined' ? globalThis.__ppPendingPostSplash : null;
-if (typeof globalThis !== 'undefined') globalThis.__ppPendingPostSplash = null;
+const pendingReconnect = typeof globalThis !== 'undefined' && Boolean(globalThis.__ppPendingPostSplashReconnect);
+if (typeof globalThis !== 'undefined') {
+globalThis.__ppPendingPostSplash = null;
+globalThis.__ppPendingPostSplashReconnect = false;
+}
 const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
 const modalOpen = typeof isModalOpen === 'function' && isModalOpen();
 if (!locked && !modalOpen && nextAction === 'showcase' && typeof ui !== 'undefined' && ui && !ui.landingSeen && typeof openLandingShowcase === 'function') {
@@ -57982,6 +58026,13 @@ openLandingShowcase(true);
 openWelcomeModal(true);
 } else if (typeof renderAll === 'function') {
 renderAll();
+}
+if (pendingReconnect && typeof autoReconnectSyncFile === 'function') {
+Promise.resolve(autoReconnectSyncFile()).then(() => {
+if (typeof ui !== 'undefined' && ui && ui.activeTab === 'sync' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && typeof renderSyncTab === 'function') {
+renderSyncTab();
+}
+}).catch(() => {});
 }
 }
 syncBootSplashThemeFromStorage();

@@ -24,6 +24,36 @@
     style.id = 'ppAllocTaskStyles';
     style.textContent = `
       .pp-cell-tasks { margin-top: .32rem; padding: .3rem .4rem; border-radius: .5rem; font-size: 11px; line-height: 1.3; user-select: text; }
+      .pp-cell-tasks.pp-tasks-sz-sm { margin-top: .25rem; padding: .28rem .45rem; font-size: .75rem; line-height: 1.375; }
+      .pp-cell-tasks.pp-tasks-sz-sm .pp-task-list { gap: .2rem; }
+      .pp-cell-tasks.pp-tasks-sz-sm .pp-task-cb { width: 13px; height: 13px; margin-top: 2px; }
+      .pp-cell-tasks.pp-tasks-sz-sm .pp-task-hdr { font-size: 10px; }
+      .pp-cell-tasks.pp-tasks-sz-md { margin-top: .375rem; padding: .375rem .625rem; font-size: .875rem; line-height: 1.5; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-list { gap: .3rem; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-cb { width: 15px; height: 15px; margin-top: 3px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-hdr { font-size: 11px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-missed-icon { width: 15px; height: 15px; font-size: 13px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-roll,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-owner-pill,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-blocked-pill,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-missed-badge,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-wk-tag,
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-reason-line { font-size: 10.5px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-add-btn { font-size: 11px; }
+      .pp-cell-tasks.pp-tasks-sz-md .pp-task-quick-input { font-size: 13px; }
+      .pp-cell-tasks.pp-tasks-sz-lg { margin-top: .5rem; padding: .5rem .75rem; font-size: 1rem; line-height: 1.55; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-list { gap: .38rem; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-cb { width: 17px; height: 17px; margin-top: 3px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-hdr { font-size: 12px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-missed-icon { width: 17px; height: 17px; font-size: 14px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-roll,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-owner-pill,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-blocked-pill,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-missed-badge,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-wk-tag,
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-reason-line { font-size: 11.5px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-add-btn { font-size: 11.5px; }
+      .pp-cell-tasks.pp-tasks-sz-lg .pp-task-quick-input { font-size: 14px; }
       .pp-cell-tasks-accent { background: #f8fafc; border: 1px solid #e2e8f0; color: #1e293b; }
       .pp-task-list { display: flex; flex-direction: column; gap: .22rem; }
       .pp-task-row { display: flex; align-items: flex-start; gap: .32rem; min-width: 0; }
@@ -526,9 +556,10 @@
            title="Add a weekly checkable task directly to this allocation">+ Task</button>`
       : '';
 
+    const taskSize = (typeof ui !== 'undefined' && ui && (ui.noteSize === 'sm' || ui.noteSize === 'lg')) ? ui.noteSize : 'md';
     const missedTagHtml = missedCnt > 0 ? ` <span class="opacity-75">&middot; ${missedCnt} missed</span>` : '';
     const headerHtml = list.length
-      ? `<div class="flex items-center justify-between gap-1 mb-1 text-[10px] font-bold" style="opacity:.82">
+      ? `<div class="flex items-center justify-between gap-1 mb-1 pp-task-hdr font-bold" style="opacity:.82">
            <span>Tasks ${doneCnt}/${active.length}${missedTagHtml}</span>
            ${quickAddBtn}
          </div>`
@@ -544,7 +575,9 @@
     const boxStyle = filledTheme
       ? `background-color:${filledTheme.commentBg}; border: 1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};`
       : '';
-    const boxCls = filledTheme ? 'pp-cell-tasks' : 'pp-cell-tasks pp-cell-tasks-accent';
+    const boxCls = filledTheme
+      ? `pp-cell-tasks pp-tasks-sz-${taskSize}`
+      : `pp-cell-tasks pp-cell-tasks-accent pp-tasks-sz-${taskSize}`;
 
     return `<div class="${boxCls}" data-pp-task-slot="${escapeHtml(containerKey)}" style="${boxStyle}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
       ${headerHtml}

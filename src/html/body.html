@@ -458,7 +458,7 @@
 
             <!-- Collapsible Filters & Display Settings Toggle -->
             <button id="matrixSettingsToggleBtn" type="button" aria-expanded="false" aria-controls="matrixSettingsDrawer" onclick="toggleMatrixSettingsDrawer()"
-              title="Open or collapse Search, Spotlight, Filters, Row Labels, Note Size, Units &amp; Color Scheme"
+              title="Open or collapse Search, Spotlight, Filters, Row Labels, Size, Units &amp; Color Scheme"
               class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition">
               <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
@@ -582,9 +582,9 @@
               </div>
             </div>
 
-            <!-- Group 2: Display, Row Labels & Note Size -->
+            <!-- Group 2: Display, Row Labels & Size -->
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Display, Labels &amp; Notes</div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Display, Labels &amp; Size</div>
               <div role="group" aria-label="Cell card colour scheme" class="grid grid-cols-4 gap-1 rounded-lg bg-slate-200/60 p-0.5">
                 <button id="card-color-accent" type="button" aria-pressed="false" onclick="setCellColorMode('accent')" class="px-2 py-1 rounded-md text-[11px] font-semibold transition">Accent</button>
                 <button id="card-color-fill" type="button" aria-pressed="true" onclick="setCellColorMode('fill')" class="px-2 py-1 rounded-md text-[11px] font-semibold transition">Fill</button>
@@ -600,8 +600,8 @@
                   </div>
                 </div>
                 <div class="space-y-1 min-w-0">
-                  <div class="text-[10px] font-bold text-slate-500">Note Size</div>
-                  <div role="group" aria-label="Note text size" class="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-200/60 p-0.5">
+                  <div class="text-[10px] font-bold text-slate-500">Size</div>
+                  <div role="group" aria-label="Notes and tasks text size" class="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-200/60 p-0.5">
                     <button id="note-size-sm" type="button" aria-pressed="false" onclick="setNoteSize('sm')" class="px-1 py-0.5 rounded-md text-[11px] font-semibold transition">Norm</button>
                     <button id="note-size-md" type="button" aria-pressed="true" onclick="setNoteSize('md')" class="px-1 py-0.5 rounded-md text-[11px] font-semibold transition">Large</button>
                     <button id="note-size-lg" type="button" aria-pressed="false" onclick="setNoteSize('lg')" class="px-1 py-0.5 rounded-md text-[11px] font-semibold transition">XL</button>
