@@ -3,8 +3,10 @@
      * ============================================================================ */
     let ui = {
       activeTab: 'matrix',
-      healthSubTab: 'capacity',       // 'capacity' | 'budget' | 'evolution'
-      dataSubTab: 'departments',
+      projectsSubTab: 'portfolio',    // 'portfolio' | 'milestones'
+      healthSubTab: 'capacity',       // 'capacity' | 'delivery' | 'budget' | 'evolution'
+      dataSubTab: 'departments',      // 'departments' | 'people' | 'settings'
+      syncSubTab: 'storage',          // 'storage' | 'security' | 'exports'
       accentTheme: 'teal',            // 'teal' | 'indigo'
       demoMode: false,
       whatIfMode: false,
@@ -71,6 +73,7 @@
       autoReloadFromFile: true,
       pollIntervalMs: 15000,
       linkedFilePaths: {},            // Per-device saved folder/full paths keyed by filename (browser hides local disk paths for security)
+      landingSeen: false,             // First-use tailored Product Showcase landing page flag
       welcomeSeen: false,             // First-use welcome/setup splash screen flag
       expandedOverrideGroups: [],     // In-memory expanded company-wide override group IDs in Setup & Data
     };
@@ -158,6 +161,9 @@
           fte3Scheme: { ...DEFAULT_FTE3_SCHEME },
           financeVault: { enabled: false, fileName: '', filePath: '', linkedAt: '' },
           pbsFolder: { enabled: false, folderName: '', folderPath: '', linkedAt: '' },
+          ganttEnabled: true,
+          ganttFolder: { enabled: false, folderName: '', folderPath: '', linkedAt: '' },
+          companyHolidays: [],
         },
         departments: [],
         projects: [],
@@ -188,6 +194,29 @@
       const m3 = addMonthsToMonthKey(baseMonth, 3);
       const m4 = addMonthsToMonthKey(baseMonth, 4);
       const m5 = addMonthsToMonthKey(baseMonth, 5);
+
+      db.peopleDirectory = [
+        { id: 'ppl_demo_1', name: 'Elena Rostova', role: 'Both' },
+        { id: 'ppl_demo_2', name: 'S. Chen', role: 'Owner' },
+        { id: 'ppl_demo_3', name: 'Marco Bellini', role: 'Owner' },
+        { id: 'ppl_demo_4', name: 'M. Rossi', role: 'Owner' },
+        { id: 'ppl_demo_5', name: 'A. Novak', role: 'Tech Lead' },
+        { id: 'ppl_demo_6', name: 'Priya Nair', role: 'Both' },
+        { id: 'ppl_demo_7', name: 'D. Park', role: 'Tech Lead' },
+        { id: 'ppl_demo_8', name: 'Liam Vance', role: 'Both' },
+      ];
+
+      const nudgeToWeekday = (iso) => {
+        const d = parseISODate(iso);
+        const wd = d.getUTCDay();
+        if (wd === 6) d.setUTCDate(d.getUTCDate() + 2);
+        else if (wd === 0) d.setUTCDate(d.getUTCDate() + 1);
+        return dateToISODate(d);
+      };
+      db.settings.companyHolidays = [
+        nudgeToWeekday(`${m1}-10`),
+        nudgeToWeekday(`${m2}-15`),
+      ];
 
       db.departments = [
         { id: 'd_eng', name: 'Engineering', code: 'ENG', color: '#4f46e5', defaultCapacity: 8.0, manager: 'Elena Rostova', dayRate: 650 },
@@ -221,6 +250,13 @@
       setMonthCap('d_eng', m4, 9.5);
       setMonthCap('d_eng', m5, 10.0);
       setMonthCap('d_des', m2, 2.0);
+      const m2HolidayWk = (getWeeksInMonth(m2) || [])[1];
+      if (m2HolidayWk) {
+        db.capacityOverrides[`d_eng::${m2HolidayWk}`] = 6.4; // 80% company holiday week (20% bank holiday)
+        db.capacityOverrides[`d_des::${m2HolidayWk}`] = 1.6;
+        db.capacityOverrides[`d_dat::${m2HolidayWk}`] = 3.2;
+        db.capacityOverrides[`d_ops::${m2HolidayWk}`] = 2.8;
+      }
 
       [m0, m1, m2, m3].forEach(m => setMonthAlloc('d_eng', 'p_nova', m, 3.5));
       [m4, m5].forEach(m => setMonthAlloc('d_eng', 'p_nova', m, 2.0));
@@ -262,40 +298,47 @@
       db.comments[`d_eng::p_nova::${curWk}`] = '• Weekly sync focus: close thermal & power budget actions before Beta freeze';
       db.comments[`d_ops::p_cloud::${curWk}`] = '• Weekly sync focus: unblock EU compliance & failover checklist';
 
-      // Rich weekly allocation tasks showcasing Completed, Open, Rolled (↻1 / ↻2 / ↻3), Missed Traces, 0-FTE carry-over, Dropped & Future
+      // Rich weekly allocation tasks showcasing Completed, Open, Owners, Blocked, Carry Reasons, Rolled (↻1 / ↻2 / ↻3), Missed Traces, 0-FTE carry-over, Dropped & Future
       db.allocationTasks = [
-        { id: 'tsk_demo_1', deptId: 'd_eng', projectId: 'p_nova', originWeek: curWk, currentWeek: curWk, text: 'Run 48h thermal soak test on compute module', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_2', deptId: 'd_eng', projectId: 'p_nova', originWeek: prevWk1, currentWeek: curWk, text: 'Freeze optical sensor interface ICD rev C', done: false, rollCount: 1, dropped: false },
-        { id: 'tsk_demo_3', deptId: 'd_eng', projectId: 'p_nova', originWeek: prevWk2, currentWeek: curWk, text: 'Close EMC pre-compliance shielding findings', done: false, rollCount: 2, dropped: false },
-        { id: 'tsk_demo_4', deptId: 'd_eng', projectId: 'p_nova', originWeek: nextWk1, currentWeek: nextWk1, text: 'Tag Nova Beta v0.9 release candidate', done: false, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_5', deptId: 'd_eng', projectId: 'p_atlas', originWeek: curWk, currentWeek: curWk, text: 'Verify BLE pairing recovery after sleep cycle', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_6', deptId: 'd_eng', projectId: 'p_atlas', originWeek: prevWk1, currentWeek: curWk, text: 'Deliver ruggedized gateway enclosure CAD pack', done: false, rollCount: 1, dropped: false },
-        { id: 'tsk_demo_7', deptId: 'd_des', projectId: 'p_atlas', originWeek: curWk, currentWeek: curWk, text: 'Sign off high-contrast field tablet UI kit', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_8', deptId: 'd_des', projectId: 'p_nova', originWeek: prevWk1, currentWeek: prevWk1, text: 'Publish Nova dashboard component tokens', done: true, doneWeek: prevWk1, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_9', deptId: 'd_des', projectId: 'p_nova', originWeek: curWk, currentWeek: curWk, text: 'Audit accessibility contrast in dark mode', done: false, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_10', deptId: 'd_dat', projectId: 'p_pulse', originWeek: curWk, currentWeek: curWk, text: 'Benchmark P95 latency on 100k-row dataset', done: false, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_11', deptId: 'd_dat', projectId: 'p_pulse', originWeek: prevWk2, currentWeek: curWk, text: 'Sign off GDPR PII redaction test report', done: false, rollCount: 2, dropped: false },
-        { id: 'tsk_demo_12', deptId: 'd_ops', projectId: 'p_cloud', originWeek: prevWk3, currentWeek: curWk, text: 'Obtain EU legal sign-off on Frankfurt failover', done: false, rollCount: 3, dropped: false },
-        { id: 'tsk_demo_13', deptId: 'd_ops', projectId: 'p_cloud', originWeek: curWk, currentWeek: curWk, text: 'Validate automated DB snapshot restore drill', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
-        { id: 'tsk_demo_14', deptId: 'd_ops', projectId: 'p_nova', originWeek: prevWk1, currentWeek: prevWk1, text: 'Legacy VPN tunnel migration (superseded)', done: false, rollCount: 0, dropped: true },
+        { id: 'tsk_demo_1', deptId: 'd_eng', projectId: 'p_nova', originWeek: curWk, currentWeek: curWk, owner: 'E. Rostova', text: 'Run 48h thermal soak test on compute module', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_2', deptId: 'd_eng', projectId: 'p_nova', originWeek: prevWk1, currentWeek: curWk, owner: 'S. Chen', carryReason: 'Awaiting optics supplier tolerancing feedback', text: 'Freeze optical sensor interface ICD rev C', done: false, rollCount: 1, dropped: false },
+        { id: 'tsk_demo_3', deptId: 'd_eng', projectId: 'p_nova', originWeek: prevWk2, currentWeek: curWk, owner: 'E. Rostova', blocked: true, blockerNote: 'Waiting on EuroCert EMC chamber re-test slot', carryReason: 'Lab rescheduling pushed chamber slot by 1 week', text: 'Close EMC pre-compliance shielding findings', done: false, rollCount: 2, dropped: false },
+        { id: 'tsk_demo_4', deptId: 'd_eng', projectId: 'p_nova', originWeek: nextWk1, currentWeek: nextWk1, owner: 'E. Rostova', text: 'Tag Nova Beta v0.9 release candidate', done: false, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_5', deptId: 'd_eng', projectId: 'p_atlas', originWeek: curWk, currentWeek: curWk, owner: 'A. Novak', text: 'Verify BLE pairing recovery after sleep cycle', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_6', deptId: 'd_eng', projectId: 'p_atlas', originWeek: prevWk1, currentWeek: curWk, owner: 'A. Novak', carryReason: 'Added Gore-vent IP67 relief groove before sign-off', text: 'Deliver ruggedized gateway enclosure CAD pack', done: false, rollCount: 1, dropped: false },
+        { id: 'tsk_demo_7', deptId: 'd_des', projectId: 'p_atlas', originWeek: curWk, currentWeek: curWk, owner: 'M. Bellini', text: 'Sign off high-contrast field tablet UI kit', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_8', deptId: 'd_des', projectId: 'p_nova', originWeek: prevWk1, currentWeek: prevWk1, owner: 'M. Bellini', text: 'Publish Nova dashboard component tokens', done: true, doneWeek: prevWk1, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_9', deptId: 'd_des', projectId: 'p_nova', originWeek: curWk, currentWeek: curWk, owner: 'M. Bellini', text: 'Audit accessibility contrast in dark mode', done: false, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_10', deptId: 'd_dat', projectId: 'p_pulse', originWeek: curWk, currentWeek: curWk, owner: 'P. Nair', text: 'Benchmark P95 latency on 100k-row dataset', done: false, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_11', deptId: 'd_dat', projectId: 'p_pulse', originWeek: prevWk2, currentWeek: curWk, owner: 'D. Park', blocked: true, blockerNote: 'Pending DPO sign-off on anonymization spec', carryReason: 'Legal privacy review comments arrived Friday', text: 'Sign off GDPR PII redaction test report', done: false, rollCount: 2, dropped: false },
+        { id: 'tsk_demo_12', deptId: 'd_ops', projectId: 'p_cloud', originWeek: prevWk3, currentWeek: curWk, owner: 'L. Vance', blocked: true, blockerNote: 'External EU counsel DPA addendum open', carryReason: 'Escalated to VP Legal for Monday review', text: 'Obtain EU legal sign-off on Frankfurt failover', done: false, rollCount: 3, dropped: false },
+        { id: 'tsk_demo_13', deptId: 'd_ops', projectId: 'p_cloud', originWeek: curWk, currentWeek: curWk, owner: 'L. Vance', text: 'Validate automated DB snapshot restore drill', done: true, doneWeek: curWk, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_14', deptId: 'd_ops', projectId: 'p_nova', originWeek: prevWk1, currentWeek: prevWk1, owner: 'L. Vance', text: 'Legacy VPN tunnel migration (superseded)', done: false, rollCount: 0, dropped: true },
         // 0-FTE carried-over task (d_dat has 0 FTE on p_nova in m0, so this surfaces a 0-FTE carry-over card!)
-        { id: 'tsk_demo_15', deptId: 'd_dat', projectId: 'p_nova', originWeek: prevWk1, currentWeek: curWk, text: 'Hand off telemetry schema validation script', done: false, rollCount: 1, dropped: false },
+        { id: 'tsk_demo_15', deptId: 'd_dat', projectId: 'p_nova', originWeek: prevWk1, currentWeek: curWk, owner: 'P. Nair', text: 'Hand off telemetry schema validation script', done: false, rollCount: 1, dropped: false },
+        { id: 'tsk_demo_16', deptId: 'd_eng', projectId: 'p_nova', originWeek: prevWk2, currentWeek: prevWk2, owner: 'S. Chen', text: 'Complete avionics VPX power-rail ripple sign-off', done: true, doneWeek: prevWk2, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_17', deptId: 'd_ops', projectId: 'p_cloud', originWeek: prevWk1, currentWeek: prevWk1, owner: 'L. Vance', text: 'Execute dual-feed rack UPS failover load test', done: true, doneWeek: prevWk1, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_18', deptId: 'd_eng', projectId: 'p_cloud', originWeek: nextWk1, currentWeek: nextWk1, owner: 'E. Rostova', text: 'Rehearse multi-AZ synthetic failover canary', done: false, rollCount: 0, dropped: false },
+        { id: 'tsk_demo_19', deptId: 'd_des', projectId: 'p_brand', originWeek: nextWk1, currentWeek: nextWk1, owner: 'M. Bellini', text: 'Prepare tentative Enterprise Portal discovery frames', done: false, rollCount: 0, dropped: false },
       ];
 
-      // Realistic external / vendor / hardware costs for Finance & Burn-vs-Budget views
+      // Realistic external / vendor / hardware costs for Finance & Burn-vs-Budget views (exact length 5 preserved)
       db.externalCosts = [
         { id: 'ec_demo_1', projectId: 'p_nova', label: 'Photonics Labs AG — LWIR Optical Core & LiDAR prototype batch', amount: 42500, period: m0 },
         { id: 'ec_demo_2', projectId: 'p_nova', label: 'EuroCert EMC — Environmental & EMC chamber qualification', amount: 18500, period: m1 },
-        { id: 'ec_demo_3', projectId: 'p_cloud', label: 'EU Sovereign Cloud — Frankfurt HA cluster & failover reservation', amount: 24000, period: m1 },
+        { id: 'ec_demo_3', projectId: 'p_cloud', label: 'EU Sovereign Cloud — Frankfurt HA cluster & failover retainer', amount: 24000, period: m1, fromPeriod: m1, toPeriod: m3 },
         { id: 'ec_demo_4', projectId: 'p_atlas', label: 'AluCraft CNC — IP67 milled aluminum field enclosure tooling', amount: 14200, period: m0 },
         { id: 'ec_demo_5', projectId: 'p_pulse', label: 'GPU Cloud Pool — Dedicated H100 evaluation cluster reservation', amount: 19800, period: m1 },
       ];
 
       db.milestones = [
-        { id: 'ms_1', title: 'Nova Beta Cut', projectId: 'p_nova', deptId: 'd_eng', baselineDate: `${m1}-18`, date: `${m1}-18`, status: 'In Progress', notes: 'Core API freeze' },
-        { id: 'ms_2', title: 'EU Data Center Cutover', projectId: 'p_cloud', deptId: 'd_ops', baselineDate: `${m2}-10`, date: `${m2}-24`, status: 'At Risk', notes: 'Delayed +14d pending compliance sign-off' },
+        { id: 'ms_1', title: 'Nova Beta Cut', projectId: 'p_nova', deptId: 'd_eng', baselineDate: `${m1}-18`, date: `${m1}-18`, status: 'In Progress', dependsOn: ['ms_0'], notes: 'Core API freeze' },
+        { id: 'ms_2', title: 'EU Data Center Cutover', projectId: 'p_cloud', deptId: 'd_ops', baselineDate: `${m2}-10`, date: `${m2}-24`, status: 'At Risk', dependsOn: ['ms_1'], notes: 'Delayed +14d pending compliance sign-off' },
         { id: 'ms_3', title: 'Atlas App Store Launch', projectId: 'p_atlas', deptId: 'd_des', baselineDate: `${m3}-12`, date: `${m3}-12`, status: 'Pending', notes: 'iOS + Android release' },
-        { id: 'ms_4', title: 'Copilot GA Release', projectId: 'p_pulse', deptId: 'd_dat', baselineDate: `${m4}-05`, date: `${m4}-15`, status: 'Pending', notes: 'Model evaluation buffer' },
+        { id: 'ms_4', title: 'Copilot GA Release', projectId: 'p_pulse', deptId: 'd_dat', baselineDate: `${m4}-05`, date: `${m4}-15`, status: 'Pending', dependsOn: ['ms_1'], notes: 'Model evaluation buffer' },
+        { id: 'ms_0', title: 'Nova PDR Architecture Sign-Off', projectId: 'p_nova', deptId: 'd_eng', baselineDate: `${m0}-08`, date: `${m0}-08`, status: 'Completed', notes: 'System ICD & SWaP baseline frozen on schedule' },
+        { id: 'ms_5', title: 'Nova Field Qualification Gate', projectId: 'p_nova', deptId: 'd_ops', baselineDate: `${m3}-20`, date: `${m3}-26`, status: 'Pending', dependsOn: ['ms_1'], notes: 'Environmental & vibration qualification sign-off' },
+        { id: 'ms_6', title: 'Enterprise Portal UX Sign-Off', projectId: 'p_brand', deptId: 'd_des', baselineDate: `${m4}-10`, date: `${m4}-10`, status: 'Pending', dependsOn: ['ms_3'], notes: 'Tentative pipeline design gate' },
       ];
 
       const snap1Alloc = JSON.parse(JSON.stringify(db.allocations));
@@ -338,12 +381,27 @@
       ];
 
       db.changeLog = [
+        { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), user: 'Elena Rostova', type: 'Task', summary: '[NVA] EMC chamber re-test flagged Blocked — escalated chamber slot' },
         { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(), user: 'Project Mgr', type: 'Allocation', summary: 'Engineering -> [CLD] Cloud EU Migration updated to 3.0 FTE in ' + m2 },
+        { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 14).toISOString(), user: 'Liam Vance', type: 'ExternalCost', summary: '[CLD] EU Sovereign Cloud retainer spread across ' + m1 + '–' + m3 },
         { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), user: 'Project Mgr', type: 'Milestone', summary: 'EU Data Center Cutover moved from ' + m2 + '-10 to ' + m2 + '-24 (+14d)' },
+        { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 36).toISOString(), user: 'Marco Bellini', type: 'Directory', summary: 'Added 8 owners & technical leads to Setup -> People Directory' },
         { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(), user: 'Elena Rostova', type: 'Capacity', summary: 'Engineering capacity increased to 9.5 FTE starting ' + m3 },
+        { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(), user: 'Priya Nair', type: 'Milestone', summary: 'Nova PDR Architecture Sign-Off marked Completed' },
+        { id: uid('log'), timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(), user: 'Project Mgr', type: 'Snapshot', summary: 'Saved snapshot "Mid-Month Steering Review"' },
       ];
 
       db.dumpHistory = [
+        {
+          id: uid('dump'),
+          timestamp: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+          user: 'Project Mgr',
+          format: 'PDF',
+          filename: `pulseplan_steering_pack_${new Date().toISOString().slice(0, 10)}.pdf`,
+          revision: 2,
+          sizeBytes: 184320,
+          summary: 'Steering vector deck (6 months, KPIs, Heatmap, Milestones)',
+        },
         {
           id: uid('dump'),
           timestamp: new Date(Date.now() - 1000 * 60 * 60 * 20).toISOString(),
@@ -351,9 +409,9 @@
           format: 'JSON',
           filename: `pulseplan_demo_${new Date().toISOString().slice(0, 10)}.json`,
           revision: 1,
-          sizeBytes: 14820,
-          summary: '4 depts, 5 projects, 2 snapshots',
-        }
+          sizeBytes: 22480,
+          summary: '4 depts, 5 projects, 7 milestones, 4 PBS trees, 3 Gantt schedules, 2 snapshots',
+        },
       ];
 
       return db;
@@ -505,6 +563,7 @@
           redPct: Math.max(10, Math.min(150, Number(rawFte3.redPct ?? DEFAULT_FTE3_SCHEME.redPct) || 50)),
           yellowFte: Math.max(0.25, Math.min(50, Number(rawFte3.yellowFte ?? DEFAULT_FTE3_SCHEME.yellowFte) || 1.0)),
           redFte: Math.max(0.5, Math.min(100, Number(rawFte3.redFte ?? DEFAULT_FTE3_SCHEME.redFte) || 2.5)),
+          style: rawFte3.style === 'solid' ? 'solid' : 'glass',
         },
         financeVault: {
           enabled: Boolean(rawSet.financeVault && rawSet.financeVault.enabled),
@@ -518,6 +577,16 @@
           folderPath: String(rawSet.pbsFolder?.folderPath || '').trim(),
           linkedAt: String(rawSet.pbsFolder?.linkedAt || ''),
         },
+        ganttEnabled: rawSet.ganttEnabled !== undefined ? Boolean(rawSet.ganttEnabled) : true,
+        ganttFolder: {
+          enabled: Boolean(rawSet.ganttFolder && rawSet.ganttFolder.enabled),
+          folderName: String(rawSet.ganttFolder?.folderName || '').trim(),
+          folderPath: String(rawSet.ganttFolder?.folderPath || '').trim(),
+          linkedAt: String(rawSet.ganttFolder?.linkedAt || ''),
+        },
+        companyHolidays: Array.isArray(rawSet.companyHolidays)
+          ? [...new Set(rawSet.companyHolidays.map(s => String(s || '').trim()).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)))].sort()
+          : [],
       };
       if (Array.isArray(rawSet.peopleDirectoryRemoved) && rawSet.peopleDirectoryRemoved.length > 0) {
         db.settings.peopleDirectoryRemoved = [...new Set(rawSet.peopleDirectoryRemoved.map(s => String(s || '').trim().toLowerCase()).filter(Boolean))];

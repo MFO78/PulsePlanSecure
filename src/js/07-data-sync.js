@@ -2,10 +2,37 @@
      * 7. DATA & SETUP TAB RENDERER (WITH MOD 3 RETENTION & MOD 4 3-LEVEL SETTINGS)
      * ============================================================================ */
 
+    function switchProjectsSubTab(sub) {
+      if (sub === 'people' && (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data'))) {
+        ui.dataSubTab = 'people';
+        switchTab('data');
+        return;
+      }
+      const next = ['portfolio', 'milestones'].includes(sub) ? sub : 'portfolio';
+      ui.projectsSubTab = next;
+      persistUIPrefs();
+      renderProjectsTab();
+    }
+
     function switchDataSubTab(sub) {
-      ui.dataSubTab = sub;
+      if (sub === 'projects' || sub === 'milestones') {
+        const mapped = sub === 'projects' ? 'portfolio' : 'milestones';
+        if (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects')) {
+          ui.projectsSubTab = mapped;
+          switchTab('projects');
+          return;
+        }
+      }
+      ui.dataSubTab = ['departments', 'people', 'settings'].includes(sub) ? sub : 'departments';
       persistUIPrefs();
       renderDataTab();
+    }
+
+    function switchSyncSubTab(sub) {
+      const next = ['storage', 'security', 'exports'].includes(sub) ? sub : 'storage';
+      ui.syncSubTab = next;
+      persistUIPrefs();
+      renderSyncTab();
     }
 
     function onFte3BasisChange(basis) {
@@ -16,42 +43,174 @@
       if (absWrap) absWrap.classList.toggle('hidden', !isAbs);
     }
 
+    function renderProjectsAndMilestonesTables(db) {
+      const pBody = document.getElementById('dataProjectsBody');
+      if (pBody) {
+        const sortedProjectsAll = getSortedProjects(db);
+        const displayedProjects = ui.showArchivedProjects ? sortedProjectsAll : sortedProjectsAll.filter(p => !p.archived);
+        const hasRates = hasAnyDayRates(db);
+        if (displayedProjects.length === 0) {
+          pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">${db.projects.length > 0 ? 'All projects are archived. Click "Show Archived" above to view them.' : 'No projects yet. Click "+ Add Project" to start.'}</td></tr>`;
+        } else {
+          pBody.innerHTML = displayedProjects.map((p, pIdx) => {
+            const plannedDays = getProjectTotalPlannedDays(p.id, db);
+            const budgetDays = Number(p.budgetDays) || 0;
+            const pct = budgetDays > 0 ? Math.round((plannedDays / budgetDays) * 100) : 0;
+            const plannedCost = hasRates ? getProjectTotalPlannedCost(p.id, db) : 0;
+            const budgetCost = Number(p.budgetCost) || 0;
+            const costPct = budgetCost > 0 ? Math.round((plannedCost / budgetCost) * 100) : 0;
+            const isAdminProj = isNonFteProject(p);
+            const isFirstAdminSetupRow = isAdminProj && pIdx > 0 && !isNonFteProject(displayedProjects[pIdx - 1]);
+            const swatchHtml = isAdminProj
+              ? `<span class="w-3.5 h-3.5 rounded shrink-0 admin-hashed-swatch" style="--admin-accent:${p.color}" title="Admin (Non-FTE) hashed style" aria-hidden="true"></span>`
+              : `<span class="w-3 h-3 rounded-full shrink-0" style="background:${p.color}" aria-hidden="true"></span>`;
+            const effortPart = isAdminProj
+              ? `<span class="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold">Non-FTE (Issues &amp; Meetings)</span>`
+              : (budgetDays > 0
+                  ? `<div class="space-y-1 min-w-[110px]">
+                       <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                         <span class="${pct > 100 ? 'text-rose-600' : pct >= 85 ? 'text-amber-700' : 'text-slate-700'}">${plannedDays} / ${budgetDays}d</span>
+                         <span class="${pct > 100 ? 'text-rose-600' : 'text-slate-500'}">${pct}%</span>
+                       </div>
+                       <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${pct > 100 ? 'bg-rose-500' : pct >= 85 ? 'bg-amber-500' : 'bg-indigo-500'}" style="width:${Math.min(100, pct)}%"></div></div>
+                     </div>`
+                  : `<span class="text-slate-400 tabular-nums">${plannedDays > 0 ? `${plannedDays}d planned` : '—'}</span>`);
+            const costPart = (!isAdminProj && hasRates && (plannedCost > 0 || budgetCost > 0))
+              ? `<div class="text-[10px] font-bold tabular-nums mt-1 ${budgetCost > 0 && costPct > 100 ? 'text-rose-600' : 'text-emerald-700'}">${formatCurrency(plannedCost, db)}${budgetCost > 0 ? ` / ${formatCurrency(budgetCost, db)} (${costPct}%)` : ' est.'}</div>`
+              : '';
+            return `
+              <tr class="hover:bg-slate-50/70 ${p.archived ? 'opacity-65' : ''} ${isFirstAdminSetupRow ? 'admin-row-divider' : ''}">
+                <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${swatchHtml}
+                    <span>${escapeHtml(p.name)}</span>
+                    ${isAdminProj ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold uppercase">Admin</span>' : ''}
+                    ${p.tentative ? '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold uppercase">Pipeline</span>' : ''}
+                    ${p.archived ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold uppercase">Archived</span>' : ''}
+                  </div>
+                </th>
+                <td class="px-4 py-3 font-mono font-bold text-indigo-700">${escapeHtml(p.code)}</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">${escapeHtml(p.status)}</span></td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(p.priority || 'Medium')}</td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(p.owner || '—')}</td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(p.techLead || '—')}</td>
+                <td class="px-4 py-3">${effortPart}${costPart}</td>
+                <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                  <button type="button" onclick="openShiftProjectModal('${p.id}')" title="Shift all allocations, comments, and milestones by ±N weeks/months" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">&#8644; Shift</button>
+                  <button type="button" onclick="openDuplicateProjectModal('${p.id}')" title="Duplicate project (with optional allocations &amp; milestones)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">Copy</button>
+                  <button type="button" onclick="toggleArchiveProject('${p.id}')" class="px-2 py-1 text-slate-600 hover:text-indigo-700 hover:underline font-semibold">${p.archived ? 'Restore' : 'Archive'}</button>
+                  <button type="button" onclick="openProjectModal('${p.id}')" class="px-2 py-1 text-indigo-600 hover:underline font-semibold">Edit</button>
+                  <button type="button" onclick="deleteProject('${p.id}')" class="px-2 py-1 text-rose-600 hover:underline font-semibold">Delete</button>
+                </td>
+              </tr>`;
+          }).join('');
+        }
+      }
+
+      const mBody = document.getElementById('dataMilestonesBody');
+      if (mBody) {
+        if (db.milestones.length === 0) {
+          mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
+        } else {
+          mBody.innerHTML = db.milestones.map(m => {
+            const p = db.projects.find(x => x.id === m.projectId);
+            const d = db.departments.find(x => x.id === m.deptId);
+            const drift = getMilestoneDriftDays(m);
+            const driftHtml = drift === 0
+              ? '<span class="text-emerald-700 font-semibold">On Plan</span>'
+              : drift > 0
+                ? `<span class="text-rose-600 font-bold">▲ +${drift}d Slip</span>`
+                : `<span class="text-emerald-600 font-bold">▼ ${drift}d Early</span>`;
+            return `
+              <tr class="hover:bg-slate-50/70">
+                <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left"><span class="text-violet-600 mr-1" aria-hidden="true">◆</span>${escapeHtml(m.title)}</th>
+                <td class="px-4 py-3 text-slate-700">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
+                <td class="px-4 py-3 text-slate-600">${d ? escapeHtml(d.name) : 'Auto'}</td>
+                <td class="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(m.baselineDate || '—')}</td>
+                <td class="px-4 py-3 font-mono font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(m.date || '—')}</td>
+                <td class="px-4 py-3 whitespace-nowrap">${driftHtml}</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">${escapeHtml(m.status || 'Pending')}</span></td>
+                <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                  <button type="button" onclick="openMilestoneModal('${m.id}')" class="px-2 py-1 text-indigo-600 hover:underline font-semibold">Edit</button>
+                  <button type="button" onclick="deleteMilestoneFromModal('${m.id}')" class="px-2 py-1 text-rose-600 hover:underline font-semibold">Delete</button>
+                </td>
+              </tr>`;
+          }).join('');
+        }
+      }
+    }
+
+    function renderProjectsTab() {
+      const db = getActiveDB();
+      if (!['portfolio', 'milestones'].includes(ui.projectsSubTab)) ui.projectsSubTab = 'portfolio';
+      const panelMap = { portfolio: 'subtab-projects', milestones: 'subtab-milestones' };
+      ['portfolio', 'milestones'].forEach(s => {
+        const active = ui.projectsSubTab === s;
+        const btn = document.getElementById(`projSubnav-${s}`);
+        const panel = document.getElementById(panelMap[s]);
+        if (btn) {
+          btn.setAttribute('aria-selected', String(active));
+          btn.setAttribute('tabindex', active ? '0' : '-1');
+          btn.className = active
+            ? 'px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap'
+            : 'px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap';
+        }
+        if (panel) panel.classList.toggle('hidden', !active);
+      });
+
+      const actionBox = document.getElementById('projectsSubTabAction');
+      const archivedCount = db.projects.filter(p => p.archived).length;
+      if (actionBox) {
+        if (ui.projectsSubTab === 'portfolio') {
+          actionBox.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2">
+              ${archivedCount > 0 ? `<button type="button" onclick="toggleShowArchivedProjects()" class="px-3 py-2 rounded-xl border text-xs font-semibold transition ${ui.showArchivedProjects ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'}">${ui.showArchivedProjects ? 'Hide' : 'Show'} Archived (${archivedCount})</button>` : ''}
+              <button type="button" onclick="openCsvImportModal()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Import CSV / Excel</button>
+              <button type="button" onclick="openProjectModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">+ Add Project</button>
+            </div>`;
+        } else if (ui.projectsSubTab === 'milestones') {
+          actionBox.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="projectsExportIcsBtn" type="button" onclick="if (typeof ppExportMilestonesIcs === 'function') ppExportMilestonesIcs(); else document.getElementById('ppExportIcsBtn')?.click();" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Export .ics</button>
+              <button type="button" onclick="openMilestoneModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">+ Add Milestone</button>
+            </div>`;
+        } else {
+          actionBox.innerHTML = '';
+        }
+      }
+
+      renderProjectsAndMilestonesTables(db);
+    }
+
     function renderDataTab() {
       const db = getActiveDB();
-      ['departments', 'projects', 'milestones', 'settings'].forEach(s => {
-        const active = ui.dataSubTab === s;
+      const setupSub = ['departments', 'people', 'settings'].includes(ui.dataSubTab) ? ui.dataSubTab : 'departments';
+      ['departments', 'people', 'settings'].forEach(s => {
+        const active = setupSub === s;
         const btn = document.getElementById(`subnav-${s}`);
         const panel = document.getElementById(`subtab-${s}`);
         if (btn) {
           btn.setAttribute('aria-selected', String(active));
           btn.setAttribute('tabindex', active ? '0' : '-1');
           btn.className = active
-            ? 'px-3 py-2 md:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition whitespace-nowrap'
-            : 'px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap';
+            ? 'px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap'
+            : 'px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap';
         }
         if (panel) panel.classList.toggle('hidden', !active);
       });
 
       const actionBox = document.getElementById('dataSubTabAction');
-      const archivedCount = db.projects.filter(p => p.archived).length;
-      if (ui.dataSubTab === 'departments') {
-        actionBox.innerHTML = `
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openHolidayFactorModal()" class="px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition">Holiday / Shutdown %</button>
-            <button type="button" onclick="openCsvImportModal()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Import CSV / Excel</button>
-            <button type="button" onclick="openDeptModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">+ Add Department</button>
-          </div>`;
-      } else if (ui.dataSubTab === 'projects') {
-        actionBox.innerHTML = `
-          <div class="flex flex-wrap items-center gap-2">
-            ${archivedCount > 0 ? `<button type="button" onclick="toggleShowArchivedProjects()" class="px-3 py-2 rounded-xl border text-xs font-semibold transition ${ui.showArchivedProjects ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'}">${ui.showArchivedProjects ? 'Hide' : 'Show'} Archived (${archivedCount})</button>` : ''}
-            <button type="button" onclick="openCsvImportModal()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Import CSV / Excel</button>
-            <button type="button" onclick="openProjectModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">+ Add Project</button>
-          </div>`;
-      } else if (ui.dataSubTab === 'milestones') {
-        actionBox.innerHTML = `<button type="button" onclick="openMilestoneModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">+ Add Milestone</button>`;
-      } else {
-        actionBox.innerHTML = '';
+      if (actionBox) {
+        if (setupSub === 'departments') {
+          actionBox.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openHolidayFactorModal()" class="px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition">Holiday / Shutdown %</button>
+              <button type="button" onclick="openCsvImportModal()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Import CSV / Excel</button>
+              <button type="button" onclick="openDeptModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">+ Add Department</button>
+            </div>`;
+        } else {
+          actionBox.innerHTML = '';
+        }
       }
 
       const dBody = document.getElementById('dataDepartmentsBody');
@@ -107,97 +266,7 @@
       }
 
       renderCapacityOverridesTable(db);
-
-      const pBody = document.getElementById('dataProjectsBody');
-      const sortedProjectsAll = getSortedProjects(db);
-      const displayedProjects = ui.showArchivedProjects ? sortedProjectsAll : sortedProjectsAll.filter(p => !p.archived);
-      const hasRates = hasAnyDayRates(db);
-      if (displayedProjects.length === 0) {
-        pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">${db.projects.length > 0 ? 'All projects are archived. Click "Show Archived" above to view them.' : 'No projects yet. Click "+ Add Project" to start.'}</td></tr>`;
-      } else {
-        pBody.innerHTML = displayedProjects.map((p, pIdx) => {
-          const plannedDays = getProjectTotalPlannedDays(p.id, db);
-          const budgetDays = Number(p.budgetDays) || 0;
-          const pct = budgetDays > 0 ? Math.round((plannedDays / budgetDays) * 100) : 0;
-          const plannedCost = hasRates ? getProjectTotalPlannedCost(p.id, db) : 0;
-          const budgetCost = Number(p.budgetCost) || 0;
-          const costPct = budgetCost > 0 ? Math.round((plannedCost / budgetCost) * 100) : 0;
-          const isAdminProj = isNonFteProject(p);
-          const isFirstAdminSetupRow = isAdminProj && pIdx > 0 && !isNonFteProject(displayedProjects[pIdx - 1]);
-          const swatchHtml = isAdminProj
-            ? `<span class="w-3.5 h-3.5 rounded shrink-0 admin-hashed-swatch" style="--admin-accent:${p.color}" title="Admin (Non-FTE) hashed style" aria-hidden="true"></span>`
-            : `<span class="w-3 h-3 rounded-full shrink-0" style="background:${p.color}" aria-hidden="true"></span>`;
-          const effortPart = isAdminProj
-            ? `<span class="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold">Non-FTE (Issues &amp; Meetings)</span>`
-            : (budgetDays > 0
-                ? `<div class="space-y-1 min-w-[110px]">
-                     <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                       <span class="${pct > 100 ? 'text-rose-600' : pct >= 85 ? 'text-amber-700' : 'text-slate-700'}">${plannedDays} / ${budgetDays}d</span>
-                       <span class="${pct > 100 ? 'text-rose-600' : 'text-slate-500'}">${pct}%</span>
-                     </div>
-                     <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${pct > 100 ? 'bg-rose-500' : pct >= 85 ? 'bg-amber-500' : 'bg-indigo-500'}" style="width:${Math.min(100, pct)}%"></div></div>
-                   </div>`
-                : `<span class="text-slate-400 tabular-nums">${plannedDays > 0 ? `${plannedDays}d planned` : '—'}</span>`);
-          const costPart = (!isAdminProj && hasRates && (plannedCost > 0 || budgetCost > 0))
-            ? `<div class="text-[10px] font-bold tabular-nums mt-1 ${budgetCost > 0 && costPct > 100 ? 'text-rose-600' : 'text-emerald-700'}">${formatCurrency(plannedCost, db)}${budgetCost > 0 ? ` / ${formatCurrency(budgetCost, db)} (${costPct}%)` : ' est.'}</div>`
-            : '';
-          return `
-            <tr class="hover:bg-slate-50/70 ${p.archived ? 'opacity-65' : ''} ${isFirstAdminSetupRow ? 'admin-row-divider' : ''}">
-              <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  ${swatchHtml}
-                  <span>${escapeHtml(p.name)}</span>
-                  ${isAdminProj ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold uppercase">Admin</span>' : ''}
-                  ${p.tentative ? '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold uppercase">Pipeline</span>' : ''}
-                  ${p.archived ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold uppercase">Archived</span>' : ''}
-                </div>
-              </th>
-              <td class="px-4 py-3 font-mono font-bold text-indigo-700">${escapeHtml(p.code)}</td>
-              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">${escapeHtml(p.status)}</span></td>
-              <td class="px-4 py-3 text-slate-600">${escapeHtml(p.priority || 'Medium')}</td>
-              <td class="px-4 py-3 text-slate-600">${escapeHtml(p.owner || '—')}</td>
-              <td class="px-4 py-3 text-slate-600">${escapeHtml(p.techLead || '—')}</td>
-              <td class="px-4 py-3">${effortPart}${costPart}</td>
-              <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                <button type="button" onclick="openShiftProjectModal('${p.id}')" title="Shift all allocations, comments, and milestones by ±N weeks/months" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">&#8644; Shift</button>
-                <button type="button" onclick="openDuplicateProjectModal('${p.id}')" title="Duplicate project (with optional allocations &amp; milestones)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">Copy</button>
-                <button type="button" onclick="toggleArchiveProject('${p.id}')" class="px-2 py-1 text-slate-600 hover:text-indigo-700 hover:underline font-semibold">${p.archived ? 'Restore' : 'Archive'}</button>
-                <button type="button" onclick="openProjectModal('${p.id}')" class="px-2 py-1 text-indigo-600 hover:underline font-semibold">Edit</button>
-                <button type="button" onclick="deleteProject('${p.id}')" class="px-2 py-1 text-rose-600 hover:underline font-semibold">Delete</button>
-              </td>
-            </tr>`;
-        }).join('');
-      }
-
-      const mBody = document.getElementById('dataMilestonesBody');
-      if (db.milestones.length === 0) {
-        mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
-      } else {
-        mBody.innerHTML = db.milestones.map(m => {
-          const p = db.projects.find(x => x.id === m.projectId);
-          const d = db.departments.find(x => x.id === m.deptId);
-          const drift = getMilestoneDriftDays(m);
-          const driftHtml = drift === 0
-            ? '<span class="text-emerald-700 font-semibold">On Plan</span>'
-            : drift > 0
-              ? `<span class="text-rose-600 font-bold">▲ +${drift}d Slip</span>`
-              : `<span class="text-emerald-600 font-bold">▼ ${drift}d Early</span>`;
-          return `
-            <tr class="hover:bg-slate-50/70">
-              <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left"><span class="text-violet-600 mr-1" aria-hidden="true">◆</span>${escapeHtml(m.title)}</th>
-              <td class="px-4 py-3 text-slate-700">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
-              <td class="px-4 py-3 text-slate-600">${d ? escapeHtml(d.name) : 'Auto'}</td>
-              <td class="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(m.baselineDate || '—')}</td>
-              <td class="px-4 py-3 font-mono font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(m.date || '—')}</td>
-              <td class="px-4 py-3 whitespace-nowrap">${driftHtml}</td>
-              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">${escapeHtml(m.status || 'Pending')}</span></td>
-              <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                <button type="button" onclick="openMilestoneModal('${m.id}')" class="px-2 py-1 text-indigo-600 hover:underline font-semibold">Edit</button>
-                <button type="button" onclick="deleteMilestoneFromModal('${m.id}')" class="px-2 py-1 text-rose-600 hover:underline font-semibold">Delete</button>
-              </td>
-            </tr>`;
-        }).join('');
-      }
+      renderProjectsAndMilestonesTables(db);
 
       document.getElementById('setDaysPerWeek').value = db.settings.daysPerWeek || 5;
       document.getElementById('setHoursPerDay').value = db.settings.hoursPerDay || 8;
@@ -209,6 +278,8 @@
 
       const fte3 = getFte3Settings(db);
       document.getElementById('setFte3Basis').value = fte3.basis;
+      const fte3StyleEl = document.getElementById('setFte3Style');
+      if (fte3StyleEl) fte3StyleEl.value = fte3.style;
       document.getElementById('setFte3YellowPct').value = fte3.yellowPct;
       document.getElementById('setFte3RedPct').value = fte3.redPct;
       document.getElementById('setFte3YellowFte').value = fte3.yellowFte;
@@ -232,11 +303,13 @@
       if (curSel && curSel.value) db.settings.currency = curSel.value;
 
       const basis = document.getElementById('setFte3Basis').value === 'absoluteFte' ? 'absoluteFte' : 'capacityPct';
+      const styleEl = document.getElementById('setFte3Style');
+      const style = (styleEl ? styleEl.value : getFte3Settings(db).style) === 'solid' ? 'solid' : 'glass';
       const yellowPct = Math.max(5, Math.min(95, parseInt(document.getElementById('setFte3YellowPct').value, 10) || 25));
       const redPct = Math.max(yellowPct + 5, Math.min(150, parseInt(document.getElementById('setFte3RedPct').value, 10) || 50));
       const yellowFte = Math.max(0.25, Math.min(50, parseFloat(document.getElementById('setFte3YellowFte').value) || 1.0));
       const redFte = Math.max(yellowFte + 0.25, Math.min(100, parseFloat(document.getElementById('setFte3RedFte').value) || 2.5));
-      db.settings.fte3Scheme = { basis, yellowPct, redPct, yellowFte, redFte };
+      db.settings.fte3Scheme = { basis, yellowPct, redPct, yellowFte, redFte, style };
 
       const maxDumpHistory = Math.max(5, Math.min(100, parseInt(document.getElementById('setMaxDumpHistory').value, 10) || 15));
       const maxChangeLog = Math.max(10, Math.min(500, parseInt(document.getElementById('setMaxChangeLog').value, 10) || 100));
@@ -1544,9 +1617,22 @@
                   });
                 } catch (_e) {}
               }
+              if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
+                try {
+                  await window.ppTryAutoReconnectGanttFolder({
+                    allowPrompt: !isAutoReconnect,
+                    force: true,
+                  });
+                } catch (_e) {}
+              }
             })();
-          } else if (isSilentAutoReload && typeof window !== 'undefined' && typeof window.ppPollPbsFolderNow === 'function') {
-            window.ppPollPbsFolderNow({ force: false }).catch(() => {});
+          } else if (isSilentAutoReload && typeof window !== 'undefined') {
+            if (typeof window.ppPollPbsFolderNow === 'function') {
+              window.ppPollPbsFolderNow({ force: false }).catch(() => {});
+            }
+            if (typeof window.ppPollGanttFolderNow === 'function') {
+              window.ppPollGanttFolderNow({ force: false }).catch(() => {});
+            }
           }
         } catch (postErr) {
           ppDebug('ERROR', 'Post-load attach error', { name: postErr?.name, message: postErr?.message });
@@ -2381,11 +2467,82 @@
       }
     }
 
+    function renderSnapshotsManager(db) {
+      const ret = getRetentionSettings(db);
+      const metrics = computePayloadMetrics(db);
+      const snapBadge = document.getElementById('snapshotsCountBadge');
+      if (snapBadge) {
+        snapBadge.textContent = `${metrics.unpinnedSnapCount}/${ret.maxSnapshots} unpinned${metrics.pinnedSnapCount ? ` • ${metrics.pinnedSnapCount} pinned` : ''}`;
+      }
+      const snapList = document.getElementById('snapshotsList');
+      if (!snapList) return;
+      if (db.snapshots.length === 0) {
+        snapList.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No snapshots saved yet. Tap "+ Freeze Baseline" to capture a baseline.</p>';
+        return;
+      }
+      const snapBarHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="ppSnapSelectAll" onchange="toggleSelectAllSnapshots(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" />
+            <span>Select all snapshots (${db.snapshots.length})</span>
+          </label>
+          <div id="ppSnapBulkActions" class="hidden flex items-center gap-1.5">
+            <span id="ppSnapBulkCount" class="font-bold text-indigo-900 mr-1">0 selected</span>
+            <button type="button" onclick="confirmBulkDeleteSnapshots()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">Delete Selected</button>
+            <button type="button" onclick="clearSnapshotSelection()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
+          </div>
+        </div>`;
+      snapList.innerHTML = snapBarHtml + db.snapshots.map(s => `
+        <div class="p-3.5 rounded-xl border ${s.pinned ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/70'} flex flex-wrap items-start justify-between gap-2 text-xs">
+          <div class="flex items-start gap-2.5 min-w-0 flex-1">
+            <input type="checkbox" data-pp-sel-snap="${escapeHtml(s.id)}" onchange="syncSnapshotBulkBar()" aria-label="Select snapshot ${escapeHtml(s.name)}" class="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
+            <div class="space-y-0.5 min-w-0 flex-1">
+              <div class="font-bold text-slate-900 flex items-center gap-1.5 break-words">
+                ${s.pinned ? '<span title="Pinned baseline (protected from rolling eviction)" class="text-amber-600 shrink-0">&#128204;</span>' : ''}
+                <span class="break-words">${escapeHtml(s.name)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 break-words">${new Date(s.createdAt).toLocaleString()} &bull; ${escapeHtml(s.createdBy || 'PM')}</div>
+              ${s.notes ? `<div class="text-[11px] text-slate-600 pt-1 break-words">${escapeHtml(s.notes)}</div>` : ''}
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" onclick="toggleSnapshotPin('${s.id}')" title="${s.pinned ? 'Unpin snapshot' : 'Pin baseline to protect from rolling eviction'}"
+              class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg border text-[11px] font-semibold transition ${s.pinned ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">
+              ${s.pinned ? 'Pinned' : 'Pin'}
+            </button>
+            <button type="button" onclick="ui.compareSnapshotId='${s.id}'; ui.compareTargetId='__CURRENT__'; ui.healthSubTab='evolution'; if (ui.activeTab==='health') renderHealthDashboard(); else switchTab('health'); document.getElementById('healthEvolutionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });" class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition">Compare</button>
+            <button type="button" onclick="restoreSnapshot('${s.id}')" class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition">Restore</button>
+            <button type="button" onclick="deleteSnapshot('${s.id}')" class="px-2 py-1.5 md:py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold transition">Delete</button>
+          </div>
+        </div>`).join('');
+    }
+
     function renderSyncTab() {
       const db = getActiveDB();
       const ret = getRetentionSettings(db);
       const metrics = computePayloadMetrics(db);
       const hasFsApi = supportsFileSystemAccess();
+
+      if (!['storage', 'security', 'exports'].includes(ui.syncSubTab)) ui.syncSubTab = 'storage';
+      const activeSyncSub = ui.syncSubTab;
+      ['storage', 'security', 'exports'].forEach(s => {
+        const active = activeSyncSub === s;
+        const btn = document.getElementById(`syncSubnav-${s}`);
+        const panel = document.getElementById(`syncPanel-${s}`);
+        if (btn) {
+          btn.setAttribute('aria-selected', String(active));
+          btn.setAttribute('tabindex', active ? '0' : '-1');
+          btn.className = active
+            ? 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap'
+            : 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap';
+        }
+        if (panel) panel.classList.toggle('hidden', !active);
+      });
+      const baselinesShortcut = document.getElementById('syncGoToBaselinesBtn');
+      if (baselinesShortcut) {
+        const allowHealth = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('health');
+        baselinesShortcut.classList.toggle('hidden', !allowHealth);
+      }
 
       const badge = document.getElementById('syncCardBadge');
       const statusBox = document.getElementById('syncFileStatusBox');
@@ -2456,51 +2613,7 @@
         if (btnUnlink) btnUnlink.classList.add('hidden');
       }
 
-      // Snapshots List (with Mod 3 Baseline Pinning)
-      const snapBadge = document.getElementById('snapshotsCountBadge');
-      if (snapBadge) {
-        snapBadge.textContent = `${metrics.unpinnedSnapCount}/${ret.maxSnapshots} unpinned${metrics.pinnedSnapCount ? ` • ${metrics.pinnedSnapCount} pinned` : ''}`;
-      }
-      const snapList = document.getElementById('snapshotsList');
-      if (snapList && db.snapshots.length === 0) {
-        snapList.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No snapshots saved yet. Tap "+ Save" to freeze a baseline.</p>';
-      } else if (snapList) {
-        const snapBarHtml = `
-          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-              <input type="checkbox" id="ppSnapSelectAll" onchange="toggleSelectAllSnapshots(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" />
-              <span>Select all snapshots (${db.snapshots.length})</span>
-            </label>
-            <div id="ppSnapBulkActions" class="hidden flex items-center gap-1.5">
-              <span id="ppSnapBulkCount" class="font-bold text-indigo-900 mr-1">0 selected</span>
-              <button type="button" onclick="confirmBulkDeleteSnapshots()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">Delete Selected</button>
-              <button type="button" onclick="clearSnapshotSelection()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
-            </div>
-          </div>`;
-        snapList.innerHTML = snapBarHtml + db.snapshots.map(s => `
-          <div class="p-3.5 rounded-xl border ${s.pinned ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/70'} flex flex-wrap items-start justify-between gap-2 text-xs">
-            <div class="flex items-start gap-2.5 min-w-0 flex-1">
-              <input type="checkbox" data-pp-sel-snap="${escapeHtml(s.id)}" onchange="syncSnapshotBulkBar()" aria-label="Select snapshot ${escapeHtml(s.name)}" class="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
-              <div class="space-y-0.5 min-w-0 flex-1">
-                <div class="font-bold text-slate-900 flex items-center gap-1.5 break-words">
-                  ${s.pinned ? '<span title="Pinned baseline (protected from rolling eviction)" class="text-amber-600 shrink-0">📌</span>' : ''}
-                  <span class="break-words">${escapeHtml(s.name)}</span>
-                </div>
-                <div class="text-[11px] text-slate-500 break-words">${new Date(s.createdAt).toLocaleString()} &bull; ${escapeHtml(s.createdBy || 'PM')}</div>
-                ${s.notes ? `<div class="text-[11px] text-slate-600 pt-1 break-words">${escapeHtml(s.notes)}</div>` : ''}
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-              <button type="button" onclick="toggleSnapshotPin('${s.id}')" title="${s.pinned ? 'Unpin snapshot' : 'Pin baseline to protect from rolling eviction'}"
-                class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg border text-[11px] font-semibold transition ${s.pinned ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">
-                ${s.pinned ? 'Pinned' : 'Pin'}
-              </button>
-              <button type="button" onclick="ui.compareSnapshotId='${s.id}'; ui.compareTargetId='__CURRENT__'; ui.healthSubTab='evolution'; switchTab('health')" class="px-2.5 py-1.5 md:py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition">Compare</button>
-              <button type="button" onclick="restoreSnapshot('${s.id}')" class="px-2.5 py-1.5 md:py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition">Restore</button>
-              <button type="button" onclick="deleteSnapshot('${s.id}')" class="px-2 py-1.5 md:py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold transition">Delete</button>
-            </div>
-          </div>`).join('');
-      }
+      renderSnapshotsManager(db);
 
       // Mod 3: Rolling Dump History & Payload Breakdown UI
       const totalBadge = document.getElementById('payloadTotalBadge');

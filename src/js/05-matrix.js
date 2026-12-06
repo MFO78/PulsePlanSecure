@@ -337,9 +337,9 @@
                 cellStyle = `--accent-color:${p.color};`;
               } else if (colorMode === 'fte3') {
                 const t3 = getFte3DemandTier(v.fte, v.activeCapFte, db);
-                const th = getFilledCardTheme(t3.color);
-                barCls = `border-transparent ${tentBarCls}`;
-                cellStyle = `background-color:${th.bg}; color:${th.text};`;
+                const th = getFte3CardTheme(t3, db);
+                barCls = `${th.isGlass !== false ? 'fte3-glass-card ' : ''}${tentBarCls}`;
+                cellStyle = `background-color:${th.bg}; color:${th.text}; border-color:${th.border};`;
                 barInner = `<span class="text-[9px] font-extrabold leading-none" aria-hidden="true">${t3.symbol}</span>`;
                 tierTip = ` — ${t3.ariaLabel}`;
               } else if (colorMode === 'fte') {
@@ -573,7 +573,8 @@
             }
             const resolvedStyle = resolveCardStyle(a.hasData ? a.avgFte : 0, capFte, p.color);
             const { fillHex, tier3, showIdentityDot } = resolvedStyle;
-            const filledTheme = useColorFill ? getFilledCardTheme(fillHex) : null;
+            const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
+            const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
             const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme);
             const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminProj ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
@@ -594,7 +595,7 @@
 
             if (useColorFill) {
               return `
-                <div class="rounded-xl p-3 shadow-xs transition space-y-2 min-w-0 ${spotCls} ${tentCls}"
+                <div class="rounded-xl p-3 shadow-xs transition space-y-2 min-w-0 ${fte3Cls} ${spotCls} ${tentCls}"
                   style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${a.hasData && !p.tentative ? '1px solid' : '1.5px dashed'} ${filledTheme.border};">
                   <button type="button" onclick="openAllocationModal('${row.id}', '${p.id}', '${selectedPk}')" class="w-full flex items-start gap-2 min-w-0 text-left">
                     ${showIdentityDot ? `<span class="w-2.5 h-2.5 rounded-full ring-1 ring-white/80 shrink-0 mt-1" style="background:${p.color}" aria-hidden="true"></span>` : ''}
@@ -608,12 +609,12 @@
                       </div>
                     </div>
                   </button>
-                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/15">
+                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5" style="border-top: 1px solid ${filledTheme.commentBorder};">
                     <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
                       ${a.hasData ? `
                         <button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
-                        <span class="min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
+                        <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
@@ -641,7 +642,7 @@
                     ${a.hasData ? `
                       <button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
-                      <span class="min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
+                      <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
@@ -740,7 +741,8 @@
 
             const deptCap = getDeptCapacityForPeriod(d.id, selectedPk, ui.timeUnit, db).avgFte;
             const { fillHex, tier3, showIdentityDot } = resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
-            const filledTheme = useColorFill ? getFilledCardTheme(fillHex) : null;
+            const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
+            const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
             const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme);
             const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminRow ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
@@ -751,7 +753,7 @@
 
             if (useColorFill) {
               return `
-                <div class="rounded-xl p-3 shadow-xs space-y-2 min-w-0"
+                <div class="rounded-xl p-3 shadow-xs space-y-2 min-w-0 ${fte3Cls}"
                   style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${a.hasData ? '1px solid' : '1.5px dashed'} ${filledTheme.border};">
                   <button type="button" onclick="openAllocationModal('${d.id}', '${row.id}', '${selectedPk}')" class="w-full flex items-start gap-2 min-w-0 text-left">
                     ${showIdentityDot ? `<span class="w-2.5 h-2.5 rounded-full ring-1 ring-white/80 shrink-0 mt-1" style="background:${d.color}" aria-hidden="true"></span>` : ''}
@@ -761,12 +763,12 @@
                       <div class="text-[11px] font-mono font-bold" style="color:${filledTheme.mutedText};">[${escapeHtml(d.code)}]</div>
                     </div>
                   </button>
-                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/15">
+                  <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5" style="border-top: 1px solid ${filledTheme.commentBorder};">
                     <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
                       ${a.hasData ? `
                         <button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
-                        <span class="min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
+                        <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
@@ -790,7 +792,7 @@
                     ${a.hasData ? `
                       <button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
-                      <span class="min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
+                      <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
@@ -1850,9 +1852,9 @@
                 const { fillHex, tier3, showIdentityDot } = resolveCardStyle(a.avgFte, capFte, p.color);
                 const tipTxt = `[${p.code}] ${p.name} — ${valFull}${tier3 ? ' • ' + tier3.ariaLabel : ''}`;
                 if (useColorFill) {
-                  const ft = getFilledCardTheme(fillHex);
+                  const ft = tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex);
                   return `<div onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')" title="${escapeHtml(tipTxt)}"
-                    class="${spotlightCls} px-1 py-0.5 rounded text-[9px] font-bold flex items-center justify-between gap-0.5 leading-tight truncate cursor-pointer"
+                    class="${spotlightCls} ${tier3 && ft.isGlass !== false ? 'fte3-glass-card' : ''} px-1 py-0.5 rounded text-[9px] font-bold flex items-center justify-between gap-0.5 leading-tight truncate cursor-pointer"
                     style="background-color:${ft.bg}; color:${ft.text}; border:${p.tentative ? '1px dashed' : '1px solid'} ${ft.border};">
                     <span class="inline-flex items-center gap-0.5 min-w-0 truncate">
                       ${showIdentityDot ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${p.color}"></span>` : ''}
@@ -1901,7 +1903,8 @@
               const { fillHex, tier3, showIdentityDot } = isAdminProj
                 ? { fillHex: p.color, tier3: null, showIdentityDot: false }
                 : resolveCardStyle(a.hasData ? a.avgFte : 0, capFte, p.color);
-              const filledTheme = useColorFill ? getFilledCardTheme(fillHex) : null;
+              const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
+              const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
               const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme);
               const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
                 ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, filledTheme, isPresent, false)
@@ -1958,7 +1961,7 @@
                   return `
                     <div onclick="event.stopPropagation(); ${noteClickFn}"
                       title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)} — ${noteTipKind}${escapeHtml(fullTooltipNote)}"
-                      class="matrix-card group/pill ${spotlightCls} ${s.pillBox} rounded-xl cursor-pointer shadow-2xs"
+                      class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${s.pillBox} rounded-xl cursor-pointer shadow-2xs"
                       style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1.5px dashed ${filledTheme.border};">
                       <div class="flex items-center justify-between gap-1.5">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -2009,7 +2012,7 @@
                     onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
                     aria-label="${escapeHtml(p.name)}, ${valStr}, ${capShareTxt}${tierTooltip}"
                     title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)}${p.tentative ? ' (Tentative Pipeline)' : ''} — ${valStr} (${capShareTxt})${tierTooltip} • Click value to inline-edit, card to open modal, drag to move/copy${escapeHtml(fullTooltipNote)}"
-                    class="matrix-card group/pill ${spotlightCls} ${tentClsFilled} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
+                    class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${tentClsFilled} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
                     style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${p.tentative ? '1.5px dashed' : '1px solid'} ${filledTheme.border};">
                     <div class="flex items-center justify-between gap-1.5">
                       <div class="flex items-center gap-1.5 min-w-0">
@@ -2024,7 +2027,7 @@
                         ${spotlightBtn}
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
-                        <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                        <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                         ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
@@ -2054,7 +2057,7 @@
                       ${spotlightBtn}
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
-                      <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                      <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                       ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
@@ -2325,13 +2328,13 @@
                       ${ovShowBarLabel ? `<span class="truncate font-extrabold tabular-nums text-[10px]">${valCompact}</span>` : '<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:' + row.color + '"></span>'}
                     </div>`;
                 } else {
-                  const segTheme = getFilledCardTheme(fillHex);
+                  const segTheme = tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex);
                   const intensity = colorMode === 'fill' ? (0.76 + 0.24 * (x.fte / peakFte)).toFixed(2) : '1';
                   const tierBadgeOv = tier3
                     ? `<span class="text-[9px] font-extrabold shrink-0" aria-hidden="true">${tier3.symbol}</span>`
                     : '';
                   barHtml = `
-                    <div class="timeline-bar timeline-bar-overview ${barEdgeCls} ${tentBarCls} ${botBarRing} ${rowSpotCls}"
+                    <div class="timeline-bar timeline-bar-overview ${tier3 && segTheme.isGlass !== false ? 'fte3-glass-card' : ''} ${barEdgeCls} ${tentBarCls} ${botBarRing} ${rowSpotCls}"
                       title="${escapeHtml(tipText)}"
                       style="background-color:${segTheme.bg}; color:${segTheme.text}; border: ${row.tentative ? '1.5px dashed' : '1px solid'} ${segTheme.border}; opacity:${intensity};">
                       <span class="inline-flex items-center justify-center gap-0.5 min-w-0 truncate">
@@ -2357,7 +2360,7 @@
                     ${deptChipsAccent ? `<div class="flex flex-wrap items-center gap-1">${deptChipsAccent}</div>` : ''}
                   </div>`;
               } else {
-                const segTheme = getFilledCardTheme(fillHex);
+                const segTheme = tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex);
                 const intensity = colorMode === 'fill' ? (0.76 + 0.24 * (x.fte / peakFte)).toFixed(2) : '1';
                 const idDotHtml = showIdentityDot
                   ? `<span class="w-2.5 h-2.5 rounded-full ring-1 ring-white/75 shrink-0" style="background:${row.color}" aria-hidden="true"></span>`
@@ -2370,7 +2373,7 @@
                   return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[11px] font-bold leading-none shrink-0" style="background-color:${segTheme.chipBg}; color:${segTheme.text};" title="${escapeHtml(dept.name)}: ${escapeHtml(formatValue(fteToDisplayValue(avgFte, x.pk, ui.timeUnit)))}">${escapeHtml(dept.code)} <span class="font-sans font-semibold tabular-nums opacity-90">${dv}</span></span>`;
                 }).join('');
                 barHtml = `
-                  <div class="timeline-bar timeline-bar-std ${barEdgeCls} ${tentBarCls} ${botBarRing} ${rowSpotCls}"
+                  <div class="timeline-bar timeline-bar-std ${tier3 && segTheme.isGlass !== false ? 'fte3-glass-card' : ''} ${barEdgeCls} ${tentBarCls} ${botBarRing} ${rowSpotCls}"
                     title="${escapeHtml(tipText)}"
                     style="background-color:${segTheme.bg}; color:${segTheme.text}; border: ${row.tentative ? '1.5px dashed' : '1px solid'} ${segTheme.border}; opacity:${intensity};">
                     <div class="flex items-center justify-between gap-1.5 w-full">
@@ -2489,9 +2492,9 @@
                 const tipTxt = `[${d.code}] ${d.name}: ${valFull} (Dept total: ${deptPct}%)${tier3 ? ' • ' + tier3.ariaLabel : ''}`;
                 const ringCls = isDeptOver ? 'bottleneck-pill-ring' : '';
                 if (useColorFill) {
-                  const ft = getFilledCardTheme(fillHex);
+                  const ft = tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex);
                   return `<div onclick="event.stopPropagation(); openAllocationModal('${d.id}', '${row.id}', '${pk}')" title="${escapeHtml(tipTxt)}"
-                    class="${rowSpotCls} ${ringCls} px-1 py-0.5 rounded text-[9px] font-bold flex items-center justify-between gap-0.5 leading-tight truncate cursor-pointer"
+                    class="${rowSpotCls} ${ringCls} ${tier3 && ft.isGlass !== false ? 'fte3-glass-card' : ''} px-1 py-0.5 rounded text-[9px] font-bold flex items-center justify-between gap-0.5 leading-tight truncate cursor-pointer"
                     style="background-color:${ft.bg}; color:${ft.text}; border:1px solid ${ft.border};">
                     <span class="inline-flex items-center gap-0.5 min-w-0 truncate">
                       ${showIdentityDot ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${d.color}"></span>` : ''}
@@ -2541,7 +2544,8 @@
               const { fillHex, tier3, showIdentityDot } = isAdminProjRow
                 ? { fillHex: d.color, tier3: null, showIdentityDot: false }
                 : resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
-              const filledTheme = useColorFill ? getFilledCardTheme(fillHex) : null;
+              const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
+              const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
               const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme);
               const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
                 ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isPresent, false)
@@ -2572,7 +2576,7 @@
                 if (useColorFill) {
                   return `
                     <div onclick="event.stopPropagation(); ${noteClickFn}"
-                      class="matrix-card group/pill ${rowSpotCls} ${s.pillBox} rounded-xl cursor-pointer shadow-2xs"
+                      class="matrix-card ${fte3Cls} group/pill ${rowSpotCls} ${s.pillBox} rounded-xl cursor-pointer shadow-2xs"
                       style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1.5px dashed ${filledTheme.border};">
                       <div class="flex items-center justify-between gap-1.5">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -2623,7 +2627,7 @@
                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                     onclick="event.stopPropagation(); openAllocationModal('${d.id}', '${row.id}', '${pk}')"
                     title="[${escapeHtml(d.code)}] ${escapeHtml(d.name)}: ${valStr} (${capShareTxt} • Dept total: ${deptPct}%)${isDeptOver ? ' — BOTTLENECK: Dept Overallocated' : ''}${tierTooltip}${escapeHtml(fullTooltipNote)}"
-                    class="matrix-card group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
+                    class="matrix-card ${fte3Cls} group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
                     style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1px solid ${filledTheme.border};">
                     <div class="flex items-center justify-between gap-1.5">
                       <div class="flex items-center gap-1.5 min-w-0">
@@ -2636,7 +2640,7 @@
                       <div class="flex items-center gap-0.5 shrink-0">
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
-                        <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                        <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                         ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                         ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
@@ -2664,7 +2668,7 @@
                     <div class="flex items-center gap-0.5 shrink-0">
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
-                      <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                      <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
                       ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                       ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"

@@ -19,8 +19,12 @@
     #ppPbsDialog { width: min(1220px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: 92vh; max-height: 92dvh; margin: auto; inset: 0; box-sizing: border-box; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 1rem; padding: 0; background: var(--surface-card, #ffffff); color: var(--text-primary, #0f172a); box-shadow: 0 25px 50px -12px rgba(15, 23, 42, .32); overflow: hidden; overflow: clip; }
     #ppPbsDialog::backdrop { background: rgba(15, 23, 42, .55); backdrop-filter: blur(3px); }
     #ppPbsDialog.pp-pbs-expanded { width: calc(100% - 16px); max-width: calc(100% - 16px); height: calc(100vh - 20px); height: calc(100dvh - 20px); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); margin: auto; inset: 0; border-radius: .65rem; }
+    #ppPbsDialog.pp-pbs-pareto-wide,
+    #ppPbsDialog:has(.pp-pbs-pareto-solo) { width: calc(100% - 16px); max-width: calc(100% - 16px); height: calc(100vh - 20px); height: calc(100dvh - 20px); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); margin: auto; inset: 0; border-radius: .65rem; }
     .pp-pbs-wrap { display: flex; flex-direction: column; width: 100%; max-width: 100%; max-height: calc(92vh - 2px); max-height: calc(92dvh - 2px); overflow: hidden; box-sizing: border-box; }
     #ppPbsDialog.pp-pbs-expanded .pp-pbs-wrap { height: 100%; max-height: 100%; }
+    #ppPbsDialog.pp-pbs-pareto-wide .pp-pbs-wrap,
+    #ppPbsDialog:has(.pp-pbs-pareto-solo) .pp-pbs-wrap { height: 100%; max-height: 100%; }
     .pp-pbs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .9rem 1.15rem; border-top: 4px solid var(--pbs-proj-color, #4f46e5); border-bottom: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-subtle, #f8fafc); flex: 0 0 auto; }
     .pp-pbs-head-title { min-width: 0; flex: 1 1 240px; }
     .pp-pbs-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; flex: 0 0 auto; margin-left: auto; }
@@ -128,6 +132,22 @@
     .pp-pbs-pareto-table tr.is-vital td { background: rgba(79, 70, 229, .04); }
     .pp-pbs-pareto-badge-vital { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; background: #eef2ff; color: #3730a3; }
     .pp-pbs-pareto-badge-tail { display: inline-block; padding: .08rem .4rem; border-radius: 9999px; font-size: 9.5px; font-weight: 600; background: #f1f5f9; color: #64748b; }
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-toolbar,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-summary,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-filters,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-colbar,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-conflict,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-notice,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-pdf-panel,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-paste,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-form,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-bulk-bar,
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-table-wrap { display: none !important; }
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-body { display: flex; flex-direction: column; width: 100%; padding: .75rem 1rem 1rem; box-sizing: border-box; }
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-pareto-panel { margin-bottom: 0; width: 100%; max-width: 100%; flex: 1 1 auto; box-sizing: border-box; }
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-pareto-chart { width: 100%; padding: .5rem .75rem; box-sizing: border-box; }
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-pareto-chart svg { width: 100%; height: auto; max-height: 62dvh; display: block; }
+    .pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-pareto-table-wrap { width: 100%; max-height: none; flex: 1 1 auto; }
     .pp-pbs-pdf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
     .pp-pbs-pdf-presets { display: flex; flex-wrap: wrap; align-items: center; gap: .32rem; }
     .pp-pbs-pdf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: .55rem; }
@@ -686,7 +706,7 @@
       : '';
 
     const svgHtml = (P.report && typeof P.report.buildParetoSvg === 'function')
-      ? P.report.buildParetoSvg(data, { darkMode: Boolean(ctx.isDark), width: 840, height: 330 })
+      ? P.report.buildParetoSvg(data, { darkMode: Boolean(ctx.isDark), width: 1280, height: 340 })
       : '';
 
     const hasBars = Boolean(data && Array.isArray(data.bars) && data.bars.length > 0);
@@ -728,7 +748,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap">
           <button type="button" class="pp-pbs-btn pp-pbs-btn-xs pp-pbs-btn-emerald" id="ppPbsParetoSvgBtn"${hasBars ? '' : ' disabled'} title="Download this Pareto diagram as an SVG file">Download SVG</button>
-          <button type="button" class="pp-pbs-btn pp-pbs-btn-xs" id="ppPbsParetoCloseBtn" aria-label="Close Pareto panel">Close</button>
+          <button type="button" class="pp-pbs-btn pp-pbs-btn-xs pp-pbs-btn-primary" id="ppPbsParetoCloseBtn" aria-label="Close Pareto panel">&larr; Back to PBS</button>
         </div>
       </div>
       <div class="pp-pbs-pareto-bar">
@@ -856,8 +876,9 @@
       ${paretoSectionHtml}
       <div class="pp-pbs-pdf-foot">
         <span style="display:inline-flex;align-items:center;gap:.35rem;font-size:10.5px;color:var(--text-muted,#64748b)"><span class="pp-pbs-pdf-dot" style="margin-left:0"></span> Field has data in this PBS &middot; Selection is remembered</span>
-        <div style="display:flex;align-items:center;gap:.45rem">
+        <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">
           <button type="button" class="pp-pbs-btn" id="ppPbsPdfCancelBtn">Cancel</button>
+          <button type="button" class="pp-pbs-btn" id="ppPbsPdfPreviewBtn"${selCount === 0 ? ' disabled' : ''} title="Open printable PBS table &amp; Pareto preview with Save as PDF button">Print Preview</button>
           <button type="button" class="pp-pbs-btn pp-pbs-btn-primary" id="ppPbsPdfRunBtn"${selCount === 0 ? ' disabled' : ''}>${exportBtnLabel}</button>
         </div>
       </div></div>`;
@@ -1054,11 +1075,12 @@
     const optHeads = optCols.map(c => `<th scope="col" class="pp-pbs-th-opt"${c.right ? ' style="text-align:right"' : (c.center ? ' style="text-align:center"' : '')}>${esc(c.label)}</th>`).join('');
     const stickyCls = optCols.length ? ' pp-pbs-sticky' : '';
     const isExp = Boolean(ctx.isExpanded);
+    const paretoSolo = Boolean(ctx.pareto && ctx.pareto.open);
     const selSet = ctx.selectedIds instanceof Set ? ctx.selectedIds : new Set();
     const visibleIds = (ctx.rows || []).map(r => r.item && r.item.id).filter(Boolean);
     const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selSet.has(id));
 
-    return `<div class="pp-pbs-wrap"${projStyle}>
+    return `<div class="pp-pbs-wrap${paretoSolo ? ' pp-pbs-pareto-solo' : ''}"${projStyle}>
       <header class="pp-pbs-head"><div class="pp-pbs-head-title">
         <h2 id="ppPbsDialogTitle" style="margin:0;font-size:15px;font-weight:800">PBS \u2014 ${p ? `[${esc(p.code)}] ${esc(p.name)}` : 'Project'}</h2>
         <div style="font-size:11px;color:var(--text-muted,#64748b)">Rev ${esc(ctx.doc.meta.revision)} &middot; ${n} item${n === 1 ? '' : 's'}<span class="pp-pbs-tip"> &middot; Tip: double-click or Enter to edit, Alt+Arrows to move/indent, Ctrl+Z to undo</span></div></div>

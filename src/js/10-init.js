@@ -272,7 +272,9 @@
       ui.darkMode = !ui.darkMode;
       persistUIPrefs();
       applyDarkMode();
-      if (ui.activeTab === 'health') renderHealthDashboard();
+      if (typeof renderFte3Legend === 'function') renderFte3Legend();
+      if (ui.activeTab === 'matrix' && typeof renderMatrix === 'function') renderMatrix();
+      else if (ui.activeTab === 'health') renderHealthDashboard();
       showToast(ui.darkMode ? 'Dark Mode enabled' : 'Light Mode enabled', 'info');
     }
 
@@ -707,7 +709,46 @@
           active.tagName === 'SELECT' ||
           active.isContentEditable
         );
-        const anyDialogOpen = isModalOpen() || Boolean(document.querySelector('dialog[open]'));
+        const landingOpen = typeof isLandingShowcaseOpen === 'function' && isLandingShowcaseOpen();
+        const bootSplashOpen = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
+        const anyDialogOpen = isModalOpen() || Boolean(document.querySelector('dialog[open]')) || landingOpen || bootSplashOpen;
+
+        // Hold & dismiss Boot Splash on Enter / Space while preventing background hotkeys
+        if (bootSplashOpen && !isModalOpen() && !document.querySelector('dialog[open]')) {
+          if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (!active || active.id !== 'ppSplashThemeBtn') {
+              e.preventDefault();
+              if (typeof dismissBootSplash === 'function') dismissBootSplash();
+            }
+          }
+          return;
+        }
+
+        // Keyboard handling while Landing Showcase is open
+        if (landingOpen && !isModalOpen() && !document.querySelector('dialog[open]')) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            if (typeof ppLpGetConfirmOpen === 'function' && ppLpGetConfirmOpen() && typeof cancelExitLandingShowcase === 'function') {
+              cancelExitLandingShowcase();
+            } else if (typeof requestExitLandingShowcase === 'function') {
+              requestExitLandingShowcase({ reason: 'escape' });
+            } else if (typeof dismissLandingShowcase === 'function') {
+              dismissLandingShowcase({ markWelcomeSeen: true });
+            }
+            return;
+          }
+          const confirmOpen = typeof ppLpGetConfirmOpen === 'function' && ppLpGetConfirmOpen();
+          if (!isTyping && !confirmOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (e.key === 'ArrowRight' && typeof ppLpNextView === 'function') { e.preventDefault(); ppLpNextView(); return; }
+            if (e.key === 'ArrowLeft' && typeof ppLpPrevView === 'function') { e.preventDefault(); ppLpPrevView(); return; }
+            if (['1', '2', '3', '4', '5', '6'].includes(e.key) && typeof ppLpSwitchView === 'function') {
+              const views = ['overview', 'roadmap', 'ops', 'security', 'compare', 'launch'];
+              e.preventDefault();
+              ppLpSwitchView(views[Number(e.key) - 1]);
+              return;
+            }
+          }
+        }
 
         // Global Command Palette shortcut (Ctrl+K / Cmd+K)
         if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -859,12 +900,14 @@
     async function initApp() {
       // 1. Load saved UI preferences (preserving defaults & migrating legacy Meeting View prefs)
       let hasSavedUIPrefs = false;
+      let parsedLandingSeen;
       let parsedWelcomeSeen;
       try {
         const savedUI = safeGetStorage(STORAGE_KEYS.UI_PREFS);
         if (savedUI) {
           hasSavedUIPrefs = true;
           const parsedUI = JSON.parse(savedUI);
+          parsedLandingSeen = parsedUI.landingSeen;
           parsedWelcomeSeen = parsedUI.welcomeSeen;
           const mergedPdfOpts = {
             colorMode: 'match',
@@ -883,6 +926,7 @@
           ui.presentMode = false;
           ui.weeklyFacilitatorMode = false;
           ui.weeklyOpsFocusMode = false;
+          ui.matrixSettingsOpen = false;
           if (!['', 'weekly', 'monthly', 'timeline'].includes(ui.meetingPreset)) ui.meetingPreset = '';
           if (!['capacity', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
           if (ui.accentTheme !== 'indigo' && ui.accentTheme !== 'teal') ui.accentTheme = 'teal';
@@ -950,9 +994,15 @@
         }
       }
 
-      // Determine first-use Welcome Splash state (show automatically on first visit or unconfigured empty Live DB)
+      // Determine first-use Landing Showcase & Welcome Splash state (never over lock gate)
+      // Forced on reload for brand-new/empty workspaces unless opted out; daily users with saved live data skip automatically
+      const hasExistingLiveData = Boolean(liveDB && ((liveDB.departments || []).length > 0 || (liveDB.projects || []).length > 0));
+      if (parsedLandingSeen === undefined) {
+        ui.landingSeen = startProtectedLocked || (hasSavedUIPrefs && hasExistingLiveData);
+      } else {
+        ui.landingSeen = startProtectedLocked || Boolean(parsedLandingSeen);
+      }
       if (parsedWelcomeSeen === undefined) {
-        const hasExistingLiveData = Boolean(liveDB && ((liveDB.departments || []).length > 0 || (liveDB.projects || []).length > 0));
         ui.welcomeSeen = startProtectedLocked || (hasSavedUIPrefs && hasExistingLiveData);
       } else {
         ui.welcomeSeen = startProtectedLocked || Boolean(parsedWelcomeSeen);
@@ -993,6 +1043,9 @@
         if (typeof window !== 'undefined' && typeof window.ppPollPbsFolderNow === 'function' && !ui.demoMode) {
           window.ppPollPbsFolderNow({ force: false, minIntervalMs: 2500 }).catch(() => {});
         }
+        if (typeof window !== 'undefined' && typeof window.ppPollGanttFolderNow === 'function' && !ui.demoMode) {
+          window.ppPollGanttFolderNow({ force: false, minIntervalMs: 2500 }).catch(() => {});
+        }
       };
       window.addEventListener('focus', handleAppResume);
       document.addEventListener('visibilitychange', () => {
@@ -1010,7 +1063,10 @@
       applyPresentMode();
       updatePwaInstallUI();
       if (startProtectedLocked && typeof ppEnterInitialLockedGate === 'function') {
+        if (typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
         ppEnterInitialLockedGate(secureFlag?.fileName || '', 'reconnect_required');
+      } else if (startProtectedLocked && typeof hideBootSplashImmediate === 'function') {
+        hideBootSplashImmediate();
       }
       try {
         renderAll();
@@ -1018,12 +1074,32 @@
         ppDebug('ERROR', 'Initial renderAll error', { name: e?.name, message: e?.message });
       }
 
-      // Show first-use Welcome & Guided Setup Splash Screen on initial visit (never over lock gate)
-      if (!startProtectedLocked && !ui.welcomeSeen && typeof openWelcomeModal === 'function') {
+      // Hold Launch Splash until user clicks "Take Command" (or fallback directly if splash hidden)
+      const splashActive = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
+      if (!startProtectedLocked && splashActive) {
+        if (hasSavedUIPrefs && typeof applyBootSplashThemeAttr === 'function') {
+          applyBootSplashThemeAttr(ui.darkMode ? 'dark' : 'light');
+        }
+        globalThis.__ppPendingPostSplash = (!ui.landingSeen && typeof openLandingShowcase === 'function')
+          ? 'showcase'
+          : ((!ui.welcomeSeen && typeof openWelcomeModal === 'function') ? 'welcome' : null);
         setTimeout(() => {
-          const isLocked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
-          if (!isLocked && !ui.welcomeSeen && !isModalOpen()) openWelcomeModal(true);
-        }, 160);
+          const b = document.getElementById('ppSplashEnterBtn');
+          if (b && typeof b.focus === 'function') b.focus();
+        }, 60);
+      } else {
+        globalThis.__ppPendingPostSplash = null;
+        if (!startProtectedLocked && !ui.landingSeen && typeof openLandingShowcase === 'function') {
+          setTimeout(() => {
+            const isLocked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+            if (!isLocked && !ui.landingSeen && !isModalOpen()) openLandingShowcase(true);
+          }, 120);
+        } else if (!startProtectedLocked && !ui.welcomeSeen && typeof openWelcomeModal === 'function') {
+          setTimeout(() => {
+            const isLocked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+            if (!isLocked && !ui.welcomeSeen && !isModalOpen()) openWelcomeModal(true);
+          }, 160);
+        }
       }
 
       // 8. Retrieve previously linked shared file handle (timeout-guarded IDB) & auto-reconnect on desktop

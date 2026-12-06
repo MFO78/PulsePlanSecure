@@ -4,6 +4,43 @@
     Skip to main workspace
   </a>
 
+  <!-- ==================== FULLSCREEN LAUNCH SPLASH SCREEN ==================== -->
+  <div id="ppBootSplash" class="pp-boot-splash" data-splash-theme="dark" role="dialog" aria-modal="true" aria-labelledby="ppSplashTitle">
+    <div class="pp-splash-ambient" aria-hidden="true"></div>
+    <div class="pp-splash-grid" aria-hidden="true"></div>
+    <button type="button" id="ppSplashThemeBtn" class="pp-splash-theme-btn" onclick="ppSplashToggleTheme()" aria-pressed="true" title="Switch launch screen theme">Light</button>
+    <div class="pp-splash-inner">
+      <div class="pp-splash-logo-wrap" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" class="pp-splash-logo-svg">
+          <defs>
+            <linearGradient id="ppSplashLogoGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0f766e"/>
+              <stop offset="55%" stop-color="#0d9488"/>
+              <stop offset="100%" stop-color="#14b8a6"/>
+            </linearGradient>
+          </defs>
+          <rect x="0.5" y="0.5" width="39" height="39" rx="10" fill="url(#ppSplashLogoGrad)"/>
+          <rect x="7" y="9" width="14" height="3.5" rx="1.75" fill="#ffffff" fill-opacity="0.38"/>
+          <rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity="0.6"/>
+          <rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity="0.6"/>
+          <rect x="18" y="27.5" width="15" height="3.5" rx="1.75" fill="#ffffff" fill-opacity="0.38"/>
+          <path class="pp-splash-pulse-path" d="M6.5 20.5H13L16.2 13.5L20.4 26.5L23.8 17.5L26.5 20.5H33.5" stroke="#ffffff" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle class="pp-splash-beacon" cx="33.5" cy="20.5" r="2.3" fill="#34d399"/>
+        </svg>
+      </div>
+      <div class="pp-splash-pill">v10.0-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
+      <h2 id="ppSplashTitle" class="pp-splash-title">PulsePlanSecure</h2>
+      <p class="pp-splash-motto">Plan Every Team, Schedule &amp; Cost &mdash; 100% Local, Zero Cloud.</p>
+      <div class="pp-splash-cta-wrap">
+        <button type="button" id="ppSplashEnterBtn" class="pp-splash-cta" onclick="dismissBootSplash()" autofocus>
+          <span>Take Command</span>
+          <span class="pp-splash-cta-arrow" aria-hidden="true">&rarr;</span>
+        </button>
+        <span class="pp-splash-hint">Click or press <kbd>Enter</kbd> to launch</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== TOP NAVIGATION HEADER (UNIFIED SINGLE-ROW BAR) ==================== -->
   <header class="relative z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
     <div class="layout-container w-full max-w-none mx-auto px-2.5 sm:px-5 lg:px-6 2xl:px-8 py-2 flex items-center justify-between gap-1.5 sm:gap-3">
@@ -40,9 +77,10 @@
       <nav aria-label="Primary workspace navigation" class="hidden md:flex shrink-0">
         <div role="tablist" aria-label="Primary workspace views" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
           <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
-          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Evolution</span></button>
-          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup<span class="hidden xl:inline"> &amp; Data</span></button>
-          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Sync<span class="hidden xl:inline"> &amp; Snapshots</span></button>
+          <button id="nav-projects" type="button" role="tab" aria-controls="tab-projects" aria-selected="false" tabindex="-1" onclick="switchTab('projects')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Projects</button>
+          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Audit</span></button>
+          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup</button>
+          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"><span class="hidden xl:inline">Data &amp; </span>Sync</button>
         </div>
       </nav>
 
@@ -171,13 +209,33 @@
                 </span>
                 <span id="pwaInstallMenuChip" class="text-[10px] font-bold text-indigo-600">PWA</span>
               </button>
+              <button id="landingShowcaseBtn" type="button" onclick="closeHeaderWorkspaceMenu(); if (typeof openLandingShowcase === 'function') openLandingShowcase(false);"
+                class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 hover:border-emerald-300 text-emerald-900 font-semibold transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
+                  </svg>
+                  <span>Product Showcase</span>
+                </span>
+                <span class="text-[10px] font-bold text-emerald-700">Landing</span>
+              </button>
+              <button id="resetShowcaseOnReloadBtn" type="button" onclick="closeHeaderWorkspaceMenu(); if (typeof resetLandingShowcaseOnReload === 'function') resetLandingShowcaseOnReload();"
+                class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-semibold transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                  </svg>
+                  <span>Show Showcase on Reload</span>
+                </span>
+                <span id="resetShowcaseStateChip" class="text-[10px] font-bold text-slate-400">Reset</span>
+              </button>
               <button id="welcomeGuideBtn" type="button" onclick="closeHeaderWorkspaceMenu(); openWelcomeModal();"
                 class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
                 <span class="flex items-center gap-2">
                   <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                   </svg>
-                  <span>Welcome &amp; Setup Guide</span>
+                  <span>Visual Quick Guide</span>
                 </span>
                 <span class="text-[10px] text-slate-400">Tour</span>
               </button>
@@ -190,6 +248,17 @@
                   <span>User Manual</span>
                 </span>
                 <code class="px-1 rounded bg-slate-100 font-mono text-[10px] text-slate-500">?</code>
+              </button>
+              <button id="headerMenuSettingsBtn" type="button" onclick="closeHeaderWorkspaceMenu(); if (typeof switchDataSubTab === 'function') { ui.dataSubTab='settings'; } switchTab('data');"
+                class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span>Workspace Settings</span>
+                </span>
+                <span class="text-[10px] text-slate-400">Setup</span>
               </button>
             </div>
           </div>
@@ -270,7 +339,7 @@
         <div role="group" aria-label="Mobile matrix row grouping" class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 shrink-0">
           <button id="m-axis-department" type="button" aria-pressed="true" onclick="setAxis('department')" class="px-2 h-9 rounded-lg text-[11px] font-bold transition">Depts</button>
           <button id="m-axis-project" type="button" aria-pressed="false" onclick="setAxis('project')" class="px-2 h-9 rounded-lg text-[11px] font-semibold transition">Projs</button>
-          <button id="m-axis-timeline" type="button" aria-pressed="false" onclick="setAxis('timeline')" class="px-2 h-9 rounded-lg text-[11px] font-semibold transition">Gantt</button>
+          <button id="m-axis-timeline" type="button" aria-pressed="false" onclick="setAxis('timeline')" class="px-2 h-9 rounded-lg text-[11px] font-semibold transition">Timeline</button>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
@@ -524,10 +593,6 @@
                   class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 transition">
                   Drag: Move
                 </button>
-                <div role="group" aria-label="Workspace accent colour" class="inline-flex rounded-lg bg-slate-200/60 p-0.5">
-                  <button id="accent-teal" type="button" aria-pressed="true" onclick="setAccentTheme('teal')" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">Teal</button>
-                  <button id="accent-indigo" type="button" aria-pressed="false" onclick="setAccentTheme('indigo')" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">Indigo</button>
-                </div>
               </div>
             </div>
 
@@ -583,9 +648,15 @@
       <!-- Mod 4: 3-Level Demand Legend (Green / Yellow / Red) -->
       <div id="fte3ColorLegend" role="note" aria-label="3-level demand colour legend" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">
         <div id="fte3LegendLabels" class="flex flex-wrap items-center gap-2.5 sm:gap-3"></div>
-        <button type="button" onclick="openFte3TuneModal()" class="present-hide px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-[11px] font-semibold transition">
-          &#9881; Tune
-        </button>
+        <div class="present-hide flex items-center gap-1.5 shrink-0">
+          <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[10.5px]" role="group" aria-label="3-Level card finish">
+            <button id="fte3StyleGlassBtn" type="button" aria-pressed="true" onclick="setFte3Style('glass')" class="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold shadow-2xs transition cursor-pointer" title="Frosted translucent tint">Glass</button>
+            <button id="fte3StyleSolidBtn" type="button" aria-pressed="false" onclick="setFte3Style('solid')" class="px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold transition cursor-pointer" title="Classic full-fill solid colour">Solid</button>
+          </div>
+          <button type="button" onclick="openFte3TuneModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-[11px] font-semibold transition">
+            &#9881; Tune
+          </button>
+        </div>
       </div>
 
       <!-- Weekly Meeting Facilitator Walkthrough Bar -->
@@ -612,19 +683,83 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2: HEALTH & EVOLUTION ==================== -->
+    <!-- ==================== TAB 2: PROJECTS HUB ==================== -->
+    <section id="tab-projects" role="tabpanel" aria-labelledby="nav-projects" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Projects Hub sections" class="grid grid-cols-2 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+          <button id="projSubnav-portfolio" type="button" role="tab" aria-controls="subtab-projects" aria-selected="true" tabindex="0" onclick="switchProjectsSubTab('portfolio')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap">Portfolio</button>
+          <button id="projSubnav-milestones" type="button" role="tab" aria-controls="subtab-milestones" aria-selected="false" tabindex="-1" onclick="switchProjectsSubTab('milestones')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Milestones &amp; MSP</button>
+        </div>
+        <div id="projectsSubTabAction" class="w-full sm:w-auto"></div>
+      </div>
+
+      <!-- Portfolio Projects Panel (with unified Sidecars Bar anchor + Projects table) -->
+      <div id="subtab-projects" role="tabpanel" aria-labelledby="projSubnav-portfolio" class="space-y-3">
+        <h2 class="sr-only">Projects Portfolio</h2>
+        <div id="ppProjectsSidecarHost" class="grid grid-cols-1 lg:grid-cols-2 gap-2 empty:hidden"></div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <caption class="sr-only">Configured company projects</caption>
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th scope="col" class="px-4 py-3 font-bold">Project</th>
+                  <th scope="col" class="px-4 py-3 font-bold">Code</th>
+                  <th scope="col" class="px-4 py-3 font-bold">Status</th>
+                  <th scope="col" class="px-4 py-3 font-bold">Priority</th>
+                  <th scope="col" class="px-4 py-3 font-bold">Owner</th>
+                  <th scope="col" class="px-4 py-3 font-bold">Technical Lead</th>
+                  <th scope="col" class="px-4 py-3 font-bold">Budget Burn</th>
+                  <th scope="col" class="px-4 py-3 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="dataProjectsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Milestones & MSP Monitor Panel -->
+      <div id="subtab-milestones" role="tabpanel" aria-labelledby="projSubnav-milestones" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <h2 class="sr-only">Milestones &amp; MSP</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <caption class="sr-only">Project milestones and baseline drift</caption>
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
+              <tr>
+                <th scope="col" class="px-4 py-3 font-bold">Milestone</th>
+                <th scope="col" class="px-4 py-3 font-bold">Project</th>
+                <th scope="col" class="px-4 py-3 font-bold">Department</th>
+                <th scope="col" class="px-4 py-3 font-bold">Baseline Date</th>
+                <th scope="col" class="px-4 py-3 font-bold">Target Date</th>
+                <th scope="col" class="px-4 py-3 font-bold">Drift</th>
+                <th scope="col" class="px-4 py-3 font-bold">Status</th>
+                <th scope="col" class="px-4 py-3 font-bold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dataMilestonesBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HEALTH & AUDIT ==================== -->
     <section id="tab-health" role="tabpanel" aria-labelledby="nav-health" class="hidden space-y-4 md:space-y-5">
-      <!-- Health Sub-tabs Bar -->
+      <!-- Health Sub-tabs Bar (4 Role-Clean Views) -->
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Health and Evolution sections" class="pp-health-subtabs flex sm:inline-flex items-stretch gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+        <div role="tablist" aria-label="Health and Audit sections" class="pp-health-subtabs flex flex-wrap sm:inline-flex items-stretch gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
           <button id="healthSubnav-capacity" type="button" role="tab" aria-controls="healthKpis" aria-selected="true" tabindex="0" onclick="switchHealthSubTab('capacity')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-bold bg-indigo-600 text-white transition text-center">Capacity &amp; Tasks</button>
-          <button id="healthSubnav-budget" type="button" role="tab" aria-controls="ppHealthBurnBudgetFrame" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('budget')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Budget &amp; PBS Risks</button>
-          <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="healthEvolutionCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Snapshots &amp; Audit</button>
+          <button id="healthSubnav-delivery" type="button" role="tab" aria-controls="healthMountDelivery" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('delivery')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Delivery &amp; Schedule</button>
+          <button id="healthSubnav-budget" type="button" role="tab" aria-controls="healthMountBudget" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('budget')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Budget &amp; Drivers</button>
+          <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="snapshotsManagerCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Baselines &amp; Audit</button>
         </div>
       </div>
 
       <!-- KPI Cards -->
       <div id="healthKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4"></div>
+
+      <!-- Static Mount Anchor: Weekly Say-Do Tasks Summary -->
+      <div id="healthMountTasks"></div>
 
       <!-- Charts & Department Health Grid -->
       <div id="healthChartsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
@@ -671,6 +806,36 @@
           </div>
         </div>
         <div id="healthCapacityHeatmap" class="overflow-x-auto"></div>
+      </div>
+
+      <!-- Static Mount Anchor: Delivery & Schedule Risks (Gantt Schedule Health + PBS Lead-Time Risks — Non-Finance Accessible) -->
+      <div id="healthMountDelivery" class="hidden space-y-4 md:space-y-5">
+        <div id="healthMountGanttRollup"></div>
+        <div id="healthMountPbsLeadtime"></div>
+        <div id="healthDeliveryEmptyHint" class="hidden bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+          No Gantt schedules or PBS lead-time deliverables found yet. Open any project in <strong>Projects &rarr; Portfolio</strong> to create PBS deliverables or a Gantt schedule.
+        </div>
+      </div>
+
+      <!-- Static Mount Anchor: Budget & Drivers (Burn/External Costs + Pareto 80/20 — Finance-Gated) -->
+      <div id="healthMountBudget" class="hidden space-y-4 md:space-y-5">
+        <div id="healthMountBurn"></div>
+        <div id="healthMountPareto"></div>
+      </div>
+
+      <!-- Unified Snapshots Manager (Baselines & Audit) -->
+      <div id="snapshotsManagerCard" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-slate-900">Baselines &amp; Snapshots</h2>
+              <span id="snapshotsCountBadge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold"></span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Freeze point-in-time copies of your roadmap. Pin key baselines to protect them from rolling eviction, or compare any two baselines below.</p>
+          </div>
+          <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer">+ Freeze Baseline</button>
+        </div>
+        <div id="snapshotsList" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
       </div>
 
       <!-- Mod 2: Upgraded Evolution & Snapshot Comparison -->
@@ -751,15 +916,14 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: DATA & SETUP ==================== -->
+    <!-- ==================== TAB 4: SETUP ==================== -->
     <section id="tab-data" role="tabpanel" aria-labelledby="nav-data" class="hidden space-y-4">
-      <!-- Sub-tabs Bar (2x2 clean grid on mobile, inline pill strip on sm+) -->
+      <!-- Sub-tabs Bar (3 Clean Admin/Master-Data Sections) -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Data and setup sections" class="grid grid-cols-2 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
-          <button id="subnav-departments" type="button" role="tab" aria-controls="subtab-departments" aria-selected="true" tabindex="0" onclick="switchDataSubTab('departments')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Departments</button>
-          <button id="subnav-projects" type="button" role="tab" aria-controls="subtab-projects" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('projects')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Projects</button>
-          <button id="subnav-milestones" type="button" role="tab" aria-controls="subtab-milestones" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('milestones')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Milestones</button>
-          <button id="subnav-settings" type="button" role="tab" aria-controls="subtab-settings" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('settings')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Units &amp; Thresholds</button>
+        <div role="tablist" aria-label="Setup sections" class="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+          <button id="subnav-departments" type="button" role="tab" aria-controls="subtab-departments" aria-selected="true" tabindex="0" onclick="switchDataSubTab('departments')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Departments &amp; Holidays</button>
+          <button id="subnav-people" type="button" role="tab" aria-controls="subtab-people" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('people')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">People Directory</button>
+          <button id="subnav-settings" type="button" role="tab" aria-controls="subtab-settings" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('settings')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Workspace Settings</button>
         </div>
 
         <div id="dataSubTabAction" class="w-full sm:w-auto"></div>
@@ -810,7 +974,7 @@
                 <h2 class="text-sm font-bold text-slate-900">Active Variable Capacity Overrides</h2>
                 <span id="capacityOverridesCountBadge" class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">0 overrides</span>
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">Company-wide holidays &amp; shutdowns are detected and grouped automatically. To add an override for a specific department, use its <strong>Variable Capacity</strong> button in the Departments table above or any Roadmap column&rsquo;s <strong>Cap</strong> button.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Company-wide holidays &amp; shutdowns are detected and grouped automatically, and synced directly into Per-Project Gantt working-day calendars. To add an override for a specific department, use its <strong>Variable Capacity</strong> button in the Departments table above or any Roadmap column&rsquo;s <strong>Cap</strong> button.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label for="overrideDeptFilter" class="sr-only">Filter variable overrides by department</label>
@@ -831,54 +995,14 @@
         </div>
       </div>
 
-      <!-- Projects Panel -->
-      <div id="subtab-projects" role="tabpanel" aria-labelledby="subnav-projects" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <h2 class="sr-only">Projects Setup</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <caption class="sr-only">Configured company projects</caption>
-            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
-              <tr>
-                <th scope="col" class="px-4 py-3 font-bold">Project</th>
-                <th scope="col" class="px-4 py-3 font-bold">Code</th>
-                <th scope="col" class="px-4 py-3 font-bold">Status</th>
-                <th scope="col" class="px-4 py-3 font-bold">Priority</th>
-                <th scope="col" class="px-4 py-3 font-bold">Owner</th>
-                <th scope="col" class="px-4 py-3 font-bold">Technical Lead</th>
-                <th scope="col" class="px-4 py-3 font-bold">Budget Burn</th>
-                <th scope="col" class="px-4 py-3 font-bold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="dataProjectsBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
+      <!-- People Directory Panel (Owners & Technical Leads) -->
+      <div id="subtab-people" role="tabpanel" aria-labelledby="subnav-people" class="hidden space-y-4">
+        <h2 class="sr-only">Owners &amp; Technical Leads Directory</h2>
+        <div id="ppPeopleDirectoryMount"></div>
       </div>
 
-      <!-- Milestones Panel -->
-      <div id="subtab-milestones" role="tabpanel" aria-labelledby="subnav-milestones" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <h2 class="sr-only">Milestones Setup</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <caption class="sr-only">Project milestones and baseline drift</caption>
-            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
-              <tr>
-                <th scope="col" class="px-4 py-3 font-bold">Milestone</th>
-                <th scope="col" class="px-4 py-3 font-bold">Project</th>
-                <th scope="col" class="px-4 py-3 font-bold">Department</th>
-                <th scope="col" class="px-4 py-3 font-bold">Baseline Date</th>
-                <th scope="col" class="px-4 py-3 font-bold">Target Date</th>
-                <th scope="col" class="px-4 py-3 font-bold">Drift</th>
-                <th scope="col" class="px-4 py-3 font-bold">Status</th>
-                <th scope="col" class="px-4 py-3 font-bold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="dataMilestonesBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Settings Panel (Units, Thresholds, Mod 4 3-Level Scheme & Mod 3 Rolling Retention) -->
-      <div id="subtab-settings" role="tabpanel" aria-labelledby="subnav-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs max-w-3xl space-y-6">
+      <!-- Settings Panel (Units, Thresholds, Appearance, Modules & Rolling Retention) -->
+      <div id="subtab-settings" role="tabpanel" aria-labelledby="subnav-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs max-w-4xl space-y-6">
         <h2 class="sr-only">Workspace Settings</h2>
         <fieldset class="space-y-4">
           <legend class="text-base font-bold text-slate-900">Conversion Factors &amp; Health Thresholds</legend>
@@ -934,16 +1058,33 @@
           </div>
         </fieldset>
 
-        <!-- Mod 4 Fieldset: 3-Level FTE Demand Colour Scheme -->
+        <!-- Mod 4 Fieldset: Appearance & 3-Level FTE Demand Colour Scheme -->
         <fieldset class="pt-5 border-t border-slate-100 space-y-3 text-xs">
-          <legend class="text-sm font-bold text-slate-900">3-Level FTE Demand Colour Scheme (Green / Yellow / Red)</legend>
+          <legend class="text-sm font-bold text-slate-900">Appearance &amp; 3-Level Demand Colour Scheme</legend>
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="font-semibold text-slate-800">Workspace Accent Colour</div>
+              <div class="text-[11px] text-slate-500">Applies across buttons, highlights, and active tabs.</div>
+            </div>
+            <div role="group" aria-label="Workspace accent colour" class="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+              <button id="accent-teal" type="button" aria-pressed="true" onclick="setAccentTheme('teal')" class="px-3 py-1 rounded-md text-[11px] font-semibold transition">Teal</button>
+              <button id="accent-indigo" type="button" aria-pressed="false" onclick="setAccentTheme('indigo')" class="px-3 py-1 rounded-md text-[11px] font-semibold transition">Indigo</button>
+            </div>
+          </div>
           <p class="text-slate-500">Controls how the <strong>3-Level</strong> matrix card mode highlights the most demanding projects.</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label for="setFte3Basis" class="block font-semibold text-slate-700 mb-1">Evaluation Basis</label>
               <select id="setFte3Basis" onchange="onFte3BasisChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold">
                 <option value="capacityPct">% of Dept Capacity</option>
                 <option value="absoluteFte">Absolute FTE</option>
+              </select>
+            </div>
+            <div>
+              <label for="setFte3Style" class="block font-semibold text-slate-700 mb-1">Card Surface Style</label>
+              <select id="setFte3Style" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold">
+                <option value="glass">Translucent Glass</option>
+                <option value="solid">Classic Solid</option>
               </select>
             </div>
             <div id="fte3PctInputsWrap" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -985,6 +1126,9 @@
           </div>
         </fieldset>
 
+        <!-- Static Mount Anchor: Optional Workspace Modules -->
+        <div id="setupMountModules" class="empty:hidden"></div>
+
         <!-- Mod 3 Fieldset: Rolling History & Export Retention Limits -->
         <fieldset class="pt-5 border-t border-slate-100 space-y-3 text-xs">
           <legend class="text-sm font-bold text-slate-900">Rolling Dump History &amp; File Retention Caps</legend>
@@ -1015,95 +1159,103 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4: SYNC, SECURITY & SNAPSHOTS ==================== -->
+    <!-- ==================== TAB 5: DATA & SYNC ==================== -->
     <section id="tab-sync" role="tabpanel" aria-labelledby="nav-sync" class="hidden space-y-4 md:space-y-5">
-      <!-- Top Full-Width Status Strip: Connection | Security & Account | Separate Finance Vault -->
-      <div class="pp-sync-strip" aria-label="Workspace sync and security overview">
-        <!-- Tile 1: Sync Connection -->
-        <div class="pp-sync-tile">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="pp-sync-tile-kicker">Database Sync</span>
-              <span id="syncCardBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 whitespace-nowrap">Local Only</span>
-            </div>
-            <div id="syncHeroConnTitle" class="pp-sync-tile-title">
-              <span id="syncHeroConnDot" class="pp-status-dot pp-status-dot-warn" aria-hidden="true"></span>
-              <span class="truncate">Browser Storage</span>
-            </div>
-            <div id="syncHeroConnSub" class="pp-sync-tile-sub">Link a shared file for automatic team sync.</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-1">
-            <button type="button" onclick="openSharedDatabaseFile()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition cursor-pointer">Open &amp; Link</button>
-            <button type="button" onclick="createSharedDatabaseFile()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Create New</button>
-            <button id="syncHeroUnlinkBtn" type="button" onclick="unlinkSharedFile()" class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer">Unlink</button>
-          </div>
-        </div>
-
-        <!-- Tile 2: Encryption & Signed-In Account -->
-        <div class="pp-sync-tile">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="pp-sync-tile-kicker">Encryption &amp; Access</span>
-              <span id="ppSyncTabEncBadge" class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold text-[10px] uppercase">Plaintext JSON</span>
-            </div>
-            <div id="syncHeroAuthTitle" class="pp-sync-tile-title">
-              <span id="syncHeroAuthDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
-              <span class="truncate">Administrator</span>
-            </div>
-            <div id="syncHeroAuthSub" class="pp-sync-tile-sub">Enable AES-256-GCM to protect files &amp; configure team logins.</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-1">
-            <button type="button" id="ppSyncTabEncBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition cursor-pointer">Configure Admin Key</button>
-            <button type="button" id="syncHeroTeamBtn" onclick="if (typeof ppOpenTeamAccessModal === 'function') ppOpenTeamAccessModal();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Team Users</button>
-            <button type="button" id="syncHeroSwitchBtn" onclick="openUserSwitcherModal()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Account</button>
-          </div>
-        </div>
-
-        <!-- Tile 3: Separate Finance Vault -->
-        <div id="syncHeroFinanceTile" class="pp-sync-tile">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="pp-sync-tile-kicker">Finance Database</span>
-              <span id="syncHeroFinBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">Separate File</span>
-            </div>
-            <div id="syncHeroFinTitle" class="pp-sync-tile-title">
-              <span id="syncHeroFinDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
-              <span class="truncate">Finance Vault</span>
-            </div>
-            <div id="syncHeroFinSub" class="pp-sync-tile-sub">Separate encrypted file using your unified session key — no second password needed.</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-1">
-            <button type="button" id="syncHeroFinBtn" onclick="if (typeof ppOpenFinanceVaultModal === 'function') ppOpenFinanceVaultModal();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-[11px] font-semibold transition cursor-pointer">Open Finance Vault</button>
-          </div>
-        </div>
-
-        <!-- Tile 4: PBS Sync Folder -->
-        <div id="syncHeroPbsTile" class="pp-sync-tile">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="pp-sync-tile-kicker">PBS Folder</span>
-              <span id="syncHeroPbsBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">Browser Only</span>
-            </div>
-            <div id="syncHeroPbsTitle" class="pp-sync-tile-title">
-              <span id="syncHeroPbsDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
-              <span class="truncate">Not Linked</span>
-            </div>
-            <div id="syncHeroPbsSub" class="pp-sync-tile-sub">Link a shared folder to auto-sync per-project encrypted PBS deliverables.</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-1">
-            <button type="button" id="syncHeroPbsBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link PBS Folder</button>
-          </div>
+      <!-- Sync Sub-tabs Bar (3 Clean Sections: Storage | Security & Access | Exports, Hygiene & Diagnostics) -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label="Data and Sync sections" class="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+          <button id="syncSubnav-storage" type="button" role="tab" aria-controls="syncPanel-storage" aria-selected="true" tabindex="0" onclick="switchSyncSubTab('storage')" class="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap">Sync &amp; Storage</button>
+          <button id="syncSubnav-security" type="button" role="tab" aria-controls="syncPanel-security" aria-selected="false" tabindex="-1" onclick="switchSyncSubTab('security')" class="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Security &amp; Access</button>
+          <button id="syncSubnav-exports" type="button" role="tab" aria-controls="syncPanel-exports" aria-selected="false" tabindex="-1" onclick="switchSyncSubTab('exports')" class="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Exports &amp; Diagnostics</button>
         </div>
       </div>
 
-      <!-- Primary Two-Column Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-5">
-        <!-- Left Card (7 cols): Shared File Sync, Automation & Portable Exports -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
+      <!-- Sync Sub-Panel 1: Sync & Storage (4 Storage Connections + Live File Automation) -->
+      <div id="syncPanel-storage" role="tabpanel" aria-labelledby="syncSubnav-storage" class="space-y-4 md:space-y-5">
+        <!-- Full-Width 4-Tile Storage Strip: Main DB | Finance Vault | PBS Folder | Gantt Folder -->
+        <div class="pp-sync-strip" aria-label="Connected workspace storage locations">
+          <!-- Tile 1: Main DB Connection -->
+          <div class="pp-sync-tile">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="pp-sync-tile-kicker">Database Sync</span>
+                <span id="syncCardBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 whitespace-nowrap">Local Only</span>
+              </div>
+              <div id="syncHeroConnTitle" class="pp-sync-tile-title">
+                <span id="syncHeroConnDot" class="pp-status-dot pp-status-dot-warn" aria-hidden="true"></span>
+                <span class="truncate">Browser Storage</span>
+              </div>
+              <div id="syncHeroConnSub" class="pp-sync-tile-sub">Link a shared file for automatic team sync.</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button type="button" onclick="openSharedDatabaseFile()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition cursor-pointer">Open &amp; Link</button>
+              <button type="button" onclick="createSharedDatabaseFile()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Create New</button>
+              <button id="syncHeroUnlinkBtn" type="button" onclick="unlinkSharedFile()" class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer">Unlink</button>
+            </div>
+          </div>
+
+          <!-- Tile 2: Separate Finance Vault -->
+          <div id="syncHeroFinanceTile" class="pp-sync-tile">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="pp-sync-tile-kicker">Finance Database</span>
+                <span id="syncHeroFinBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">Separate File</span>
+              </div>
+              <div id="syncHeroFinTitle" class="pp-sync-tile-title">
+                <span id="syncHeroFinDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
+                <span class="truncate">Finance Vault</span>
+              </div>
+              <div id="syncHeroFinSub" class="pp-sync-tile-sub">Separate encrypted file using your unified session key — no second password needed.</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button type="button" id="syncHeroFinBtn" onclick="if (typeof ppOpenFinanceVaultModal === 'function') ppOpenFinanceVaultModal();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-[11px] font-semibold transition cursor-pointer">Open Finance Vault</button>
+            </div>
+          </div>
+
+          <!-- Tile 3: PBS Sync Folder -->
+          <div id="syncHeroPbsTile" class="pp-sync-tile">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="pp-sync-tile-kicker">PBS Folder</span>
+                <span id="syncHeroPbsBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">Browser Only</span>
+              </div>
+              <div id="syncHeroPbsTitle" class="pp-sync-tile-title">
+                <span id="syncHeroPbsDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
+                <span class="truncate">Not Linked</span>
+              </div>
+              <div id="syncHeroPbsSub" class="pp-sync-tile-sub">Link a shared folder to auto-sync per-project encrypted PBS deliverables.</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button type="button" id="syncHeroPbsBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link PBS Folder</button>
+            </div>
+          </div>
+
+          <!-- Tile 4: Gantt Sync Folder (hidden automatically when Gantt module disabled) -->
+          <div id="syncHeroGanttTile" class="pp-sync-tile">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="pp-sync-tile-kicker">Gantt Folder</span>
+                <span id="syncHeroGanttBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">Browser Only</span>
+              </div>
+              <div id="syncHeroGanttTitle" class="pp-sync-tile-title">
+                <span id="syncHeroGanttDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
+                <span class="truncate">Not Linked</span>
+              </div>
+              <div id="syncHeroGanttSub" class="pp-sync-tile-sub">Link a shared folder to auto-sync per-project encrypted Gantt schedules.</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button type="button" id="syncHeroGanttBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link Gantt Folder</button>
+              <button type="button" id="syncHeroGanttSyncBtn" class="hidden px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Sync Now</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live File Sync Details & Automation Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Sync, Share &amp; Portable Files</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Live file sync for Google Drive Desktop / network shares, plus encrypted portable exports.</p>
+              <h2 class="text-base font-bold text-slate-900">Live File Sync &amp; Automation</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Direct auto-save and conflict-protected live reload for Google Drive Desktop and shared network folders.</p>
             </div>
           </div>
 
@@ -1161,166 +1313,199 @@
             </div>
           </div>
 
-          <!-- Universal Portable Backup / Import / Share / CSV / PDF / ICS -->
-          <div class="pt-3 border-t border-slate-100 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Portable Exports &amp; Sharing</div>
+          <p id="fsApiNote" class="text-[11px] text-slate-400 pt-1"></p>
+        </div>
+      </div>
+
+      <!-- Sync Sub-Panel 2: Security & Access -->
+      <div id="syncPanel-security" role="tabpanel" aria-labelledby="syncSubnav-security" class="hidden space-y-4 md:space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4 max-w-3xl">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="pp-sync-tile-kicker">Encryption &amp; Access Control</span>
+                <span id="ppSyncTabEncBadge" class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold text-[10px] uppercase">Plaintext JSON</span>
+              </div>
+              <div id="syncHeroAuthTitle" class="pp-sync-tile-title mt-1.5">
+                <span id="syncHeroAuthDot" class="pp-status-dot pp-status-dot-neutral" aria-hidden="true"></span>
+                <span class="truncate">Administrator</span>
+              </div>
+              <div id="syncHeroAuthSub" class="pp-sync-tile-sub mt-0.5">Enable AES-256-GCM to protect files &amp; configure team logins.</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <button type="button" id="ppSyncTabEncBtn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">Configure Admin Key</button>
+            <button type="button" id="syncHeroTeamBtn" onclick="if (typeof ppOpenTeamAccessModal === 'function') ppOpenTeamAccessModal();" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">Team Users</button>
+            <button type="button" id="syncHeroSwitchBtn" onclick="openUserSwitcherModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">Account</button>
+          </div>
+          <!-- Hidden compatibility anchor for 13-security-licence.js -->
+          <div id="ppSyncTabEncBar" class="hidden"></div>
+        </div>
+
+        <!-- Static Mount Anchor: Team Access & RBAC Manager Card (Admin only) -->
+        <div id="syncMountTeamAccess" class="empty:hidden"></div>
+      </div>
+
+      <!-- Sync Sub-Panel 3: Portable Exports, Hygiene & Diagnostics -->
+      <div id="syncPanel-exports" role="tabpanel" aria-labelledby="syncSubnav-exports" class="hidden space-y-4 md:space-y-5">
+        <!-- Portable Exports & Sharing Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Portable Exports &amp; Sharing</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Encrypted JSON backups, matrix CSV, executive PDF report, and calendar milestones.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
               <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
                 <input id="chkExportIncludeSnapshots" type="checkbox" checked class="rounded text-indigo-600" />
                 <span>Include Snapshots in JSON</span>
               </label>
+              <button id="syncGoToBaselinesBtn" type="button" onclick="ui.healthSubTab='evolution'; switchTab('health')" class="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition cursor-pointer">
+                Manage Baselines &amp; Snapshots &rarr;
+              </button>
             </div>
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-              <button type="button" onclick="downloadJsonBackup()" class="pp-action-tile min-h-[42px] text-center leading-tight">Download JSON Copy</button>
-              <button id="btnImportJson" type="button" onclick="triggerJsonImportPicker()" class="pp-action-tile min-h-[42px] text-center leading-tight">Import JSON</button>
-              <input id="importJsonFileInput" type="file" accept=".json,application/json,text/plain" onchange="importJsonFile(event)" class="hidden" />
-              <button type="button" onclick="exportMatrixCSV()" class="pp-action-tile min-h-[42px] text-center leading-tight">Matrix CSV</button>
-              <button type="button" onclick="openExportPdfModal()" class="pp-action-tile pp-action-tile-rose min-h-[42px] text-center leading-tight">Export PDF</button>
-              <button id="ppExportIcsBtn" type="button" class="pp-action-tile min-h-[42px] text-center leading-tight">Milestones (.ics)</button>
-            </div>
-            <p id="fsApiNote" class="text-[11px] text-slate-400"></p>
           </div>
-
-          <!-- Hidden compatibility anchor for 13-security-licence.js -->
-          <div id="ppSyncTabEncBar" class="hidden"></div>
-
-          <!-- Subtle Admin-Only Danger Zone Footer -->
-          <div id="syncDangerZone" class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[11px] font-semibold text-slate-400">Workspace Reset (Administrator)</span>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="confirmClearCurrentData()" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Clear Current DB</button>
-            </div>
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+            <button type="button" onclick="downloadJsonBackup()" class="pp-action-tile min-h-[42px] text-center leading-tight">Download JSON Copy</button>
+            <button id="btnImportJson" type="button" onclick="triggerJsonImportPicker()" class="pp-action-tile min-h-[42px] text-center leading-tight">Import JSON</button>
+            <input id="importJsonFileInput" type="file" accept=".json,application/json,text/plain" onchange="importJsonFile(event)" class="hidden" />
+            <button type="button" onclick="exportMatrixCSV()" class="pp-action-tile min-h-[42px] text-center leading-tight">Matrix CSV</button>
+            <button type="button" onclick="openExportPdfModal()" class="pp-action-tile pp-action-tile-rose min-h-[42px] text-center leading-tight">Export PDF</button>
+            <button id="ppExportIcsBtn" type="button" class="pp-action-tile min-h-[42px] text-center leading-tight">Milestones (.ics)</button>
           </div>
         </div>
 
-        <!-- Right Card (5 cols): Snapshots Manager (with Mod 3 Pinning) -->
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
-          <div class="flex items-start justify-between gap-3">
+        <!-- Mod 3 Full-Width Card: Rolling Dump History & Export Hygiene -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div class="flex items-center gap-2">
-                <h2 class="text-base font-bold text-slate-900">Baselines &amp; Snapshots</h2>
-                <span id="snapshotsCountBadge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold"></span>
+                <h2 class="text-base font-bold text-slate-900">Rolling Dump History &amp; Export Hygiene</h2>
+                <span id="payloadTotalBadge" class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold tabular-nums">0 KB</span>
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">Freeze point-in-time copies of your roadmap. Pin key baselines to protect them from rolling eviction.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Choose your maximum rolling record counts to keep synced &amp; exported JSON files compact and uncluttered.</p>
             </div>
-            <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer">+ Freeze Baseline</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnArchiveAndPrune" type="button" onclick="archiveAndPruneHistory()" class="hidden px-3 py-2 md:py-1.5 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition">Archive Trimmed &amp; Prune</button>
+              <button type="button" onclick="compactDatabaseNow()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Apply Limits &amp; Compact</button>
+            </div>
           </div>
-          <div id="snapshotsList" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
-        </div>
-      </div>
 
-      <!-- Mod 3 Full-Width Card: Rolling Dump History & Export Hygiene -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 class="text-base font-bold text-slate-900">Rolling Dump History &amp; Export Hygiene</h2>
-              <span id="payloadTotalBadge" class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold tabular-nums">0 KB</span>
+          <!-- Payload Breakdown with Semantic <dl> and <meter> Gauges -->
+          <dl id="payloadBreakdownGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></dl>
+
+          <!-- Quick Max-Records Controls -->
+          <fieldset class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+            <legend class="sr-only">Rolling history maximum record limits</legend>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="syncMaxDumpHistory" class="block font-semibold text-slate-700 mb-1">Max Dump History Records</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" aria-label="Decrease max dump history" onclick="stepNumericInput('syncMaxDumpHistory', -5, 5, 100, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">&minus;</button>
+                  <input id="syncMaxDumpHistory" type="number" inputmode="numeric" min="5" max="100" step="5" oninput="previewRollingPrune()" class="w-full px-2 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-center" />
+                  <button type="button" aria-label="Increase max dump history" onclick="stepNumericInput('syncMaxDumpHistory', 5, 5, 100, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">+</button>
+                </div>
+              </div>
+              <div>
+                <label for="syncMaxChangeLog" class="block font-semibold text-slate-700 mb-1">Max Change Log Records</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" aria-label="Decrease max change log" onclick="stepNumericInput('syncMaxChangeLog', -10, 10, 500, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">&minus;</button>
+                  <input id="syncMaxChangeLog" type="number" inputmode="numeric" min="10" max="500" step="10" oninput="previewRollingPrune()" class="w-full px-2 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-center" />
+                  <button type="button" aria-label="Increase max change log" onclick="stepNumericInput('syncMaxChangeLog', 10, 10, 500, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">+</button>
+                </div>
+              </div>
+              <div>
+                <label for="syncMaxSnapshots" class="block font-semibold text-slate-700 mb-1">Max Unpinned Snapshots</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" aria-label="Decrease max unpinned snapshots" onclick="stepNumericInput('syncMaxSnapshots', -1, 1, 50, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">&minus;</button>
+                  <input id="syncMaxSnapshots" type="number" inputmode="numeric" min="1" max="50" step="1" oninput="previewRollingPrune()" class="w-full px-2 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-center" />
+                  <button type="button" aria-label="Increase max unpinned snapshots" onclick="stepNumericInput('syncMaxSnapshots', 1, 1, 50, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">+</button>
+                </div>
+              </div>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">Choose your maximum rolling record counts to keep synced &amp; exported JSON files compact and uncluttered.</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span id="retentionPrunePreview" class="text-[11px] text-slate-600"></span>
+              <output id="compactOutputMsg" aria-live="polite" class="text-[11px] font-semibold text-emerald-700"></output>
+            </div>
+          </fieldset>
+
+          <!-- Rolling Dump History Table -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Recent Export &amp; Dump History (Rolling FIFO)</h3>
+              <button type="button" onclick="clearDumpHistory()" class="text-[11px] font-semibold text-rose-600 hover:underline shrink-0 whitespace-nowrap">Clear Dump Log</button>
+            </div>
+            <div id="dumpHistoryTable" class="overflow-x-auto max-h-56 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- Sync & File Open Diagnostics (Collapsible Debug Log) -->
+        <details id="syncDebugDetails" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs">
+          <summary class="no-marker flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
+            <div class="flex items-center gap-2 min-w-0">
+              <h2 class="text-sm font-bold text-slate-900">File Open &amp; Sync Diagnostics (Debug Log)</h2>
+              <span id="syncDebugCountBadge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">0 events</span>
+            </div>
+            <span class="text-xs font-semibold text-indigo-600 inline-flex items-center gap-1">
+              <span>Inspect / Copy Log</span>
+              <span class="accordion-chevron inline-block transition-transform" aria-hidden="true">&#9662;</span>
+            </span>
+          </summary>
+          <div class="mt-3 pt-3 border-t border-slate-100 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="syncDebugEnvSummary" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="copyDebugReport()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition">Copy Debug Log</button>
+                <button type="button" onclick="triggerJsonImportPicker()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition">Fallback Import JSON</button>
+                <button type="button" onclick="resetPwaCacheAndReload()" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold transition">Clear App Cache &amp; Reload</button>
+                <button type="button" onclick="confirmClearDebugLog()" class="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:underline text-[11px] font-semibold">Clear</button>
+              </div>
+            </div>
+            <pre id="syncDebugLogOutput" class="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] leading-relaxed max-h-60 overflow-y-auto whitespace-pre-line break-words"></pre>
+          </div>
+        </details>
+
+        <!-- Subtle Admin-Only Danger Zone Footer -->
+        <div id="syncDangerZone" class="bg-white rounded-2xl border border-rose-200/80 p-4 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+          <div>
+            <div class="text-xs font-bold text-slate-800">Workspace Reset (Administrator)</div>
+            <div class="text-[11px] text-slate-500">Erase the active workspace database stored in this browser.</div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button id="btnArchiveAndPrune" type="button" onclick="archiveAndPruneHistory()" class="hidden px-3 py-2 md:py-1.5 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition">Archive Trimmed &amp; Prune</button>
-            <button type="button" onclick="compactDatabaseNow()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Apply Limits &amp; Compact</button>
+            <button type="button" onclick="confirmClearCurrentData()" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Clear Current DB</button>
           </div>
-        </div>
-
-        <!-- Payload Breakdown with Semantic <dl> and <meter> Gauges -->
-        <dl id="payloadBreakdownGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></dl>
-
-        <!-- Quick Max-Records Controls -->
-        <fieldset class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-          <legend class="sr-only">Rolling history maximum record limits</legend>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label for="syncMaxDumpHistory" class="block font-semibold text-slate-700 mb-1">Max Dump History Records</label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" aria-label="Decrease max dump history" onclick="stepNumericInput('syncMaxDumpHistory', -5, 5, 100, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">&minus;</button>
-                <input id="syncMaxDumpHistory" type="number" inputmode="numeric" min="5" max="100" step="5" oninput="previewRollingPrune()" class="w-full px-2 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-center" />
-                <button type="button" aria-label="Increase max dump history" onclick="stepNumericInput('syncMaxDumpHistory', 5, 5, 100, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">+</button>
-              </div>
-            </div>
-            <div>
-              <label for="syncMaxChangeLog" class="block font-semibold text-slate-700 mb-1">Max Change Log Records</label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" aria-label="Decrease max change log" onclick="stepNumericInput('syncMaxChangeLog', -10, 10, 500, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">&minus;</button>
-                <input id="syncMaxChangeLog" type="number" inputmode="numeric" min="10" max="500" step="10" oninput="previewRollingPrune()" class="w-full px-2 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-center" />
-                <button type="button" aria-label="Increase max change log" onclick="stepNumericInput('syncMaxChangeLog', 10, 10, 500, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">+</button>
-              </div>
-            </div>
-            <div>
-              <label for="syncMaxSnapshots" class="block font-semibold text-slate-700 mb-1">Max Unpinned Snapshots</label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" aria-label="Decrease max unpinned snapshots" onclick="stepNumericInput('syncMaxSnapshots', -1, 1, 50, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">&minus;</button>
-                <input id="syncMaxSnapshots" type="number" inputmode="numeric" min="1" max="50" step="1" oninput="previewRollingPrune()" class="w-full px-2 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-center" />
-                <button type="button" aria-label="Increase max unpinned snapshots" onclick="stepNumericInput('syncMaxSnapshots', 1, 1, 50, 0, previewRollingPrune)" class="w-10 h-10 md:w-8 md:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold">+</button>
-              </div>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span id="retentionPrunePreview" class="text-[11px] text-slate-600"></span>
-            <output id="compactOutputMsg" aria-live="polite" class="text-[11px] font-semibold text-emerald-700"></output>
-          </div>
-        </fieldset>
-
-        <!-- Rolling Dump History Table -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Recent Export &amp; Dump History (Rolling FIFO)</h3>
-            <button type="button" onclick="clearDumpHistory()" class="text-[11px] font-semibold text-rose-600 hover:underline shrink-0 whitespace-nowrap">Clear Dump Log</button>
-          </div>
-          <div id="dumpHistoryTable" class="overflow-x-auto max-h-56 overflow-y-auto"></div>
         </div>
       </div>
-
-      <!-- Sync & File Open Diagnostics (Collapsible Debug Log) -->
-      <details id="syncDebugDetails" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs">
-        <summary class="no-marker flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <h2 class="text-sm font-bold text-slate-900">File Open &amp; Sync Diagnostics (Debug Log)</h2>
-            <span id="syncDebugCountBadge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">0 events</span>
-          </div>
-          <span class="text-xs font-semibold text-indigo-600 inline-flex items-center gap-1">
-            <span>Inspect / Copy Log</span>
-            <span class="accordion-chevron inline-block transition-transform" aria-hidden="true">&#9662;</span>
-          </span>
-        </summary>
-        <div class="mt-3 pt-3 border-t border-slate-100 space-y-3 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div id="syncDebugEnvSummary" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="copyDebugReport()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition">Copy Debug Log</button>
-              <button type="button" onclick="triggerJsonImportPicker()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition">Fallback Import JSON</button>
-              <button type="button" onclick="resetPwaCacheAndReload()" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold transition">Clear App Cache &amp; Reload</button>
-              <button type="button" onclick="confirmClearDebugLog()" class="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:underline text-[11px] font-semibold">Clear</button>
-            </div>
-          </div>
-          <pre id="syncDebugLogOutput" class="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] leading-relaxed max-h-60 overflow-y-auto whitespace-pre-line break-words"></pre>
-        </div>
-      </details>
     </section>
   </main>
 
   <!-- ==================== PATTERN 2: MOBILE APP-SHELL BOTTOM NAVIGATION BAR ==================== -->
   <nav id="mobileBottomNav" aria-label="Mobile workspace navigation"
     class="md:hidden bg-white border-t border-slate-200 mobile-bottom-nav">
-    <div role="tablist" aria-label="Mobile workspace views" class="grid grid-cols-4 gap-1 px-2 pt-1">
+    <div role="tablist" aria-label="Mobile workspace views" class="grid grid-cols-5 gap-1 px-1.5 pt-1">
       <button id="mnav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-bold transition">
+        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-bold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
         </svg>
         <span>Roadmap</span>
       </button>
+      <button id="mnav-projects" type="button" role="tab" aria-controls="tab-projects" aria-selected="false" tabindex="-1" onclick="switchTab('projects')"
+        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
+        <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+        </svg>
+        <span>Projects</span>
+      </button>
       <button id="mnav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold transition">
+        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
         </svg>
         <span>Health</span>
       </button>
       <button id="mnav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold transition">
+        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -1328,7 +1513,7 @@
         <span>Setup</span>
       </button>
       <button id="mnav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold transition relative">
+        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition relative">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
         </svg>
@@ -1496,6 +1681,11 @@
           <span class="truncate">+ Allocate Manpower</span>
           <span class="text-xs opacity-80 shrink-0">FTE / Days / Hrs</span>
         </button>
+        <button id="mProjectsQuickBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); switchTab('projects');"
+          class="w-full min-h-[48px] px-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 font-bold text-sm flex items-center justify-between gap-2 transition">
+          <span class="truncate">Open Projects (PBS &amp; Gantt)</span>
+          <span class="text-xs text-teal-700 shrink-0">Deliverables</span>
+        </button>
         <button id="mWeeklyOpsQuickBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); if (typeof ppToggleWeeklyOps === 'function') ppToggleWeeklyOps();"
           class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-sm flex items-center justify-between gap-2 transition">
           <span id="mWeeklyOpsQuickLabel" class="truncate">Weekly Ops Focus</span>
@@ -1539,6 +1729,9 @@
   <dialog id="mobileCardActionSheet" aria-labelledby="mobileCardActionTitle" class="mobile-sheet" onclick="if(event.target === this) this.close()">
     <div id="mobileCardActionBody" class="p-4 mobile-sheet-body space-y-3 text-xs"></div>
   </dialog>
+
+  <!-- ==================== TAILORED PRODUCT SHOWCASE LANDING OVERLAY ==================== -->
+  <div id="ppLandingOverlay" class="hidden" role="region" aria-label="PulsePlanSecure Product Showcase"></div>
 
   <!-- ==================== MODAL DIALOG (Native HTML5 <dialog> Top-Layer) ==================== -->
   <dialog id="modalOverlay" aria-labelledby="modalTitle" class="hidden fixed inset-0 z-50 bg-transparent flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target === this) closeModal()">

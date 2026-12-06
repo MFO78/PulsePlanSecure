@@ -18,14 +18,17 @@
   const cssEsc = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(v)) : String(v));
   const encFormat = () => ((typeof PP_ENC_FORMAT === 'string' && PP_ENC_FORMAT) ? PP_ENC_FORMAT : 'pulseplan-encrypted-v1');
 
-  /* ---------- Project-table PBS sync status bar & row buttons (Setup & Data -> Projects) ---------- */
+  /* ---------- Project-table PBS sync status bar & row buttons (Projects -> Portfolio) ---------- */
   function refreshProjectsSyncBar() {
+    const sidecarHost = document.getElementById('ppProjectsSidecarHost');
     const panel = document.getElementById('subtab-projects');
-    if (!panel || typeof C.getFolderSyncSummary !== 'function') return;
+    const mountTarget = sidecarHost || panel;
+    if (!mountTarget || typeof C.getFolderSyncSummary !== 'function') return;
     const info = C.getFolderSyncSummary();
     let bar = document.getElementById('ppPbsProjectsSyncBar');
     if (!info.supported) {
       if (bar) bar.remove();
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
       return;
     }
     P.view.injectStyles();
@@ -33,7 +36,9 @@
       bar = document.createElement('div');
       bar.id = 'ppPbsProjectsSyncBar';
       bar.className = 'pp-pbs-syncbar';
-      panel.insertBefore(bar, panel.firstChild);
+      mountTarget.insertBefore(bar, mountTarget.firstChild);
+    } else if (sidecarHost && bar.parentElement !== sidecarHost) {
+      sidecarHost.insertBefore(bar, sidecarHost.firstChild);
     }
     const esc = P.view.esc;
     let dotColor = '#94a3b8';
@@ -64,6 +69,7 @@
         else if (act === 'sync') C.pollFolderBackground({ force: true, notify: true }).catch(() => {});
       });
     }
+    if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
   }
 
   function refreshProjectsTableBadges() {
@@ -136,11 +142,11 @@
     const url = URL.createObjectURL(new Blob([R.buildPrintHtml(model)], { type: 'text/html' }));
     const w = window.open(url, '_blank');
     if (!w) { C.toast('Popup blocked \u2014 allow popups or connect online for direct PDF export.', 'warning'); return; }
-    w.addEventListener('load', () => { w.focus(); w.print(); });
+    w.addEventListener('load', () => { try { w.focus(); } catch (_e) {} });
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  function exportActivePbsPdf() {
+  async function exportActivePbsPdf() {
     const S = C.state;
     if (!S.activeProjectId || !S.activeDoc) return;
     const project = C.getProject(S.activeProjectId);
@@ -150,7 +156,23 @@
     if (JsPdf) {
       try {
         const name = R.pdfFilename(project, S.activeProjectId, date);
-        R.renderPdf(JsPdf, model).save(name);
+        const pdfDoc = R.renderPdf(JsPdf, model);
+        const pdfBlob = typeof pdfDoc.output === 'function' ? pdfDoc.output('blob') : null;
+        if (pdfBlob && typeof shareOrDownloadFile === 'function') {
+          const outcome = await shareOrDownloadFile(pdfBlob, name, 'application/pdf', `PBS Report — ${project ? project.code : 'Project'}`, { mode: 'download' });
+          if (outcome === 'cancelled') return;
+        } else if (pdfBlob) {
+          const url = URL.createObjectURL(pdfBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 10000);
+        } else {
+          pdfDoc.save(name);
+        }
         C.toast(`Exported ${name}`, 'success');
         return;
       } catch (err) {
@@ -165,6 +187,19 @@
     const nativeRenderDataTab = renderDataTab;
     renderDataTab = function (...args) {
       const res = nativeRenderDataTab.apply(this, args);
+      refreshProjectsTableBadges();
+      const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+      const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+      if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+        C.pollFolderBackground({ force: false, minIntervalMs: 3000 }).catch(() => {});
+      }
+      return res;
+    };
+  }
+  if (typeof renderProjectsTab === 'function') {
+    const nativeRenderProjectsTab = renderProjectsTab;
+    renderProjectsTab = function (...args) {
+      const res = nativeRenderProjectsTab.apply(this, args);
       refreshProjectsTableBadges();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
@@ -200,7 +235,7 @@
       wn.keywords = `${wn.keywords || ''} pbs product breakdown structure expand fullscreen pdf field selector svg csv folder sync maturity acronym mass power mtbf lru spare manufacturer part number drawings procurement qty quantity renumber undo paste lead time risk`;
       wn.bodyHtml = wn.bodyHtml.replace(
         '</ul>',
-        `<li>&bull; <strong>Per-Project Product Breakdown Structure (PBS):</strong> Open <strong>PBS</strong> on any project row in <strong>Setup &amp; Data &rarr; Projects</strong> to build a hierarchical deliverable tree with fullscreen <strong>Expand / Restore</strong> mode, maturity gates, optional engineering/procurement/documentation fields, persisted column-group toggles, automatic non-double-counting SWaP roll-ups, lead-time slip &amp; spares-gap risk alerts, Undo/Redo, auto-renumbering, and Excel paste. Files stay separate (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>) and reuse your single AES-256-GCM session passphrase, with Chrome/Edge folder auto-sync, rename migration, password-rotation re-encryption, and per-field conflict merge. Export <strong>CSV</strong>, an <strong>SVG diagram</strong>, or a customizable <strong>PDF</strong> with a per-field selector and quick presets.</li></ul>`
+        `<li>&bull; <strong>Per-Project Product Breakdown Structure (PBS):</strong> Open <strong>PBS</strong> on any project row in <strong>Projects &rarr; Portfolio</strong> to build a hierarchical deliverable tree with fullscreen <strong>Expand / Restore</strong> mode, maturity gates, optional engineering/procurement/documentation fields, persisted column-group toggles, automatic non-double-counting SWaP roll-ups, lead-time slip &amp; spares-gap risk alerts, Undo/Redo, auto-renumbering, and Excel paste. Files stay separate (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>) and reuse your single AES-256-GCM session passphrase, with Chrome/Edge folder auto-sync, rename migration, password-rotation re-encryption, and per-field conflict merge. Export <strong>CSV</strong>, an <strong>SVG diagram</strong>, or a customizable <strong>PDF</strong> with a per-field selector and quick presets.</li></ul>`
       );
     }
   }
@@ -220,6 +255,10 @@
     window.ppTryAutoReconnectPbsFolder = (opts) => C.tryAutoReconnectFolder(opts);
     window.ppPollPbsFolderNow = (opts) => C.pollFolderBackground(opts);
     window.ppOnProjectCodeRenamedForPbs = (pid, prevCode, nextCode) => C.onProjectCodeRenamed(pid, prevCode, nextCode);
+    window.ppResetDemoPbsCache = () => {
+      C.state.demoCache = null;
+      refreshProjectsTableBadges();
+    };
   }
   if (typeof globalThis !== 'undefined' && globalThis.__PP_TEST_MODE__) {
     globalThis.__ppPbsTestApi = {

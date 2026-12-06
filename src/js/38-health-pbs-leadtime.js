@@ -130,17 +130,24 @@
 
   function renderHealthPbsLeadTime() {
     if (typeof getActiveDB !== 'function') return;
+    const mountHost = document.getElementById('healthMountPbsLeadtime');
     const anchor = document.getElementById('ppHealthParetoCard') || document.getElementById('healthCapacityHeatmap');
-    if (!anchor) return;
-    const anchorCard = anchor.id === 'ppHealthParetoCard' ? anchor : (anchor.closest('div.bg-white, section') || anchor.parentElement);
-    if (!anchorCard || !anchorCard.parentElement) return;
+    const anchorCard = anchor ? (anchor.id === 'ppHealthParetoCard' ? anchor : (anchor.closest('div.bg-white, section') || anchor.parentElement)) : null;
+    if (!mountHost && (!anchorCard || !anchorCard.parentElement)) return;
 
     let card = document.getElementById('ppHealthPbsLeadCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthPbsLeadCard';
-      card.className = 'bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3 mt-4';
-      anchorCard.insertAdjacentElement('afterend', card);
+      card.className = 'bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3';
+      if (mountHost) mountHost.appendChild(card);
+      else anchorCard.insertAdjacentElement('afterend', card);
+    } else if (mountHost && card.parentElement !== mountHost) {
+      mountHost.appendChild(card);
+    }
+    if (card.classList) {
+      const hideCard = typeof ui !== 'undefined' && ui && ui.healthSubTab && ui.healthSubTab !== 'delivery';
+      card.classList.toggle('hidden', Boolean(hideCard));
     }
 
     const db = getActiveDB();
@@ -243,11 +250,12 @@
         }
         const pBtn = e.target && e.target.closest ? e.target.closest('button[data-hlt-open-pbs]') : null;
         if (pBtn && typeof openProjectPbsModal === 'function') {
-          if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) return;
+          if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) return;
           openProjectPbsModal(pBtn.getAttribute('data-hlt-open-pbs'));
         }
       });
     }
+    if (typeof syncHealthSubTabVisibility === 'function') syncHealthSubTabVisibility();
   }
 
   if (typeof renderHealthDashboard === 'function') {

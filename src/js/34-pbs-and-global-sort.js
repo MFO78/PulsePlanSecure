@@ -193,7 +193,7 @@
     // 2. Standard flat-table sort for all other eligible tables across the app
     if (globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceTable === 'function') {
       scope.querySelectorAll('table').forEach((tbl) => {
-        if (tbl.classList.contains('pp-pbs-table')) return;
+        if (tbl.classList.contains('pp-pbs-table') || tbl.classList.contains('pp-gt-table') || tbl.classList.contains('pp-lp-table')) return;
         globalThis.ppTableSort.enhanceTable(tbl);
       });
     }

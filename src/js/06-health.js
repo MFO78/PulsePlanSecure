@@ -25,7 +25,7 @@
     }
 
     function switchHealthSubTab(subTab) {
-      const next = ['capacity', 'budget', 'evolution'].includes(subTab) ? subTab : 'capacity';
+      const next = ['capacity', 'delivery', 'budget', 'evolution'].includes(subTab) ? subTab : 'capacity';
       ui.healthSubTab = next;
       persistUIPrefs();
       syncHealthSubTabVisibility();
@@ -36,11 +36,11 @@
       const budgetBtn = document.getElementById('healthSubnav-budget');
       if (budgetBtn) budgetBtn.classList.toggle('hidden', !hasFinance);
 
-      if (!['capacity', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
+      if (!['capacity', 'delivery', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
       if (!hasFinance && ui.healthSubTab === 'budget') ui.healthSubTab = 'capacity';
       const active = ui.healthSubTab;
 
-      ['capacity', 'budget', 'evolution'].forEach(key => {
+      ['capacity', 'delivery', 'budget', 'evolution'].forEach(key => {
         const btn = document.getElementById(`healthSubnav-${key}`);
         if (!btn) return;
         const isActive = key === active;
@@ -53,15 +53,34 @@
 
       const toggleId = (id, show) => {
         const el = document.getElementById(id);
-        if (el) el.classList.toggle('hidden', !show);
+        if (el && el.classList && typeof el.classList.toggle === 'function') el.classList.toggle('hidden', !show);
       };
       toggleId('healthKpis', active === 'capacity');
+      toggleId('healthMountTasks', active === 'capacity');
       toggleId('ppHealthTasksCard', active === 'capacity');
       toggleId('healthChartsGrid', active === 'capacity');
       toggleId('healthHeatmapCard', active === 'capacity');
+
+      toggleId('healthMountDelivery', active === 'delivery');
+      toggleId('ppHealthGanttRollupCard', active === 'delivery');
+      toggleId('ppHealthPbsLeadCard', active === 'delivery');
+      if (active === 'delivery') {
+        const gCard = document.getElementById('ppHealthGanttRollupCard');
+        const pCard = document.getElementById('ppHealthPbsLeadCard');
+        const hasVisibleCard = Boolean(
+          (gCard && gCard.classList && !gCard.classList.contains('hidden') && gCard.innerHTML && gCard.innerHTML.trim()) ||
+          (pCard && pCard.classList && !pCard.classList.contains('hidden') && pCard.innerHTML && pCard.innerHTML.trim())
+        );
+        toggleId('healthDeliveryEmptyHint', !hasVisibleCard);
+      } else {
+        toggleId('healthDeliveryEmptyHint', false);
+      }
+
+      toggleId('healthMountBudget', active === 'budget');
       toggleId('ppHealthBurnBudgetFrame', active === 'budget');
       toggleId('ppHealthParetoCard', active === 'budget');
-      toggleId('ppHealthPbsLeadCard', active === 'budget');
+
+      toggleId('snapshotsManagerCard', active === 'evolution');
       toggleId('healthEvolutionCard', active === 'evolution');
       toggleId('healthChangeLogCard', active === 'evolution');
     }
@@ -377,16 +396,21 @@
       const chkChanged = document.getElementById('chkCompareChangedOnly');
       if (chkChanged) chkChanged.checked = Boolean(ui.compareChangedOnly);
 
-      // Weekly Task Execution (Say-Do & Rollover) card
+      // Weekly Task Execution (Say-Do & Rollover) card (mounts cleanly into #healthMountTasks)
       const prevTasksCard = document.getElementById('ppHealthTasksCard');
       if (prevTasksCard) prevTasksCard.remove();
+      const tasksMountEl = document.getElementById('healthMountTasks');
       const kpisEl = document.getElementById('healthKpis');
-      if (kpisEl && typeof kpisEl.insertAdjacentHTML === 'function' && typeof ppRenderHealthTasksWidget === 'function') {
+      if (typeof ppRenderHealthTasksWidget === 'function') {
         const visibleTaskProjs = (db.projects || []).filter(p => p && !p.archived && (ui.filterProj === 'all' || p.id === ui.filterProj) && (ui.includeTentative || !p.tentative));
         const tasksCardHtml = ppRenderHealthTasksWidget(db, periods, visibleDepts, visibleTaskProjs);
-        if (tasksCardHtml) kpisEl.insertAdjacentHTML('afterend', tasksCardHtml);
+        if (tasksCardHtml) {
+          if (tasksMountEl) tasksMountEl.innerHTML = tasksCardHtml;
+          else if (kpisEl && typeof kpisEl.insertAdjacentHTML === 'function') kpisEl.insertAdjacentHTML('afterend', tasksCardHtml);
+        }
       }
 
+      if (typeof renderSnapshotsManager === 'function') renderSnapshotsManager(db);
       renderSnapshotComparison();
       renderChangeLog();
       syncHealthSubTabVisibility();

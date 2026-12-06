@@ -31,9 +31,10 @@
       redPct: 50,
       yellowFte: 1.0,
       redFte: 2.5,
+      style: 'glass', // 'glass' | 'solid'
     };
 
-    const PULSEPLAN_BUILD_ID = '2026-12-02-v9.2';
+    const PULSEPLAN_BUILD_ID = '2026-12-06-v10.0';
     const _debugLogEntries = [];
     const MAX_DEBUG_LOG_ENTRIES = 120;
 
@@ -368,6 +369,134 @@
     }
 
     /**
+     * Elegantly semitransparent frosted-glass theme for the 3-level FTE demand scheme (fte3).
+     * Maintains WCAG AA text contrast in both Light and Dark mode.
+     */
+    function getFte3CardTheme(tierOrObj, db = getActiveDB()) {
+      const tier = (tierOrObj && typeof tierOrObj === 'object') ? String(tierOrObj.tier || 'note') : String(tierOrObj || 'note');
+      const style = getFte3Settings(db).style;
+      const isDark = Boolean(
+        (typeof ui !== 'undefined' && ui && ui.darkMode)
+        || (typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark'))
+      );
+      if (style === 'solid') {
+        const SOLID_LIGHT = {
+          low: '#15803d',
+          med: '#facc15',
+          high: '#dc2626',
+          note: '#64748b',
+        };
+        const SOLID_DARK = {
+          low: '#15803d',
+          med: '#d97706',
+          high: '#e11d48',
+          note: '#64748b',
+        };
+        const SOLID_DARK_BORDER = {
+          low: '#166534',
+          med: '#b45309',
+          high: '#be123c',
+          note: '#475569',
+        };
+        if (isDark) {
+          const hex = SOLID_DARK[tier] || SOLID_DARK.note;
+          const base = getFilledCardTheme(hex);
+          return { ...base, bg: hex, text: '#ffffff', border: SOLID_DARK_BORDER[tier] || base.border, isGlass: false };
+        }
+        const hex = (tierOrObj && typeof tierOrObj === 'object' && tierOrObj.color)
+          ? tierOrObj.color
+          : (SOLID_LIGHT[tier] || SOLID_LIGHT.note);
+        return { ...getFilledCardTheme(hex), isGlass: false };
+      }
+      const LIGHT = {
+        low: {
+          bg: 'rgba(16, 185, 129, 0.24)',
+          text: '#064e3b',
+          mutedText: 'rgba(6, 78, 59, 0.86)',
+          border: 'rgba(5, 150, 105, 0.52)',
+          chipBg: 'rgba(16, 185, 129, 0.24)',
+          commentBg: 'rgba(255, 255, 255, 0.86)',
+          commentBorder: 'rgba(5, 150, 105, 0.34)',
+          commentText: '#064e3b',
+        },
+        med: {
+          bg: 'rgba(245, 158, 11, 0.26)',
+          text: '#78350f',
+          mutedText: 'rgba(120, 53, 15, 0.86)',
+          border: 'rgba(217, 119, 6, 0.55)',
+          chipBg: 'rgba(245, 158, 11, 0.26)',
+          commentBg: 'rgba(255, 255, 255, 0.86)',
+          commentBorder: 'rgba(217, 119, 6, 0.36)',
+          commentText: '#78350f',
+        },
+        high: {
+          bg: 'rgba(225, 29, 72, 0.22)',
+          text: '#881337',
+          mutedText: 'rgba(136, 19, 55, 0.86)',
+          border: 'rgba(225, 29, 72, 0.52)',
+          chipBg: 'rgba(225, 29, 72, 0.22)',
+          commentBg: 'rgba(255, 255, 255, 0.86)',
+          commentBorder: 'rgba(225, 29, 72, 0.34)',
+          commentText: '#881337',
+        },
+        note: {
+          bg: 'rgba(100, 116, 139, 0.20)',
+          text: '#1e293b',
+          mutedText: 'rgba(30, 41, 59, 0.84)',
+          border: 'rgba(100, 116, 139, 0.46)',
+          chipBg: 'rgba(100, 116, 139, 0.22)',
+          commentBg: 'rgba(255, 255, 255, 0.86)',
+          commentBorder: 'rgba(100, 116, 139, 0.32)',
+          commentText: '#1e293b',
+        },
+      };
+      const DARK = {
+        low: {
+          bg: 'rgba(16, 185, 129, 0.36)',
+          text: '#ecfdf5',
+          mutedText: 'rgba(236, 253, 245, 0.90)',
+          border: 'rgba(16, 185, 129, 0.58)',
+          chipBg: 'rgba(6, 78, 59, 0.58)',
+          commentBg: 'rgba(15, 23, 42, 0.74)',
+          commentBorder: 'rgba(16, 185, 129, 0.42)',
+          commentText: '#f0fdf4',
+        },
+        med: {
+          bg: 'rgba(245, 158, 11, 0.36)',
+          text: '#fefce8',
+          mutedText: 'rgba(254, 252, 232, 0.90)',
+          border: 'rgba(245, 158, 11, 0.60)',
+          chipBg: 'rgba(120, 53, 15, 0.58)',
+          commentBg: 'rgba(15, 23, 42, 0.74)',
+          commentBorder: 'rgba(245, 158, 11, 0.42)',
+          commentText: '#fef9c3',
+        },
+        high: {
+          bg: 'rgba(244, 63, 94, 0.38)',
+          text: '#fff1f2',
+          mutedText: 'rgba(255, 241, 242, 0.92)',
+          border: 'rgba(244, 63, 94, 0.62)',
+          chipBg: 'rgba(136, 19, 55, 0.58)',
+          commentBg: 'rgba(15, 23, 42, 0.74)',
+          commentBorder: 'rgba(244, 63, 94, 0.44)',
+          commentText: '#fff1f2',
+        },
+        note: {
+          bg: 'rgba(100, 116, 139, 0.36)',
+          text: '#f8fafc',
+          mutedText: 'rgba(241, 245, 249, 0.88)',
+          border: 'rgba(148, 163, 184, 0.54)',
+          chipBg: 'rgba(30, 41, 59, 0.62)',
+          commentBg: 'rgba(15, 23, 42, 0.74)',
+          commentBorder: 'rgba(148, 163, 184, 0.40)',
+          commentText: '#f8fafc',
+        },
+      };
+      const map = isDark ? DARK : LIGHT;
+      return { ...(map[tier] || map.note), isGlass: true };
+    }
+
+    /**
      * 6-Tier FTE Heat-Scale color based on % share of department available capacity.
      */
     function getFteCardColor(fte, capacityFte) {
@@ -392,7 +521,8 @@
       const redPct = Math.max(yellowPct + 5, Math.min(150, Number(raw.redPct ?? DEFAULT_FTE3_SCHEME.redPct) || 50));
       const yellowFte = Math.max(0.25, Math.min(50, Number(raw.yellowFte ?? DEFAULT_FTE3_SCHEME.yellowFte) || 1.0));
       const redFte = Math.max(yellowFte + 0.25, Math.min(100, Number(raw.redFte ?? DEFAULT_FTE3_SCHEME.redFte) || 2.5));
-      return { basis, yellowPct, redPct, yellowFte, redFte };
+      const style = raw.style === 'solid' ? 'solid' : 'glass';
+      return { basis, yellowPct, redPct, yellowFte, redFte, style };
     }
 
     /**
@@ -436,18 +566,54 @@
       const el = document.getElementById('fte3LegendLabels');
       if (!el) return;
       const cfg = getFte3Settings(db);
+      const lowTh = getFte3CardTheme('low', db);
+      const medTh = getFte3CardTheme('med', db);
+      const highTh = getFte3CardTheme('high', db);
+      const glassCls = cfg.style === 'glass' ? 'fte3-glass-card ' : '';
+      const chipStyle = (th) => `background:${th.bg}; color:${th.text}; border:1px solid ${th.border};`;
       if (cfg.basis === 'absoluteFte') {
         el.innerHTML = `
           <span class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">3-Level (FTE):</span>
-          <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold text-white" style="background:#15803d" aria-hidden="true">&#9679;</span>&lt; ${cfg.yellowFte}</span>
-          <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold text-slate-900" style="background:#facc15" aria-hidden="true">&#9650;</span>${cfg.yellowFte}–&lt;${cfg.redFte}</span>
-          <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold text-white" style="background:#dc2626" aria-hidden="true">&#8252;</span>&ge; ${cfg.redFte} FTE</span>`;
+          <span class="inline-flex items-center gap-1"><span class="${glassCls}inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold" style="${chipStyle(lowTh)}" aria-hidden="true">&#9679;</span>&lt; ${cfg.yellowFte}</span>
+          <span class="inline-flex items-center gap-1"><span class="${glassCls}inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold" style="${chipStyle(medTh)}" aria-hidden="true">&#9650;</span>${cfg.yellowFte}–&lt;${cfg.redFte}</span>
+          <span class="inline-flex items-center gap-1"><span class="${glassCls}inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold" style="${chipStyle(highTh)}" aria-hidden="true">&#8252;</span>&ge; ${cfg.redFte} FTE</span>`;
       } else {
         el.innerHTML = `
           <span class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">3-Level (% Cap):</span>
-          <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold text-white" style="background:#15803d" aria-hidden="true">&#9679;</span>&lt; ${cfg.yellowPct}%</span>
-          <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold text-slate-900" style="background:#facc15" aria-hidden="true">&#9650;</span>${cfg.yellowPct}–${cfg.redPct - 1}%</span>
-          <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold text-white" style="background:#dc2626" aria-hidden="true">&#8252;</span>&ge; ${cfg.redPct}%</span>`;
+          <span class="inline-flex items-center gap-1"><span class="${glassCls}inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold" style="${chipStyle(lowTh)}" aria-hidden="true">&#9679;</span>&lt; ${cfg.yellowPct}%</span>
+          <span class="inline-flex items-center gap-1"><span class="${glassCls}inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold" style="${chipStyle(medTh)}" aria-hidden="true">&#9650;</span>${cfg.yellowPct}–${cfg.redPct - 1}%</span>
+          <span class="inline-flex items-center gap-1"><span class="${glassCls}inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold" style="${chipStyle(highTh)}" aria-hidden="true">&#8252;</span>&ge; ${cfg.redPct}%</span>`;
+      }
+      const glassBtn = document.getElementById('fte3StyleGlassBtn');
+      const solidBtn = document.getElementById('fte3StyleSolidBtn');
+      if (glassBtn && solidBtn) {
+        const isGlass = cfg.style !== 'solid';
+        glassBtn.setAttribute('aria-pressed', String(isGlass));
+        solidBtn.setAttribute('aria-pressed', String(!isGlass));
+        glassBtn.className = isGlass
+          ? 'px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold shadow-2xs transition cursor-pointer'
+          : 'px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold transition cursor-pointer';
+        solidBtn.className = !isGlass
+          ? 'px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold shadow-2xs transition cursor-pointer'
+          : 'px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold transition cursor-pointer';
+      }
+    }
+
+    function setFte3Style(nextStyle) {
+      const db = getActiveDB();
+      if (!db || !db.settings) return;
+      const cur = getFte3Settings(db);
+      const valid = nextStyle === 'solid' ? 'solid' : 'glass';
+      if (cur.style === valid) return;
+      db.settings.fte3Scheme = { ...cur, style: valid };
+      if (typeof recordChange === 'function') {
+        recordChange('Settings', `Switched 3-Level FTE style to ${valid === 'solid' ? 'Classic Solid' : 'Translucent Glass'}`);
+      }
+      if (typeof touchDBAndSave === 'function') touchDBAndSave();
+      renderFte3Legend(db);
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') {
+        showToast(`3-Level style: ${valid === 'solid' ? 'Classic Solid' : 'Translucent Glass'}`, 'info');
       }
     }
 

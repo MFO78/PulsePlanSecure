@@ -587,9 +587,10 @@
 
     const panelLabels = {
       'tab-matrix': 'Roadmap Matrix',
-      'tab-health': 'Health and Evolution',
-      'tab-data': 'Setup and Data',
-      'tab-sync': 'Sync and Snapshots',
+      'tab-projects': 'Projects Hub',
+      'tab-health': 'Health and Audit',
+      'tab-data': 'Setup and Holidays',
+      'tab-sync': 'Data and Sync',
     };
     Object.entries(panelLabels).forEach(([id, label]) => {
       const el = document.getElementById(id);
@@ -864,18 +865,25 @@
     );
     const allowFinance = data.allowFinance;
 
+    const mountHost = document.getElementById('healthMountBurn');
     let frame = document.getElementById('ppHealthBurnBudgetFrame');
     if (!frame) {
       frame = document.createElement('section');
       frame.id = 'ppHealthBurnBudgetFrame';
       frame.setAttribute('aria-labelledby', 'ppBurnBudgetHeading');
-      frame.className = 'bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4 mt-4';
-      const kpisEl = document.getElementById('healthKpis');
-      if (kpisEl && kpisEl.parentElement && typeof kpisEl.insertAdjacentElement === 'function') {
-        kpisEl.insertAdjacentElement('afterend', frame);
+      frame.className = 'bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4';
+      if (mountHost) {
+        mountHost.appendChild(frame);
       } else {
-        healthTab.appendChild(frame);
+        const kpisEl = document.getElementById('healthKpis');
+        if (kpisEl && kpisEl.parentElement && typeof kpisEl.insertAdjacentElement === 'function') {
+          kpisEl.insertAdjacentElement('afterend', frame);
+        } else {
+          healthTab.appendChild(frame);
+        }
       }
+    } else if (mountHost && frame.parentElement !== mountHost) {
+      mountHost.appendChild(frame);
     }
 
     const selectedProj = ui.filterProj && ui.filterProj !== 'all'

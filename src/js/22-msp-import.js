@@ -779,6 +779,14 @@
       return res;
     };
   }
+  if (typeof renderProjectsTab === 'function') {
+    const nativeRenderProjectsTab = renderProjectsTab;
+    renderProjectsTab = function (...args) {
+      const res = nativeRenderProjectsTab.apply(this, args);
+      refreshProjectsTableButtons();
+      return res;
+    };
+  }
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('focus', () => { checkAllLinkedFiles(); }, { passive: true });
@@ -805,7 +813,7 @@
       wn.keywords = `${wn.keywords || ''} ms project xml milestone import monitor auto-apply`;
       wn.bodyHtml = wn.bodyHtml.replace(
         '</ul>',
-        `<li>&bull; <strong>MS Project XML Milestone Import &amp; Monitor:</strong> Click <strong>MSP</strong> on any project row in <strong>Setup &amp; Data &rarr; Projects</strong> to link or import a Microsoft Project <code class="px-1 rounded bg-white font-mono">.xml</code> file, select specific milestones to track, or enable the optional per-project <strong>Auto-apply updates</strong> toggle in Chrome/Edge.</li></ul>`
+        `<li>&bull; <strong>MS Project XML Milestone Import &amp; Monitor:</strong> Click <strong>MSP</strong> on any project row in <strong>Projects &rarr; Portfolio</strong> to link or import a Microsoft Project <code class="px-1 rounded bg-white font-mono">.xml</code> file, select specific milestones to track, or enable the optional per-project <strong>Auto-apply updates</strong> toggle in Chrome/Edge.</li></ul>`
       );
     }
   }

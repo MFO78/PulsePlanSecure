@@ -26,20 +26,27 @@
     if (canTab('matrix')) {
       items.push({ id: 'tab:matrix', group: 'Navigate', label: 'Roadmap Matrix', hint: 'Main planning grid', run: () => switchTab('matrix') });
     }
+    if (canTab('projects')) {
+      items.push({ id: 'tab:proj:port', group: 'Navigate', label: 'Projects: Portfolio', hint: 'Projects, PBS, Gantt, MSP & Burn', run: () => { ui.projectsSubTab = 'portfolio'; switchTab('projects'); } });
+      items.push({ id: 'tab:proj:ms', group: 'Navigate', label: 'Projects: Milestones & MSP', hint: 'Milestones, drift, .ics & MS Project XML', run: () => { ui.projectsSubTab = 'milestones'; switchTab('projects'); } });
+    }
     if (canTab('health')) {
       items.push({ id: 'tab:health:cap', group: 'Navigate', label: 'Health: Capacity & Tasks', hint: 'KPIs, Load chart, Heatmap & Say-Do', run: () => { ui.healthSubTab = 'capacity'; switchTab('health'); } });
+      items.push({ id: 'tab:health:del', group: 'Navigate', label: 'Health: Delivery & Schedule', hint: 'Gantt Schedule Rollup & PBS Lead-Time Risks', run: () => { ui.healthSubTab = 'delivery'; switchTab('health'); } });
       if (canFin()) {
-        items.push({ id: 'tab:health:fin', group: 'Navigate', label: 'Health: Budget & PBS Risks', hint: 'Burn analysis, External costs, Pareto & Lead-time', run: () => { ui.healthSubTab = 'budget'; switchTab('health'); } });
+        items.push({ id: 'tab:health:fin', group: 'Navigate', label: 'Health: Budget & Drivers', hint: 'Burn analysis, External costs & Pareto 80/20', run: () => { ui.healthSubTab = 'budget'; switchTab('health'); } });
       }
-      items.push({ id: 'tab:health:evo', group: 'Navigate', label: 'Health: Snapshots & Audit', hint: 'Snapshot comparison & Change log', run: () => { ui.healthSubTab = 'evolution'; switchTab('health'); } });
+      items.push({ id: 'tab:health:evo', group: 'Navigate', label: 'Health: Baselines & Audit', hint: 'Freeze/Pin Snapshots, Diff & Change log', run: () => { ui.healthSubTab = 'evolution'; switchTab('health'); } });
     }
     if (canTab('data')) {
-      items.push({ id: 'tab:data:depts', group: 'Navigate', label: 'Setup: Departments', hint: 'Departments, rates & holidays', run: () => { ui.dataSubTab = 'departments'; switchTab('data'); } });
-      items.push({ id: 'tab:data:projs', group: 'Navigate', label: 'Setup: Projects & PBS', hint: 'Projects, owners & PBS editor', run: () => { ui.dataSubTab = 'projects'; switchTab('data'); } });
-      items.push({ id: 'tab:data:ms', group: 'Navigate', label: 'Setup: Milestones', hint: 'Milestones & MS Project import', run: () => { ui.dataSubTab = 'milestones'; switchTab('data'); } });
+      items.push({ id: 'tab:data:depts', group: 'Navigate', label: 'Setup: Departments & Holidays', hint: 'Teams, capacities, rates & shutdowns', run: () => { ui.dataSubTab = 'departments'; switchTab('data'); } });
+      items.push({ id: 'tab:data:ppl', group: 'Navigate', label: 'Setup: People Directory', hint: 'Project Owners & Technical Leads', run: () => { ui.dataSubTab = 'people'; switchTab('data'); } });
+      items.push({ id: 'tab:data:set', group: 'Navigate', label: 'Setup: Workspace Settings', hint: 'Units, Accent theme, 3-Level, Gantt module & Caps', run: () => { ui.dataSubTab = 'settings'; switchTab('data'); } });
     }
     if (canTab('sync')) {
-      items.push({ id: 'tab:sync', group: 'Navigate', label: 'Sync, Security & Snapshots', hint: 'Shared files, encryption & backups', run: () => switchTab('sync') });
+      items.push({ id: 'tab:sync:stor', group: 'Navigate', label: 'Data & Sync: Sync & Storage', hint: 'Main DB, Finance Vault, PBS & Gantt folders', run: () => { ui.syncSubTab = 'storage'; switchTab('sync'); } });
+      items.push({ id: 'tab:sync:sec', group: 'Navigate', label: 'Data & Sync: Security & Access', hint: 'AES-256-GCM encryption & Team Users', run: () => { ui.syncSubTab = 'security'; switchTab('sync'); } });
+      items.push({ id: 'tab:sync:exp', group: 'Navigate', label: 'Data & Sync: Exports & Diagnostics', hint: 'JSON/CSV/PDF, Compaction & Debug Log', run: () => { ui.syncSubTab = 'exports'; switchTab('sync'); } });
     }
 
     // 2. Quick Actions
@@ -66,6 +73,24 @@
     items.push({ id: 'act:json', group: 'Actions', label: 'Download JSON Copy', hint: 'Portable backup file', run: () => typeof downloadJsonBackup === 'function' && downloadJsonBackup() });
     items.push({ id: 'act:dark', group: 'Actions', label: 'Toggle Dark Mode', hint: 'Switch light / dark surface theme', run: () => typeof toggleDarkMode === 'function' && toggleDarkMode() });
     items.push({
+      id: 'act:landing_showcase', group: 'Actions',
+      label: 'Open Product Showcase (Landing Page)',
+      hint: 'Tailored High-Tech / Mechanical / Software / Startup interactive preview',
+      run: () => typeof openLandingShowcase === 'function' && openLandingShowcase(false),
+    });
+    items.push({
+      id: 'act:reset_showcase', group: 'Actions',
+      label: 'Reset Product Showcase on Next Reload',
+      hint: 'Re-enable automatic Showcase launch when reloading',
+      run: () => typeof resetLandingShowcaseOnReload === 'function' && resetLandingShowcaseOnReload(),
+    });
+    items.push({
+      id: 'act:visual_guide', group: 'Actions',
+      label: 'Open Visual Quick Guide (Tour)',
+      hint: 'Illustrated feature overview & quick-start paths',
+      run: () => typeof openWelcomeModal === 'function' && openWelcomeModal(false),
+    });
+    items.push({
       id: 'act:accent', group: 'Actions',
       label: `Switch Accent Colour (${typeof ui !== 'undefined' && ui.accentTheme === 'indigo' ? 'to Teal' : 'to Indigo'})`,
       hint: 'Teal brand / Indigo classic',
@@ -90,13 +115,25 @@
             },
           });
         }
-        if (canTab('data') && globalThis.__ppPbsV2?.ui?.open) {
+        const allowProjTools = canTab('projects') || canTab('data');
+        if (allowProjTools && globalThis.__ppPbsV2?.ui?.open) {
           items.push({
             id: `proj:pbs:${p.id}`,
             group: 'PBS Deliverables',
             label: `Open PBS — ${title}`,
             hint: 'Product Breakdown Structure',
             run: () => globalThis.__ppPbsV2.ui.open(p.id),
+          });
+        }
+        const ganttApi = globalThis.__ppGantt;
+        const ganttEnabled = Boolean(ganttApi?.ui?.open && (!ganttApi?.core?.isGanttModuleEnabled || ganttApi.core.isGanttModuleEnabled()));
+        if (allowProjTools && ganttEnabled) {
+          items.push({
+            id: `proj:gantt:${p.id}`,
+            group: 'Gantt Schedules',
+            label: `Open Gantt — ${title}`,
+            hint: 'CPM Schedule, Critical Path & Dependencies',
+            run: () => ganttApi.ui.open(p.id),
           });
         }
       });
@@ -167,6 +204,9 @@
       const target = filtered[idx];
       if (!target || typeof target.run !== 'function') return;
       if (typeof closeModal === 'function') closeModal();
+      if (target.id !== 'act:landing_showcase' && typeof isLandingShowcaseOpen === 'function' && isLandingShowcaseOpen() && typeof dismissLandingShowcase === 'function') {
+        dismissLandingShowcase({ markWelcomeSeen: true, skipRender: true });
+      }
       target.run();
     };
 
@@ -244,7 +284,7 @@
 
   function findBulkScope(cb) {
     if (!cb || typeof cb.closest !== 'function') return null;
-    return cb.closest('table, #snapshotsList, #ppSavedViewsList, [data-pp-users-list], #mAllocTasksWrap, #tab-data, #ppPbsDialog') || document;
+    return cb.closest('table, #snapshotsList, #ppSavedViewsList, [data-pp-users-list], #mAllocTasksWrap, #tab-projects, #tab-data, #ppPbsDialog') || document;
   }
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

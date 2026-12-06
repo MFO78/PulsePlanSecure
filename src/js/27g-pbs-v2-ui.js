@@ -95,6 +95,7 @@
   function applyExpandedClass() {
     if (!ui.dialog) return;
     ui.dialog.classList.toggle('pp-pbs-expanded', Boolean(ui.expanded));
+    ui.dialog.classList.toggle('pp-pbs-pareto-wide', Boolean(ui.paretoOpen));
     ui.dialog.scrollTop = 0;
     ui.dialog.scrollLeft = 0;
   }
@@ -432,6 +433,7 @@
     const tblWrap = q('.pp-pbs-table-wrap');
     const tblScrollTop = tblWrap ? tblWrap.scrollTop : 0;
     const scrollLeft = tblWrap ? tblWrap.scrollLeft : 0;
+    ui.dialog.classList.toggle('pp-pbs-pareto-wide', Boolean(ui.paretoOpen));
     ui.dialog.innerHTML = V().buildDialogHtml(buildCtx());
     if (globalThis.ppEnhanceMobilePhase2 && typeof globalThis.ppEnhanceMobilePhase2.enhancePbsMobileChrome === 'function') {
       try { globalThis.ppEnhanceMobilePhase2.enhancePbsMobileChrome(); } catch (_e) {}
@@ -970,9 +972,9 @@
   function openPrintFallback(model) {
     const url = URL.createObjectURL(new Blob([R().buildPrintHtml(model)], { type: 'text/html' }));
     const w = window.open(url, '_blank');
-    if (!w) { C().toast('Pop-up blocked. Allow pop-ups to open the print view.', 'warning'); return; }
-    w.addEventListener('load', () => { w.focus(); w.print(); });
-    C().toast('PDF library unavailable. Opened a print view: choose "Save as PDF".', 'info');
+    if (!w) { C().toast('Pop-up blocked. Allow pop-ups to open the print preview.', 'warning'); return; }
+    w.addEventListener('load', () => { try { w.focus(); } catch (_e) {} });
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 60000);
   }
 
   function buildPdfOptions(currentViewOnly, selectedFieldKeys, applyActiveFilters, paretoConfig) {
@@ -1003,14 +1005,31 @@
     return opts;
   }
 
-  function exportPdf(currentViewOnly, selectedFieldKeys, applyActiveFilters, paretoConfig) {
+  async function exportPdf(currentViewOnly, selectedFieldKeys, applyActiveFilters, paretoConfig, forcePreview = false) {
     const p = project();
     const date = todayIso();
     const model = R().buildReportModel(doc(), p, C().getDb(), C().getUserName(), date, buildPdfOptions(Boolean(currentViewOnly), selectedFieldKeys, applyActiveFilters, paretoConfig));
-    const JsPdf = window.jspdf && window.jspdf.jsPDF;
+    const JsPdf = !forcePreview && window.jspdf && window.jspdf.jsPDF;
     if (JsPdf) {
       try {
-        R().renderPdf(JsPdf, model).save(R().pdfFilename(p, C().state.activeProjectId, date));
+        const fname = R().pdfFilename(p, C().state.activeProjectId, date);
+        const pdfDoc = R().renderPdf(JsPdf, model);
+        const pdfBlob = typeof pdfDoc.output === 'function' ? pdfDoc.output('blob') : null;
+        if (pdfBlob && typeof shareOrDownloadFile === 'function') {
+          const outcome = await shareOrDownloadFile(pdfBlob, fname, 'application/pdf', `PBS Report — ${p ? p.code : 'Project'}`, { mode: 'download' });
+          if (outcome === 'cancelled') return;
+        } else if (pdfBlob) {
+          const url = URL.createObjectURL(pdfBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 10000);
+        } else {
+          pdfDoc.save(fname);
+        }
         const pCnt = Array.isArray(model.paretoCharts) ? model.paretoCharts.length : 0;
         const pSuffix = pCnt ? ` + ${pCnt} Pareto${pCnt === 1 ? '' : 's'}` : '';
         const msg = selectedFieldKeys
@@ -1018,9 +1037,22 @@
           : (currentViewOnly ? 'PBS current-view PDF exported.' : 'PBS PDF report exported.');
         C().toast(msg, 'success');
         return;
-      } catch (_e) { /* fall back to print view */ }
+      } catch (_e) { /* fall back to print preview */ }
     }
     openPrintFallback(model);
+  }
+
+  function exportPdfPreview() {
+    const sel = ensurePdfSelectedFields();
+    if (!sel.size) {
+      C().toast('Select at least one field to preview.', 'warning');
+      return;
+    }
+    const pSet = ensurePdfParetoConfig(doc(), C().getDb());
+    const paretoConfig = ui.pdfIncludePareto && pSet.size
+      ? { metrics: Array.from(pSet), groupBy: ui.pdfParetoGroupBy || 'leaves' }
+      : null;
+    exportPdf(false, sel, Boolean(ui.pdfApplyFilters), paretoConfig, true);
   }
 
   function exportPdfCustom() {
@@ -1139,6 +1171,7 @@
     ppPbsExportSvgBtn: safe(exportSvg),
     ppPbsExportPdfBtn: () => (ui.pdfPanelOpen ? closePdfPanel() : openPdfPanel()),
     ppPbsPdfCancelBtn: () => closePdfPanel(),
+    ppPbsPdfPreviewBtn: safe(exportPdfPreview),
     ppPbsPdfRunBtn: safe(exportPdfCustom),
     ppPbsExportPdfViewBtn: safe(() => exportPdf(true)),
     ppPbsClearFiltersBtn: () => { ui.filter = emptyFilter(); render('#ppPbsFilterSearch'); },

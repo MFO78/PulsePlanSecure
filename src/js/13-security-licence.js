@@ -4,7 +4,7 @@
      * ============================================================================ */
 
     const PP_BUILD_INFO = {
-      version: 'v9.2-secure',
+      version: 'v10.0-secure',
       sha: '__PP_BUILD_SHA__',
       builtAt: '__PP_BUILD_DATE__',
     };

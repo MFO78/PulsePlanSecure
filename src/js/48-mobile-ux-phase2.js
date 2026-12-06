@@ -19,6 +19,7 @@
 
       /* Subtle horizontal scroll-shadow cues for responsive tables */
       #ppHealthPbsLeadCard .overflow-x-auto,
+      #tab-projects .overflow-x-auto,
       #tab-health .overflow-x-auto,
       #tab-data .overflow-x-auto,
       #ppPbsDialog .pp-pbs-table-wrap {
@@ -36,6 +37,8 @@
       }
       html.dark #ppHealthPbsLeadCard .overflow-x-auto,
       body.dark #ppHealthPbsLeadCard .overflow-x-auto,
+      html.dark #tab-projects .overflow-x-auto,
+      body.dark #tab-projects .overflow-x-auto,
       html.dark #tab-health .overflow-x-auto,
       body.dark #tab-health .overflow-x-auto,
       html.dark #tab-data .overflow-x-auto,

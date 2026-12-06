@@ -195,10 +195,13 @@
     document.head.appendChild(style);
   }
 
-  /* ---------- People Directory Table in Setup & Data ---------- */
+  /* ---------- People Directory Table in Setup -> People Directory ---------- */
   function renderPeopleDirectorySection() {
-    const dataTab = document.getElementById('tab-data') || document.getElementById('dataProjectsBody')?.closest('section');
-    if (!dataTab) return;
+    const mountHost = document.getElementById('ppPeopleDirectoryMount');
+    const dataTab = document.getElementById('tab-data') || document.getElementById('dataDepartmentsBody')?.closest('section');
+    const projTab = document.getElementById('tab-projects');
+    const targetParent = mountHost || dataTab || projTab;
+    if (!targetParent) return;
     injectStyles();
     seedPeopleFromProjects();
 
@@ -208,7 +211,9 @@
       card.id = 'ppPeopleDirectoryCard';
       card.className = 'pp-people-card';
       card.setAttribute('aria-label', 'Project Owners and Technical Leads Directory');
-      dataTab.appendChild(card);
+      targetParent.appendChild(card);
+    } else if (mountHost && card.parentElement !== mountHost) {
+      mountHost.appendChild(card);
     }
 
     const rowsHtml = peopleList.length
@@ -600,6 +605,14 @@
       return res;
     };
   }
+  if (typeof renderProjectsTab === 'function') {
+    const nativeRenderProjectsTab = renderProjectsTab;
+    renderProjectsTab = function (...args) {
+      const res = nativeRenderProjectsTab.apply(this, args);
+      enhanceAllSetupDataLists();
+      return res;
+    };
+  }
 
   if (typeof MANUAL_SECTIONS !== 'undefined' && Array.isArray(MANUAL_SECTIONS)) {
     const wn = MANUAL_SECTIONS.find(s => s && s.id === 'whatsnew');
@@ -607,7 +620,7 @@
       wn.keywords = `${wn.keywords || ''} project owners technical leads directory dropdown bulk delete archive select`;
       wn.bodyHtml = wn.bodyHtml.replace(
         '</ul>',
-        `<li>&bull; <strong>Owners &amp; Technical Leads Directory + Bulk Actions:</strong> Manage a dedicated list of Project Owners and Technical Leads in <strong>Setup &amp; Data</strong> with dropdown pickers in the Projects modal, plus multi-select checkboxes on all Setup &amp; Data lists to bulk-delete items or bulk-archive projects.</li></ul>`
+        `<li>&bull; <strong>Owners &amp; Technical Leads Directory + Bulk Actions:</strong> Manage a dedicated list of Project Owners and Technical Leads in <strong>Setup</strong> with dropdown pickers in the Projects modal, plus multi-select checkboxes on <strong>Projects &amp; Setup</strong> lists to bulk-delete items or bulk-archive projects.</li></ul>`
       );
     }
   }

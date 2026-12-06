@@ -5,6 +5,7 @@
   style.id = 'pp-mobile-snapshot-layout';
   style.textContent = `
 @media screen and (max-width: 767px) {
+  #tab-health .pp-snapshot-card,
   #tab-sync .pp-snapshot-card {
     display: flex;
     flex-direction: column;
@@ -14,6 +15,7 @@
     max-width: 100%;
     box-sizing: border-box;
   }
+  #tab-health .pp-snapshot-details,
   #tab-sync .pp-snapshot-details {
     flex: 0 1 auto;
     width: 100%;
@@ -23,6 +25,7 @@
     word-break: normal;
     overflow-wrap: anywhere;
   }
+  #tab-health .pp-snapshot-details *,
   #tab-sync .pp-snapshot-details * {
     min-width: 0;
     max-width: 100%;
@@ -30,6 +33,7 @@
     word-break: normal;
     overflow-wrap: anywhere;
   }
+  #tab-health .pp-snapshot-actions,
   #tab-sync .pp-snapshot-actions {
     display: flex;
     flex: 0 1 auto;
@@ -41,6 +45,7 @@
     min-width: 0;
     max-width: 100%;
   }
+  #tab-health .pp-snapshot-actions > button,
   #tab-sync .pp-snapshot-actions > button {
     flex: 0 1 auto;
     min-height: 44px;
@@ -72,17 +77,19 @@
     });
   }
   function start() {
-    const root = document.getElementById('tab-sync');
-    if (!root) return;
-    annotate(root);
+    const roots = [document.getElementById('snapshotsList'), document.getElementById('tab-health'), document.getElementById('tab-sync')].filter(Boolean);
+    if (!roots.length) return;
+    roots.forEach(r => annotate(r));
     if (typeof MutationObserver !== 'undefined') {
-      let pending = false;
-      const observer = new MutationObserver(() => {
-        if (pending) return;
-        pending = true;
-        Promise.resolve().then(() => { pending = false; annotate(root); });
+      roots.forEach(root => {
+        let pending = false;
+        const observer = new MutationObserver(() => {
+          if (pending) return;
+          pending = true;
+          Promise.resolve().then(() => { pending = false; annotate(root); });
+        });
+        observer.observe(root, { childList: true, subtree: true });
       });
-      observer.observe(root, { childList: true, subtree: true });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

@@ -954,11 +954,51 @@ test('Timeline/Gantt respects all 4 colour schemes (accent, fill, fte, fte3) on 
     assert.ok(!out.dFill.includes('timeline-bar-accent') && out.dFill.includes('background-color:'), 'Desktop Timeline Fill mode uses full project colour fill');
     assert.ok(out.dFte.includes('cap') && (out.dFte.includes('ring-1 ring-white/75') || out.dFte.includes('ring-1 ring-white/70')), 'Desktop Timeline By FTE mode renders heat colour + project identity dot');
     assert.ok(out.dFte3.includes('●') || out.dFte3.includes('▲') || out.dFte3.includes('‼'), 'Desktop Timeline 3-Level mode renders demand tier symbol');
+    assert.ok(out.dFte3.includes('fte3-glass-card') && out.dFte3.includes('rgba('), 'Desktop Timeline 3-Level mode uses semitransparent glass tint');
 
     assert.ok(out.mAccent.includes('timeline-bar-accent'), 'Mobile Timeline Accent mode uses timeline-bar-accent');
     assert.ok(!out.mFill.includes('timeline-bar-accent') && out.mFill.includes('opacity:'), 'Mobile Timeline Fill mode uses full project colour fill');
     assert.ok(out.mFte.includes('% cap'), 'Mobile Timeline By FTE mode renders FTE heat scale + % cap tooltip');
     assert.ok(out.mFte3.includes('●') || out.mFte3.includes('▲') || out.mFte3.includes('‼'), 'Mobile Timeline 3-Level mode renders demand tier symbol');
+    assert.ok(out.mFte3.includes('fte3-glass-card') && out.mFte3.includes('rgba('), 'Mobile Timeline 3-Level mode uses semitransparent glass tint');
+
+    const fte3Themes = vm.runInContext(`(() => {
+      const prevDark = ui.darkMode;
+      const prevTab = ui.activeTab;
+      const prevScheme = ui.cellColorMode;
+      const prevWidth = window.innerWidth;
+      window.innerWidth = 1440;
+      ui.cellColorMode = 'fte3';
+      ui.activeTab = 'matrix';
+      ui.darkMode = false;
+      applyDarkMode();
+      renderMatrix();
+      renderFte3Legend();
+      const light = ['low', 'med', 'high', 'note'].map(t => getFte3CardTheme(t));
+      const lightMatrixHtml = document.getElementById('matrixWrapper').innerHTML;
+
+      // Toggling Dark Mode directly from Roadmap must re-render cards & legend with bright dark-mode text
+      toggleDarkMode();
+      const dark = ['low', 'med', 'high', 'note'].map(t => getFte3CardTheme(t));
+      const darkMatrixHtml = document.getElementById('matrixWrapper').innerHTML;
+      const darkLegendHtml = document.getElementById('fte3LegendLabels').innerHTML;
+
+      ui.darkMode = prevDark;
+      ui.activeTab = prevTab;
+      ui.cellColorMode = prevScheme;
+      window.innerWidth = prevWidth;
+      applyDarkMode();
+      return { light, dark, lightMatrixHtml, darkMatrixHtml, darkLegendHtml };
+    })()`, ctx);
+    const parseAlpha = (rgba) => {
+      const m = String(rgba || '').match(/,\s*([0-9.]+)\s*\)$/);
+      return m ? Number(m[1]) : 1;
+    };
+    assert.ok(fte3Themes.light.every(t => t.bg.startsWith('rgba(') && parseAlpha(t.bg) >= 0.20 && t.border.startsWith('rgba(') && t.text.startsWith('#')), 'Light-mode fte3 themes use legible translucent rgba fills (>= 0.20)');
+    assert.ok(fte3Themes.dark.every(t => t.bg.startsWith('rgba(') && parseAlpha(t.bg) >= 0.36 && t.border.startsWith('rgba(') && t.text.startsWith('#')), 'Dark-mode fte3 themes use richer translucent rgba fills (>= 0.36) for dark-surface contrast');
+    assert.ok(fte3Themes.lightMatrixHtml.includes('#064e3b') || fte3Themes.lightMatrixHtml.includes('#78350f') || fte3Themes.lightMatrixHtml.includes('#881337'), 'Light-mode matrix uses dark ink on light fte3 cards');
+    assert.ok(fte3Themes.darkMatrixHtml.includes('#ecfdf5') || fte3Themes.darkMatrixHtml.includes('#fefce8') || fte3Themes.darkMatrixHtml.includes('#fff1f2'), 'toggleDarkMode immediately re-renders matrix fte3 cards with bright dark-mode ink');
+    assert.ok(fte3Themes.darkLegendHtml.includes('#ecfdf5') && fte3Themes.darkLegendHtml.includes('#fff1f2'), 'toggleDarkMode immediately re-renders fte3 legend with dark-mode theme');
 
     assert.equal(out.stripHiddenOnGrid, false, 'Status strip shows in Grid mode when Spotlight is active');
     assert.ok(out.stripHtmlOnGrid.includes('hidden md:inline'), 'Esc keyboard hint is hidden on mobile viewports');
@@ -3235,9 +3275,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v9.2-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v10.0-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v9.2.0-secure-icons'), 'Service worker CACHE_NAME bumped to v9.2.0');
+  assert.ok(swText.includes('pulseplan-v10.0.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.0.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3338,11 +3378,12 @@ test('PBS fullscreen expand button, PDF custom field selector, v9.2-secure versi
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v9.2-secure', 'PP_BUILD_INFO.version updated to v9.2-secure');
-  assert.ok(out.buildId.includes('v9.2'), 'PULSEPLAN_BUILD_ID updated to v9.2');
-  assert.ok(out.wnTitle.includes('v9.2-secure'), 'Manual What\'s New title updated to v9.2-secure');
+  assert.equal(out.appVersion, 'v10.0-secure', 'PP_BUILD_INFO.version updated to v10.0-secure');
+  assert.ok(out.buildId.includes('v10.0'), 'PULSEPLAN_BUILD_ID updated to v10.0');
+  assert.ok(out.wnTitle.includes('v10.0-secure'), 'Manual What\'s New title updated to v10.0-secure');
   assert.ok(
-    out.wnBody.includes('v9.2-secure Highlights')
+    out.wnBody.includes('v10.0-secure Highlights')
+    && out.wnBody.includes('v9.2-secure')
     && out.wnBody.includes('Weekly Ops Focus Mode')
     && out.wnBody.includes('Split-DEK Cryptographic Isolation')
     && out.wnBody.includes('Multi-User Access Control')
@@ -3350,7 +3391,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v9.2-secure versi
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes v9.2-secure highlights and historical v9 updates'
+    'Manual What\'s New includes v10.0-secure highlights and historical v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -5491,9 +5532,9 @@ test('UX Rationalisation suite: Health sub-tabs, 4-tile Sync strip, undoable sna
     const origQueryAll = document.querySelectorAll;
     const origDocClsToggle = document.documentElement.classList.toggle;
     const hIds = [
-      'healthSubnav-capacity', 'healthSubnav-budget', 'healthSubnav-evolution',
+      'healthSubnav-capacity', 'healthSubnav-delivery', 'healthSubnav-budget', 'healthSubnav-evolution',
       'healthKpis', 'ppHealthTasksCard', 'healthChartsGrid', 'healthHeatmapCard',
-      'ppHealthBurnBudgetFrame', 'ppHealthParetoCard', 'ppHealthPbsLeadCard',
+      'ppHealthGanttRollupCard', 'ppHealthBurnBudgetFrame', 'ppHealthParetoCard', 'ppHealthPbsLeadCard',
       'healthEvolutionCard', 'healthChangeLogCard',
     ];
     const hMap = {};
@@ -5503,9 +5544,13 @@ test('UX Rationalisation suite: Health sub-tabs, 4-tile Sync strip, undoable sna
       document.documentElement.classList.toggle = (c, f) => (f ? docRootClasses.add(c) : docRootClasses.delete(c));
       document.getElementById = (id) => hMap[id] || origGetById.call(document, id);
 
+      switchHealthSubTab('delivery');
+      const deliveryShowsRisks = !hMap.ppHealthPbsLeadCard.classList.contains('hidden') && !hMap.ppHealthGanttRollupCard.classList.contains('hidden')
+        && hMap.ppHealthBurnBudgetFrame.classList.contains('hidden') && hMap.ppHealthParetoCard.classList.contains('hidden');
+
       switchHealthSubTab('budget');
       const budgetHidesCapacity = hMap.healthKpis.classList.contains('hidden') && hMap.healthChartsGrid.classList.contains('hidden');
-      const budgetShowsFinance = !hMap.ppHealthBurnBudgetFrame.classList.contains('hidden') && !hMap.ppHealthParetoCard.classList.contains('hidden') && !hMap.ppHealthPbsLeadCard.classList.contains('hidden');
+      const budgetShowsFinance = deliveryShowsRisks && !hMap.ppHealthBurnBudgetFrame.classList.contains('hidden') && !hMap.ppHealthParetoCard.classList.contains('hidden') && hMap.ppHealthPbsLeadCard.classList.contains('hidden');
 
       switchHealthSubTab('evolution');
       const evoShowsHistory = !hMap.healthEvolutionCard.classList.contains('hidden') && !hMap.healthChangeLogCard.classList.contains('hidden') && hMap.ppHealthBurnBudgetFrame.classList.contains('hidden') && hMap.ppHealthPbsLeadCard.classList.contains('hidden');
@@ -7208,8 +7253,8 @@ test('Batch 3: Data, Sync, PBS, Health & Export integrity fixes', async () => {
       document.getElementById = (id) => hStubs[id] || prevGetById.call(document, id);
       switchHealthSubTab('capacity');
       const leadHiddenOnCap = leadCardEl.classList.contains('hidden');
-      switchHealthSubTab('budget');
-      const leadShownOnBudget = !leadCardEl.classList.contains('hidden');
+      switchHealthSubTab('delivery');
+      const leadShownOnDelivery = !leadCardEl.classList.contains('hidden') && paretoCardEl.classList.contains('hidden');
       ui.healthSubTab = 'capacity';
       paretoCardEl.className = 'grid';
       if (typeof ppRenderHealthPareto === 'function') ppRenderHealthPareto();
@@ -7334,7 +7379,7 @@ test('Batch 3: Data, Sync, PBS, Health & Export integrity fixes', async () => {
         zeroChildPreservedParent,
         peopleNotResurrected,
         leadHiddenOnCap,
-        leadShownOnBudget,
+        leadShownOnDelivery,
         paretoStayedHidden,
         mobileMoveKeptBothComments,
         deferMovedForward,
@@ -7377,7 +7422,7 @@ test('Batch 3: Data, Sync, PBS, Health & Export integrity fixes', async () => {
   assert.equal(out.normalSyncBlocked && out.forceDiscardOk, true, 'PBS syncFromFolder({ forceDiscard: true }) resolves conflict discard loop');
   assert.equal(out.zeroChildPreservedParent, true, 'PBS computeSwpRollups preserves parent positive SWaP-C when child is 0');
   assert.equal(out.peopleNotResurrected, true, 'People Directory does not resurrect deleted owner/techLead');
-  assert.equal(out.leadHiddenOnCap && out.leadShownOnBudget && out.paretoStayedHidden, true, 'Health sub-tab visibility toggles #ppHealthPbsLeadCard and preserves hidden state on #ppHealthParetoCard');
+  assert.equal(out.leadHiddenOnCap && out.leadShownOnDelivery && out.paretoStayedHidden, true, 'Health sub-tab visibility toggles #ppHealthPbsLeadCard on delivery and preserves hidden state on #ppHealthParetoCard');
   assert.equal(out.mobileMoveKeptBothComments, true, 'mobileMoveOrCopyAllocation appends source comment when destination already has a comment');
   assert.equal(out.deferMovedForward, true, 'ppDeferAllocationTask advances future-week tasks from their own currentWeek');
   assert.equal(out.sayDoFractionConsistent && out.focusBarThisWkLabel, true, 'Say-Do fractions and This Wk / Last Wk labels match actual denominator and basis');
@@ -7420,7 +7465,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v9.2.0-secure-icons')
+    swText.includes('pulseplan-v10.0.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
@@ -7946,7 +7991,7 @@ test('Batch 5d: Service Worker runtime install, activate cleanup, canonical nav 
 
   // 1. Install precaches ./ + vendor scripts
   await waitPromises(handlers.install);
-  const currentCache = store.get('pulseplan-v9.2.0-secure-icons');
+  const currentCache = store.get('pulseplan-v10.0.0-secure-icons');
   assert.ok(currentCache && currentCache.has('https://example.test/app/'), 'SW install precaches canonical ./');
   assert.ok(currentCache.has('https://example.test/app/vendor/jspdf.umd.min.js'), 'SW install precaches local jspdf.umd.min.js');
   assert.ok(currentCache.has('https://example.test/app/vendor/jspdf.plugin.autotable.min.js'), 'SW install precaches local jspdf.plugin.autotable.min.js');
@@ -8050,6 +8095,1714 @@ test('Mobile layout, overflow & responsiveness fixes across Header, Health, Card
   assert.ok(pbsUiSrc.includes('enhancePbsMobileChrome()'), 'PBS UI render() invokes enhancePbsMobileChrome() on every render');
   const secSrc = fs.readFileSync('src/js/13-security-licence.js', 'utf8');
   assert.ok(secSrc.includes('/^__PP_BUILD_/.test') && secSrc.includes("'Local build'"), 'Build footer suppresses raw unreplaced __PP_BUILD_* placeholders');
+});
+
+test('Per-Project Gantt Module: CPM scheduling, predecessors, critical path, completed tasks, sidecar AES-256-GCM, milestone sync, MSP XML import, vector PDF & Admin toggle', async () => {
+  // 1. CPM working-day math, holidays, FS/SS/FF/SF + lag, summary rollup, critical path & completed tasks
+  const cpmRes = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const cal = gt.cpm.buildCalendar({ workDays: [1, 2, 3, 4, 5], holidays: ['2026-01-08'] }); // Thu 2026-01-08 is holiday
+    const skipWknd = gt.cpm.addWorkingDays('2026-01-05', 4, cal); // Mon + 4 workdays (skip Thu holiday) => Mon 2026-01-12
+    const doc = gt.data.createEmptyGantt({ id: 'p_t1', code: 'T1', name: 'Test Proj' }, 'Tester', 'p_t1');
+    doc.projectStart = '2026-01-05'; // Monday
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: ['2026-01-08'] };
+    doc.tasks = [
+      { id: 'sum1', parentId: null, name: 'Phase 1', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't1', parentId: 'sum1', name: 'Design (Done)', durationDays: 3, percentComplete: 100, isMilestone: false, predecessors: [] }, // Mon, Tue, Wed (01-05..01-07)
+      { id: 't2', parentId: 'sum1', name: 'Build Core', durationDays: 4, percentComplete: 25, isMilestone: false, predecessors: [{ taskId: 't1', type: 'FS', lagDays: 0 }] }, // Fri 01-09, Mon 01-12, Tue 01-13, Wed 01-14
+      { id: 't3', parentId: 'sum1', name: 'Side Docs (Slack)', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't1', type: 'SS', lagDays: 1 }] }, // Tue 01-06..Wed 01-07
+      { id: 't4', parentId: 'sum1', name: 'QA FF Sync', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't2', type: 'FF', lagDays: 1 }] }, // finishes Thu 01-15 -> starts Wed 01-14
+      { id: 'm1', parentId: 'sum1', name: 'Beta Gate', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 't4', type: 'FS', lagDays: 0 }], syncToRoadmap: true }, // Thu 01-15
+    ];
+
+    const sched = gt.cpm.scheduleGantt(doc);
+    const byId = sched.byId;
+    const cycleDetected = gt.cpm.wouldCreateCycle(doc.tasks, 't1', 'm1');
+    const parsedPreds = gt.cpm.parsePredecessorString('2, 3SS+1d, 4FF-1d', new Map([[2, 't1'], [3, 't2'], [4, 't3']]));
+
+    return {
+      skipWknd,
+      t1: byId.get('t1'),
+      t2: byId.get('t2'),
+      t3: byId.get('t3'),
+      t4: byId.get('t4'),
+      m1: byId.get('m1'),
+      sum1: byId.get('sum1'),
+      projectFinish: sched.projectFinish,
+      overallPercent: sched.overallPercent,
+      cycleDetected,
+      parsedPredsCount: parsedPreds.length,
+    };
+  })()`, ctx);
+
+  assert.equal(cpmRes.skipWknd, '2026-01-12', 'Working-day math skips weekends and custom holidays');
+  assert.equal(cpmRes.t1.start, '2026-01-05');
+  assert.equal(cpmRes.t1.finish, '2026-01-07');
+  assert.equal(cpmRes.t1.isCompleted, true);
+  assert.equal(cpmRes.t1.isCritical, false, 'Completed tasks (100%) are excluded from critical path flag');
+  assert.equal(cpmRes.t2.start, '2026-01-09', 'FS skips Thu 01-08 holiday to Fri 01-09');
+  assert.equal(cpmRes.t2.finish, '2026-01-14');
+  assert.equal(cpmRes.t3.start, '2026-01-06', 'SS+1d starts 1 workday after t1 start');
+  assert.equal(cpmRes.t3.isCritical, false, 'Slack task has positive float and is non-critical');
+  assert.ok(cpmRes.t3.totalFloat > 0, 'Slack task totalFloat > 0');
+  assert.equal(cpmRes.t4.finish, '2026-01-15', 'FF+1d finishes 1 workday after t2 finish');
+  assert.equal(cpmRes.m1.start, '2026-01-15', 'Milestone FS+0d after t4 lands on t4 finish');
+  assert.equal(cpmRes.m1.isCritical, true, 'End gate on longest path is critical');
+  assert.equal(cpmRes.sum1.start, '2026-01-05', 'Summary start rolls up from earliest child');
+  assert.equal(cpmRes.sum1.finish, '2026-01-15', 'Summary finish rolls up from latest child');
+  assert.equal(cpmRes.projectFinish, '2026-01-15');
+  assert.equal(cpmRes.cycleDetected, true, 'Cycle detection catches ancestor->descendant loop');
+  assert.equal(cpmRes.parsedPredsCount, 3, 'Predecessor shorthand parser parses FS, SS+lag, FF-lag');
+
+  // 2. AES-256-GCM sidecar encode/decode round-trip + conflict diff/merge
+  const sidecarRes = await vm.runInContext(`(async () => {
+    const gt = globalThis.__ppGanttTestApi;
+    const prevPass = typeof ppSyncPassphrase !== 'undefined' ? ppSyncPassphrase : '';
+    ppSyncPassphrase = 'GanttSecret#2026!';
+    const proj = { id: 'p_nova', code: 'NVA/01', name: 'Nova' };
+    const doc = gt.data.createEmptyGantt(proj, 'Alice', 'p_nova');
+    doc.tasks = [{ id: 'g1', parentId: null, name: 'Task A', durationDays: 3, percentComplete: 50, isMilestone: false, predecessors: [] }];
+    const fname = gt.data.getGanttFilename(proj, 'p_nova');
+    const enc = await gt.data.encodeGanttForDisk(doc, true);
+    const parsedEnv = JSON.parse(enc.text);
+    const dec = await gt.data.decodeGanttFromText(enc.text, proj, undefined, 'Alice');
+
+    // Locked passphrase must throw PASSPHRASE_LOCKED when requireEncryption=true
+    ppSyncPassphrase = '';
+    let lockedThrew = false;
+    try { await gt.data.encodeGanttForDisk(doc, true); } catch (e) { lockedThrew = e && e.code === 'PASSPHRASE_LOCKED'; }
+
+    // Conflict merge preserves local task edits and pulls remote-only tasks
+    const remoteDoc = JSON.parse(JSON.stringify(doc));
+    remoteDoc.tasks[0].name = 'Remote Rename';
+    remoteDoc.tasks.push({ id: 'g2', parentId: null, name: 'Remote Added Task', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] });
+    const diff = gt.data.computeConflictDiff(doc, remoteDoc);
+    const merged = gt.data.mergeConflictDocs(doc, remoteDoc);
+
+    ppSyncPassphrase = prevPass;
+    return {
+      fname,
+      encrypted: enc.encrypted,
+      envType: parsedEnv.type,
+      wasEncrypted: dec.wasEncrypted,
+      decodedTaskName: dec.doc.tasks[0].name,
+      lockedThrew,
+      diffAdded: diff.addedRemote.length,
+      diffMod: diff.modifiedBoth.length,
+      mergedNames: merged.tasks.map(t => t.name),
+    };
+  })()`, ctx);
+
+  assert.equal(sidecarRes.fname, 'gantt_NVA_01.json');
+  assert.equal(sidecarRes.encrypted, true);
+  assert.equal(sidecarRes.envType, 'pulseplan-gantt');
+  assert.equal(sidecarRes.wasEncrypted, true);
+  assert.equal(sidecarRes.decodedTaskName, 'Task A');
+  assert.equal(sidecarRes.lockedThrew, true);
+  assert.equal(sidecarRes.diffAdded, 1);
+  assert.equal(sidecarRes.diffMod, 1);
+  assert.equal(JSON.stringify(sidecarRes.mergedNames), JSON.stringify(['Task A', 'Remote Added Task']));
+
+  // 3. Bidirectional db.milestones integration + deduplication with 22-msp-import.js
+  const msSyncRes = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const db = createEmptyDB();
+    db.projects = [{ id: 'p_1', code: 'P1', name: 'Proj One' }];
+    // Pre-existing MSP-imported milestone with baselineDate & deptId
+    db.milestones = [{
+      id: 'ms_existing',
+      projectId: 'p_1',
+      deptId: 'd_eng',
+      title: 'CDR Gate',
+      baselineDate: '2026-02-02',
+      date: '2026-02-02',
+      status: 'Pending',
+      notes: 'Keep me',
+      externalUid: 'msp:42',
+      externalSource: 'msproject',
+    }];
+    const doc = gt.data.createEmptyGantt(db.projects[0], 'Tester', 'p_1');
+    doc.projectStart = '2026-02-02';
+    doc.tasks = [
+      { id: 't_w', parentId: null, name: 'Work', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't_cdr', parentId: null, name: 'CDR Gate', durationDays: 0, percentComplete: 100, isMilestone: true, predecessors: [{ taskId: 't_w', type: 'FS', lagDays: 0 }], externalUid: 'msp:42', syncToRoadmap: true },
+      { id: 't_local', parentId: null, name: 'Internal Only Gate', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [], syncToRoadmap: false },
+      { id: 't_new', parentId: null, name: 'GA Release', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 't_cdr', type: 'FS', lagDays: 2 }], syncToRoadmap: true },
+    ];
+    const sched = gt.cpm.scheduleGantt(doc, { db });
+    const res1 = gt.data.syncGanttMilestonesToDb(doc, sched, 'p_1', db);
+
+    // Simulate external Roadmap edit on GA Release -> reconcile back into Gantt
+    const gaMs = db.milestones.find(m => m.title === 'GA Release');
+    gaMs.status = 'Completed';
+    const recRes = gt.data.reconcileDbMilestonesIntoGantt(doc, 'p_1', db);
+    const tNewAfter = doc.tasks.find(t => t.id === 't_new');
+
+    return {
+      msCount: db.milestones.length,
+      cdrMs: db.milestones.find(m => m.id === 'ms_existing'),
+      created: res1.created,
+      updated: res1.updated,
+      recUpdated: recRes.updatedTasks,
+      gaPctAfter: tNewAfter.percentComplete,
+    };
+  })()`, ctx);
+
+  assert.equal(msSyncRes.msCount, 2, 'Deduplicates existing MSP milestone by externalUid and skips syncToRoadmap=false');
+  assert.equal(msSyncRes.cdrMs.baselineDate, '2026-02-02', 'Preserves original baselineDate on synced milestone');
+  assert.equal(msSyncRes.cdrMs.deptId, 'd_eng', 'Preserves existing deptId on synced milestone');
+  assert.equal(msSyncRes.cdrMs.date, '2026-02-06', 'Updates Roadmap milestone date from CPM schedule');
+  assert.equal(msSyncRes.cdrMs.status, 'Completed', 'Updates Roadmap milestone status when 100% complete');
+  assert.equal(msSyncRes.created, 1);
+  assert.equal(msSyncRes.updated, 1);
+  assert.equal(msSyncRes.recUpdated, 1);
+  assert.equal(msSyncRes.gaPctAfter, 100, 'Reconciles external Roadmap completion back into Gantt');
+
+  // 4. Full MS Project XML (MSPDI) import -> calendars, holidays, summary, durations, PredecessorLink LinkLag
+  const xmlRes = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const mspXml = \`<?xml version="1.0" encoding="UTF-8"?>
+    <Project xmlns="http://schemas.microsoft.com/project">
+      <StartDate>2026-03-02T08:00:00</StartDate>
+      <MinutesPerDay>480</MinutesPerDay>
+      <CalendarUID>1</CalendarUID>
+      <Calendars>
+        <Calendar>
+          <UID>1</UID>
+          <IsBaseCalendar>1</IsBaseCalendar>
+          <WeekDays>
+            <WeekDay><DayType>1</DayType><DayWorking>0</DayWorking></WeekDay>
+            <WeekDay><DayType>7</DayType><DayWorking>0</DayWorking></WeekDay>
+          </WeekDays>
+          <Exceptions>
+            <Exception>
+              <DayWorking>0</DayWorking>
+              <TimePeriod><FromDate>2026-03-04T00:00:00</FromDate><ToDate>2026-03-04T23:59:00</ToDate></TimePeriod>
+            </Exception>
+          </Exceptions>
+        </Calendar>
+      </Calendars>
+      <Tasks>
+        <Task><UID>0</UID><Name>Root</Name><OutlineLevel>0</OutlineLevel></Task>
+        <Task><UID>1</UID><Name>Phase A</Name><OutlineLevel>1</OutlineLevel><Summary>1</Summary></Task>
+        <Task><UID>2</UID><Name>Spec</Name><OutlineLevel>2</OutlineLevel><Duration>PT16H0M0S</Duration><PercentComplete>100</PercentComplete></Task>
+        <Task>
+          <UID>3</UID><Name>Impl</Name><OutlineLevel>2</OutlineLevel><Duration>PT24H0M0S</Duration><PercentComplete>50</PercentComplete>
+          <PredecessorLink><PredecessorUID>2</PredecessorUID><Type>1</Type><LinkLag>4800</LinkLag></PredecessorLink>
+        </Task>
+        <Task>
+          <UID>4</UID><Name>Launch Gate</Name><OutlineLevel>2</OutlineLevel><Duration>PT0H0M0S</Duration><Milestone>1</Milestone>
+          <PredecessorLink><PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag></PredecessorLink>
+        </Task>
+      </Tasks>
+    </Project>\`;
+    const parsed = gt.xml.parseMspXmlToGantt(mspXml, { id: 'p_xml', code: 'XML', name: 'XML Proj' }, { userName: 'Importer' });
+    const sched = gt.cpm.scheduleGantt(parsed.doc);
+    return {
+      stats: parsed.stats,
+      wbsList: sched.tasks.map(t => t.wbs + ':' + t.name + ':' + t.start + '->' + t.finish),
+      holidays: parsed.doc.calendar.holidays,
+      msExtUid: sched.tasks.find(t => t.isMilestone)?.externalUid,
+      projectFinish: sched.projectFinish,
+    };
+  })()`, ctx);
+
+  assert.equal(xmlRes.stats.taskCount, 4);
+  assert.equal(xmlRes.stats.summaryCount, 1);
+  assert.equal(xmlRes.stats.milestoneCount, 1);
+  assert.equal(xmlRes.stats.linkCount, 2);
+  assert.equal(JSON.stringify(xmlRes.holidays), JSON.stringify(['2026-03-04']));
+  assert.equal(xmlRes.msExtUid, 'msp:4');
+  // Spec: 2d (Mon 03-02..Tue 03-03); 03-04 is holiday; FS+1d (4800 tenths of min) -> Impl starts Fri 03-06 for 3d (Fri 06, Mon 09, Tue 10) -> Milestone 03-10
+  assert.equal(xmlRes.projectFinish, '2026-03-10', 'MSPDI XML duration, holiday & LinkLag (4800 = +1d) schedule accurately');
+
+  // 5. Vector PDF exporter (fit + tile modes) & Admin runtime toggle / migration + 22-msp-import coexistence
+  const pdfAndToggleRes = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_pdf', code: 'PDF', name: 'Vector PDF € — Test' }, 'Tester', 'p_pdf');
+    doc.projectStart = '2026-04-06';
+    doc.tasks = [
+      { id: 's1', parentId: null, name: 'Summary Phase', durationDays: 1, percentComplete: 50, isMilestone: false, predecessors: [] },
+      { id: 'a1', parentId: 's1', name: 'Long Task — €10k', durationDays: 45, percentComplete: 40, isMilestone: false, predecessors: [] },
+      { id: 'm1', parentId: 's1', name: 'Final Gate', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 'a1', type: 'FS', lagDays: 0 }] },
+    ];
+    const sched = gt.cpm.scheduleGantt(doc);
+
+    function createMockJsPdf() {
+      const calls = { pages: 1, rects: 0, roundedRects: 0, lines: 0, triangles: 0, texts: [] };
+      return class MockJsPDF {
+        constructor() {
+          this.internal = { pageSize: { getWidth: () => 297, getHeight: () => 210 } };
+          this._calls = calls;
+        }
+        addPage() { calls.pages++; }
+        setFillColor() {}
+        setDrawColor() {}
+        setTextColor() {}
+        setLineWidth() {}
+        setFont() {}
+        setFontSize() {}
+        getTextWidth(t) { return String(t || '').length * 1.7; }
+        rect() { calls.rects++; }
+        roundedRect() { calls.roundedRects++; }
+        line() { calls.lines++; }
+        lines() { calls.lines++; }
+        triangle() { calls.triangles++; }
+        text(t) { calls.texts.push(String(t || '')); }
+      };
+    }
+
+    const FitCtor = createMockJsPdf();
+    const fitModel = gt.pdf.buildPdfModel(doc, sched, { id: 'p_pdf', code: 'PDF', name: 'Vector PDF' }, 'Tester', '2026-04-06', { format: 'a4', scaleMode: 'fit' });
+    const fitPdf = gt.pdf.renderPdf(FitCtor, fitModel);
+
+    const TileCtor = createMockJsPdf();
+    const tileModel = gt.pdf.buildPdfModel(doc, sched, { id: 'p_pdf', code: 'PDF', name: 'Vector PDF' }, 'Tester', '2026-04-06', { format: 'a4', scaleMode: 'tile' });
+    const tilePdf = gt.pdf.renderPdf(TileCtor, tileModel);
+
+    // Admin toggle & migration checks
+    const emptyDb = createEmptyDB();
+    const migDefault = normalizeAndMigrateDB({ departments: [], projects: [] });
+    const migDisabled = normalizeAndMigrateDB({
+      settings: { ganttEnabled: false, ganttFolder: { enabled: true, folderName: 'SharedGantt' } },
+      departments: [],
+      projects: [],
+    });
+    const mspStillLoaded = Boolean(globalThis.__ppMspTestApi && typeof globalThis.__ppMspTestApi.parseMspXml === 'function');
+
+    return {
+      fitPages: fitPdf._calls.pages,
+      fitRounded: fitPdf._calls.roundedRects,
+      fitTriangles: fitPdf._calls.triangles,
+      hasUnsafeEuro: fitPdf._calls.texts.some(t => t.includes('€')),
+      tilePages: tilePdf._calls.pages,
+      emptyEnabled: emptyDb.settings.ganttEnabled,
+      migDefaultEnabled: migDefault.settings.ganttEnabled,
+      migDisabledEnabled: migDisabled.settings.ganttEnabled,
+      migFolderName: migDisabled.settings.ganttFolder.folderName,
+      mspStillLoaded,
+    };
+  })()`, ctx);
+
+  assert.equal(pdfAndToggleRes.fitPages, 1);
+  assert.ok(pdfAndToggleRes.fitRounded >= 2 && pdfAndToggleRes.fitTriangles >= 1, 'Vector PDF draws task bars and arrowheads/summary ticks');
+  assert.equal(pdfAndToggleRes.hasUnsafeEuro, false, 'PDF sanitizer maps € to Latin-1 safe EUR');
+  assert.ok(pdfAndToggleRes.tilePages >= 2, 'Tile mode splits long schedule across multiple horizontal pages');
+  assert.equal(pdfAndToggleRes.emptyEnabled, true, 'Gantt module is enabled by default');
+  assert.equal(pdfAndToggleRes.migDefaultEnabled, true, 'Migration defaults missing ganttEnabled to true');
+  assert.equal(pdfAndToggleRes.migDisabledEnabled, false, 'Migration preserves explicit ganttEnabled=false');
+  assert.equal(pdfAndToggleRes.migFolderName, 'SharedGantt', 'Migration preserves ganttFolder metadata');
+  assert.equal(pdfAndToggleRes.mspStillLoaded, true, 'Lightweight 22-msp-import.js monitor remains intact alongside Gantt');
+
+  // 6. Setup Company Shutdown (0%) & Partial Holiday (<100%) + Workspace companyHolidays sync into CPM, SVG & PDF
+  const holSyncRes = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const db = createEmptyDB();
+    db.departments = [
+      { id: 'd1', name: 'Engineering', code: 'ENG', defaultCapacity: 5 },
+      { id: 'd2', name: 'Design', code: 'DES', defaultCapacity: 3 },
+    ];
+    db.projects = [{ id: 'p_hol', code: 'HOL', name: 'Holiday Sync Test' }];
+    db.settings.companyHolidays = ['2026-01-21']; // Wed in 2026-W04
+
+    // Apply 0% Company Shutdown for 2026-W02 (Mon 2026-01-05 .. Sun 2026-01-11)
+    applyHolidayFactor(['d1', 'd2'], '2026-W02', 1, 'week', 0, db);
+    // Apply 80% Partial Company Holiday for 2026-W03 (Mon 2026-01-12 .. Sun 2026-01-18)
+    applyHolidayFactor(['d1', 'd2'], '2026-W03', 1, 'week', 80, db);
+
+    const doc = gt.data.createEmptyGantt(db.projects[0], 'Tester', 'p_hol');
+    doc.projectStart = '2026-01-05';
+    doc.tasks = [
+      { id: 'h1', parentId: null, name: 'Starts After Shutdown', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 'h2', parentId: null, name: 'Crosses W04 Holiday', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'h1', type: 'FS', lagDays: 0 }] },
+    ];
+
+    const schedOn = gt.cpm.scheduleGantt(doc, { db });
+    doc.calendar.includeCompanyShutdowns = false;
+    const schedOff = gt.cpm.scheduleGantt(doc, { db });
+    doc.calendar.includeCompanyShutdowns = true;
+
+    const visRows = gt.view.getVisibleRows(schedOn, { hideCompleted: false });
+    const scale = gt.view.resolveTimelineScale(schedOn, visRows, { zoom: 'week' }, 800);
+    const svg = gt.view.buildTimelineSvg(schedOn, visRows, scale, { showCritical: true, showDeps: true }, schedOn.calendar);
+
+    const migHol = normalizeAndMigrateDB({ settings: { companyHolidays: ['2026-01-21', 'bad-date', '2026-01-21'] }, departments: [], projects: [] });
+
+    return {
+      h1StartOn: schedOn.byId.get('h1').start,
+      h1FinishOn: schedOn.byId.get('h1').finish,
+      h2FinishOn: schedOn.byId.get('h2').finish,
+      h1StartOff: schedOff.byId.get('h1').start,
+      shutdownWeeks: schedOn.calendar.shutdownWeeks.map(w => w.weekKey),
+      partialWeeks: schedOn.calendar.partialHolidayWeeks.map(w => w.weekKey),
+      svgHasShutdownBadge: svg.includes('0% OFF') && svg.includes('Company Shutdown'),
+      svgHasPartialBadge: svg.includes('80%'),
+      migHolidays: migHol.settings.companyHolidays,
+    };
+  })()`, ctx);
+
+  assert.equal(holSyncRes.h1StartOn, '2026-01-12', '0% Company Shutdown week 2026-W02 is skipped in CPM; partial 80% W03 keeps working days');
+  assert.equal(holSyncRes.h1FinishOn, '2026-01-16', '5-day task runs Mon 01-12..Fri 01-16 across 80% W03');
+  assert.equal(holSyncRes.h2FinishOn, '2026-01-22', 'Workspace holiday 2026-01-21 (Wed) extends 3-day task Mon-Tue-Thu');
+  assert.equal(holSyncRes.h1StartOff, '2026-01-05', 'Disabling includeCompanyShutdowns stops skipping Setup shutdowns & workspace holidays');
+  assert.equal(JSON.stringify(holSyncRes.shutdownWeeks), JSON.stringify(['2026-W02']));
+  assert.equal(JSON.stringify(holSyncRes.partialWeeks), JSON.stringify(['2026-W03']));
+  assert.equal(holSyncRes.svgHasShutdownBadge, true, 'SVG timeline highlights 0% Company Shutdown weeks');
+  assert.equal(holSyncRes.svgHasPartialBadge, true, 'SVG timeline marks partial holiday weeks');
+  assert.equal(JSON.stringify(holSyncRes.migHolidays), JSON.stringify(['2026-01-21']), 'normalizeAndMigrateDB deduplicates and validates companyHolidays');
+
+  // 7. Baselines + slip variance, XML export round-trip, Dept filter & coloring, Pin/Splitter/Today/Drag-to-link UI, Health Rollup
+  const advRes = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const db = createEmptyDB();
+    db.departments = [
+      { id: 'd_eng', name: 'Engineering', code: 'ENG', color: '#4f46e5', defaultCapacity: 5 },
+      { id: 'd_des', name: 'Design', code: 'DES', color: '#ec4899', defaultCapacity: 3 },
+    ];
+    db.projects = [{ id: 'p_adv', code: 'ADV', name: 'Advanced Gantt', status: 'Active' }];
+
+    const doc = gt.data.createEmptyGantt(db.projects[0], 'Tester', 'p_adv');
+    doc.projectStart = '2025-01-06'; // Past date so incomplete task is overdue
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: ['2025-01-08'], includeCompanyShutdowns: true };
+    doc.tasks = [
+      { id: 's1', parentId: null, name: 'Phase 1', deptId: '', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't1', parentId: 's1', name: 'Pinned Eng Task', deptId: 'd_eng', durationDays: 3, percentComplete: 50, isMilestone: false, predecessors: [], constraintType: 'MSO', constraintDate: '2025-01-06' },
+      { id: 't2', parentId: 's1', name: 'Design Task', deptId: 'd_des', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't1', type: 'SS', lagDays: 1 }] },
+      { id: 'm1', parentId: 's1', name: 'Launch Gate', deptId: 'd_eng', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 't1', type: 'FS', lagDays: 0 }, { taskId: 't2', type: 'FS', lagDays: 0 }] },
+    ];
+
+    const baseSched = gt.cpm.scheduleGantt(doc, { db });
+    gt.data.captureGanttBaseline(doc, baseSched);
+    // Slip t1 by +2 workdays
+    doc.tasks[1].durationDays = 5;
+    const slipSched = gt.cpm.scheduleGantt(doc, { db });
+
+    // XML round-trip
+    const xmlStr = gt.xml.exportGanttToMspXml(doc, slipSched, db.projects[0]);
+    const xmlParsed = gt.xml.parseMspXmlToGantt(xmlStr, db.projects[0], { userName: 'Tester' });
+    const xmlSched = gt.cpm.scheduleGantt(xmlParsed.doc, { db });
+
+    // Dept filtering & UI rendering
+    const engRows = gt.view.getVisibleRows(slipSched, { filterDept: 'd_eng', hideCompleted: false });
+    const dlgHtml = gt.view.buildDialogHtml({
+      project: db.projects[0],
+      doc,
+      scheduled: slipSched,
+      uiState: { zoom: 'week', showCritical: true, showDeps: true, hideCompleted: false, showBaseline: true, colorByDept: true, filterDept: 'all', splitWidthPx: 540, expanded: false },
+      syncText: 'Saved locally',
+      syncTone: 'idle',
+      canUndo: false,
+      canRedo: false,
+      selectedId: 't1',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_ADV.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 720,
+      overlay: null,
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: db.departments,
+    });
+
+    // PDF with baseline & colorByDept
+    const pdfCalls = { rects: 0, roundedRects: 0 };
+    class MockPdfAdv {
+      constructor() { this.internal = { pageSize: { getWidth: () => 297, getHeight: () => 210 } }; }
+      addPage() {} setFillColor() {} setDrawColor() {} setTextColor() {} setLineWidth() {} setFont() {} setFontSize() {}
+      getTextWidth(t) { return String(t || '').length * 1.6; }
+      rect() { pdfCalls.rects++; } roundedRect() { pdfCalls.roundedRects++; } line() {} lines() {} triangle() {} text() {}
+    }
+    const pdfModel = gt.pdf.buildPdfModel(doc, slipSched, db.projects[0], 'Tester', '2026-12-05', { showBaseline: true, colorByDept: true, departments: db.departments });
+    gt.pdf.renderPdf(MockPdfAdv, pdfModel);
+
+    // Health rollup
+    gt.core.state.cache = { p_adv: doc };
+    gt.core.state.activeProjectId = '';
+    gt.core.state.activeDoc = null;
+    const prevDemo = ui.demoMode;
+    ui.demoMode = false;
+    const healthRows = gt.collectHealthRows(db);
+    db.settings.ganttEnabled = false;
+    const prevLive = liveDB;
+    liveDB = db;
+    const healthRowsDisabled = gt.collectHealthRows(db);
+    liveDB = prevLive;
+    ui.demoMode = prevDemo;
+    gt.core.state.cache = {};
+
+    // Clear baseline
+    gt.data.clearGanttBaseline(doc);
+    const clearedSched = gt.cpm.scheduleGantt(doc, { db });
+
+    return {
+      hasBaseline: slipSched.hasBaseline,
+      baselineSlipDays: slipSched.baselineSlipDays,
+      t1Var: slipSched.byId.get('t1').finishVarianceDays,
+      sumVar: slipSched.byId.get('s1').finishVarianceDays,
+      overdueCount: slipSched.overdueCount,
+      xmlFilename: gt.xml.xmlFilename(db.projects[0]),
+      xmlTaskCount: xmlSched.tasks.length,
+      xmlFinish: xmlSched.projectFinish,
+      slipFinish: slipSched.projectFinish,
+      xmlHasBase: xmlSched.hasBaseline,
+      engRowIds: engRows.map(r => r.id),
+      hasPinBtn: dlgHtml.includes('data-gt-act="clear-constraint"'),
+      hasSplitter: dlgHtml.includes('id="ppGtSplitter"'),
+      hasTodayBtn: dlgHtml.includes('data-gt-act="scroll-today"'),
+      hasLinkDot: dlgHtml.includes('data-gantt-link-from="t1"'),
+      hasBaseRect: dlgHtml.includes('fill="#94a3b8"'),
+      hasDeptColor: dlgHtml.includes('#ec4899'),
+      hasExportXmlBtn: dlgHtml.includes('data-gt-act="export-xml"'),
+      pdfRects: pdfCalls.rects,
+      healthCount: healthRows.length,
+      healthStatus: healthRows[0]?.status,
+      healthNextMs: healthRows[0]?.nextMilestone?.title,
+      healthDisabledCount: healthRowsDisabled.length,
+      clearedHasBase: clearedSched.hasBaseline,
+    };
+  })()`, ctx);
+
+  assert.equal(advRes.hasBaseline, true);
+  assert.equal(advRes.t1Var, 2, 'Extending duration by 2d records +2d finish variance vs baseline');
+  assert.equal(advRes.sumVar, 2, 'Summary task rolls up baseline variance');
+  assert.equal(advRes.baselineSlipDays, 2, 'Project finish slip vs baseline is +2d');
+  assert.ok(advRes.overdueCount >= 2, 'Past-due incomplete tasks counted as overdue');
+  assert.equal(advRes.xmlFilename, 'gantt_ADV.xml');
+  assert.equal(advRes.xmlTaskCount, 4, 'XML round-trip preserves all 4 tasks');
+  assert.equal(advRes.xmlFinish, advRes.slipFinish, 'XML export -> re-import -> CPM matches finish date identically');
+  assert.equal(advRes.xmlHasBase, true, 'XML round-trip preserves saved Baseline');
+  assert.equal(JSON.stringify(advRes.engRowIds), JSON.stringify(['s1', 't1', 'm1']), 'Department filter keeps matching tasks + ancestor summary');
+  assert.equal(advRes.hasPinBtn, true, 'Constraint pin reset button rendered for MSO task');
+  assert.equal(advRes.hasSplitter, true, 'Draggable split-pane divider rendered');
+  assert.equal(advRes.hasTodayBtn, true, 'Today jump button rendered');
+  assert.equal(advRes.hasLinkDot, true, 'Drag-to-link predecessor connector dot rendered');
+  assert.equal(advRes.hasBaseRect, true, 'SVG renders baseline comparison bars');
+  assert.equal(advRes.hasDeptColor, true, 'SVG renders department color fills when Color: Dept is on');
+  assert.equal(advRes.hasExportXmlBtn, true, 'Export XML button rendered');
+  assert.ok(advRes.pdfRects > 10, 'PDF renders baseline and schedule vector shapes');
+  assert.equal(advRes.healthCount, 1);
+  assert.equal(advRes.healthStatus, 'attention');
+  assert.equal(advRes.healthNextMs, 'Launch Gate');
+  assert.equal(advRes.healthDisabledCount, 0, 'Health rollup hides cleanly when Gantt module is disabled');
+  assert.equal(advRes.clearedHasBase, false, 'clearGanttBaseline removes baseline state');
+});
+
+test('Gantt bug-fix regressions: summary SS uses P.start, exact drag date math, reconcile seed, tiled PDF clip & XML baselineSavedAt', () => {
+  const reg = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    if (!gt) throw new Error('Missing __ppGanttTestApi');
+
+    // 1. Summary SS predecessor uses earliest-starting child (P.start), NOT latest-starting child
+    const ssDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_ss',
+      projectCode: 'SS1',
+      projectName: 'Summary SS Test',
+      projectStart: '2026-06-01', // Monday
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+      tasks: [
+        { id: 'sum', parentId: null, name: 'Phase 1', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 'c1', parentId: 'sum', name: 'Early Child', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 'c2', parentId: 'sum', name: 'Late Child', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'c1', type: 'FS', lagDays: 0 }] },
+        { id: 'succ', parentId: null, name: 'Parallel Track', durationDays: 12, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'sum', type: 'SS', lagDays: 1 }] },
+      ],
+    };
+    const ssSched = gt.cpm.scheduleGantt(ssDoc);
+
+    // 2. computeDragDateResult moves/resizes exact working days across weekdays, weekends, and 0% shutdown weeks
+    const dbHol = {
+      departments: [
+        { id: 'd1', code: 'ENG', name: 'Engineering', defaultCapacity: 10 },
+        { id: 'd2', code: 'DES', name: 'Design', defaultCapacity: 5 },
+      ],
+      projects: [{ id: 'p_drag', code: 'DRG', name: 'Drag' }],
+      capacityOverrides: { 'd1::2026-W25': 0, 'd2::2026-W25': 0 }, // Jun 15..21, 2026 = 0% shutdown week
+      settings: { companyHolidays: [] },
+    };
+    const cal = gt.cpm.buildCalendar({ workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: true }, dbHol);
+    const monStart = gt.cpm.parseIsoDate('2026-06-08');
+    const friFinish = gt.cpm.parseIsoDate('2026-06-12');
+    const moveTwoDays = gt.cpm.computeDragDateResult('move', monStart, friFinish, 5, 2, cal);
+    const moveIntoShutdown = gt.cpm.computeDragDateResult('move', monStart, friFinish, 5, 7, cal); // Jun 8 + 7d = Jun 15 (0% shutdown) -> Jun 22
+    const resizePlusTwo = gt.cpm.computeDragDateResult('resize', gt.cpm.parseIsoDate('2026-06-08'), gt.cpm.parseIsoDate('2026-06-10'), 3, 2, cal); // Wed + 2d = Fri -> 5d
+
+    // 3. reconcileDbMilestonesIntoGantt seeds missing lastSynced* metadata then picks up subsequent Roadmap changes
+    const recDb = {
+      departments: [],
+      projects: [{ id: 'p_rec', code: 'REC', name: 'Reconcile' }],
+      milestones: [{ id: 'ms_r1', projectId: 'p_rec', title: 'Gate Alpha', date: '2026-07-01', status: 'Pending' }],
+    };
+    const recDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_rec',
+      projectStart: '2026-06-01',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+      tasks: [{
+        id: 't_ms',
+        parentId: null,
+        name: 'Gate Alpha',
+        durationDays: 0,
+        percentComplete: 0,
+        isMilestone: true,
+        predecessors: [],
+        milestoneId: 'ms_r1',
+        syncToRoadmap: true,
+      }],
+    };
+    const firstPass = gt.data.reconcileDbMilestonesIntoGantt(recDoc, 'p_rec', recDb);
+    recDb.milestones[0].date = '2026-07-10';
+    recDb.milestones[0].status = 'Completed';
+    recDb.milestones[0].title = 'Gate Alpha Final';
+    const secondPass = gt.data.reconcileDbMilestonesIntoGantt(recDoc, 'p_rec', recDb);
+
+    // 4. Tiled PDF clips progress fill strictly inside visible page slice (50% bar spanning pages 1 & 2 must NOT fill green/indigo past halfway)
+    const tileDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_tile',
+      projectCode: 'TIL',
+      projectName: 'Tiled Clip',
+      projectStart: '2026-01-05',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+      tasks: [
+        { id: 'ts1', parentId: null, name: 'Long Phase', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 'tl1', parentId: 'ts1', name: '80-day Stream', durationDays: 80, percentComplete: 25, isMilestone: false, predecessors: [] },
+      ],
+    };
+    const tileSched = gt.cpm.scheduleGantt(tileDoc);
+    const tileModel = gt.pdf.buildPdfModel(tileDoc, tileSched, { id: 'p_tile', code: 'TIL', name: 'Tiled Clip' }, 'Tester', '2026-01-05', {
+      format: 'a4',
+      scaleMode: 'tile',
+      showDeps: false,
+    });
+    const pageCalls = [];
+    let curPageRects = null;
+    class MockTilePdf {
+      constructor() {
+        this.internal = { pageSize: { getWidth: () => 297, getHeight: () => 210 } };
+        curPageRects = [];
+        pageCalls.push(curPageRects);
+      }
+      addPage() { curPageRects = []; pageCalls.push(curPageRects); }
+      setFillColor(r, g, b) { this._fill = [r, g, b]; }
+      setDrawColor() {} setTextColor() {} setLineWidth() {} setFont() {} setFontSize() {}
+      getTextWidth(t) { return String(t || '').length * 1.6; }
+      rect(x, y, w, h, style) { curPageRects.push({ kind: 'rect', x, y, w, h, style, fill: this._fill }); }
+      roundedRect(x, y, w, h, rx, ry, style) { curPageRects.push({ kind: 'rrect', x, y, w, h, style, fill: this._fill }); }
+      line() {} lines() {} triangle() {} text() {}
+    }
+    gt.pdf.renderPdf(MockTilePdf, tileModel);
+    // Page 2 has the tail of tl1 (percentComplete 25% falls completely on Page 1), so Page 2 must NOT contain a filled indigo progress roundedRect [79, 70, 229]
+    const page2IndigoProg = (pageCalls[1] || []).filter(c => c.kind === 'rrect' && c.fill && c.fill[0] === 79 && c.fill[1] === 70 && c.fill[2] === 229);
+
+    // 5. XML round-trip with Baseline sets baselineSavedAt on imported doc
+    const baseDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_xb',
+      projectCode: 'XBL',
+      projectName: 'XML Base',
+      projectStart: '2026-05-04',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+      tasks: [{ id: 'xt1', parentId: null, name: 'Task 1', durationDays: 4, percentComplete: 50, isMilestone: false, predecessors: [] }],
+    };
+    const baseSched = gt.cpm.scheduleGantt(baseDoc);
+    gt.data.captureGanttBaseline(baseDoc, baseSched);
+    const exportedXml = gt.xml.exportGanttToMspXml(baseDoc, baseSched, { id: 'p_xb', code: 'XBL', name: 'XML Base' });
+    const reimported = gt.xml.parseMspXmlToGantt(exportedXml, { id: 'p_xb', code: 'XBL', name: 'XML Base' });
+
+    // 6. Holiday Start+End range expansion, Skip Weekends toggle, grouping & Calendar overlay UI
+    const holSingle = gt.cpm.expandHolidayDateRange('2026-12-25', '');
+    const holWeekSkip = gt.cpm.expandHolidayDateRange('2026-12-21', '2027-01-01', { skipNonWorking: true });
+    const holWeekAll = gt.cpm.expandHolidayDateRange('2026-12-21', '2027-01-01', { skipNonWorking: false });
+    const holReverse = gt.cpm.expandHolidayDateRange('2026-12-28', '2026-12-21', { skipNonWorking: true });
+    const holWkndOnly = gt.cpm.expandHolidayDateRange('2026-12-26', '2026-12-27', { skipNonWorking: true });
+    const holTooLong = gt.cpm.expandHolidayDateRange('2026-01-01', '2028-01-01');
+    const holGroups = gt.cpm.groupHolidayRanges(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-28']);
+    const holDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_hol',
+      projectCode: 'HOL',
+      projectName: 'Holiday Range Test',
+      projectStart: '2026-12-01',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-28'], includeCompanyShutdowns: true },
+      tasks: [{ id: 'ht1', parentId: null, name: 'Work', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] }],
+    };
+    const holSched = gt.cpm.scheduleGantt(holDoc, { db: { departments: [], settings: { companyHolidays: [] } } });
+    const holOverlayHtml = gt.view.buildDialogHtml({
+      project: { id: 'p_hol', code: 'HOL', name: 'Holiday Range Test', color: '#4f46e5' },
+      doc: holDoc,
+      scheduled: holSched,
+      uiState: { zoom: 'week', filterDept: 'all', hideCompleted: false, showDeps: true, showCritical: true, showBaseline: true, colorByDept: true, splitWidthPx: 500, expanded: false },
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: '',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: '',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 600,
+      overlay: { type: 'calendar' },
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: [],
+    });
+
+    // 7. Undo/Redo works for both Workspace-wide (db.settings.companyHolidays) and Project-only holidays
+    const prevLive = typeof liveDB !== 'undefined' ? liveDB : null;
+    const prevDemo = ui.demoMode;
+    let holUndoRes = null;
+    try {
+      const testDb = createEmptyDB();
+      testDb.projects = [{ id: 'p_hol_undo', code: 'HLU', name: 'Holiday Undo', color: '#4f46e5', startMonth: '2026-12' }];
+      testDb.settings = testDb.settings || {};
+      testDb.settings.companyHolidays = ['2026-12-25'];
+      liveDB = testDb;
+      ui.demoMode = false;
+      gt.core.openSession('p_hol_undo');
+      gt.core.state.activeDoc.tasks = [{ id: 'ht_u1', parentId: null, name: 'Work', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] }];
+      gt.core.state.activeDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: true };
+      gt.core.recomputeSchedule({ syncMilestones: false });
+
+      // Workspace holiday add + undo + redo
+      gt.core.pushUndo('Add 2 workspace holidays');
+      testDb.settings.companyHolidays = ['2026-12-25', '2026-12-29', '2026-12-30'];
+      gt.core.recomputeSchedule({ syncMilestones: false });
+      const wsAddedLen = testDb.settings.companyHolidays.length;
+      const wsSchedHasAdded = gt.core.state.activeScheduled.calendar.holidays.has('2026-12-29');
+
+      gt.core.undo();
+      const wsAfterUndo = testDb.settings.companyHolidays.slice();
+      const wsSchedClearedAfterUndo = !gt.core.state.activeScheduled.calendar.holidays.has('2026-12-29');
+
+      gt.core.redo();
+      const wsAfterRedo = testDb.settings.companyHolidays.slice();
+      const wsSchedRestoredAfterRedo = gt.core.state.activeScheduled.calendar.holidays.has('2026-12-29');
+
+      // Project holiday add + undo + redo
+      gt.core.pushUndo('Add 2 project holidays');
+      gt.core.state.activeDoc.calendar.holidays = ['2026-12-21', '2026-12-22'];
+      gt.core.recomputeSchedule({ syncMilestones: false });
+      gt.core.undo();
+      const projAfterUndo = gt.core.state.activeDoc.calendar.holidays.slice();
+      gt.core.redo();
+      const projAfterRedo = gt.core.state.activeDoc.calendar.holidays.slice();
+
+      holUndoRes = {
+        wsAddedLen,
+        wsSchedHasAdded,
+        wsAfterUndo,
+        wsSchedClearedAfterUndo,
+        wsAfterRedo,
+        wsSchedRestoredAfterRedo,
+        projAfterUndo,
+        projAfterRedo,
+      };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+    }
+
+    return {
+      succStart: ssSched.byId.get('succ').start,
+      c1Critical: ssSched.byId.get('c1').isCritical,
+      c2Critical: ssSched.byId.get('c2').isCritical,
+      moveTwoIso: gt.cpm.formatIsoDate(moveTwoDays.targetStartMs),
+      moveShutdownIso: gt.cpm.formatIsoDate(moveIntoShutdown.targetStartMs),
+      resizeDur: resizePlusTwo.targetDur,
+      firstChanged: firstPass.changed,
+      secondChanged: secondPass.changed,
+      recName: recDoc.tasks[0].name,
+      recPct: recDoc.tasks[0].percentComplete,
+      recCDate: recDoc.tasks[0].constraintDate,
+      hSlicesLen: tileModel.hSlices.length,
+      page2IndigoProgLen: page2IndigoProg.length,
+      xmlBaselineSavedAt: Boolean(reimported.doc.baselineSavedAt),
+      holSingle,
+      holWeekSkip,
+      holWeekAll,
+      holReverseOk: holReverse.ok,
+      holWkndOnlyLen: holWkndOnly.ok ? holWkndOnly.dates.length : -1,
+      holTooLongOk: holTooLong.ok,
+      holGroups,
+      holOverlayHtml,
+      holUndoRes,
+      emptySchedHasHol: gt.cpm.scheduleGantt({ projectStart: '2026-12-01', calendar: { workDays: [1, 2, 3, 4, 5], holidays: ['2026-12-25'] }, tasks: [] }).calendar.holidays.has('2026-12-25'),
+      holOverlayPrefHtml: gt.view.buildDialogHtml({
+        project: { id: 'p_hol', code: 'HOL', name: 'Holiday Pref Test', color: '#4f46e5' },
+        doc: holDoc,
+        scheduled: holSched,
+        uiState: { zoom: 'week', filterDept: 'all', hideCompleted: false, showDeps: true, showCritical: true, showBaseline: true, colorByDept: true, splitWidthPx: 500, expanded: false, holidayScope: 'project', holidaySkipWeekends: false },
+        syncText: 'Saved',
+        syncTone: 'ok',
+        canUndo: false,
+        canRedo: false,
+        selectedId: '',
+        canIndent: false,
+        canOutdent: false,
+        hasConflict: false,
+        fileName: '',
+        mspLinkedFile: '',
+        canDirSync: false,
+        dirConnected: false,
+        hasPassphrase: false,
+        timelineWidth: 600,
+        overlay: { type: 'calendar' },
+        pdfOpts: {},
+        companyHolidays: [],
+        departments: [],
+      }),
+    };
+  })()`, ctx);
+
+  assert.equal(reg.succStart, '2026-06-02', 'Summary SS+1d starts 1 workday after earliest child (2026-06-01), not after Late Child (2026-06-08)');
+  assert.equal(reg.c1Critical, true, 'Driving earliest child of summary becomes critical via backward pass');
+  assert.equal(reg.c2Critical, false, 'Non-driving child of summary keeps positive float');
+  assert.equal(reg.moveTwoIso, '2026-06-10', 'computeDragDateResult moves Mon + 2 calendar days -> exact Wed without 5/7 drift');
+  assert.equal(reg.moveShutdownIso, '2026-06-22', 'computeDragDateResult skips 0% Setup shutdown week cleanly');
+  assert.equal(reg.resizeDur, 5, 'computeDragDateResult resizes 3d Wed + 2 calendar days -> exact 5d Fri');
+  assert.equal(reg.firstChanged, true, 'First reconcile seeds missing lastSynced* metadata');
+  assert.equal(reg.secondChanged, true, 'Subsequent Roadmap edit reconciles into Gantt milestone');
+  assert.equal(reg.recName, 'Gate Alpha Final');
+  assert.equal(reg.recPct, 100);
+  assert.equal(reg.recCDate, '2026-07-10');
+  assert.equal(reg.hSlicesLen >= 2, true, '80-working-day stream spans multiple horizontal tile slices on A4');
+  assert.equal(reg.page2IndigoProgLen, 0, 'Tiled PDF does not repeat 25% progress fill on Page 2 past the true progress boundary');
+  assert.equal(reg.xmlBaselineSavedAt, true, 'MS Project XML import sets baselineSavedAt when <Baseline> is present');
+  assert.equal(reg.holSingle.ok, true);
+  assert.equal(JSON.stringify(reg.holSingle.dates), JSON.stringify(['2026-12-25']));
+  assert.equal(reg.holWeekSkip.ok, true);
+  assert.equal(reg.holWeekSkip.dates.length, 10);
+  assert.equal(reg.holWeekSkip.skippedNonWorking, 2);
+  assert.equal(reg.holWeekSkip.dates.includes('2026-12-26') || reg.holWeekSkip.dates.includes('2026-12-27'), false);
+  assert.equal(reg.holWeekAll.ok, true);
+  assert.equal(reg.holWeekAll.dates.length, 12);
+  assert.equal(reg.holReverseOk, false, 'End date before Start date is rejected');
+  assert.equal(reg.holWkndOnlyLen, 0, 'Weekend-only range with Skip weekends yields 0 dates');
+  assert.equal(reg.holTooLongOk, false, 'Ranges > 366 days are rejected safely');
+  assert.equal(JSON.stringify(reg.holGroups.map(g => ({ start: g.start, end: g.end, count: g.count }))), JSON.stringify([
+    { start: '2026-12-21', end: '2026-12-23', count: 3 },
+    { start: '2026-12-28', end: '2026-12-28', count: 1 },
+  ]));
+  assert.ok(
+    reg.holOverlayHtml.includes('id="gtHolDate"')
+    && reg.holOverlayHtml.includes('id="gtHolEndDate"')
+    && reg.holOverlayHtml.includes('id="gtHolSkipWeekends"')
+    && reg.holOverlayHtml.includes('data-end-date="2026-12-23"')
+    && reg.holOverlayHtml.includes('data-gt-act="undo"')
+    && reg.holOverlayHtml.includes('data-gt-act="redo"'),
+    'Gantt Holidays overlay renders Start/End inputs, Skip weekends toggle, grouped range chips, and Undo/Redo controls'
+  );
+  assert.equal(reg.holUndoRes.wsAddedLen, 3);
+  assert.equal(reg.holUndoRes.wsSchedHasAdded, true);
+  assert.equal(JSON.stringify(reg.holUndoRes.wsAfterUndo), JSON.stringify(['2026-12-25']), 'Undo restores prior Workspace Holidays');
+  assert.equal(reg.holUndoRes.wsSchedClearedAfterUndo, true, 'Undo recomputes CPM calendar without reverted holiday');
+  assert.equal(JSON.stringify(reg.holUndoRes.wsAfterRedo), JSON.stringify(['2026-12-25', '2026-12-29', '2026-12-30']), 'Redo reapplies Workspace Holidays');
+  assert.equal(reg.holUndoRes.wsSchedRestoredAfterRedo, true, 'Redo restores CPM calendar holiday');
+  assert.equal(JSON.stringify(reg.holUndoRes.projAfterUndo), JSON.stringify([]), 'Undo restores prior Project Holidays');
+  assert.equal(JSON.stringify(reg.holUndoRes.projAfterRedo), JSON.stringify(['2026-12-21', '2026-12-22']), 'Redo reapplies Project Holidays');
+  assert.equal(reg.emptySchedHasHol, true, 'Empty scheduleGantt still returns calendar object with holidays');
+  assert.ok(
+    reg.holOverlayPrefHtml.includes('<option value="project" selected>')
+    && !reg.holOverlayPrefHtml.includes('id="gtHolSkipWeekends" name="skipWeekends" type="checkbox" checked'),
+    'Holidays overlay preserves Scope and Skip weekends across re-renders'
+  );
+  assert.ok(
+    html.includes("dlg.addEventListener('cancel'") && html.includes('showDialogFeedback(`Added '),
+    'Compiled bundle intercepts dialog cancel and surfaces holiday feedback in top layer'
+  );
+});
+
+test('Gantt UX & fte3 style fixes: Glass/Solid 3-level toggle, detailed cycle diagnostics + Fix Cycles, summary collapse, uncropped % width, multiselect delete & chart in Print PDF', () => {
+  const prevGetById = sandbox.document.getElementById;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const el = makeStubEl();
+      el.id = id;
+      el.clientWidth = 1200;
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+  let res;
+  try {
+    res = vm.runInContext(`(() => {
+      const gt = globalThis.__ppGanttTestApi;
+      const prevDb = liveDB;
+      const prevDemo = ui.demoMode;
+      const prevColor = ui.cellColorMode;
+      const prevDark = ui.darkMode;
+      ui.demoMode = false;
+      ui.cellColorMode = 'fte3';
+      ui.darkMode = false;
+      liveDB = createSampleDemoDB();
+
+      // 1. fte3 Glass vs Solid toggle & migration preservation
+      const glassTheme = getFte3CardTheme('high', liveDB);
+      setFte3Style('solid');
+      const solidTheme = getFte3CardTheme('high', liveDB);
+      const migSolid = normalizeAndMigrateDB({ settings: { fte3Scheme: { style: 'solid' } }, departments: [], projects: [] });
+      const migDefault = normalizeAndMigrateDB({ settings: { fte3Scheme: {} }, departments: [], projects: [] });
+
+      // 2. Detailed cycle diagnostics + hasCycleWarning + dialog banner + Fix Cycles
+      const cycDoc = {
+        schema: 'pulseplan-gantt-v1',
+        projectId: 'p_cyc',
+        projectCode: 'CYC',
+        projectName: 'Cycle UX',
+        projectStart: '2026-06-01',
+        calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+        tasks: [
+          { id: 'c_a', parentId: null, name: 'Task Alpha', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'c_b', type: 'FS', lagDays: 0 }] },
+          { id: 'c_b', parentId: null, name: 'Task Beta', durationDays: 4, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'c_a', type: 'SS', lagDays: 1 }] },
+        ],
+      };
+      const cycSched = gt.cpm.scheduleGantt(cycDoc);
+      const cycHtml = gt.view.buildDialogHtml({
+        project: { id: 'p_cyc', code: 'CYC', name: 'Cycle UX' },
+        doc: cycDoc,
+        scheduled: cycSched,
+        uiState: { zoom: 'week', showCritical: true, showDeps: true, hideCompleted: false, showBaseline: true, colorByDept: false, filterDept: 'all', selectedIds: new Set(['c_a', 'c_b']) },
+        syncText: 'Saved',
+        syncTone: 'ok',
+        canUndo: false,
+        canRedo: false,
+        selectedId: 'c_a',
+        canIndent: false,
+        canOutdent: false,
+        hasConflict: false,
+        fileName: 'gantt_CYC.json',
+        mspLinkedFile: '',
+        canDirSync: false,
+        dirConnected: false,
+        hasPassphrase: false,
+        timelineWidth: 720,
+        overlay: null,
+        pdfOpts: {},
+        companyHolidays: [],
+        departments: liveDB.departments,
+      });
+
+      // 3. Summary collapse mirrored onto scheduled hides children cleanly
+      const colDoc = {
+        schema: 'pulseplan-gantt-v1',
+        projectId: 'p_col',
+        projectCode: 'COL',
+        projectName: 'Collapse Test',
+        projectStart: '2026-06-01',
+        calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+        tasks: [
+          { id: 's1', parentId: null, name: 'Phase 1', durationDays: 1, percentComplete: 0, isMilestone: false, collapsed: false, predecessors: [] },
+          { id: 't1', parentId: 's1', name: 'Child 1', durationDays: 3, percentComplete: 50, isMilestone: false, predecessors: [] },
+          { id: 't2', parentId: 's1', name: 'Child 2', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] },
+        ],
+      };
+      const colSched = gt.cpm.scheduleGantt(colDoc);
+      const visExpanded = gt.view.getVisibleRows(colSched, { hideCompleted: false }).length;
+      colSched.byId.get('s1').collapsed = true;
+      const visCollapsed = gt.view.getVisibleRows(colSched, { hideCompleted: false }).length;
+
+      // 4. Print HTML includes full Gantt SVG chart alongside WBS table
+      const printModel = gt.pdf.buildPdfModel(colDoc, colSched, { id: 'p_col', code: 'COL', name: 'Collapse Test' }, 'Tester', '2026-06-01', { showDeps: true });
+      const printHtml = gt.pdf.buildPrintHtml(printModel);
+
+      // Restore
+      liveDB = prevDb;
+      ui.demoMode = prevDemo;
+      ui.cellColorMode = prevColor;
+      ui.darkMode = prevDark;
+
+      return {
+        glassIsGlass: glassTheme.isGlass,
+        glassIsRgba: glassTheme.bg.startsWith('rgba('),
+        solidIsGlass: solidTheme.isGlass,
+        solidBg: solidTheme.bg,
+        migSolidStyle: migSolid.settings.fte3Scheme.style,
+        migDefaultStyle: migDefault.settings.fte3Scheme.style,
+        cycDetailsLen: cycSched.cycleDetails.length,
+        cycDetailRow: cycSched.cycleDetails[0]?.rowNum,
+        cycDetailName: cycSched.cycleDetails[0]?.name,
+        cycDroppedName: cycSched.cycleDetails[0]?.droppedPreds?.[0]?.predName,
+        cycBannerShowsTask: cycHtml.includes('#1') && cycHtml.includes('Task Alpha') && cycHtml.includes('Task Beta') && cycHtml.includes('data-gt-act="fix-cycles"'),
+        hasMultiselectCheckboxes: cycHtml.includes('data-gt-sel-all="1"') && cycHtml.includes('data-gt-sel-row="c_a"') && cycHtml.includes('Delete (2)'),
+        pctColUncropped: cycHtml.includes('width:54px') && cycHtml.includes('pp-gt-num-input'),
+        visExpanded,
+        visCollapsed,
+        printHasChartSvg: printHtml.includes('<svg') && printHtml.includes('<rect') && printHtml.includes('Phase 1'),
+      };
+    })()`, ctx);
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+  }
+
+  assert.equal(res.glassIsGlass, true);
+  assert.equal(res.glassIsRgba, true);
+  assert.equal(res.solidIsGlass, false, 'Classic Solid style disables glass mode');
+  assert.equal(res.solidBg, '#dc2626', 'Light-mode Classic Solid high-tier uses solid hex fill');
+  assert.equal(res.migSolidStyle, 'solid', 'Migration preserves explicit fte3Scheme.style=solid');
+  assert.equal(res.migDefaultStyle, 'glass', 'Migration defaults fte3Scheme.style to glass');
+  assert.equal(res.cycDetailsLen, 1, 'scheduleGantt records detailed cycle break metadata');
+  assert.equal(res.cycDetailRow, 1);
+  assert.equal(res.cycDetailName, 'Task Alpha');
+  assert.equal(res.cycDroppedName, 'Task Beta');
+  assert.equal(res.cycBannerShowsTask, true, 'Cycle banner names offending task, dropped predecessor, and provides Fix Cycles button');
+  assert.equal(res.hasMultiselectCheckboxes, true, 'Gantt table renders multiselect checkboxes and Delete (2) count');
+  assert.equal(res.pctColUncropped, true, 'Gantt % column is widened (54px) with spinner-free numeric input class');
+  assert.equal(res.visExpanded, 3);
+  assert.equal(res.visCollapsed, 1, 'Collapsing summary task hides children in getVisibleRows');
+  assert.equal(res.printHasChartSvg, true, 'Gantt Print/PDF fallback includes rendered SVG chart alongside WBS table');
+});
+
+test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, and Gantt PDF Task Bar Labels', async () => {
+  const prevGetById = sandbox.document.getElementById;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const el = makeStubEl();
+      el.id = id;
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+
+  try {
+    const out = vm.runInContext(`(() => {
+      const gt = globalThis.__ppGanttTestApi;
+      const gDoc = {
+        schema: 'pulseplan-gantt-v1',
+        projectId: 'p_lbl',
+        projectCode: 'LBL',
+        projectName: 'Bar Labels',
+        projectStart: '2026-03-02',
+        calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+        tasks: [
+          { id: 's1', parentId: null, name: 'Summary Phase', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+          { id: 'w0', parentId: 's1', name: 'Wide Uniform Task', durationDays: 18, percentComplete: 0, isMilestone: false, predecessors: [] },
+          { id: 'w100', parentId: 's1', name: 'Done Full Span', durationDays: 18, percentComplete: 100, isMilestone: false, predecessors: [{ taskId: 'w0', type: 'SS', lagDays: 0 }] },
+          { id: 'sh1', parentId: 's1', name: 'Brief Task', durationDays: 2, percentComplete: 50, isMilestone: false, predecessors: [{ taskId: 'w0', type: 'SS', lagDays: 2 }] },
+          { id: 'trail', parentId: 's1', name: 'Trailing Edge Work', durationDays: 8, percentComplete: 50, isMilestone: false, predecessors: [{ taskId: 'w0', type: 'FS', lagDays: 0 }] },
+          { id: 'msEnd', parentId: 's1', name: 'Final Signoff', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 'trail', type: 'FS', lagDays: 0 }] },
+        ],
+      };
+      const gSched = gt.cpm.scheduleGantt(gDoc);
+      const model = gt.pdf.buildPdfModel(gDoc, gSched, { id: 'p_lbl', code: 'LBL', name: 'Bar Labels' }, 'Tester', '2026-03-02', { showDeps: true });
+
+      const textCalls = [];
+      class MockLabelPdf {
+        constructor() { this.internal = { pageSize: { getWidth: () => 297, getHeight: () => 210 } }; }
+        addPage() {}
+        setFillColor() {} setDrawColor() {} setTextColor() {} setLineWidth() {} setFont() {} setFontSize() {}
+        getTextWidth(t) { return String(t || '').length * 1.45; }
+        rect() {} roundedRect() {} line() {} lines() {} triangle() {}
+        text(txt, x, y, opts) { textCalls.push({ txt: String(txt || ''), x: Number(x) || 0, y: Number(y) || 0, opts: opts || null }); }
+      }
+      gt.pdf.renderPdf(MockLabelPdf, model);
+      // Timeline canvas begins at x >= 128 (margin 10 + left table 118), bodyTop >= 48
+      const tlTexts = textCalls.filter(c => c.x >= 126 && c.y >= 47 && c.y <= 195).map(c => c.txt);
+      const tlJoined = tlTexts.join(' | ');
+      const printHtml = gt.pdf.buildPrintHtml(model);
+      const svgMatch = printHtml.match(/<svg[\\s\\S]*<\\/svg>/) || [''];
+      const svgStr = svgMatch[0];
+
+      // RBAC permission normalisation & independent projects checkbox
+      const auth = globalThis.__ppAuthRbacTestApi;
+      const legacyLead = auth.normalizeUserPermissions({ tabs: { matrix: true, health: true, data: true, sync: false }, finance: false });
+      const projOnlyLead = auth.normalizeUserPermissions({ tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false });
+      auth.ppApplyAuthenticatedSession('user', { id: 'u_proj_only', name: 'Proj Lead', isAdmin: false, permissions: projOnlyLead });
+      const canProj = auth.ppCanAccessTab('projects');
+      const canData = auth.ppCanAccessTab('data');
+      const canHealth = auth.ppCanAccessTab('health');
+      const canPbsCost = typeof ppCanAccessPbsCost === 'function' ? ppCanAccessPbsCost() : false;
+
+      // Command palette items for projects-only lead
+      const prevProjects = liveDB.projects;
+      const prevDemo = ui.demoMode;
+      ui.demoMode = false;
+      liveDB.projects = [{ id: 'p_lbl', code: 'LBL', name: 'Bar Labels', archived: false, color: '#0d9488' }];
+      const cmdLabelsLead = typeof ppGetCommandPaletteItems === 'function' ? ppGetCommandPaletteItems('').map(i => i.label) : [];
+      auth.ppApplyAuthenticatedSession('open');
+      const cmdLabelsAdmin = typeof ppGetCommandPaletteItems === 'function' ? ppGetCommandPaletteItems('').map(i => i.label) : [];
+      liveDB.projects = prevProjects;
+
+      // Sub-tab state switches
+      switchSyncSubTab('security');
+      const syncSubAfter = ui.syncSubTab;
+      switchProjectsSubTab('milestones');
+      const projSubAfter = ui.projectsSubTab;
+      switchHealthSubTab('delivery');
+      const healthSubAfter = ui.healthSubTab;
+      switchDataSubTab('people');
+      const dataSubAfter = ui.dataSubTab;
+
+      // Roadmap cell task layout: task text stacked cleanly above owner/roll/blocked badges
+      const origTasks = Array.isArray(liveDB.allocationTasks) ? liveDB.allocationTasks.slice() : [];
+      const curWkKey = typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '2026-W20';
+      const dTask = (liveDB.departments && liveDB.departments[0]?.id) || 'd1';
+      const pTask = (liveDB.projects && liveDB.projects[0]?.id) || 'p1';
+      const cellTasksSample = [
+        { id: 'tk_owned', deptId: dTask, projectId: pTask, originWeek: curWkKey, currentWeek: curWkKey, text: 'Deliver ruggedized gateway enclosure CAD pack', owner: 'E. Rostova', done: true, rollCount: 1, dropped: false },
+        { id: 'tk_plain', deptId: dTask, projectId: pTask, originWeek: curWkKey, currentWeek: curWkKey, text: 'Plain task without badges', owner: '', done: false, rollCount: 0, dropped: false },
+      ];
+      const cellWithOwnerHtml = typeof ppRenderInlineCellTasksHtml === 'function'
+        ? ppRenderInlineCellTasksHtml(dTask, pTask, curWkKey, cellTasksSample, null, false, false)
+        : '';
+      liveDB.allocationTasks = origTasks;
+
+      // Restore clean defaults
+      ui.demoMode = prevDemo;
+      ui.activeTab = 'matrix';
+      ui.syncSubTab = 'storage';
+      ui.projectsSubTab = 'portfolio';
+      ui.healthSubTab = 'capacity';
+      ui.dataSubTab = 'departments';
+
+      return {
+        tlHasAllNames: ['Summary Phase', 'Wide Uniform Task', 'Done Full Span', 'Brief Task', 'Trailing Edge Work', 'Final Signoff'].every(n => tlJoined.includes(n)),
+        svgHasAllTexts: ['Summary Phase', 'Wide Uniform Task', 'Done Full Span', 'Brief Task', 'Trailing Edge Work', 'Final Signoff'].every(n => svgStr.includes('<text') && svgStr.includes(n)),
+        legacyProjects: legacyLead.tabs.projects,
+        projOnlyTabs: projOnlyLead.tabs,
+        canProj,
+        canData,
+        canHealth,
+        canPbsCost,
+        leadHasGanttCmd: cmdLabelsLead.some(l => l.startsWith('Open Gantt') && l.includes('Bar Labels')),
+        leadHasPbsCmd: cmdLabelsLead.some(l => l.startsWith('Open PBS') && l.includes('Bar Labels')),
+        leadOmitsSetupCmd: !cmdLabelsLead.some(l => l.startsWith('Setup:')),
+        adminHasNewNavs: ['Projects: Portfolio', 'Health: Delivery & Schedule', 'Health: Baselines & Audit', 'Setup: People Directory', 'Setup: Workspace Settings', 'Data & Sync: Security & Access'].every(n => cmdLabelsAdmin.includes(n)),
+        adminOmitsOldPeopleNav: !cmdLabelsAdmin.includes('Projects: People Directory'),
+        syncSubAfter,
+        projSubAfter,
+        healthSubAfter,
+        dataSubAfter,
+        cellStacksOwnerMeta: cellWithOwnerHtml.includes('class="pp-task-body"')
+          && cellWithOwnerHtml.includes('class="pp-task-meta"')
+          && cellWithOwnerHtml.includes('@E. Rostova')
+          && cellWithOwnerHtml.split('pp-task-meta').length === 2,
+      };
+    })()`, sandbox);
+
+    // HTML structure assertions
+    assert.equal(out.tlHasAllNames, true, 'Vector Gantt PDF renders task/summary/milestone labels within or beside timeline bars');
+    assert.equal(out.svgHasAllTexts, true, 'Print HTML Gantt SVG renders text labels for all bars, summaries, and milestones');
+    assert.equal(out.legacyProjects, true, 'Legacy RBAC permissions with data=true inherit projects=true');
+    assert.equal(out.projOnlyTabs.projects === true && out.projOnlyTabs.data === false, true, 'Independent projects checkbox persists projects=true with data=false');
+    assert.equal(out.canProj === true && out.canData === false && out.canHealth === true, true, 'ppCanAccessTab enforces projects independently of data');
+    assert.equal(out.canPbsCost, true, 'Projects-only lead can view PBS unit costs via ppCanAccessPbsCost');
+    assert.equal(out.leadHasGanttCmd && out.leadHasPbsCmd && out.leadOmitsSetupCmd, true, 'Command Palette includes Open Gantt + Open PBS and omits Setup for projects-only lead');
+    assert.equal(out.adminHasNewNavs && out.adminOmitsOldPeopleNav, true, 'Command Palette includes updated 5-tab and Setup: People Directory routes');
+    assert.equal(out.syncSubAfter === 'security' && out.projSubAfter === 'milestones' && out.healthSubAfter === 'delivery' && out.dataSubAfter === 'people', true, 'Sub-tab switchers update state cleanly');
+    assert.equal(out.cellStacksOwnerMeta, true, 'Roadmap cell tasks stack owner/roll badges inside .pp-task-meta below .pp-task-txt and omit meta when empty');
+
+    assert.ok(html.includes('id="nav-projects"') && html.includes('id="mnav-projects"'), 'Desktop & Mobile navs include Projects tab');
+    assert.ok(html.includes('id="m-axis-timeline"') && html.includes('>Timeline</button>'), 'Mobile timeline button renamed from Gantt to Timeline');
+    assert.ok(html.includes('id="subnav-people"') && html.includes('aria-labelledby="subnav-people"') && !html.includes('id="projSubnav-people"'), 'People Directory sub-tab lives under Setup instead of Projects');
+    ['ppProjectsSidecarHost', 'ppPeopleDirectoryMount', 'healthMountTasks', 'healthMountDelivery', 'healthMountBudget', 'setupMountModules', 'syncMountTeamAccess', 'syncHeroGanttTile', 'snapshotsManagerCard'].forEach(id => {
+      assert.ok(html.includes(`id="${id}"`), `Compiled HTML contains reorganised anchor/section #${id}`);
+    });
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+  }
+});
+
+test('v10.0 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
+  const swText = fs.readFileSync('sw.js', 'utf8');
+  assert.ok(swText.includes('pulseplan-v10.0.0-secure-icons'), 'sw.js cache name updated to v10.0.0');
+
+  const prevGetById = sandbox.document.getElementById;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const classes = new Set(['hidden']);
+      const el = makeStubEl();
+      el.id = id;
+      el.options = [];
+      el.dataset = {};
+      el.classList = {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (x, f) => { if (f === undefined) { if (classes.has(x)) classes.delete(x); else classes.add(x); } else if (f) classes.add(x); else classes.delete(x); },
+        contains: (x) => classes.has(x),
+      };
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+
+  try {
+    const out = vm.runInContext(`(() => {
+      const demo = createSampleDemoDB();
+      const prevDemo = ui.demoMode;
+      const prevLiveCachePbs = safeGetStorage('pulseplan_pbs_cache_v1');
+      const prevLiveCacheGantt = safeGetStorage('pulseplan_gantt_cache_v1');
+      safeSetStorage('pulseplan_pbs_cache_v1', '');
+      safeSetStorage('pulseplan_gantt_cache_v1', '');
+
+      ui.demoMode = true;
+      const ganttApi = globalThis.__ppGanttTestApi;
+      const pbsApi = globalThis.__ppPbsTestApi;
+      const ganttCache = ganttApi.core.getCache();
+      const pbsCache = pbsApi.core.getCache();
+      const ganttIds = Object.keys(ganttCache).sort();
+      const pbsIds = Object.keys(pbsCache).sort();
+
+      // Mutate and reset demo caches cleanly
+      ganttCache.p_nova.projectName = 'TEMP_MUTATION';
+      if (typeof window.ppResetDemoGanttCache === 'function') window.ppResetDemoGanttCache();
+      if (typeof window.ppResetDemoPbsCache === 'function') window.ppResetDemoPbsCache();
+      const ganttAfterReset = ganttApi.core.getCache().p_nova.projectName;
+
+      const pbsLiveAfter = safeGetStorage('pulseplan_pbs_cache_v1');
+      const ganttLiveAfter = safeGetStorage('pulseplan_gantt_cache_v1');
+
+      if (prevLiveCachePbs !== null) safeSetStorage('pulseplan_pbs_cache_v1', prevLiveCachePbs);
+      if (prevLiveCacheGantt !== null) safeSetStorage('pulseplan_gantt_cache_v1', prevLiveCacheGantt);
+      ui.demoMode = prevDemo;
+
+      // Render Visual Quick Guide modal
+      openWelcomeModal(true);
+      const modalCard = document.getElementById('modalCard');
+      const welcomeHtml = modalCard.innerHTML;
+      const modalMaxWidth = modalCard.className;
+      dismissWelcomeModal();
+
+      // Open & inspect User Manual sections
+      openManualModal('all');
+      renderManualContent();
+      const manualTitle = document.getElementById('modalTitle').textContent || document.getElementById('modalTitle').innerHTML;
+      const manualBody = document.getElementById('manualBodyContent').innerHTML;
+      closeModal();
+
+      const wn = MANUAL_SECTIONS.find(s => s && s.id === 'whatsnew');
+      const projectsSec = MANUAL_SECTIONS.find(s => s && s.id === 'projects');
+
+      return {
+        appVersion: PP_BUILD_INFO.version,
+        buildId: PULSEPLAN_BUILD_ID,
+        codes: demo.projects.map(p => p.code),
+        extLen: demo.externalCosts.length,
+        peopleLen: (demo.peopleDirectory || []).length,
+        hols: demo.settings.companyHolidays || [],
+        blockedOwners: (demo.allocationTasks || []).filter(t => t.blocked && t.owner && t.blockerNote).length,
+        hasCompletedMs: (demo.milestones || []).some(m => m.status === 'Completed'),
+        hasDepMs: (demo.milestones || []).some(m => Array.isArray(m.dependsOn) && m.dependsOn.length > 0),
+        ganttIds,
+        pbsIds,
+        ganttAfterReset,
+        pbsLiveClean: !pbsLiveAfter,
+        ganttLiveClean: !ganttLiveAfter,
+        welcomeHtml,
+        modalMaxWidth,
+        svgCount: (welcomeHtml.match(/<svg\\b/g) || []).length,
+        hasExternalHttpInWelcome: /https?:\\/\\//i.test(welcomeHtml),
+        manualTitle,
+        manualBody,
+        hasProjectsSection: Boolean(projectsSec),
+        wnTitle: wn ? wn.title : '',
+        wnBody: wn ? wn.bodyHtml : '',
+        ganttMentions: wn ? (wn.bodyHtml.match(/Per-Project Gantt Schedule/g) || []).length : 0,
+      };
+    })()`, sandbox);
+
+    assert.equal(out.appVersion, 'v10.0-secure', 'PP_BUILD_INFO.version is v10.0-secure');
+    assert.ok(out.buildId.includes('v10.0'), 'PULSEPLAN_BUILD_ID reflects v10.0');
+    assert.deepEqual([...out.codes], ['AIC', 'ATL', 'CLD', 'EPR', 'NVA'], 'Demo project codes remain sorted & intact');
+    assert.equal(out.extLen, 5, 'Demo externalCosts keeps expected 5 entries');
+    assert.ok(out.peopleLen >= 8, 'Demo People Directory populated');
+    assert.ok(out.hols.length >= 2 && out.hols.every(h => /^\d{4}-\d{2}-\d{2}$/.test(h)), 'Demo includes valid ISO company holidays');
+    assert.ok(out.blockedOwners >= 3, 'Demo includes blocked tasks with owners and blocker notes');
+    assert.equal(out.hasCompletedMs && out.hasDepMs, true, 'Demo milestones include Completed gates and dependsOn dependencies');
+    assert.deepEqual([...out.ganttIds], ['p_atlas', 'p_cloud', 'p_nova'], 'Demo Gantt cache seeds 3 schedules (ATL, CLD, NVA)');
+    assert.deepEqual([...out.pbsIds], ['p_atlas', 'p_cloud', 'p_nova', 'p_pulse'], 'Demo PBS cache seeds 4 deliverable trees');
+    assert.equal(out.ganttAfterReset, 'Project Nova (Core Platform)', 'Resetting demo Gantt cache restores clean seed');
+    assert.equal(out.pbsLiveClean && out.ganttLiveClean, true, 'Demo PBS & Gantt caches never write to Live localStorage keys');
+
+    assert.ok(out.modalMaxWidth.includes('max-w-4xl'), 'Visual Quick Guide opens with spacious max-w-4xl showcase width');
+    assert.ok(out.svgCount >= 6, 'Visual Quick Guide embeds at least 6 custom inline SVG diagrams');
+    assert.equal(out.hasExternalHttpInWelcome, false, 'Visual Quick Guide has zero external HTTP/CDN URLs');
+    assert.ok(out.welcomeHtml.includes('Welcome to PulsePlan') && out.welcomeHtml.includes('Explore Demo Sandbox') && out.welcomeHtml.includes('Load Shared Database'), 'Visual Quick Guide preserves key welcome CTAs and copy');
+    assert.ok(html.includes('id="welcomeGuideBtn"') && html.includes('Visual Quick Guide'), 'Header menu exposes Visual Quick Guide button');
+
+    assert.equal(out.hasProjectsSection, true, 'User Manual includes dedicated Projects Hub (PBS & Gantt) section');
+    assert.ok(out.wnTitle.includes('v10.0-secure') && out.wnBody.includes('v10.0-secure Highlights'), 'What\'s New updated for v10.0-secure');
+    assert.equal(out.ganttMentions, 1, 'Per-Project Gantt Schedule appears once in What\'s New without duplicate patch');
+    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit'), 'User Manual reflects 5-tab v10.0 structure');
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+  }
+});
+
+test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Solid, Gantt slip, RBAC & transition into Visual Tour)', () => {
+  const prevGetById = sandbox.document.getElementById;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const classes = new Set(id === 'ppLandingOverlay' ? ['hidden'] : ['hidden']);
+      const el = makeStubEl();
+      el.id = id;
+      el.options = [];
+      el.dataset = {};
+      el.attrs = {};
+      el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+      el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+      el.classList = {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (x, f) => { if (f === undefined) { if (classes.has(x)) classes.delete(x); else classes.add(x); } else if (f) classes.add(x); else classes.delete(x); },
+        contains: (x) => classes.has(x),
+      };
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+
+  try {
+    const out = vm.runInContext(`(() => {
+      const prevLandingSeen = ui.landingSeen;
+      const prevWelcomeSeen = ui.welcomeSeen;
+      const prevDarkMode = ui.darkMode;
+      const prevDemoMode = ui.demoMode;
+      const prevActiveTab = ui.activeTab;
+      const prevLiveStr = JSON.stringify(liveDB || {});
+
+      // Initially showcase opt-out is false -> ui.landingSeen remains false until checked
+      ui.landingSeen = false;
+      openLandingShowcase(true);
+      const openNow = isLandingShowcaseOpen();
+      const overlay = document.getElementById('ppLandingOverlay');
+      const highTechHtml = overlay.innerHTML;
+
+      // Switch sector -> mechanical & verify tailored Executive Summary + Matrix + Gantt + PBS updates without touching liveDB
+      ppLpSetSector('mechanical');
+      ppLpSwitchView('roadmap');
+      ppLpSetScheme('3glass');
+      ppLpSetMatrixMode('cards');
+      const cardsModeHtml = overlay.innerHTML;
+      ppLpSetMatrixMode('grid');
+      const mechHtml = overlay.innerHTML;
+      ppLpToggleMobileMode();
+      const toggledCardsState = globalThis.__ppLandingTestApi.getState().mobileCardsMode === true;
+      ppLpSetMatrixMode('grid');
+
+      ppLpSwitchView('ops');
+      ppLpToggleGanttSlip();
+      ppLpToggleVault();
+      const opsSlipVaultHtml = overlay.innerHTML;
+      ppLpTriageBlocker();
+      const opsTriageOpenHtml = overlay.innerHTML;
+      ppLpApplyTriage('done');
+      const opsTriageDoneHtml = overlay.innerHTML;
+      ppLpResetTriage();
+      const opsTriageResetHtml = overlay.innerHTML;
+
+      ppLpSwitchView('security');
+      ppLpSetPersona('projects');
+      const secProjectsHtml = overlay.innerHTML;
+
+      ppLpNextView();
+      const comparePageHtml = overlay.innerHTML;
+      ppLpNextView();
+      const lastPageHtml = overlay.innerHTML;
+
+      const liveUnchanged = JSON.stringify(liveDB || {}) === prevLiveStr;
+
+      // Step 6: opening Visual Quick Guide or Full User Manual returns to Launch page upon close; Enter Workspace dismisses & persists Don't show again
+      launchFromShowcase('tour');
+      const openDuringTour = isLandingShowcaseOpen() && globalThis.__ppLandingTestApi.getState().activeView === 'launch';
+      const welcomeHtml = document.getElementById('modalCard').innerHTML;
+      const tourOpenAfter = !document.getElementById('modalOverlay').classList.contains('hidden');
+      dismissWelcomeModal();
+      const backToPage5AfterTour = isLandingShowcaseOpen() && globalThis.__ppLandingTestApi.getState().activeView === 'launch';
+
+      launchFromShowcase('manual');
+      const manualOpenAfter = !document.getElementById('modalOverlay').classList.contains('hidden');
+      closeModal();
+      const backToPage5AfterManual = isLandingShowcaseOpen() && globalThis.__ppLandingTestApi.getState().activeView === 'launch';
+
+      ppLpSetDontShow(true);
+      launchFromShowcase('workspace');
+      const openAfterDismiss = isLandingShowcaseOpen();
+      const seenAfter = ui.landingSeen;
+
+      // Verify Gantt Chart summary names next to container bars, clipped non-overlapping month labels, and uncropped column headers
+      const gDb = createSampleDemoDB();
+      const prevGDemo = ui.demoMode;
+      ui.demoMode = true;
+      const gt = globalThis.__ppGantt;
+      const gCache = globalThis.__ppGanttTestApi.core.getCache();
+      const gDoc = JSON.parse(JSON.stringify(gCache.p_nova));
+      const gProj = gDb.projects.find(p => p.id === 'p_nova') || gDb.projects[0];
+      ui.demoMode = prevGDemo;
+      const gSched = gt.cpm.scheduleGantt(gDoc, { db: gDb });
+      const gUi = { zoom: 'quarter', filterDept: 'all', hideCompleted: false, showDeps: true, showCritical: true, showBaseline: true, colorByDept: true, splitWidthPx: 620, expanded: false };
+      const gRows = gt.view.getVisibleRows(gSched, gUi);
+      const gScaleNarrow = gt.view.resolveTimelineScale(gSched, gRows, gUi, 360);
+      const gSvgNarrow = gt.view.buildTimelineSvg(gSched, gRows, gScaleNarrow, gUi, null, {});
+      const gDlgHtml = gt.view.buildDialogHtml({
+        project: gProj, doc: gDoc, scheduled: gSched,
+        uiState: gUi, syncText: 'Saved', syncTone: 'ok',
+        canUndo: false, canRedo: false, selectedId: '', canIndent: false, canOutdent: false,
+        hasConflict: false, fileName: '', mspLinkedFile: '', canDirSync: false, dirConnected: false,
+        hasPassphrase: false, timelineWidth: 360, overlay: null, pdfOpts: {}, companyHolidays: [],
+        departments: gDb.departments,
+      });
+
+      // Verify Skip button triggers confirmation dialog with Jump to Step 5 + Keep Exploring
+      ui.landingSeen = false;
+      openLandingShowcase(true);
+      ppLpNextView();
+      requestExitLandingShowcase({ reason: 'skip' });
+      const confirmHtml = overlay.innerHTML;
+      const stillOpenDuringConfirm = isLandingShowcaseOpen();
+      ppLpJumpToLaunchpad();
+      const jumpedToSpec = globalThis.__ppLandingTestApi.getState().activeView === 'launch';
+      dismissLandingShowcase({ markWelcomeSeen: true });
+
+      // Verify Showcase Dark/Light theme syncs directly to app dark/light mode
+      const docClasses = new Set();
+      const origDocCls = document.documentElement.classList;
+      document.documentElement.classList = {
+        add: (...c) => c.forEach(x => docClasses.add(x)),
+        remove: (...c) => c.forEach(x => docClasses.delete(x)),
+        toggle: (c, f) => { if (f === undefined) { if (docClasses.has(c)) docClasses.delete(c); else docClasses.add(c); } else if (f) docClasses.add(c); else docClasses.delete(c); },
+        contains: (c) => docClasses.has(c),
+      };
+      let appDarkAfterShowcaseDark = false;
+      let appLightAfterShowcaseLight = false;
+      try {
+        openLandingShowcase(false);
+        if (globalThis.__ppLandingTestApi.getState().lpTheme !== 'dark') ppLpToggleTheme();
+        launchFromShowcase('workspace');
+        appDarkAfterShowcaseDark = ui.darkMode === true && document.documentElement.classList.contains('dark') === true;
+
+        openLandingShowcase(false);
+        if (globalThis.__ppLandingTestApi.getState().lpTheme !== 'light') ppLpToggleTheme();
+        launchFromShowcase('workspace');
+        appLightAfterShowcaseLight = ui.darkMode === false && document.documentElement.classList.contains('dark') === false;
+      } finally {
+        document.documentElement.classList = origDocCls;
+      }
+
+      // Verify Reset Showcase on Reload persists ui.landingSeen = false and clears dontShowOnStartup even when liveDB has data
+      ui.landingSeen = true;
+      persistUIPrefs();
+      resetLandingShowcaseOnReload();
+      const landingSeenAfterReset = ui.landingSeen === false;
+      const persistedAfterReset = JSON.parse(localStorage.getItem(STORAGE_KEYS.UI_PREFS) || '{}').landingSeen === false;
+      const chipAfterReset = document.getElementById('resetShowcaseStateChip').textContent === 'ON';
+      openLandingShowcase(false);
+      const dontShowAfterResetOpen = globalThis.__ppLandingTestApi.getState().dontShowOnStartup === false;
+      dismissLandingShowcase({ markWelcomeSeen: true });
+
+      // Verify launchFromShowcase('setup') from Demo & ('demo') from Sync both update Demo mode AND target tab
+      ui.demoMode = true;
+      ui.activeTab = 'matrix';
+      openLandingShowcase(false);
+      launchFromShowcase('setup');
+      const setupLaunchFromDemoOk = ui.demoMode === false && ui.activeTab === 'data';
+
+      ui.demoMode = false;
+      ui.activeTab = 'sync';
+      openLandingShowcase(false);
+      launchFromShowcase('demo');
+      const demoLaunchFromSyncOk = ui.demoMode === true && ui.activeTab === 'matrix';
+
+      // Verify Fullscreen Launch Splash holds until dismissed, toggles theme cleanly, and launches pending Showcase
+      const splashEl = document.getElementById('ppBootSplash');
+      splashEl.classList.remove('hidden');
+      applyBootSplashThemeAttr('dark');
+      const splashOpenBefore = isBootSplashOpen() === true;
+      ppSplashToggleTheme();
+      const splashToggledLightOk = splashEl.getAttribute('data-splash-theme') === 'light' && ui.darkMode === false;
+      ui.landingSeen = false;
+      globalThis.__ppPendingPostSplash = 'showcase';
+      dismissBootSplash();
+      const splashClosedAfter = isBootSplashOpen() === false && splashEl.classList.contains('hidden');
+      const showcaseAutoOpenedAfterSplash = isLandingShowcaseOpen() === true && ui.darkMode === false;
+      dismissLandingShowcase({ markWelcomeSeen: false });
+
+      // Verify Command Palette includes Product Showcase & Visual Quick Guide + Reset Showcase on Next Reload
+      const cmds = ppGetCommandPaletteItems('showcase').map(c => c.label);
+
+      // Restore
+      ui.landingSeen = prevLandingSeen;
+      ui.welcomeSeen = prevWelcomeSeen;
+      ui.darkMode = prevDarkMode;
+      ui.demoMode = prevDemoMode;
+      ui.activeTab = prevActiveTab;
+      if (typeof applyDarkMode === 'function') applyDarkMode();
+
+      return {
+        openNow,
+        highTechHtml,
+        cardsModeHtml,
+        toggledCardsState,
+        mechHtml,
+        opsSlipVaultHtml,
+        opsTriageOpenHtml,
+        opsTriageDoneHtml,
+        opsTriageResetHtml,
+        secProjectsHtml,
+        comparePageHtml,
+        lastPageHtml,
+        confirmHtml,
+        stillOpenDuringConfirm,
+        jumpedToSpec,
+        liveUnchanged,
+        openAfterDismiss,
+        seenAfter,
+        openDuringTour,
+        backToPage5AfterTour,
+        manualOpenAfter,
+        backToPage5AfterManual,
+        gSvgNarrow,
+        gDlgHtml,
+        gSumTitleEsc: escapeHtml((gRows.find(r => r.isSummary) || {}).name || ''),
+        appDarkAfterShowcaseDark,
+        appLightAfterShowcaseLight,
+        landingSeenAfterReset,
+        persistedAfterReset,
+        chipAfterReset,
+        dontShowAfterResetOpen,
+        setupLaunchFromDemoOk,
+        demoLaunchFromSyncOk,
+        splashOpenBefore,
+        splashToggledLightOk,
+        splashClosedAfter,
+        showcaseAutoOpenedAfterSplash,
+        welcomeHtml,
+        tourOpenAfter,
+        cmds,
+        hasExternalHttp: /https?:\\/\\//i.test(highTechHtml + mechHtml + opsSlipVaultHtml + secProjectsHtml + lastPageHtml),
+      };
+    })()`, sandbox);
+
+    assert.equal(out.openNow, true, 'openLandingShowcase opens landing overlay cleanly');
+    assert.ok(out.highTechHtml.includes('v10.0-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.0 branding & 4-sector selector');
+    assert.ok(!out.highTechHtml.includes('id="ppLpFooterExitBtn"') && !out.highTechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.mechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.comparePageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"'), 'Launch view is isolated to Step 6 so steps 1-5 stay focused');
+    assert.ok(out.comparePageHtml.includes('id="ppLpViewCompare" class="pp-lp-panel is-active"') && out.comparePageHtml.includes('Step 5 of 6'), 'Step 5 renders dedicated Compare tab cleanly');
+    assert.ok(out.lastPageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && out.lastPageHtml.includes('Step 6 of 6') && out.lastPageHtml.includes('ppLpEnterAppBtn') && out.lastPageHtml.includes('ppLpUserNameInput') && out.lastPageHtml.includes('ppLpExploreDemoBtn') && out.lastPageHtml.includes('ppLpBuildSetupBtn') && out.lastPageHtml.includes('ppLpOpenGuideBtn') && out.lastPageHtml.includes('ppLpOpenManualBtn'), 'Step 6 renders dedicated Launch view with purple action strip');
+    const utilBarMatch = out.lastPageHtml.match(/<div class="pp-lp-util-actions">[\s\S]*?<\/div>/);
+    assert.ok(utilBarMatch && utilBarMatch[0].includes('id="ppLpOpenGuideBtn"') && utilBarMatch[0].includes('id="ppLpOpenManualBtn"') && utilBarMatch[0].includes('id="ppLpLicenceBtn"') && utilBarMatch[0].includes('id="ppLpEnterAppBtn"'), 'Enter Workspace sits inside .pp-lp-util-actions on the same row as Install App / Quick Guide / Manual / Licence');
+    assert.ok(out.lastPageHtml.includes('id="ppLpOpenGuideBtn" class="pp-lp-btn pp-lp-btn-action pp-lp-btn-sm"') && out.lastPageHtml.includes('id="ppLpOpenManualBtn" class="pp-lp-btn pp-lp-btn-action pp-lp-btn-sm"') && out.lastPageHtml.includes('id="ppLpLicenceBtn" class="pp-lp-btn pp-lp-btn-action pp-lp-btn-sm"') && out.lastPageHtml.includes('id="ppLpEnterAppBtn" class="pp-lp-btn pp-lp-btn-action pp-lp-btn-sm"'), 'All Step 6 action buttons share highlighted purple pp-lp-btn-action styling');
+    assert.ok(html.includes('flex-shrink: 0;') && html.includes('.pp-lp-btn-action') && html.includes('#7c3aed'), 'Compiled CSS prevents tab overflow/clipping and styles Action strip in vivid purple');
+    assert.ok(out.stillOpenDuringConfirm && out.confirmHtml.includes('Leave Product Showcase?') && out.confirmHtml.includes('ppLpConfirmBackBtn') && out.confirmHtml.includes('ppLpConfirmJumpBtn'), 'Early Skip asks confirmation with Keep Exploring and Jump to Step 5 buttons');
+    assert.equal(out.jumpedToSpec, true, 'Jump to Step 5 navigates cleanly to Launchpad');
+    assert.ok(out.mechHtml.includes('Mechanical Scenario') && out.mechHtml.includes('MECH-CAD') && out.mechHtml.includes('scheme-3glass') && out.mechHtml.includes('3-Lvl Glass'), 'Sector switcher & 3-Level Glass scheme update Live Matrix dynamically');
+    assert.ok(out.cardsModeHtml.includes('id="ppLpViewRoadmap" class="pp-lp-panel is-active pp-lp-matrix-cards"') && out.cardsModeHtml.includes('id="ppLpViewModeCardsBtn" class="pp-lp-seg-btn" aria-pressed="true"'), 'Showcase Cards mode activates pp-lp-matrix-cards class and Cards button state');
+    assert.ok(!out.mechHtml.includes('id="ppLpViewRoadmap" class="pp-lp-panel is-active pp-lp-matrix-cards"') && out.mechHtml.includes('id="ppLpViewModeGridBtn" class="pp-lp-seg-btn" aria-pressed="true"'), 'Showcase Grid mode removes pp-lp-matrix-cards class and activates Grid button state');
+    assert.equal(out.toggledCardsState, true, 'ppLpToggleMobileMode toggles mobileCardsMode cleanly');
+    const cardsDisplayIdx = html.indexOf('.pp-lp-matrix-cards .pp-lp-mobile-cards { display: grid;');
+    const mobileMqIdx = html.indexOf('@media (max-width: 768px)');
+    assert.ok(cardsDisplayIdx > -1 && mobileMqIdx > -1 && cardsDisplayIdx < mobileMqIdx, 'Showcase Cards/Grid CSS toggle rules apply outside @media (max-width: 768px) for desktop support');
+    assert.ok(out.opsSlipVaultHtml.includes('At Risk (+3d vs Baseline)') && out.opsSlipVaultHtml.includes('VAULT LOCKED') && out.opsSlipVaultHtml.includes('SEALED'), 'Ops view simulates Gantt +3d baseline slip and Split-DEK Finance Vault lock');
+    assert.ok(out.opsTriageOpenHtml.includes('id="ppLpTriagePanel"') && out.opsTriageOpenHtml.includes('id="ppLpTriageUnblockBtn"') && out.opsTriageOpenHtml.includes('id="ppLpTriageDeferBtn"') && out.opsTriageOpenHtml.includes('id="ppLpTriageDoneBtn"'), 'Triage Blocker opens interactive Carry-Over Blocker Triage panel');
+    assert.ok(out.opsTriageDoneHtml.includes('id="ppLpTriageStatus"') && out.opsTriageDoneHtml.includes('Say-Do: 3/4 (75%)') && out.opsTriageResetHtml.includes('Blocked &middot; Rolled'), 'Triage actions resolve blocker, update Say-Do, and Reset Blocker restores baseline');
+    assert.ok(out.secProjectsHtml.includes('Projects Tab (Independent v10 RBAC Checkbox)') && out.secProjectsHtml.includes('Portfolio, Milestones, PBS &amp; Gantt'), 'Security simulator showcases independent v10 Projects Lead RBAC role');
+    assert.equal(out.liveUnchanged, true, 'Interactive landing showcase never mutates Live DB');
+    assert.equal(out.hasExternalHttp, false, 'Landing showcase uses zero external HTTP/CDN URLs');
+
+    assert.equal(out.openAfterDismiss, false, 'launchFromShowcase(\'workspace\') closes landing overlay');
+    assert.equal(out.seenAfter, true, 'Checking Don\'t Show Again persists ui.landingSeen = true');
+    assert.ok(out.openDuringTour && out.tourOpenAfter && out.backToPage5AfterTour, 'Opening Visual Quick Guide from Showcase Page 5 returns cleanly to Page 5 upon close');
+    assert.ok(out.manualOpenAfter && out.backToPage5AfterManual, 'Opening Full User Manual from Showcase Page 5 returns cleanly to Page 5 upon close');
+    assert.ok(out.gSumTitleEsc && out.gSvgNarrow.includes(`>${out.gSumTitleEsc}`), 'Gantt chart renders regrouping summary task names beside summary bars');
+    assert.ok(out.gSvgNarrow.includes('<clipPath id="ppGtMClip_'), 'Gantt SVG clips month headers per cell to eliminate overlap');
+    assert.ok(html.includes('min-width: 560px') && out.gDlgHtml.includes('width:44px;text-align:center') && out.gDlgHtml.includes('min-width:170px'), 'Gantt table prevents cropped column titles on desktop & narrow split widths');
+    assert.ok(html.includes('ui.matrixSettingsOpen = false;'), 'initApp resets Filters & Display drawer closed by default');
+    assert.ok(out.appDarkAfterShowcaseDark, 'Exiting showcase in dark mode starts app in dark mode');
+    assert.ok(out.appLightAfterShowcaseLight, 'Exiting showcase in light mode starts app in light mode');
+    assert.ok(out.landingSeenAfterReset && out.persistedAfterReset && out.chipAfterReset && out.dontShowAfterResetOpen, 'Reset Showcase button sets ui.landingSeen = false, persists preference, and keeps Don\'t show again unchecked');
+    assert.ok(out.setupLaunchFromDemoOk && out.demoLaunchFromSyncOk, 'Launchpad Setup & Demo buttons switch both Demo state and target tab cleanly');
+    assert.ok(out.splashOpenBefore && out.splashToggledLightOk && out.splashClosedAfter && out.showcaseAutoOpenedAfterSplash, 'Launch Splash holds until Take Command is pressed, syncs theme, hides cleanly, and opens pending Showcase');
+    assert.ok(html.includes('id="ppBootSplash"') && html.includes('id="ppSplashEnterBtn"') && html.includes('Plan Every Team, Schedule &amp; Cost') && html.includes('Take Command'), 'Compiled index.html renders fullscreen Launch Splash with logo, motto, and Take Command CTA');
+    assert.ok(out.welcomeHtml.includes('Welcome to PulsePlan') && out.welcomeHtml.includes('Back to Showcase'), 'Visual Quick Guide opened from Showcase offers Back to Showcase return button');
+
+    assert.ok(html.includes('id="landingShowcaseBtn"') && html.includes('id="resetShowcaseOnReloadBtn"') && html.includes('id="ppLandingOverlay"'), 'Compiled index.html exposes #landingShowcaseBtn, #resetShowcaseOnReloadBtn, and #ppLandingOverlay mount');
+    assert.ok(html.includes('html.dark .bg-teal-50\\/75') && html.includes('html.dark .bg-amber-50\\/70') && html.includes('html.dark .text-teal-950') && html.includes('html.dark .text-amber-950') && html.includes('html.dark #manualBodyContent'), 'Dark mode includes full teal, amber, -950, and #manualBodyContent legibility overrides for User Manual');
+    assert.ok(out.cmds.some(c => c.includes('Product Showcase')) && out.cmds.some(c => c.includes('Reset Product Showcase')), 'Command Palette includes Open & Reset Product Showcase actions');
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+  }
+});
+
+test('PBS PDF Print Preview button, forced showcase unless opted out, confirm+Back navigation & Showcase 3-level palette in App', () => {
+  const prevGetById = sandbox.document.getElementById;
+  const elMap = new Map();
+  sandbox.document.getElementById = (id) => {
+    if (!elMap.has(id)) {
+      const classes = new Set(['hidden']);
+      const el = makeStubEl();
+      el.id = id;
+      el.options = [];
+      el.dataset = {};
+      el.attrs = {};
+      el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+      el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+      el.classList = {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (x, f) => { if (f === undefined) { if (classes.has(x)) classes.delete(x); else classes.add(x); } else if (f) classes.add(x); else classes.delete(x); },
+        contains: (x) => classes.has(x),
+      };
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+
+  try {
+    const out = vm.runInContext(`(() => {
+      const P = globalThis.__ppPbsV2;
+      const db = createSampleDemoDB();
+      const proj = db.projects[0];
+      const doc = {
+        schemaVersion: 1,
+        meta: { revision: 1, projectId: proj.id, projectCode: proj.code },
+        items: [{ id: 'i1', parentId: null, code: '1', name: 'Optics Frame', deptId: db.departments[0].id, mass: 1.5 }],
+      };
+      const model = P.report.buildReportModel(doc, proj, db, 'Tester', '2026-12-06');
+      const pbsPrintHtml = P.report.buildPrintHtml(model);
+      const summary = P.tree.computeMaturitySummary(doc, db.milestones || [], '2026-12-06');
+      const rollups = P.tree.computeSwpRollups(doc);
+      const rows = P.tree.getFilteredTreeRows(doc, {}, new Set(), { summary, rollups });
+      const pbsDialogHtml = P.view.buildDialogHtml({
+        doc, db, project: proj, summary, rollups, filteredRollups: null, isFiltered: false, matchedCount: 1,
+        rows, collapsedIds: new Set(), colGroups: { docs: false, proc: false, swp: false },
+        filter: {}, edit: null, pasteOpen: false, isExpanded: false,
+        pdfExport: { open: true, selectedFields: new Set(['code', 'name', 'mass']), populatedFields: new Set(['code', 'name', 'mass']), applyFilters: false },
+        canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', conflict: null, notices: [],
+        owners: [], manufacturers: [], procStatuses: [], projectMilestones: [], cloneSources: [],
+        canDirSync: false, dirName: '', hasRemembered: false, status: { text: 'Saved', tone: 'ok' },
+      });
+      const pbsParetoSoloHtml = P.view.buildDialogHtml({
+        doc, db, project: proj, summary, rollups, filteredRollups: null, isFiltered: false, matchedCount: 1,
+        rows, collapsedIds: new Set(), colGroups: { docs: false, proc: false, swp: false },
+        filter: {}, edit: null, pasteOpen: false, isExpanded: false,
+        pareto: { open: true, metric: 'mass', data: P.tree.computeParetoData(doc, 'mass', {}), metricCounts: { mass: 1 }, groupBy: 'leaves', maxBars: 12 },
+        canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', conflict: null, notices: [],
+        owners: [], manufacturers: [], procStatuses: [], projectMilestones: [], cloneSources: [],
+        canDirSync: false, dirName: '', hasRemembered: false, status: { text: 'Saved', tone: 'ok' },
+      });
+      const pbsParetoSoloCssOk = P.view.CSS.includes('.pp-pbs-wrap.pp-pbs-pareto-solo .pp-pbs-table-wrap')
+        && P.view.CSS.includes('#ppPbsDialog.pp-pbs-pareto-wide')
+        && P.view.CSS.includes('#ppPbsDialog:has(.pp-pbs-pareto-solo)')
+        && P.view.CSS.includes('width: calc(100% - 16px)');
+
+      // Verify Light-mode 3-level restores classic scheme while Dark-mode keeps Showcase Emerald/Amber/Rose accents
+      const prevDark = ui.darkMode;
+      ui.darkMode = false;
+      setFte3Style('glass');
+      const appGlassLight = ['low', 'med', 'high'].map(t => getFte3CardTheme(t, liveDB || db));
+      setFte3Style('solid');
+      const appSolidLight = ['low', 'med', 'high'].map(t => getFte3CardTheme(t, liveDB || db));
+      ui.darkMode = true;
+      const appSolidDark = ['low', 'med', 'high'].map(t => getFte3CardTheme(t, liveDB || db));
+      ui.darkMode = prevDark;
+
+      // Verify Roadmap cards render fixed-width .pp-stepper-val spans to prevent button jitter
+      ui.activeTab = 'matrix';
+      ui.demoMode = true;
+      window.innerWidth = 1440;
+      renderMatrix();
+      const matrixHtml = document.getElementById('matrixWrapper').innerHTML;
+
+      // Verify showcase forces reload when empty & not opted out + Back button + Unified Launchpad skips double modal
+      const prevLandingSeen = ui.landingSeen;
+      const prevWelcomeSeen = ui.welcomeSeen;
+      const prevUserName = ui.userName;
+      const prevDemoMode = ui.demoMode;
+      const prevLiveDb = liveDB;
+      liveDB = createEmptyDB();
+      ui.landingSeen = false;
+      ui.welcomeSeen = false;
+      ui.demoMode = false;
+      openLandingShowcase(true);
+      const lt = globalThis.__ppLandingTestApi;
+      lt.nextView(); // overview -> roadmap
+      lt.nextView(); // roadmap -> ops
+      const viewBeforeBack = lt.getState().activeView;
+      lt.prevView(); // ops -> roadmap
+      const viewAfterBack = lt.getState().activeView;
+      const visitedCount = lt.getState().visitedViews.length;
+      lt.switchView('spec');
+      const specHtml = document.getElementById('ppLandingOverlay').innerHTML;
+      lt.requestExit({});
+      lt.cancelExit();
+      const openAfterCancel = isLandingShowcaseOpen() && !ppLpGetConfirmOpen();
+
+      // Launching Demo from Launchpad sets displayName, marks welcomeSeen=true (no redundant modal), enters demo
+      ppLpSetDisplayName('Elena Test');
+      lt.launch('demo');
+      const welcomeSeenAfterLaunch = ui.welcomeSeen;
+      const userAfterLaunch = ui.userName;
+      const demoAfterLaunch = ui.demoMode;
+      const modalHiddenAfterLaunch = document.getElementById('modalOverlay').classList.contains('hidden');
+      const seenWithoutOptOut = ui.landingSeen;
+
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ui.userName = prevUserName;
+      ui.landingSeen = prevLandingSeen;
+      ui.welcomeSeen = prevWelcomeSeen;
+
+      return {
+        pbsPrintHtml,
+        pbsDialogHtml,
+        pbsParetoSoloHtml,
+        pbsParetoSoloCssOk,
+        appGlassLight,
+        appSolidLight,
+        appSolidDark,
+        matrixHtml,
+        specHtml,
+        viewBeforeBack,
+        viewAfterBack,
+        visitedCount,
+        openAfterCancel,
+        welcomeSeenAfterLaunch,
+        userAfterLaunch,
+        demoAfterLaunch,
+        modalHiddenAfterLaunch,
+        seenWithoutOptOut,
+      };
+    })()`, sandbox);
+
+    assert.ok(out.pbsPrintHtml.includes('class="no-print"') && out.pbsPrintHtml.includes('onclick="window.print()"') && out.pbsPrintHtml.includes('Print / Save as PDF'), 'PBS Print Preview includes visible Save as PDF / Print toolbar button');
+    assert.ok(out.pbsDialogHtml.includes('id="ppPbsPdfPreviewBtn"') && out.pbsDialogHtml.includes('Print Preview') && !out.pbsDialogHtml.includes('pp-pbs-pareto-solo'), 'PBS PDF panel exposes Print Preview button alongside Export PDF');
+    assert.ok(out.pbsParetoSoloHtml.includes('pp-pbs-pareto-solo') && out.pbsParetoSoloHtml.includes('Back to PBS') && out.pbsParetoSoloHtml.includes('viewBox="0 0 1280 340"') && out.pbsParetoSoloCssOk && html.includes('pp-pbs-pareto-wide'), 'Opening PBS Pareto hides other PBS panes/tables and fills the screen horizontally until closed');
+
+    assert.ok(out.appGlassLight[0].bg === 'rgba(16, 185, 129, 0.24)' && out.appGlassLight[1].bg === 'rgba(245, 158, 11, 0.26)' && out.appGlassLight[2].bg === 'rgba(225, 29, 72, 0.22)', 'Light-mode 3-level Glass restores classic light scheme');
+    assert.equal(out.appSolidLight[0].bg, '#15803d');
+    assert.equal(out.appSolidLight[1].bg, '#facc15');
+    assert.equal(out.appSolidLight[2].bg, '#dc2626');
+    assert.equal(out.appSolidDark[2].bg, '#e11d48', 'Dark-mode Solid retains Showcase Rose accent');
+
+    assert.ok(out.matrixHtml.includes('pp-stepper-val'), 'Roadmap cards use fixed-width .pp-stepper-val spans to prevent button jitter across decimal changes');
+    assert.ok(html.includes('.pp-stepper-val') && html.includes('min-width: 7.6ch'), 'Compiled CSS defines .pp-stepper-val fixed tabular padding');
+    assert.ok(out.specHtml.includes('openLicenceDialog()') && !out.specHtml.includes('openLicenceModal'), 'Showcase Licence button invokes openLicenceDialog() cleanly');
+
+    assert.equal(out.viewBeforeBack, 'ops');
+    assert.equal(out.viewAfterBack, 'roadmap', 'Showcase Back button steps cleanly back through pages');
+    assert.ok(out.visitedCount >= 3, 'Showcase tracks visited steps');
+    assert.equal(out.openAfterCancel, true, 'Keep Exploring inside skip confirmation keeps showcase open');
+    assert.equal(out.welcomeSeenAfterLaunch, true, 'Step 5 Launchpad suppresses redundant second Welcome modal');
+    assert.equal(out.modalHiddenAfterLaunch, true, 'Step 5 Demo launch goes straight into workspace without opening Welcome popup');
+    assert.equal(out.userAfterLaunch, 'Elena Test', 'Step 5 Launchpad persists Display Name');
+    assert.equal(out.demoAfterLaunch, true, 'Step 5 Launchpad activates Demo Mode cleanly');
+    assert.equal(out.seenWithoutOptOut, false, 'Empty workspace leaving without checking "Don\'t show again" keeps ui.landingSeen = false so showcase forces on reload');
+    assert.ok(html.includes('z-index: 60;') && html.includes('requestFullscreen'), 'Compiled HTML styles #ppLandingOverlay full-screen and requests Fullscreen API');
+  } finally {
+    sandbox.document.getElementById = prevGetById;
+  }
 });
 
 let passed = 0;

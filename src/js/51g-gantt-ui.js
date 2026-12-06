@@ -1,0 +1,1642 @@
+/* Gantt Module 7/7: Interactive controller, pointer drag-to-move/resize,
+ * Setup & Data -> Projects injection, Admin Settings enable/disable toggle,
+ * host lifecycle hooks, and test API registration. */
+(function ppGanttUiModule() {
+  const G = (globalThis.__ppGantt = globalThis.__ppGantt || {});
+  if (!G.cpm || !G.data || !G.xml || !G.pdf || !G.core || !G.view) return;
+
+  const C = G.core;
+  const D = G.data;
+  const M = G.cpm;
+  const V = G.view;
+  const cssEsc = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(v)) : String(v));
+  const encFormat = () => ((typeof PP_ENC_FORMAT === 'string' && PP_ENC_FORMAT) ? PP_ENC_FORMAT : 'pulseplan-encrypted-v1');
+
+  const uiState = {
+    zoom: 'week',
+    showCritical: true,
+    showDeps: true,
+    hideCompleted: false,
+    showBaseline: true,
+    colorByDept: false,
+    filterDept: 'all',
+    splitWidthPx: 600,
+    expanded: false,
+    selectedId: '',
+    selectedIds: new Set(),
+    lastSelectedId: '',
+    overlay: null,
+    holidayScope: 'workspace',
+    holidaySkipWeekends: true,
+    pdfOpts: {
+      format: 'a4',
+      scaleMode: 'fit',
+      highlightCritical: true,
+      showDeps: true,
+      includeCompleted: true,
+      showToday: true,
+      showBaseline: true,
+      colorByDept: false,
+    },
+  };
+
+  let dragSession = null;
+  let splitterSession = null;
+  let linkSession = null;
+  let lastPointerShift = false;
+  let dialogToastTimer = null;
+  let docKeyBound = false;
+
+  function showDialogFeedback(msg, tone) {
+    C.toast(msg, tone);
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    if (!dlg || !isDialogOpen()) return;
+    let el = dlg.querySelector('#ppGtDialogToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ppGtDialogToast';
+      dlg.appendChild(el);
+    }
+    const cls = tone === 'warning' ? 'pp-gt-toast pp-gt-toast-warn'
+      : (tone === 'success' ? 'pp-gt-toast pp-gt-toast-ok'
+        : (tone === 'error' ? 'pp-gt-toast pp-gt-toast-err' : 'pp-gt-toast'));
+    el.className = cls;
+    el.textContent = msg;
+    if (dialogToastTimer) clearTimeout(dialogToastTimer);
+    dialogToastTimer = setTimeout(() => {
+      try { el.remove(); } catch (_e) {}
+    }, 3400);
+  }
+
+  function ensureDialog() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    V.injectStyles();
+    let dlg = document.getElementById('ppGanttDialog');
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.id = 'ppGanttDialog';
+    dlg.tabIndex = -1;
+    dlg.setAttribute('aria-labelledby', 'ppGanttTitle');
+    document.body.appendChild(dlg);
+    wireDialogEvents(dlg);
+    return dlg;
+  }
+
+  function isDialogOpen() {
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    if (!dlg) return false;
+    const attrOpen = typeof dlg.hasAttribute === 'function'
+      ? dlg.hasAttribute('open')
+      : (typeof dlg.getAttribute === 'function' && dlg.getAttribute('open') !== null);
+    return Boolean(dlg.open || attrOpen);
+  }
+
+  function cancelActivePointerSessions() {
+    if (dragSession) {
+      if (dragSession.tipEl && dragSession.tipEl.parentNode) dragSession.tipEl.remove();
+      if (dragSession.groupEl && typeof dragSession.groupEl.removeAttribute === 'function') {
+        dragSession.groupEl.removeAttribute('transform');
+      }
+      dragSession = null;
+    }
+    if (linkSession) {
+      if (linkSession.preview && linkSession.preview.style) linkSession.preview.style.display = 'none';
+      if (linkSession.tipEl && linkSession.tipEl.parentNode) linkSession.tipEl.remove();
+      linkSession = null;
+    }
+    if (splitterSession) {
+      if (splitterSession.splitterEl && splitterSession.splitterEl.classList) {
+        splitterSession.splitterEl.classList.remove('is-dragging');
+      }
+      splitterSession = null;
+    }
+  }
+
+  function close() {
+    cancelActivePointerSessions();
+    if (typeof C.flushPendingTimerNow === 'function') C.flushPendingTimerNow();
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    if (!dlg) return;
+    uiState.overlay = null;
+    try {
+      if (dlg.open && typeof dlg.close === 'function') dlg.close();
+      else if (typeof dlg.removeAttribute === 'function') dlg.removeAttribute('open');
+    } catch (_e) {}
+  }
+
+  function refreshStatus() {
+    const badge = typeof document !== 'undefined' ? document.getElementById('ppGanttSyncBadge') : null;
+    if (!badge) return;
+    const S = C.state;
+    badge.textContent = S.syncStatusText;
+    badge.className = S.syncStatusTone === 'ok' ? 'pp-gt-badge pp-gt-badge-ok'
+      : (S.syncStatusTone === 'warn' ? 'pp-gt-badge pp-gt-badge-warn'
+        : (S.syncStatusTone === 'error' ? 'pp-gt-badge pp-gt-badge-crit' : 'pp-gt-badge'));
+  }
+
+  function render() {
+    const dlg = ensureDialog();
+    if (!dlg) return;
+    const S = C.state;
+    const project = C.getProject(S.activeProjectId);
+    if (!project || !S.activeDoc) return;
+    if (!S.activeScheduled) C.recomputeSchedule({ syncMilestones: false });
+
+    const tlPanePrev = dlg.querySelector('#ppGtTlPane');
+    const gridPanePrev = dlg.querySelector('#ppGtGridPane');
+    const prevScrollTop = gridPanePrev ? gridPanePrev.scrollTop : 0;
+    const prevScrollLeft = tlPanePrev ? tlPanePrev.scrollLeft : 0;
+    const tlWidth = tlPanePrev ? tlPanePrev.clientWidth : 720;
+
+    dlg.classList.toggle('pp-gt-expanded', Boolean(uiState.expanded));
+    const tasks = S.activeDoc.tasks || [];
+    const validIds = new Set(tasks.map(t => t.id));
+    if (uiState.selectedId && !validIds.has(uiState.selectedId)) {
+      uiState.selectedId = '';
+    }
+    if (uiState.selectedIds instanceof Set) {
+      [...uiState.selectedIds].forEach(id => { if (!validIds.has(id)) uiState.selectedIds.delete(id); });
+    } else {
+      uiState.selectedIds = new Set();
+    }
+    if (uiState.lastSelectedId && !validIds.has(uiState.lastSelectedId)) {
+      uiState.lastSelectedId = '';
+    }
+
+    const syncInfo = C.getFolderSyncSummary();
+    const ctx = {
+      project,
+      doc: S.activeDoc,
+      scheduled: S.activeScheduled,
+      uiState,
+      syncText: S.syncStatusText,
+      syncTone: S.syncStatusTone,
+      canUndo: C.canUndo(),
+      canRedo: C.canRedo(),
+      selectedId: uiState.selectedId,
+      canIndent: uiState.selectedId ? M.canIndent(tasks, uiState.selectedId) : false,
+      canOutdent: uiState.selectedId ? M.canOutdent(tasks, uiState.selectedId) : false,
+      hasConflict: Boolean(S.conflictRemoteText),
+      fileName: C.fileNameFor(),
+      mspLinkedFile: C.hasActiveMspLink(S.activeProjectId),
+      canDirSync: syncInfo.supported,
+      dirConnected: syncInfo.connected,
+      hasPassphrase: Boolean(C.getSessionPassphrase()),
+      timelineWidth: tlWidth,
+      overlay: uiState.overlay,
+      pdfOpts: uiState.pdfOpts,
+      companyHolidays: (C.getDb()?.settings?.companyHolidays) || [],
+      departments: (C.getDb()?.departments) || [],
+    };
+
+    dlg.innerHTML = V.buildDialogHtml(ctx);
+
+    const gridPane = dlg.querySelector('#ppGtGridPane');
+    const tlPane = dlg.querySelector('#ppGtTlPane');
+    if (gridPane && tlPane) {
+      gridPane.scrollTop = prevScrollTop;
+      tlPane.scrollTop = prevScrollTop;
+      tlPane.scrollLeft = prevScrollLeft;
+      let syncingScroll = false;
+      gridPane.addEventListener('scroll', () => {
+        if (syncingScroll) return;
+        syncingScroll = true;
+        tlPane.scrollTop = gridPane.scrollTop;
+        syncingScroll = false;
+      }, { passive: true });
+      tlPane.addEventListener('scroll', () => {
+        if (syncingScroll) return;
+        syncingScroll = true;
+        gridPane.scrollTop = tlPane.scrollTop;
+        syncingScroll = false;
+      }, { passive: true });
+    }
+    if (isDialogOpen() && (!document.activeElement || !dlg.contains(document.activeElement))) {
+      try { dlg.focus({ preventScroll: true }); } catch (_e) {}
+    }
+  }
+
+  function applyParsedPredecessorsSafe(tasks, task, rawPredText) {
+    const { ordered } = M.computeWbsCodes(tasks);
+    const rowMap = new Map(ordered.map(e => [e.rowNum, e.id]));
+    const parsed = M.parsePredecessorString(rawPredText, rowMap);
+    const kept = [];
+    let skipped = 0;
+    const workingTasks = tasks.map(t => (t.id === task.id ? { ...t, predecessors: kept } : t));
+    parsed.forEach(p => {
+      if (M.wouldCreateCycle(workingTasks, task.id, p.taskId)) {
+        skipped++;
+      } else {
+        kept.push(p);
+      }
+    });
+    task.predecessors = kept;
+    if (skipped > 0) {
+      showDialogFeedback(`Skipped ${skipped} predecessor link(s) that would create a dependency cycle.`, 'warning');
+    }
+  }
+
+  function applyCollapseStateToScheduled(taskId, collapsedVal) {
+    const S = C.state;
+    if (!S.activeScheduled) return;
+    if (Array.isArray(S.activeScheduled.tasks)) {
+      S.activeScheduled.tasks.forEach(st => {
+        if (!taskId || st.id === taskId) st.collapsed = Boolean(collapsedVal);
+      });
+    }
+    if (S.activeScheduled.byId && taskId) {
+      const m = S.activeScheduled.byId.get(taskId);
+      if (m) m.collapsed = Boolean(collapsedVal);
+    }
+  }
+
+  function selectRangeBetween(fromId, toId) {
+    const S = C.state;
+    if (!S.activeScheduled) return;
+    const vis = V.getVisibleRows(S.activeScheduled, uiState).map(r => r.id);
+    const a = vis.indexOf(fromId);
+    const b = vis.indexOf(toId);
+    if (a < 0 || b < 0) return;
+    const [lo, hi] = a <= b ? [a, b] : [b, a];
+    for (let i = lo; i <= hi; i++) uiState.selectedIds.add(vis[i]);
+  }
+
+  function commitScheduleEdit(label, opts = {}) {
+    C.recomputeSchedule({ syncMilestones: opts.syncMilestones !== false });
+    C.scheduleSave();
+    render();
+    if (label && opts.log) C.logChange(label);
+    if (typeof ui !== 'undefined' && ui && ui.activeTab === 'health' && typeof globalThis.ppRenderHealthGanttRollup === 'function') {
+      try { globalThis.ppRenderHealthGanttRollup(); } catch (_e) {}
+    }
+  }
+
+  /* ---------- Task Mutations ---------- */
+  function addTask({ isMilestone = false, asChild = false } = {}) {
+    const S = C.state;
+    if (!S.activeDoc) return;
+    C.pushUndo(isMilestone ? 'Add milestone' : 'Add task');
+    const tasks = S.activeDoc.tasks;
+    const sel = uiState.selectedId ? tasks.find(t => t.id === uiState.selectedId) : null;
+    const parentId = asChild && sel ? sel.id : (sel ? sel.parentId : null);
+    const id = D.makeId('gt');
+    const newTask = {
+      id,
+      parentId,
+      name: isMilestone ? 'New Milestone' : 'New Task',
+      deptId: uiState.filterDept && uiState.filterDept !== 'all' && uiState.filterDept !== '__none__' ? uiState.filterDept : '',
+      durationDays: isMilestone ? 0 : 5,
+      start: '',
+      finish: '',
+      baselineStart: '',
+      baselineFinish: '',
+      percentComplete: 0,
+      isMilestone: Boolean(isMilestone),
+      predecessors: sel && !asChild ? [{ taskId: sel.id, type: 'FS', lagDays: 0 }] : [],
+      constraintType: 'ASAP',
+      constraintDate: '',
+      notes: '',
+      collapsed: false,
+      milestoneId: '',
+      syncToRoadmap: true,
+      externalUid: '',
+      externalSource: '',
+    };
+
+    if (sel) {
+      const subIds = new Set(M.getSubtreeIds(tasks, sel.id));
+      let insertIdx = tasks.length;
+      for (let i = 0; i < tasks.length; i++) {
+        if (subIds.has(tasks[i].id)) insertIdx = i + 1;
+      }
+      tasks.splice(insertIdx, 0, newTask);
+      if (asChild) sel.collapsed = false;
+    } else {
+      tasks.push(newTask);
+    }
+    uiState.selectedId = id;
+    uiState.selectedIds = new Set([id]);
+    uiState.lastSelectedId = id;
+    commitScheduleEdit(isMilestone ? 'Added milestone' : 'Added task');
+  }
+
+  function deleteSelectedTasks() {
+    const S = C.state;
+    if (!S.activeDoc) return;
+    const roots = new Set();
+    if (uiState.selectedIds instanceof Set && uiState.selectedIds.size > 0) {
+      uiState.selectedIds.forEach(id => roots.add(id));
+    } else if (uiState.selectedId) {
+      roots.add(uiState.selectedId);
+    }
+    if (roots.size === 0) return;
+    const subIds = new Set();
+    roots.forEach(id => {
+      M.getSubtreeIds(S.activeDoc.tasks, id).forEach(sid => subIds.add(sid));
+    });
+    if (subIds.size === 0) return;
+    C.pushUndo(`Delete ${subIds.size} task(s)`);
+    S.activeDoc.tasks = S.activeDoc.tasks
+      .filter(t => !subIds.has(t.id))
+      .map(t => ({
+        ...t,
+        predecessors: (t.predecessors || []).filter(p => !subIds.has(p.taskId)),
+      }));
+    uiState.selectedId = '';
+    uiState.selectedIds.clear();
+    uiState.lastSelectedId = '';
+    commitScheduleEdit(`Deleted ${subIds.size} task(s)`);
+    showDialogFeedback(`Deleted ${subIds.size} task(s) (Ctrl+Z to undo)`, 'info');
+  }
+
+  function moveSelectedTask(dir) {
+    const S = C.state;
+    if (!S.activeDoc || !uiState.selectedId) return;
+    const tasks = S.activeDoc.tasks;
+    const { ordered, metaById } = M.computeWbsCodes(tasks);
+    const cur = metaById.get(uiState.selectedId);
+    if (!cur) return;
+    const pid = cur.task.parentId ? String(cur.task.parentId) : null;
+    const siblings = ordered.filter(e => (e.task.parentId ? String(e.task.parentId) : null) === pid);
+    const sIdx = siblings.findIndex(e => e.id === cur.id);
+    const swapIdx = sIdx + dir;
+    if (sIdx < 0 || swapIdx < 0 || swapIdx >= siblings.length) return;
+
+    const aSub = new Set(M.getSubtreeIds(tasks, siblings[sIdx].id));
+    const bSub = new Set(M.getSubtreeIds(tasks, siblings[swapIdx].id));
+    const aRows = ordered.filter(e => aSub.has(e.id)).map(e => e.task);
+    const bRows = ordered.filter(e => bSub.has(e.id)).map(e => e.task);
+
+    const firstSet = dir < 0 ? bSub : aSub;
+    const secondSet = dir < 0 ? aSub : bSub;
+    const firstRows = dir < 0 ? aRows : bRows;
+    const secondRows = dir < 0 ? bRows : aRows;
+
+    const rebuilt = [];
+    let inserted = false;
+    ordered.forEach(e => {
+      if (firstSet.has(e.id) || secondSet.has(e.id)) {
+        if (!inserted) {
+          rebuilt.push(...firstRows, ...secondRows);
+          inserted = true;
+        }
+      } else {
+        rebuilt.push(e.task);
+      }
+    });
+    C.pushUndo('Reorder task');
+    S.activeDoc.tasks = rebuilt;
+    commitScheduleEdit();
+  }
+
+  /* ---------- Pointer Drag-to-Move & Resize on Timeline Bars ---------- */
+  function startDrag(ev, handleEl) {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const S = C.state;
+    if (!S.activeDoc || !S.activeScheduled) return;
+    const taskId = handleEl.getAttribute('data-task-id');
+    const mode = handleEl.getAttribute('data-gantt-drag');
+    const task = S.activeDoc.tasks.find(t => t.id === taskId);
+    const st = S.activeScheduled.byId.get(taskId);
+    if (!task || !st || st.isSummary) return;
+
+    const dlg = document.getElementById('ppGanttDialog');
+    const tlPane = dlg && dlg.querySelector('#ppGtTlPane');
+    const visRows = V.getVisibleRows(S.activeScheduled, uiState);
+    const scale = V.resolveTimelineScale(S.activeScheduled, visRows, uiState, tlPane ? tlPane.clientWidth : 720);
+
+    const groupEl = handleEl.closest('g.pp-gt-bar-group') || handleEl;
+    const tipEl = document.createElement('div');
+    tipEl.className = 'pp-gt-drag-tip';
+    document.body.appendChild(tipEl);
+
+    dragSession = {
+      taskId,
+      mode,
+      startX: ev.clientX,
+      pxPerDay: scale.pxPerDay,
+      origStartMs: st.startMs,
+      origFinishMs: st.finishMs,
+      origDur: st.durationDays,
+      isMilestone: Boolean(st.isMilestone),
+      groupEl,
+      tipEl,
+      targetStartMs: st.startMs,
+      targetDur: st.durationDays,
+      changed: false,
+      cal: S.activeScheduled.calendar,
+    };
+    updateDragVisual(ev);
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+
+  function updateDragVisual(ev) {
+    if (!dragSession) return;
+    const dx = ev.clientX - dragSession.startX;
+    const calDaysDelta = Math.round(dx / dragSession.pxPerDay);
+    const { mode, origStartMs, origFinishMs, origDur, isMilestone, cal, groupEl, tipEl } = dragSession;
+    const res = M.computeDragDateResult(mode, origStartMs, origFinishMs, origDur, calDaysDelta, cal);
+    dragSession.targetStartMs = res.targetStartMs;
+    dragSession.targetDur = res.targetDur;
+    dragSession.changed = res.changed;
+
+    if (mode === 'move') {
+      groupEl.setAttribute('transform', `translate(${(res.snappedCalDelta * dragSession.pxPerDay).toFixed(1)}, 0)`);
+      const targetFinishMs = isMilestone ? res.targetStartMs : M.addWorkOffset(res.targetStartMs, Math.max(1, origDur) - 1, cal);
+      tipEl.textContent = isMilestone
+        ? `Move milestone -> ${M.formatIsoDate(res.targetStartMs)}`
+        : `Move -> ${M.formatIsoDate(res.targetStartMs)} to ${M.formatIsoDate(targetFinishMs)}`;
+    } else {
+      const targetFinishMs = M.addWorkOffset(origStartMs, res.targetDur - 1, cal);
+      tipEl.textContent = `Duration: ${res.targetDur}d (Finish ${M.formatIsoDate(targetFinishMs)})`;
+    }
+    tipEl.style.left = `${ev.clientX + 12}px`;
+    tipEl.style.top = `${ev.clientY - 26}px`;
+  }
+
+  function finishDrag() {
+    if (!dragSession) return;
+    const ds = dragSession;
+    dragSession = null;
+    if (ds.tipEl && ds.tipEl.parentNode) ds.tipEl.remove();
+    if (ds.groupEl) ds.groupEl.removeAttribute('transform');
+
+    const S = C.state;
+    const task = S.activeDoc && S.activeDoc.tasks.find(t => t.id === ds.taskId);
+    if (!task || !ds.changed) return;
+
+    C.pushUndo(ds.mode === 'move' ? 'Drag task date' : 'Resize task duration');
+    if (ds.mode === 'move') {
+      const newStartIso = M.formatIsoDate(ds.targetStartMs);
+      task.constraintType = 'MSO';
+      task.constraintDate = newStartIso;
+    } else if (!ds.isMilestone) {
+      task.durationDays = Math.max(1, ds.targetDur);
+    }
+    commitScheduleEdit(ds.mode === 'move' ? `Moved "${task.name}"` : `Resized "${task.name}"`);
+  }
+
+  function startSplitter(ev, splitterEl) {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const dlg = document.getElementById('ppGanttDialog');
+    const splitEl = dlg && dlg.querySelector('.pp-gt-split');
+    if (!splitEl) return;
+    splitterEl.classList.add('is-dragging');
+    splitterSession = {
+      startX: ev.clientX,
+      origWidth: uiState.splitWidthPx || 540,
+      maxWidth: Math.max(420, Math.round((dlg.clientWidth || 1000) * 0.72)),
+      splitEl,
+      splitterEl,
+    };
+    ev.preventDefault();
+  }
+
+  function updateSplitter(ev) {
+    if (!splitterSession) return;
+    const next = Math.max(320, Math.min(splitterSession.maxWidth, splitterSession.origWidth + (ev.clientX - splitterSession.startX)));
+    uiState.splitWidthPx = next;
+    splitterSession.splitEl.style.setProperty('--gt-split-w', `${Math.round(next)}px`);
+  }
+
+  function finishSplitter() {
+    if (!splitterSession) return;
+    splitterSession.splitterEl.classList.remove('is-dragging');
+    splitterSession = null;
+  }
+
+  function startLinkDrag(ev, dotEl) {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const sourceId = dotEl.getAttribute('data-gantt-link-from');
+    const svg = dotEl.closest('svg');
+    const preview = svg && svg.querySelector('#ppGtLinkPreview');
+    if (!sourceId || !svg || !preview) return;
+    const rect = svg.getBoundingClientRect();
+    const x1 = Number(dotEl.getAttribute('cx')) || (ev.clientX - rect.left);
+    const y1 = Number(dotEl.getAttribute('cy')) || (ev.clientY - rect.top);
+    preview.setAttribute('x1', x1.toFixed(1));
+    preview.setAttribute('y1', y1.toFixed(1));
+    preview.setAttribute('x2', x1.toFixed(1));
+    preview.setAttribute('y2', y1.toFixed(1));
+    preview.style.display = 'block';
+    const tipEl = document.createElement('div');
+    tipEl.className = 'pp-gt-drag-tip';
+    tipEl.textContent = 'Drop on target bar to link (FS)';
+    document.body.appendChild(tipEl);
+    linkSession = { sourceId, svg, rect, preview, tipEl };
+    updateLinkDrag(ev);
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+
+  function updateLinkDrag(ev) {
+    if (!linkSession) return;
+    const rect = linkSession.svg.getBoundingClientRect();
+    const x2 = Math.max(0, ev.clientX - rect.left);
+    const y2 = Math.max(0, ev.clientY - rect.top);
+    linkSession.preview.setAttribute('x2', x2.toFixed(1));
+    linkSession.preview.setAttribute('y2', y2.toFixed(1));
+    linkSession.tipEl.style.left = `${ev.clientX + 12}px`;
+    linkSession.tipEl.style.top = `${ev.clientY - 26}px`;
+  }
+
+  function finishLinkDrag(ev) {
+    if (!linkSession) return;
+    const ls = linkSession;
+    linkSession = null;
+    ls.preview.style.display = 'none';
+    if (ls.tipEl && ls.tipEl.parentNode) ls.tipEl.remove();
+
+    const S = C.state;
+    if (!S.activeDoc || typeof document.elementFromPoint !== 'function') return;
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+    const targetGroup = hit && hit.closest ? hit.closest('[data-task-id]') : null;
+    const targetId = targetGroup ? targetGroup.getAttribute('data-task-id') : '';
+    if (!targetId || targetId === ls.sourceId) return;
+
+    const targetTask = S.activeDoc.tasks.find(t => t.id === targetId);
+    const srcTask = S.activeDoc.tasks.find(t => t.id === ls.sourceId);
+    if (!targetTask || !srcTask) return;
+    if (M.wouldCreateCycle(S.activeDoc.tasks, targetId, ls.sourceId)) {
+      C.toast('Cannot link predecessor: would create a dependency cycle.', 'warning');
+      return;
+    }
+    const exists = (targetTask.predecessors || []).some(p => p.taskId === ls.sourceId && p.type === 'FS');
+    if (exists) {
+      C.toast(`"${srcTask.name}" is already a predecessor of "${targetTask.name}".`, 'info');
+      return;
+    }
+    C.pushUndo('Drag-link predecessor');
+    if (!Array.isArray(targetTask.predecessors)) targetTask.predecessors = [];
+    targetTask.predecessors.push({ taskId: ls.sourceId, type: 'FS', lagDays: 0 });
+    commitScheduleEdit(`Linked "${srcTask.name}" -> "${targetTask.name}" (FS)`);
+    showDialogFeedback(`Linked "${srcTask.name}" -> "${targetTask.name}"`, 'success');
+  }
+
+  function scrollTimelineToToday() {
+    const dlg = document.getElementById('ppGanttDialog');
+    const S = C.state;
+    if (!dlg || !S.activeScheduled) return;
+    const tlPane = dlg.querySelector('#ppGtTlPane');
+    if (!tlPane) return;
+    const visRows = V.getVisibleRows(S.activeScheduled, uiState);
+    const scale = V.resolveTimelineScale(S.activeScheduled, visRows, uiState, tlPane.clientWidth || 720);
+    if (scale.todayMs < scale.spanStartMs || scale.todayMs > scale.spanEndMs) {
+      tlPane.scrollLeft = scale.todayMs < scale.spanStartMs ? 0 : tlPane.scrollWidth;
+      showDialogFeedback(`Today (${M.getTodayIsoUtc()}) is outside this schedule's date span.`, 'info');
+      return;
+    }
+    const todayX = ((scale.todayMs - scale.spanStartMs) / M.DAY_MS) * scale.pxPerDay;
+    tlPane.scrollLeft = Math.max(0, todayX - (tlPane.clientWidth || 600) * 0.35);
+  }
+
+  function exportActiveGanttXml() {
+    const S = C.state;
+    if (!S.activeProjectId || !S.activeDoc) return;
+    if (!S.activeScheduled) C.recomputeSchedule({ syncMilestones: false });
+    const project = C.getProject(S.activeProjectId);
+    const xmlStr = G.xml.exportGanttToMspXml(S.activeDoc, S.activeScheduled, project);
+    const fname = G.xml.xmlFilename(project, S.activeProjectId);
+    C.downloadText(fname, xmlStr, 'application/xml');
+    showDialogFeedback(`Exported ${fname}`, 'success');
+  }
+
+  /* ---------- Export / Import Handlers ---------- */
+  function readPdfFormOpts(form) {
+    return {
+      format: form.querySelector('select[name="format"]')?.value === 'a3' ? 'a3' : 'a4',
+      scaleMode: form.querySelector('select[name="scaleMode"]')?.value === 'tile' ? 'tile' : 'fit',
+      highlightCritical: Boolean(form.querySelector('input[name="highlightCritical"]')?.checked),
+      showDeps: Boolean(form.querySelector('input[name="showDeps"]')?.checked),
+      includeCompleted: Boolean(form.querySelector('input[name="includeCompleted"]')?.checked),
+      showToday: Boolean(form.querySelector('input[name="showToday"]')?.checked),
+      showBaseline: Boolean(form.querySelector('input[name="showBaseline"]')?.checked),
+      colorByDept: Boolean(form.querySelector('input[name="colorByDept"]')?.checked),
+    };
+  }
+
+  async function exportActiveGanttPdf(opts, forcePrint = false) {
+    const S = C.state;
+    if (!S.activeProjectId || !S.activeDoc) return;
+    if (!S.activeScheduled) C.recomputeSchedule({ syncMilestones: false });
+    const project = C.getProject(S.activeProjectId);
+    const date = new Date().toISOString().slice(0, 10);
+    const baseOpts = opts || uiState.pdfOpts;
+    const model = G.pdf.buildPdfModel(S.activeDoc, S.activeScheduled, project, C.getUserName(), date, {
+      ...baseOpts,
+      departments: (C.getDb()?.departments) || [],
+    });
+    const JsPdf = !forcePrint && typeof window !== 'undefined' && window.jspdf && window.jspdf.jsPDF ? window.jspdf.jsPDF : null;
+    if (JsPdf) {
+      try {
+        const fname = G.pdf.pdfFilename(project, S.activeProjectId, date);
+        const pdfDoc = G.pdf.renderPdf(JsPdf, model);
+        const pdfBlob = typeof pdfDoc.output === 'function' ? pdfDoc.output('blob') : null;
+        if (pdfBlob && typeof shareOrDownloadFile === 'function') {
+          const outcome = await shareOrDownloadFile(pdfBlob, fname, 'application/pdf', `Gantt Schedule — ${project.code || 'Project'}`, { mode: 'download' });
+          if (outcome !== 'cancelled') {
+            if (typeof recordDumpEvent === 'function') {
+              recordDumpEvent('PDF', fname, pdfBlob.size || 0, `Gantt vector PDF (${model.rows.length} rows)`);
+            }
+            showDialogFeedback(`Saved ${fname} (${model.rows.length} rows)`, 'success');
+          }
+          return;
+        }
+        if (pdfBlob) {
+          const url = URL.createObjectURL(pdfBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 10000);
+          showDialogFeedback(`Saved ${fname}`, 'success');
+          return;
+        }
+        pdfDoc.save(fname);
+        showDialogFeedback(`Saved ${fname}`, 'success');
+        return;
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) console.error('[Gantt PDF]', err);
+        showDialogFeedback((err && err.message) || 'Vector PDF failed; opening print preview with chart.', 'warning');
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      const html = G.pdf.buildPrintHtml(model);
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const w = window.open(url, '_blank');
+      if (!w) { showDialogFeedback('Popup blocked — allow popups for print preview.', 'warning'); return; }
+      w.addEventListener('load', () => { try { w.focus(); } catch (_e) {} });
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 60000);
+    }
+  }
+
+  async function exportActiveGanttJson() {
+    const S = C.state;
+    if (!S.activeDoc) return;
+    try {
+      const requireEnc = Boolean(C.getSessionPassphrase());
+      const { text, encrypted } = await D.encodeGanttForDisk(S.activeDoc, requireEnc);
+      const fname = C.fileNameFor();
+      C.downloadText(fname, text, 'application/json');
+      C.toast(`Exported ${fname}${encrypted ? ' (AES-256-GCM)' : ''}`, 'success');
+    } catch (err) {
+      C.toast((err && err.message) || 'Could not export Gantt JSON.', 'error');
+    }
+  }
+
+  /* ---------- Dialog Event Delegation ---------- */
+  function wireDialogEvents(dlg) {
+    if (dlg.__ppGanttWired) return;
+    dlg.__ppGanttWired = true;
+
+    dlg.addEventListener('pointerdown', (ev) => {
+      lastPointerShift = Boolean(ev.shiftKey);
+      if (ev.target && ev.target.id === 'ppGtSplitter') {
+        startSplitter(ev, ev.target);
+        return;
+      }
+      const linkDot = ev.target && ev.target.closest ? ev.target.closest('[data-gantt-link-from]') : null;
+      if (linkDot) {
+        startLinkDrag(ev, linkDot);
+        return;
+      }
+      const dragEl = ev.target && ev.target.closest ? ev.target.closest('[data-gantt-drag]') : null;
+      if (dragEl) startDrag(ev, dragEl);
+    });
+
+    dlg.addEventListener('dblclick', (ev) => {
+      const barGroup = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id]') : null;
+      if (!barGroup || !C.state.activeDoc) return;
+      const tid = barGroup.getAttribute('data-task-id');
+      const t = C.state.activeDoc.tasks.find(x => x.id === tid);
+      if (t) {
+        uiState.selectedId = tid;
+        uiState.selectedIds = new Set([tid]);
+        uiState.lastSelectedId = tid;
+        uiState.overlay = { type: 'task', task: t };
+        render();
+      }
+    });
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointermove', (ev) => {
+        if (splitterSession) updateSplitter(ev);
+        else if (linkSession) updateLinkDrag(ev);
+        else if (dragSession) updateDragVisual(ev);
+      });
+      window.addEventListener('pointerup', (ev) => {
+        if (splitterSession) finishSplitter();
+        else if (linkSession) finishLinkDrag(ev);
+        else if (dragSession) finishDrag();
+      });
+      window.addEventListener('pointercancel', () => {
+        cancelActivePointerSessions();
+      });
+    }
+
+    const isTextEditable = (el) => Boolean(el && (
+      el.tagName === 'TEXTAREA'
+      || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(String(el.type || '').toLowerCase()))
+    ));
+    function handleGanttKeydown(ev) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !ev.shiftKey) {
+        if (isTextEditable(ev.target)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (C.undo()) showDialogFeedback('Undid last Gantt change.', 'info');
+      } else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === 'y' || (ev.key.toLowerCase() === 'z' && ev.shiftKey))) {
+        if (isTextEditable(ev.target)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (C.redo()) showDialogFeedback('Redid Gantt change.', 'info');
+      } else if (ev.key === 'Escape' && uiState.overlay) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        uiState.overlay = null;
+        render();
+      } else if (ev.key === 'Delete' && !uiState.overlay) {
+        const tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        deleteSelectedTasks();
+      }
+    }
+    dlg.addEventListener('keydown', handleGanttKeydown);
+    dlg.addEventListener('cancel', (ev) => {
+      if (uiState.overlay) {
+        ev.preventDefault();
+        uiState.overlay = null;
+        render();
+      }
+    });
+    if (!docKeyBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      docKeyBound = true;
+      document.addEventListener('keydown', (ev) => {
+        const curDlg = document.getElementById('ppGanttDialog');
+        if (!curDlg || !isDialogOpen()) return;
+        if (ev.target && curDlg.contains(ev.target)) return;
+        const modalOv = document.getElementById('modalOverlay');
+        if (modalOv && !modalOv.classList.contains('hidden')) return;
+        if (document.querySelector('dialog[open]:not(#ppGanttDialog)')) return;
+        handleGanttKeydown(ev);
+      });
+    }
+
+    dlg.addEventListener('click', async (ev) => {
+      const row = ev.target && ev.target.closest ? ev.target.closest('tr[data-task-id]') : null;
+      if (row && !ev.target.closest('button, input, select')) {
+        const rid = row.getAttribute('data-task-id');
+        if (rid) {
+          if (ev.shiftKey && uiState.lastSelectedId) {
+            selectRangeBetween(uiState.lastSelectedId, rid);
+            uiState.selectedId = rid;
+          } else if (ev.ctrlKey || ev.metaKey) {
+            if (uiState.selectedIds.has(rid)) uiState.selectedIds.delete(rid);
+            else uiState.selectedIds.add(rid);
+            uiState.selectedId = rid;
+            uiState.lastSelectedId = rid;
+          } else if (rid !== uiState.selectedId || uiState.selectedIds.size > 1) {
+            uiState.selectedId = rid;
+            uiState.selectedIds = new Set([rid]);
+            uiState.lastSelectedId = rid;
+          }
+          render();
+          return;
+        }
+      }
+
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-gt-overlay-bg') === '1') {
+        uiState.overlay = null;
+        render();
+        return;
+      }
+
+      if (ev.target && ev.target.id === 'ppGanttCloseBtn') {
+        close();
+        return;
+      }
+
+      const actEl = ev.target && ev.target.closest ? ev.target.closest('[data-gt-act]') : null;
+      if (!actEl) return;
+      const act = actEl.getAttribute('data-gt-act');
+      const tid = actEl.getAttribute('data-task-id') || '';
+      const S = C.state;
+
+      if (act === 'toggle-expand') { uiState.expanded = !uiState.expanded; render(); }
+      else if (act === 'close-overlay') { uiState.overlay = null; render(); }
+      else if (act === 'add-task') addTask({ isMilestone: false, asChild: false });
+      else if (act === 'add-ms') addTask({ isMilestone: true, asChild: false });
+      else if (act === 'add-sub') addTask({ isMilestone: false, asChild: true });
+      else if (act === 'del-task') deleteSelectedTasks();
+      else if (act === 'clear-selection') {
+        uiState.selectedIds.clear();
+        uiState.selectedId = '';
+        uiState.lastSelectedId = '';
+        render();
+      } else if (act === 'expand-all' && S.activeDoc) {
+        S.activeDoc.tasks.forEach(t => { t.collapsed = false; });
+        applyCollapseStateToScheduled(null, false);
+        C.getCache()[S.activeProjectId] = S.activeDoc;
+        C.persistCache();
+        render();
+      } else if (act === 'collapse-all' && S.activeDoc && S.activeScheduled) {
+        S.activeDoc.tasks.forEach(t => {
+          const st = S.activeScheduled.byId && S.activeScheduled.byId.get(t.id);
+          t.collapsed = Boolean(st && st.isSummary);
+          if (st && st.isSummary) st.collapsed = true;
+        });
+        C.getCache()[S.activeProjectId] = S.activeDoc;
+        C.persistCache();
+        render();
+      } else if (act === 'fix-cycles' && S.activeDoc && S.activeScheduled) {
+        const details = Array.isArray(S.activeScheduled.cycleDetails) ? S.activeScheduled.cycleDetails : [];
+        if (details.length > 0) {
+          C.pushUndo('Remove cyclic predecessor links');
+          let removed = 0;
+          details.forEach(cd => {
+            const task = S.activeDoc.tasks.find(x => x.id === cd.taskId);
+            if (!task || !Array.isArray(task.predecessors)) return;
+            const badIds = new Set((cd.droppedPreds || []).map(dp => String(dp.predId)));
+            const before = task.predecessors.length;
+            task.predecessors = task.predecessors.filter(p => !badIds.has(String(p.taskId)));
+            removed += (before - task.predecessors.length);
+          });
+          commitScheduleEdit(`Removed ${removed} cyclic predecessor link(s)`);
+          showDialogFeedback(`Removed ${removed} circular link(s).`, 'success');
+        }
+      } else if (act === 'print-pdf') {
+        const form = dlg.querySelector('#ppGtPdfForm');
+        if (form) uiState.pdfOpts = readPdfFormOpts(form);
+        uiState.overlay = null;
+        await exportActiveGanttPdf(uiState.pdfOpts, true);
+        render();
+      } else if (act === 'move-up') moveSelectedTask(-1);
+      else if (act === 'move-down') moveSelectedTask(1);
+      else if (act === 'undo') {
+        if (C.undo()) showDialogFeedback('Undid last Gantt change.', 'info');
+      } else if (act === 'redo') {
+        if (C.redo()) showDialogFeedback('Redid Gantt change.', 'info');
+      }
+      else if (act === 'indent' && uiState.selectedId && S.activeDoc) {
+        C.pushUndo('Indent task');
+        S.activeDoc.tasks = M.indentTask(S.activeDoc.tasks, uiState.selectedId);
+        commitScheduleEdit();
+      } else if (act === 'outdent' && uiState.selectedId && S.activeDoc) {
+        C.pushUndo('Outdent task');
+        S.activeDoc.tasks = M.outdentTask(S.activeDoc.tasks, uiState.selectedId);
+        commitScheduleEdit();
+      } else if (act === 'toggle-crit') { uiState.showCritical = !uiState.showCritical; render(); }
+      else if (act === 'toggle-color-dept') { uiState.colorByDept = !uiState.colorByDept; render(); }
+      else if (act === 'toggle-deps') { uiState.showDeps = !uiState.showDeps; render(); }
+      else if (act === 'toggle-baseline') { uiState.showBaseline = !uiState.showBaseline; render(); }
+      else if (act === 'set-baseline' && S.activeDoc) {
+        C.pushUndo('Set baseline');
+        D.captureGanttBaseline(S.activeDoc, S.activeScheduled);
+        uiState.showBaseline = true;
+        commitScheduleEdit('Captured schedule baseline');
+        C.toast('Baseline saved for all tasks & milestones.', 'success');
+      } else if (act === 'clear-baseline' && S.activeDoc) {
+        C.pushUndo('Clear baseline');
+        D.clearGanttBaseline(S.activeDoc);
+        commitScheduleEdit('Cleared schedule baseline');
+        C.toast('Baseline cleared.', 'info');
+      } else if (act === 'scroll-today') {
+        scrollTimelineToToday();
+      } else if (act === 'clear-constraint' && tid && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === tid);
+        if (t) {
+          C.pushUndo('Reset constraint to ASAP');
+          t.constraintType = 'ASAP';
+          t.constraintDate = '';
+          commitScheduleEdit(`Reset "${t.name}" to ASAP`);
+          C.toast(`Reset "${t.name}" constraint to ASAP.`, 'info');
+        }
+      } else if (act === 'export-xml') {
+        exportActiveGanttXml();
+      } else if (act === 'toggle-hide-done') { uiState.hideCompleted = !uiState.hideCompleted; render(); }
+      else if (act === 'toggle-collapse' && tid && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === tid);
+        if (t) {
+          t.collapsed = !t.collapsed;
+          applyCollapseStateToScheduled(tid, t.collapsed);
+          C.getCache()[S.activeProjectId] = S.activeDoc;
+          C.persistCache();
+          render();
+        }
+      } else if (act === 'toggle-roadmap' && tid && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === tid);
+        if (t && t.isMilestone) {
+          C.pushUndo('Toggle roadmap milestone sync');
+          t.syncToRoadmap = t.syncToRoadmap === false;
+          commitScheduleEdit();
+        }
+      } else if (act === 'edit-task' && tid && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === tid);
+        if (t) {
+          uiState.selectedId = tid;
+          uiState.overlay = { type: 'task', task: t };
+          render();
+        }
+      } else if (act === 'open-xml') {
+        uiState.overlay = { type: 'xml', preview: null, fileName: '' };
+        render();
+      } else if (act === 'pick-xml') {
+        const xmlInp = dlg.querySelector('#ppGtXmlFileInput');
+        if (xmlInp) { xmlInp.value = ''; xmlInp.click(); }
+      } else if (act === 'pull-ms' && S.activeDoc) {
+        C.pushUndo('Pull project milestones');
+        const res = D.importDbMilestonesIntoGantt(S.activeDoc, S.activeProjectId, C.getDb());
+        if (res.addedCount > 0) {
+          commitScheduleEdit(`Pulled ${res.addedCount} roadmap milestone(s)`);
+          C.toast(`Added ${res.addedCount} project milestone(s) to Gantt.`, 'success');
+        } else {
+          C.toast('All existing Roadmap milestones for this project are already in the Gantt schedule.', 'info');
+        }
+      } else if (act === 'open-pdf') {
+        uiState.overlay = { type: 'pdf' };
+        render();
+      } else if (act === 'open-calendar') {
+        uiState.overlay = { type: 'calendar' };
+        render();
+      } else if (act === 'remove-holiday' && S.activeDoc) {
+        const scope = actEl.getAttribute('data-scope');
+        const date = actEl.getAttribute('data-date');
+        const endDate = actEl.getAttribute('data-end-date') || '';
+        if (date) {
+          const isRange = Boolean(endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate) && endDate >= date);
+          const matches = (d) => (isRange ? (d >= date && d <= endDate) : (d === date));
+          const lbl = isRange ? `${date}\u2013${endDate}` : date;
+          if (scope === 'workspace') {
+            const db = C.getDb();
+            if (db && db.settings && Array.isArray(db.settings.companyHolidays)) {
+              const prev = db.settings.companyHolidays;
+              const next = prev.filter(d => !matches(d));
+              if (next.length !== prev.length) {
+                C.pushUndo(isRange ? 'Remove workspace holidays' : 'Remove workspace holiday');
+                db.settings.companyHolidays = next;
+                if (typeof touchDBAndSave === 'function') touchDBAndSave();
+                commitScheduleEdit(`Removed workspace holiday${isRange ? 's' : ''} ${lbl}`);
+                showDialogFeedback(`Removed workspace holiday${isRange ? 's' : ''} ${lbl}.`, 'info');
+              }
+            }
+          } else {
+            const prev = (S.activeDoc.calendar && Array.isArray(S.activeDoc.calendar.holidays)) ? S.activeDoc.calendar.holidays : [];
+            const next = prev.filter(d => !matches(d));
+            if (next.length !== prev.length) {
+              C.pushUndo(isRange ? 'Remove project holidays' : 'Remove project holiday');
+              S.activeDoc.calendar.holidays = next;
+              commitScheduleEdit(`Removed project holiday${isRange ? 's' : ''} ${lbl}`);
+              showDialogFeedback(`Removed project holiday${isRange ? 's' : ''} ${lbl}.`, 'info');
+            }
+          }
+        }
+      } else if (act === 'export-json') {
+        await exportActiveGanttJson();
+      } else if (act === 'import-json') {
+        const jsonInp = dlg.querySelector('#ppGtJsonFileInput');
+        if (jsonInp) { jsonInp.value = ''; jsonInp.click(); }
+      } else if (act === 'link-folder') {
+        await C.linkFolder();
+        render();
+      } else if (act === 'passphrase' && typeof openSyncEncryptionDialog === 'function') {
+        openSyncEncryptionDialog('Set or unlock the single session passphrase shared by your roadmap, PBS, and Gantt files.');
+      } else if (act === 'conflict-merge' && S.conflictRemoteDoc && S.activeDoc) {
+        C.pushUndo('Merge remote Gantt');
+        const merged = D.mergeConflictDocs(S.activeDoc, S.conflictRemoteDoc);
+        C.replaceDoc(merged, S.activeWasEncrypted);
+        await C.writeToFolder(true);
+        render();
+      } else if (act === 'conflict-keep') {
+        await C.writeToFolder(true);
+        render();
+      } else if (act === 'conflict-remote') {
+        await C.syncFromFolder({ forceDiscard: true });
+        render();
+      }
+    });
+
+    dlg.addEventListener('change', async (ev) => {
+      const el = ev.target;
+      const S = C.state;
+      if (!el || !S.activeDoc) return;
+
+      if (el.getAttribute && el.getAttribute('data-gt-sel-all') === '1') {
+        const vis = S.activeScheduled ? V.getVisibleRows(S.activeScheduled, uiState) : [];
+        if (el.checked) {
+          vis.forEach(r => uiState.selectedIds.add(r.id));
+          if (!uiState.selectedId && vis.length > 0) uiState.selectedId = vis[0].id;
+        } else {
+          uiState.selectedIds.clear();
+          uiState.selectedId = '';
+          uiState.lastSelectedId = '';
+        }
+        render();
+        return;
+      }
+      const selRowId = el.getAttribute && el.getAttribute('data-gt-sel-row');
+      if (selRowId) {
+        if (lastPointerShift && uiState.lastSelectedId) {
+          selectRangeBetween(uiState.lastSelectedId, selRowId);
+          uiState.selectedId = selRowId;
+        } else if (el.checked) {
+          uiState.selectedIds.add(selRowId);
+          uiState.selectedId = selRowId;
+          uiState.lastSelectedId = selRowId;
+        } else {
+          uiState.selectedIds.delete(selRowId);
+          if (uiState.selectedId === selRowId) {
+            uiState.selectedId = [...uiState.selectedIds][0] || '';
+          }
+        }
+        lastPointerShift = false;
+        render();
+        return;
+      }
+      if (el.id === 'ppGtZoomSel') {
+        uiState.zoom = el.value || 'week';
+        render();
+        return;
+      }
+      if (el.id === 'ppGtDeptFilter') {
+        uiState.filterDept = el.value || 'all';
+        render();
+        return;
+      }
+      if (el.id === 'ppGtSyncShutdownsCb' || (el.getAttribute && el.getAttribute('data-gt-act') === 'toggle-company-shutdowns')) {
+        C.pushUndo('Toggle Setup shutdown sync');
+        if (!S.activeDoc.calendar || typeof S.activeDoc.calendar !== 'object') {
+          S.activeDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: true };
+        }
+        S.activeDoc.calendar.includeCompanyShutdowns = Boolean(el.checked);
+        commitScheduleEdit('Toggled Setup shutdown/holiday sync');
+        return;
+      }
+      if (el.name === 'isMilestone' && el.closest && el.closest('#ppGtTaskEditForm')) {
+        const form = el.closest('#ppGtTaskEditForm');
+        const durIn = form.querySelector('input[name="durationDays"]');
+        if (durIn) {
+          durIn.disabled = Boolean(el.checked);
+          durIn.value = el.checked ? '0' : String(Math.max(1, Math.round(Number(durIn.value) || 5)));
+        }
+        return;
+      }
+      if (el.id === 'gtHolScope') {
+        uiState.holidayScope = el.value === 'project' ? 'project' : 'workspace';
+        return;
+      }
+      if (el.id === 'gtHolSkipWeekends') {
+        uiState.holidaySkipWeekends = Boolean(el.checked);
+        return;
+      }
+      if (el.id === 'gtHolDate') {
+        const endEl = dlg.querySelector('#gtHolEndDate');
+        if (endEl) {
+          endEl.min = el.value || '';
+          if (endEl.value && el.value && endEl.value < el.value) endEl.value = el.value;
+        }
+        return;
+      }
+      if (el.id === 'ppGtProjStart' && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
+        C.pushUndo('Change project start date');
+        S.activeDoc.projectStart = el.value;
+        commitScheduleEdit('Updated Gantt project start');
+        return;
+      }
+      if (el.id === 'ppGtXmlFileInput') {
+        const f = el.files && el.files[0];
+        if (!f) return;
+        try {
+          const text = await f.text();
+          const project = C.getProject(S.activeProjectId);
+          const parsed = G.xml.parseMspXmlToGantt(text, project, { userName: C.getUserName() });
+          uiState.overlay = { type: 'xml', preview: parsed, fileName: f.name };
+          render();
+        } catch (err) {
+          C.toast((err && err.message) || 'Could not parse MS Project XML file.', 'error');
+        } finally {
+          el.value = '';
+        }
+        return;
+      }
+      if (el.id === 'ppGtJsonFileInput') {
+        const f = el.files && el.files[0];
+        if (!f) return;
+        try {
+          const rawText = await f.text();
+          const project = C.getProject(S.activeProjectId);
+          const { doc, wasEncrypted } = await D.decodeGanttFromText(rawText, project, undefined, C.getUserName());
+          C.pushUndo('Import Gantt JSON');
+          C.replaceDoc(doc, wasEncrypted);
+          C.scheduleSave();
+          render();
+          C.toast(`Loaded Gantt from ${f.name}`, 'success');
+        } catch (err) {
+          C.toast((err && err.message) || 'Could not import Gantt JSON.', 'error');
+        } finally {
+          el.value = '';
+        }
+        return;
+      }
+
+      const field = el.getAttribute && el.getAttribute('data-gt-field');
+      const tid = el.getAttribute && el.getAttribute('data-task-id');
+      if (!field || !tid) return;
+      const task = S.activeDoc.tasks.find(t => t.id === tid);
+      if (!task) return;
+
+      C.pushUndo(`Edit ${field}`);
+      if (field === 'done') {
+        task.percentComplete = el.checked ? 100 : 0;
+      } else if (field === 'name') {
+        task.name = String(el.value || '').trim() || 'Untitled Task';
+      } else if (field === 'durationDays' && !task.isMilestone) {
+        task.durationDays = Math.max(1, Math.round(Number(el.value) || 1));
+      } else if (field === 'percentComplete') {
+        task.percentComplete = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
+      } else if (field === 'preds') {
+        applyParsedPredecessorsSafe(S.activeDoc.tasks, task, el.value);
+      }
+      commitScheduleEdit();
+    });
+
+    dlg.addEventListener('submit', (ev) => {
+      const form = ev.target;
+      const S = C.state;
+      if (!form || !S.activeDoc) return;
+
+      if (form.id === 'ppGtTaskEditForm') {
+        ev.preventDefault();
+        const tid = form.getAttribute('data-task-id');
+        const task = S.activeDoc.tasks.find(t => t.id === tid);
+        if (!task) return;
+        C.pushUndo('Edit task details');
+        const fd = new FormData(form);
+        task.name = String(fd.get('name') || '').trim() || task.name;
+        const isMsInput = form.querySelector('input[name="isMilestone"]');
+        if (isMsInput && !isMsInput.disabled) {
+          task.isMilestone = Boolean(isMsInput.checked);
+        }
+        if (task.isMilestone) {
+          task.durationDays = 0;
+        } else {
+          const durIn = form.querySelector('input[name="durationDays"]');
+          const wasSummary = Boolean(C.state.activeScheduled?.byId?.get(task.id)?.isSummary);
+          if (durIn && (!durIn.disabled || !wasSummary)) {
+            task.durationDays = Math.max(1, Math.round(Number(fd.get('durationDays')) || task.durationDays || 1));
+          }
+        }
+        const pctIn = form.querySelector('input[name="percentComplete"]');
+        if (pctIn && !pctIn.disabled) {
+          task.percentComplete = Math.max(0, Math.min(100, Math.round(Number(fd.get('percentComplete')) || 0)));
+        }
+        const cTypeSel = form.querySelector('select[name="constraintType"]');
+        if (cTypeSel && !cTypeSel.disabled) {
+          task.constraintType = String(fd.get('constraintType') || 'ASAP');
+          task.constraintDate = task.constraintType === 'ASAP' ? '' : String(fd.get('constraintDate') || '');
+        }
+        const syncCb = form.querySelector('input[name="syncToRoadmap"]');
+        if (syncCb) task.syncToRoadmap = Boolean(syncCb.checked);
+        const deptSel = form.querySelector('select[name="deptId"]');
+        if (deptSel) task.deptId = String(deptSel.value || '').trim();
+        task.notes = String(fd.get('notes') || '').trim();
+
+        applyParsedPredecessorsSafe(S.activeDoc.tasks, task, fd.get('preds'));
+
+        uiState.overlay = null;
+        commitScheduleEdit(`Updated "${task.name}"`);
+      } else if (form.id === 'ppGtXmlImportForm') {
+        ev.preventDefault();
+        const ov = uiState.overlay;
+        if (!ov || ov.type !== 'xml' || !ov.preview) return;
+        const fd = new FormData(form);
+        const mode = String(fd.get('xmlMode') || 'replace');
+        const syncRoadmap = Boolean(form.querySelector('input[name="syncRoadmap"]')?.checked);
+        const incoming = ov.preview.doc;
+        incoming.tasks.forEach(t => { t.syncToRoadmap = syncRoadmap; });
+
+        C.pushUndo('Import MS Project XML');
+        if (mode === 'append' && S.activeDoc.tasks.length > 0) {
+          const idRemap = new Map();
+          incoming.tasks.forEach(t => idRemap.set(t.id, D.makeId('gt')));
+          const phaseId = D.makeId('gt');
+          S.activeDoc.tasks.push({
+            id: phaseId,
+            parentId: null,
+            name: ov.fileName ? ov.fileName.replace(/\.xml$/i, '') : 'Imported XML Phase',
+            deptId: '',
+            durationDays: 1,
+            start: '',
+            finish: '',
+            baselineStart: '',
+            baselineFinish: '',
+            percentComplete: 0,
+            isMilestone: false,
+            predecessors: [],
+            constraintType: 'ASAP',
+            constraintDate: '',
+            notes: '',
+            collapsed: false,
+            milestoneId: '',
+            syncToRoadmap: true,
+            externalUid: '',
+            externalSource: 'msproject',
+          });
+          incoming.tasks.forEach(t => {
+            S.activeDoc.tasks.push({
+              ...t,
+              id: idRemap.get(t.id),
+              parentId: t.parentId ? idRemap.get(t.parentId) : phaseId,
+              predecessors: (t.predecessors || []).map(p => ({ ...p, taskId: idRemap.get(p.taskId) })).filter(p => p.taskId),
+            });
+          });
+        } else {
+          S.activeDoc = incoming;
+        }
+        uiState.overlay = null;
+        C.replaceDoc(S.activeDoc, S.activeWasEncrypted, { syncMilestones: syncRoadmap });
+        C.scheduleSave();
+        C.logChange(`Imported MS Project XML (${ov.preview.stats.taskCount} tasks)`);
+        render();
+        C.toast(`Imported ${ov.preview.stats.taskCount} tasks (${ov.preview.stats.milestoneCount} milestones) from ${ov.fileName}.`, 'success');
+      } else if (form.id === 'ppGtPdfForm') {
+        ev.preventDefault();
+        uiState.pdfOpts = readPdfFormOpts(form);
+        uiState.overlay = null;
+        exportActiveGanttPdf(uiState.pdfOpts, false);
+        render();
+      } else if (form.id === 'ppGtHolidayForm') {
+        ev.preventDefault();
+        const fd = new FormData(form);
+        const startDate = String(fd.get('date') || '').trim();
+        const endDate = String(fd.get('endDate') || '').trim();
+        const scope = String(fd.get('scope') || 'workspace');
+        const skipWeekends = Boolean(fd.get('skipWeekends'));
+        uiState.holidayScope = scope === 'project' ? 'project' : 'workspace';
+        uiState.holidaySkipWeekends = skipWeekends;
+        const workDays = (S.activeDoc && S.activeDoc.calendar && Array.isArray(S.activeDoc.calendar.workDays))
+          ? S.activeDoc.calendar.workDays
+          : [1, 2, 3, 4, 5];
+        const rangeRes = G.cpm.expandHolidayDateRange(startDate, endDate || startDate, {
+          skipNonWorking: skipWeekends,
+          workDays,
+        });
+        if (!rangeRes.ok) {
+          showDialogFeedback(rangeRes.error || 'Invalid holiday date range.', 'warning');
+          return;
+        }
+        if (!rangeRes.dates.length) {
+          showDialogFeedback('Selected range contains only non-working weekend days. Uncheck "Skip weekends" to include them.', 'warning');
+          return;
+        }
+        if (scope === 'workspace') {
+          const db = C.getDb();
+          if (db) {
+            if (!db.settings || typeof db.settings !== 'object') db.settings = {};
+            const existing = Array.isArray(db.settings.companyHolidays) ? db.settings.companyHolidays : [];
+            const set = new Set(existing);
+            let added = 0;
+            rangeRes.dates.forEach(d => {
+              if (!set.has(d)) { set.add(d); added += 1; }
+            });
+            if (added === 0) {
+              showDialogFeedback('All selected date(s) are already in Workspace Holidays.', 'info');
+              return;
+            }
+            C.pushUndo(added === 1 ? 'Add workspace holiday' : `Add ${added} workspace holidays`);
+            db.settings.companyHolidays = Array.from(set).sort();
+            if (typeof touchDBAndSave === 'function') touchDBAndSave();
+            const rangeLabel = rangeRes.dates.length === 1 ? rangeRes.dates[0] : `${rangeRes.start}\u2013${rangeRes.end} (${added}d)`;
+            commitScheduleEdit(`Added workspace holiday${added === 1 ? '' : 's'} ${rangeLabel}`);
+            showDialogFeedback(`Added ${added} workspace holiday${added === 1 ? '' : 's'}.`, 'success');
+          }
+        } else {
+          const existing = (S.activeDoc.calendar && Array.isArray(S.activeDoc.calendar.holidays))
+            ? S.activeDoc.calendar.holidays
+            : [];
+          const set = new Set(existing);
+          let added = 0;
+          rangeRes.dates.forEach(d => {
+            if (!set.has(d)) { set.add(d); added += 1; }
+          });
+          if (added === 0) {
+            showDialogFeedback('All selected date(s) are already in Project Holidays.', 'info');
+            return;
+          }
+          C.pushUndo(added === 1 ? 'Add project holiday' : `Add ${added} project holidays`);
+          if (!S.activeDoc.calendar || typeof S.activeDoc.calendar !== 'object') {
+            S.activeDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: true };
+          }
+          S.activeDoc.calendar.holidays = Array.from(set).sort();
+          const rangeLabel = rangeRes.dates.length === 1 ? rangeRes.dates[0] : `${rangeRes.start}\u2013${rangeRes.end} (${added}d)`;
+          commitScheduleEdit(`Added project holiday${added === 1 ? '' : 's'} ${rangeLabel}`);
+          showDialogFeedback(`Added ${added} project holiday${added === 1 ? '' : 's'}.`, 'success');
+        }
+      }
+    });
+  }
+
+  async function openProjectGanttModal(projectId) {
+    if (!C.isGanttModuleEnabled()) {
+      C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
+      return;
+    }
+    const project = C.getProject(projectId);
+    if (!project) return;
+    uiState.selectedId = '';
+    uiState.selectedIds = new Set();
+    uiState.lastSelectedId = '';
+    uiState.overlay = null;
+    C.openSession(projectId);
+    const dlg = ensureDialog();
+    if (!dlg) return;
+    render();
+    if (typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute('open', 'open');
+    }
+    await C.initFolder({ allowPrompt: true });
+    render();
+  }
+
+  /* ---------- Host Integration: Projects Table, Folder Sync Bar & Admin Settings Toggle ---------- */
+  function refreshProjectsSyncBar() {
+    if (typeof document === 'undefined') return;
+    const sidecarHost = document.getElementById('ppProjectsSidecarHost');
+    const panel = document.getElementById('subtab-projects');
+    const mountTarget = sidecarHost || panel;
+    const existing = document.getElementById('ppGanttProjectsSyncBar');
+    if (!C.isGanttModuleEnabled()) {
+      if (existing) existing.remove();
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+      return;
+    }
+    if (!mountTarget || typeof mountTarget.insertBefore !== 'function' || typeof C.getFolderSyncSummary !== 'function') return;
+    const info = C.getFolderSyncSummary();
+    if (!info.supported) {
+      if (existing) existing.remove();
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+      return;
+    }
+    V.injectStyles();
+    let bar = existing;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'ppGanttProjectsSyncBar';
+      bar.className = 'pp-gt-syncbar';
+      const pbsBar = document.getElementById('ppPbsProjectsSyncBar');
+      if (pbsBar && pbsBar.parentElement === mountTarget && pbsBar.nextSibling) mountTarget.insertBefore(bar, pbsBar.nextSibling);
+      else if (sidecarHost) mountTarget.appendChild(bar);
+      else mountTarget.insertBefore(bar, mountTarget.firstChild);
+    } else if (sidecarHost && bar.parentElement !== sidecarHost) {
+      sidecarHost.appendChild(bar);
+    }
+    let dotColor = '#94a3b8';
+    let textHtml = '<strong>Gantt Folder Sync:</strong> Local browser cache';
+    let actionsHtml = '<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gantt-bar-act="link">Link Gantt Folder</button>';
+    if (info.connected) {
+      dotColor = '#10b981';
+      textHtml = `<strong>Gantt Auto-Sync:</strong> <span>${V.esc(info.folderName || 'Shared Folder')}</span> <span style="opacity:.72">(syncing automatically)</span>`;
+      actionsHtml = '<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gantt-bar-act="sync">Sync Now</button> <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gantt-bar-act="link">Change Folder</button>';
+    } else if (info.rememberedName) {
+      dotColor = '#f59e0b';
+      textHtml = `<strong>Gantt Folder remembered:</strong> <span>${V.esc(info.rememberedName)}</span> <span style="opacity:.78">&mdash; click to resume automatic sync</span>`;
+      actionsHtml = '<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gantt-bar-act="reconnect">Reconnect Gantt Folder</button>';
+    } else if (info.dbFolderName) {
+      dotColor = '#6366f1';
+      textHtml = `<strong>Team Gantt Folder:</strong> <span>${V.esc(info.dbFolderName)}</span> <span style="opacity:.78">&mdash; link folder on this device to auto-sync</span>`;
+      actionsHtml = '<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gantt-bar-act="link">Link Gantt Folder</button>';
+    }
+    bar.innerHTML = `<div style="display:flex;align-items:center;gap:.45rem;min-width:0;flex-wrap:wrap"><span class="pp-gt-syncbar-dot" style="background:${dotColor}" aria-hidden="true"></span><span>${textHtml}</span></div><div style="display:flex;align-items:center;gap:.35rem;flex-shrink:0">${actionsHtml}</div>`;
+    if (!bar.__ppWired) {
+      bar.__ppWired = true;
+      bar.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button[data-gantt-bar-act]') : null;
+        if (!btn) return;
+        const act = btn.getAttribute('data-gantt-bar-act');
+        if (act === 'reconnect') C.reconnectFolder().catch(() => {});
+        else if (act === 'link') C.linkFolder().catch(() => {});
+        else if (act === 'sync') C.pollFolderBackground({ force: true, notify: true }).catch(() => {});
+      });
+    }
+    if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+  }
+
+  function refreshProjectsTableBadges() {
+    refreshProjectsSyncBar();
+    if (typeof document === 'undefined') return;
+    const tbody = document.getElementById('dataProjectsBody');
+    if (!tbody || typeof tbody.querySelectorAll !== 'function') return;
+
+    const enabled = C.isGanttModuleEnabled();
+    if (!enabled) {
+      tbody.querySelectorAll('button[data-pp-gantt-btn]').forEach(b => b.remove());
+      C.stopPolling();
+      if (isDialogOpen()) close();
+      return;
+    }
+
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const editBtn = tr.querySelector('button[onclick*="openProjectModal("]');
+      if (!editBtn) return;
+      const m = (editBtn.getAttribute('onclick') || '').match(/openProjectModal\(\s*['"]([^'"]+)['"]\s*\)/);
+      if (!m) return;
+      const projId = m[1];
+      const cell = editBtn.closest('td');
+      if (!cell) return;
+      const count = C.getTaskCount(projId);
+      const label = count > 0 ? `Gantt (${count})` : 'Gantt';
+      const project = C.getProject(projId);
+      let btn = cell.querySelector(`button[data-pp-gantt-btn="${cssEsc(projId)}"]`);
+      if (!btn) {
+        V.injectStyles();
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pp-gt-trigger';
+        btn.setAttribute('data-pp-gantt-btn', projId);
+        btn.title = 'Open per-project Microsoft Project-style Gantt schedule (encrypted sidecar)';
+        btn.addEventListener('click', () => openProjectGanttModal(projId));
+        const pbsBtn = cell.querySelector(`button[data-pp-pbs-btn="${cssEsc(projId)}"]`);
+        if (typeof cell.insertBefore === 'function') {
+          if (pbsBtn && pbsBtn.nextSibling) cell.insertBefore(btn, pbsBtn.nextSibling);
+          else cell.insertBefore(btn, cell.firstChild);
+        }
+      }
+      btn.setAttribute('aria-label', `Gantt schedule for ${project ? project.name : projId}${count > 0 ? `, ${count} task${count === 1 ? '' : 's'}` : ''}`);
+      if (btn.textContent !== label) btn.textContent = label;
+    });
+  }
+
+  function renderSettingsModuleToggle() {
+    if (typeof document === 'undefined') return;
+    const mountHost = document.getElementById('setupMountModules');
+    const panel = document.getElementById('subtab-settings');
+    const targetParent = mountHost || panel;
+    if (!targetParent || typeof targetParent.appendChild !== 'function') return;
+    const enabled = C.isGanttModuleEnabled();
+    const isAdmin = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+    let card = document.getElementById('ppGanttModuleSettingsCard');
+    if (!card) {
+      card = document.createElement('fieldset');
+      card.id = 'ppGanttModuleSettingsCard';
+      card.className = 'space-y-3 pt-4 border-t border-slate-200';
+      targetParent.appendChild(card);
+    } else if (mountHost && card.parentElement !== mountHost) {
+      mountHost.appendChild(card);
+    }
+    card.innerHTML = `
+      <legend class="text-sm font-bold text-slate-900">Optional Workspace Modules</legend>
+      <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs ${isAdmin ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed'}">
+        <input id="ppGanttEnabledToggle" type="checkbox" class="mt-0.5 rounded" ${enabled ? 'checked' : ''} ${isAdmin ? '' : 'disabled'} />
+        <div class="min-w-0 flex-1">
+          <div class="font-bold text-slate-800 flex items-center gap-2">
+            <span>Per-Project Gantt Schedule Module</span>
+            ${isAdmin ? '' : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">Admin only</span>'}
+          </div>
+          <p class="text-slate-500 mt-0.5 leading-relaxed">
+            Adds MS Project&ndash;inspired Gantt scheduling (predecessors, critical path, XML import, vector PDF export, and encrypted <code>gantt_&lt;CODE&gt;.json</code> sidecars) to <strong>Projects &rarr; Portfolio</strong>. Disabling hides the Gantt UI cleanly without affecting existing Roadmap milestones or the lightweight MSP monitor.
+          </p>
+        </div>
+      </label>`;
+
+    const cb = card.querySelector('#ppGanttEnabledToggle');
+    if (cb && isAdmin) {
+      cb.addEventListener('change', (ev) => {
+        const db = C.getLiveDbRef();
+        if (!db) return;
+        if (!db.settings || typeof db.settings !== 'object') db.settings = {};
+        const nextEnabled = Boolean(ev.target.checked);
+        db.settings.ganttEnabled = nextEnabled;
+        if (typeof recordChange === 'function') {
+          recordChange('Settings', `${nextEnabled ? 'Enabled' : 'Disabled'} Per-Project Gantt Schedule module`);
+        }
+        if (typeof touchDBAndSave === 'function') touchDBAndSave();
+        if (!nextEnabled) {
+          C.stopPolling();
+          close();
+          if (typeof document !== 'undefined') document.getElementById('ppHealthGanttRollupCard')?.remove();
+        } else {
+          C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
+          if (typeof ui !== 'undefined' && ui && ui.activeTab === 'health' && typeof globalThis.ppRenderHealthGanttRollup === 'function') {
+            try { globalThis.ppRenderHealthGanttRollup(); } catch (_e) {}
+          }
+        }
+        refreshProjectsTableBadges();
+        if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+        C.toast(nextEnabled ? 'Per-Project Gantt module enabled.' : 'Per-Project Gantt module disabled (existing milestones preserved).', 'info');
+      });
+    }
+  }
+
+  /* ---------- Host Hooks ---------- */
+  C.state.hooks.rerender = render;
+  C.state.hooks.onStatus = refreshStatus;
+  C.state.hooks.isDialogOpen = isDialogOpen;
+  C.state.hooks.onBadges = refreshProjectsTableBadges;
+
+  if (typeof renderDataTab === 'function') {
+    const nativeRenderDataTab = renderDataTab;
+    renderDataTab = function (...args) {
+      const res = nativeRenderDataTab.apply(this, args);
+      refreshProjectsTableBadges();
+      renderSettingsModuleToggle();
+      const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+      const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+      if (!locked && !inDemo && C.isGanttModuleEnabled()) {
+        C.pollFolderBackground({ force: false, minIntervalMs: 3000 }).catch(() => {});
+      }
+      return res;
+    };
+  }
+  if (typeof renderProjectsTab === 'function') {
+    const nativeRenderProjectsTab = renderProjectsTab;
+    renderProjectsTab = function (...args) {
+      const res = nativeRenderProjectsTab.apply(this, args);
+      refreshProjectsTableBadges();
+      const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+      const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+      if (!locked && !inDemo && C.isGanttModuleEnabled()) {
+        C.pollFolderBackground({ force: false, minIntervalMs: 3000 }).catch(() => {});
+      }
+      return res;
+    };
+  }
+
+  if (typeof updateSyncEncryptionBadges === 'function') {
+    const nativeUpdateEncBadges = updateSyncEncryptionBadges;
+    updateSyncEncryptionBadges = function (...args) {
+      const res = nativeUpdateEncBadges.apply(this, args);
+      if (isDialogOpen()) render();
+      refreshProjectsSyncBar();
+      return res;
+    };
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !globalThis.__PP_TEST_MODE__) {
+    window.addEventListener('focus', () => {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ui !== 'undefined' && ui && ui.demoMode) return;
+      if (!C.isGanttModuleEnabled()) return;
+      C.pollFolderBackground({ force: false, minIntervalMs: 2500 }).catch(() => {});
+    }, { passive: true });
+  }
+
+  if (typeof MANUAL_SECTIONS !== 'undefined' && Array.isArray(MANUAL_SECTIONS)) {
+    const wn = MANUAL_SECTIONS.find(s => s && s.id === 'whatsnew');
+    if (wn && typeof wn.bodyHtml === 'string' && !wn.bodyHtml.includes('Per-Project Gantt Schedule')) {
+      wn.keywords = `${wn.keywords || ''} gantt critical path predecessors xml ms project pdf schedule sidecar`;
+      wn.bodyHtml = wn.bodyHtml.replace(
+        '</ul>',
+        `<li>&bull; <strong>Per-Project Gantt Schedule (MS Project&ndash;Inspired):</strong> Open <strong>Gantt</strong> on any project row in <strong>Projects &rarr; Portfolio</strong> to manage WBS tasks, predecessors (<code>FS/SS/FF/SF</code> + lag), milestones, completed tasks, and live critical path highlighting with timeline drag-to-move/resize, MS Project XML import, vector PDF export, and separate AES-256-GCM encrypted sidecars (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>). Synced milestones integrate bidirectionally with Roadmap milestones, and Administrators can toggle the module in <strong>Setup &rarr; Units &amp; Modules</strong>.</li></ul>`
+      );
+    }
+  }
+
+  globalThis.openProjectGanttModal = openProjectGanttModal;
+  if (typeof window !== 'undefined') {
+    window.ppFlushGanttBeforeLock = () => C.flushBeforeLock();
+    window.ppClearGanttMemoryAndStopSync = () => {
+      close();
+      C.clearMemoryAndStopSync();
+      refreshProjectsTableBadges();
+      if (typeof document !== 'undefined') document.getElementById('ppHealthGanttRollupCard')?.remove();
+    };
+    window.ppReencryptAllGanttFilesInFolder = (oldPass, newPass) => C.reencryptAllGanttFilesInFolder(oldPass, newPass);
+    window.ppTryAutoReconnectGanttFolder = (opts) => C.tryAutoReconnectFolder(opts);
+    window.ppPollGanttFolderNow = (opts) => C.pollFolderBackground(opts);
+    window.ppOnProjectCodeRenamedForGantt = (pid, prevCode, nextCode) => C.onProjectCodeRenamed(pid, prevCode, nextCode);
+    window.ppResetDemoGanttCache = () => {
+      C.state.demoCache = null;
+      refreshProjectsTableBadges();
+    };
+  }
+
+  if (typeof globalThis !== 'undefined' && globalThis.__PP_TEST_MODE__) {
+    globalThis.__ppGanttTestApi = {
+      cpm: M,
+      data: D,
+      xml: G.xml,
+      pdf: G.pdf,
+      core: C,
+      view: V,
+      collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),
+      encFormat,
+      isGanttModuleEnabled: () => C.isGanttModuleEnabled(),
+    };
+  }
+
+  G.ui = { open: openProjectGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle };
+  G.activated = true;
+
+  if (!globalThis.__PP_TEST_MODE__) {
+    refreshProjectsTableBadges();
+    renderSettingsModuleToggle();
+    if (!(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && C.isGanttModuleEnabled()) {
+      C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
+    }
+  }
+})();

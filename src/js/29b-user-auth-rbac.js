@@ -1,18 +1,20 @@
 /* Multi-User Login, Wrapped-Key Auth, Role-Based Access Control (Tabs + Finance + Delegated Admin),
  * Full-Hide Logout Gate, Dropdown Sign-In, Self-Service & Main Admin Password Change, and Mobile Permissions Cards */
 (function ppUserAuthRbacModule() {
-  const ALL_TABS = ['matrix', 'health', 'data', 'sync'];
+  const ALL_TABS = ['matrix', 'projects', 'health', 'data', 'sync'];
   const TAB_META = {
     matrix: { short: 'Roadmap', label: 'Roadmap Matrix' },
-    health: { short: 'Health', label: 'Health & Evolution' },
-    data: { short: 'Setup', label: 'Setup & Data' },
-    sync: { short: 'Sync', label: 'Sync & Snapshots' },
+    projects: { short: 'Projects', label: 'Projects Hub' },
+    health: { short: 'Health', label: 'Health & Audit' },
+    data: { short: 'Setup', label: 'Setup & Holidays' },
+    sync: { short: 'Sync', label: 'Data & Sync' },
   };
   const PLAINTEXT_CACHE_KEYS = [
     'pulseplan_live_db_v2',
     'pulseplan_live_db_v2_rejected_backup',
     'pulseplan_people_dir_v1',
     'pulseplan_pbs_cache_v1',
+    'pulseplan_gantt_cache_v1',
     'pulseplan_msp_meta_v1',
     'pulseplan_saved_views_v1',
   ];
@@ -25,7 +27,7 @@
     isAdmin: false,
     mustChangePassword: false,
     permissions: {
-      tabs: { matrix: true, health: true, data: true, sync: true },
+      tabs: { matrix: true, projects: true, health: true, data: true, sync: true },
       finance: true,
     },
   };
@@ -200,13 +202,15 @@
 
   function normalizeUserPermissions(rawPerm) {
     const rawTabs = (rawPerm && rawPerm.tabs && typeof rawPerm.tabs === 'object') ? rawPerm.tabs : {};
+    const hasData = Boolean(rawTabs.data);
     const tabs = {
       matrix: rawTabs.matrix !== undefined ? Boolean(rawTabs.matrix) : true,
+      projects: rawTabs.projects !== undefined ? Boolean(rawTabs.projects) : hasData,
       health: rawTabs.health !== undefined ? Boolean(rawTabs.health) : true,
-      data: Boolean(rawTabs.data),
+      data: hasData,
       sync: Boolean(rawTabs.sync),
     };
-    if (!tabs.matrix && !tabs.health && !tabs.data && !tabs.sync) tabs.matrix = true;
+    if (!tabs.matrix && !tabs.projects && !tabs.health && !tabs.data && !tabs.sync) tabs.matrix = true;
     return { tabs, finance: Boolean(rawPerm && rawPerm.finance) };
   }
 
@@ -231,7 +235,7 @@
     if (role === 'user' && userRecord) {
       const delegatedAdmin = Boolean(userRecord.isAdmin);
       const perms = delegatedAdmin
-        ? { tabs: { matrix: true, health: true, data: true, sync: true }, finance: true }
+        ? { tabs: { matrix: true, projects: true, health: true, data: true, sync: true }, finance: true }
         : normalizeUserPermissions(userRecord.permissions);
 
       ppAuthSession.mode = 'user';
@@ -379,6 +383,7 @@
     document.getElementById('ppHealthTasksCard')?.remove();
     document.getElementById('ppHealthParetoCard')?.remove();
     document.getElementById('ppHealthPbsLeadCard')?.remove();
+    document.getElementById('ppHealthGanttRollupCard')?.remove();
     document.getElementById('ppNotesDiffCard')?.remove();
     document.getElementById('ppHealthCtrlBar')?.remove();
     if (typeof _debugLogEntries !== 'undefined' && Array.isArray(_debugLogEntries)) {
@@ -579,6 +584,7 @@
     if (typeof window !== 'undefined') {
       window.ppLockFinanceVaultSilently?.(true);
       window.ppClearPbsMemoryAndStopSync?.();
+      window.ppClearGanttMemoryAndStopSync?.();
       window.ppResetPeopleDirectoryMemory?.();
       window.ppClearMspMemoryAndStopSync?.();
     }
@@ -668,6 +674,9 @@
         if (typeof window !== 'undefined' && typeof window.ppFlushPbsBeforeLock === 'function') {
           try { await window.ppFlushPbsBeforeLock(); } catch (_e) {}
         }
+        if (typeof window !== 'undefined' && typeof window.ppFlushGanttBeforeLock === 'function') {
+          try { await window.ppFlushGanttBeforeLock(); } catch (_e) {}
+        }
       }
 
       // Encrypt an in-memory ciphertext-only envelope ONLY for intentional manual/inactivity sign-out when not skipped
@@ -683,6 +692,7 @@
       if (typeof window !== 'undefined') {
         try { window.ppLockFinanceVaultSilently?.(true); } catch (_e) {}
         try { window.ppClearPbsMemoryAndStopSync?.(); } catch (_e) {}
+        try { window.ppClearGanttMemoryAndStopSync?.(); } catch (_e) {}
         try { window.ppResetPeopleDirectoryMemory?.(); } catch (_e) {}
         try { window.ppClearMspMemoryAndStopSync?.(); } catch (_e) {}
       }
@@ -854,6 +864,9 @@
         }
         if (typeof window.ppTryAutoReconnectPbsFolder === 'function') {
           try { await window.ppTryAutoReconnectPbsFolder({ allowPrompt: true, force: true }); } catch (_e) {}
+        }
+        if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
+          try { await window.ppTryAutoReconnectGanttFolder({ allowPrompt: true, force: true }); } catch (_e) {}
         }
       })();
     }
@@ -1179,11 +1192,21 @@
       }
     }
 
+    // Re-encrypt all encrypted Gantt files in the linked Gantt shared folder
+    let ganttResult = { attempted: false, rotatedCount: 0, failedFiles: [], needsAttention: false };
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllGanttFilesInFolder === 'function') {
+      try {
+        ganttResult = await window.ppReencryptAllGanttFilesInFolder(oldMainEncKey, newMainEncKey);
+      } catch (_e) {
+        ganttResult = { attempted: true, rotatedCount: 0, failedFiles: ['(error)'], needsAttention: true };
+      }
+    }
+
     ppApplyAuthenticatedSession('admin', null, ac.adminName);
     if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
     if (typeof renderAll === 'function') renderAll();
 
-    return { resetUserCount, mainFileReencrypted, financeResult, pbsResult };
+    return { resetUserCount, mainFileReencrypted, financeResult, pbsResult, ganttResult };
   }
 
   async function upgradeToSplitDek({ currentPassword = '', silent = false } = {}) {
@@ -1248,9 +1271,16 @@
       } catch (_e) {}
     }
 
+    let ganttResult = { attempted: false, rotatedCount: 0, failedFiles: [], needsAttention: false };
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllGanttFilesInFolder === 'function') {
+      try {
+        ganttResult = await window.ppReencryptAllGanttFilesInFolder(oldKey, init.mainDek);
+      } catch (_e) {}
+    }
+
     if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
     if (!silent) toast('Upgraded workspace to Split-DEK isolation (Main DB vs Finance Vault).', 'success');
-    return { upgraded: true, resetUserCount, mainFileReencrypted: Boolean(diskRes.savedToDisk), financeResult, pbsResult };
+    return { upgraded: true, resetUserCount, mainFileReencrypted: Boolean(diskRes.savedToDisk), financeResult, pbsResult, ganttResult };
   }
 
   async function rotateFinanceVaultKey({ currentPassword = '' } = {}) {
@@ -1851,12 +1881,14 @@
         const res = await changeMainAdminPassword({ currentPassword: curPw, newPassword: nextPw });
         closeModal();
         const extra = [];
-        const hasWarnings = Boolean(res.financeResult?.needsAttention || res.pbsResult?.needsAttention);
+        const hasWarnings = Boolean(res.financeResult?.needsAttention || res.pbsResult?.needsAttention || res.ganttResult?.needsAttention);
         if (res.mainFileReencrypted) extra.push('Main DB re-encrypted on disk');
         if (res.financeResult?.reencryptedOnDisk) extra.push('Finance Vault re-encrypted');
         else if (res.financeResult?.needsAttention) extra.push('Reconnect Finance Vault with old password to re-encrypt it');
         if (res.pbsResult?.rotatedCount > 0) extra.push(`${res.pbsResult.rotatedCount} PBS file(s) re-encrypted`);
         else if (res.pbsResult?.needsAttention) extra.push('Reconnect PBS folder to re-encrypt PBS files');
+        if (res.ganttResult?.rotatedCount > 0) extra.push(`${res.ganttResult.rotatedCount} Gantt file(s) re-encrypted`);
+        else if (res.ganttResult?.needsAttention) extra.push('Reconnect Gantt folder to re-encrypt Gantt files');
         if (res.resetUserCount > 0) extra.push(`${res.resetUserCount} team user(s) need password reset`);
         toast(
           `Main Administrator password updated.${extra.length ? ' ' + extra.join(' · ') + '.' : ''}`,
@@ -2264,6 +2296,7 @@
               <div class="pp-perm-group-label">Initial Permissions</div>
               <div class="pp-perm-pills-row">
                 <button type="button" data-pp-new-tab="matrix" aria-pressed="true" class="pp-perm-pill is-on">&#10003; Roadmap</button>
+                <button type="button" data-pp-new-tab="projects" aria-pressed="false" class="pp-perm-pill">&times; Projects</button>
                 <button type="button" data-pp-new-tab="health" aria-pressed="true" class="pp-perm-pill is-on">&#10003; Health</button>
                 <button type="button" data-pp-new-tab="data" aria-pressed="false" class="pp-perm-pill">&times; Setup</button>
                 <button type="button" data-pp-new-tab="sync" aria-pressed="false" class="pp-perm-pill">&times; Sync</button>
@@ -2743,15 +2776,15 @@
         syncAutoDeptForNewUser();
       });
 
-      const newTabsState = { matrix: true, health: true, data: false, sync: false };
+      const newTabsState = { matrix: true, projects: false, health: true, data: false, sync: false };
       let newFinState = false;
       let newAdminState = false;
 
       const ROLE_PRESETS = {
-        contributor: { tabs: { matrix: true, health: false, data: false, sync: false }, finance: false, isAdmin: false, defaultView: true, simplified: true, role: 'Department Contributor' },
-        lead: { tabs: { matrix: true, health: true, data: true, sync: false }, finance: false, isAdmin: false, defaultView: false, simplified: false, role: 'Project / PBS Lead' },
-        exec: { tabs: { matrix: true, health: true, data: false, sync: false }, finance: true, isAdmin: false, defaultView: false, simplified: false, role: 'Executive / Finance' },
-        admin: { tabs: { matrix: true, health: true, data: true, sync: true }, finance: true, isAdmin: true, defaultView: false, simplified: false, role: 'Delegated Administrator' },
+        contributor: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false, isAdmin: false, defaultView: true, simplified: true, role: 'Department Contributor' },
+        lead: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false, isAdmin: false, defaultView: false, simplified: false, role: 'Project / PBS Lead' },
+        exec: { tabs: { matrix: true, projects: false, health: true, data: false, sync: false }, finance: true, isAdmin: false, defaultView: false, simplified: false, role: 'Executive / Finance' },
+        admin: { tabs: { matrix: true, projects: true, health: true, data: true, sync: true }, finance: true, isAdmin: true, defaultView: false, simplified: false, role: 'Delegated Administrator' },
       };
 
       const syncNewPermButtons = () => {
@@ -2924,8 +2957,10 @@
   }
 
   function renderAdminAccessCardInSetup() {
+    const mountHost = document.getElementById('syncMountTeamAccess');
     const dataTab = document.getElementById('tab-data');
-    if (!dataTab) return;
+    const targetParent = mountHost || dataTab;
+    if (!targetParent) return;
     let card = document.getElementById('ppAdminAccessCard');
     if (!ppHasAdminAccess() || ppIsSessionLocked()) {
       if (card) card.remove();
@@ -2936,7 +2971,9 @@
       card.id = 'ppAdminAccessCard';
       card.className = 'pp-access-card';
       card.setAttribute('aria-label', 'Team Users and Access Permissions');
-      dataTab.appendChild(card);
+      targetParent.appendChild(card);
+    } else if (mountHost && card.parentElement !== mountHost) {
+      mountHost.appendChild(card);
     }
     const rerenderUsersOnly = () => {
       refreshUsersListInContainer(card, rerenderUsersOnly, renderAdminAccessCardInSetup);
@@ -3237,8 +3274,9 @@
     if (whatIfToggleBtn) whatIfToggleBtn.classList.toggle('hidden', isStd);
 
     const canSync = ppCanAccessTab('sync');
+    const canSnap = canSync || ppCanAccessTab('health');
     const mobileSnapBtn = document.getElementById('mobileQuickSaveSnapBtn');
-    if (mobileSnapBtn) mobileSnapBtn.classList.toggle('hidden', !canSync);
+    if (mobileSnapBtn) mobileSnapBtn.classList.toggle('hidden', !canSnap);
     const mobileShareBtn = document.getElementById('mobileQuickShareJsonBtn');
     if (mobileShareBtn) mobileShareBtn.classList.toggle('hidden', !canSync);
 
@@ -3357,15 +3395,15 @@
       }
     }
 
-    // Tile 4: PBS Folder
+    // Tile 3: PBS Folder
     const pbsTile = document.getElementById('syncHeroPbsTile');
     const pbsBadge = document.getElementById('syncHeroPbsBadge');
     const pbsTitle = document.getElementById('syncHeroPbsTitle');
     const pbsSub = document.getElementById('syncHeroPbsSub');
     const pbsBtn = document.getElementById('syncHeroPbsBtn');
-    const canData = ppCanAccessTab('data');
-    if (pbsTile) pbsTile.classList.toggle('hidden', !canData);
-    if (canData && pbsTitle && pbsSub) {
+    const canProjects = ppCanAccessTab('projects') || ppCanAccessTab('data');
+    if (pbsTile) pbsTile.classList.toggle('hidden', !canProjects);
+    if (canProjects && pbsTitle && pbsSub) {
       const pbsCore = typeof globalThis !== 'undefined' ? globalThis.__ppPbsV2?.core : null;
       const ps = pbsCore?.state || {};
       const dirName = ps.dirHandle?.name || '';
@@ -3396,9 +3434,60 @@
       }
     }
 
+    // Tile 4: Gantt Folder
+    const ganttTile = document.getElementById('syncHeroGanttTile');
+    const ganttBadge = document.getElementById('syncHeroGanttBadge');
+    const ganttTitle = document.getElementById('syncHeroGanttTitle');
+    const ganttSub = document.getElementById('syncHeroGanttSub');
+    const ganttBtn = document.getElementById('syncHeroGanttBtn');
+    const ganttSyncBtn = document.getElementById('syncHeroGanttSyncBtn');
+    const ganttCore = typeof globalThis !== 'undefined' ? globalThis.__ppGantt?.core : null;
+    const ganttEnabled = Boolean(ganttCore && (typeof ganttCore.isGanttModuleEnabled !== 'function' || ganttCore.isGanttModuleEnabled()));
+    const showGanttTile = canProjects && ganttEnabled;
+    if (ganttTile) ganttTile.classList.toggle('hidden', !showGanttTile);
+    if (showGanttTile && ganttTitle && ganttSub) {
+      const info = typeof ganttCore.getFolderSyncSummary === 'function' ? ganttCore.getFolderSyncSummary() : {};
+      const dirName = info.connected ? (info.folderName || 'Shared Folder') : '';
+      const remName = info.rememberedName || info.dbFolderName || '';
+      const dotCls = dirName ? 'pp-status-dot-ok' : (remName ? 'pp-status-dot-warn' : 'pp-status-dot-neutral');
+      ganttTitle.innerHTML = `<span id="syncHeroGanttDot" class="pp-status-dot ${dotCls}" aria-hidden="true"></span><span class="truncate">${esc(dirName || remName || 'Not Linked')}</span>`;
+      if (ganttBadge) {
+        ganttBadge.textContent = dirName ? 'Synced' : (info.rememberedName ? 'Reconnect' : 'Browser Only');
+        ganttBadge.className = dirName
+          ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase whitespace-nowrap'
+          : (info.rememberedName
+              ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 uppercase whitespace-nowrap'
+              : 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap');
+      }
+      ganttSub.textContent = dirName
+        ? `Auto-syncing encrypted Gantt schedules in "${dirName}".`
+        : (info.rememberedName
+            ? `Remembered Gantt folder "${info.rememberedName}" — click once to resume sync.`
+            : (info.dbFolderName
+                ? `Team Gantt folder "${info.dbFolderName}" — link on this device to auto-sync.`
+                : 'Link a shared folder to auto-sync per-project encrypted Gantt schedules.'));
+      if (ganttBtn) {
+        ganttBtn.textContent = dirName ? 'Change Folder' : (info.rememberedName ? 'Reconnect Folder' : 'Link Gantt Folder');
+        ganttBtn.onclick = async () => {
+          if (!dirName && info.rememberedName && typeof ganttCore.reconnectFolder === 'function') await ganttCore.reconnectFolder();
+          else if (typeof ganttCore.linkFolder === 'function') await ganttCore.linkFolder();
+          ppRefreshSyncHubUI();
+        };
+      }
+      if (ganttSyncBtn) {
+        ganttSyncBtn.classList.toggle('hidden', !dirName);
+        ganttSyncBtn.onclick = async () => {
+          if (typeof ganttCore.pollFolderBackground === 'function') {
+            await ganttCore.pollFolderBackground({ force: true, notify: true });
+          }
+          ppRefreshSyncHubUI();
+        };
+      }
+    }
+
     const strip = document.querySelector('.pp-sync-strip');
     if (strip) {
-      const visibleCols = 2 + (canFin ? 1 : 0) + (canData ? 1 : 0);
+      const visibleCols = 1 + (canFin ? 1 : 0) + (canProjects ? 1 : 0) + (showGanttTile ? 1 : 0);
       strip.style.gridTemplateColumns = visibleCols === 4 ? '' : `repeat(${visibleCols}, minmax(0, 1fr))`;
     }
   }
@@ -3427,6 +3516,16 @@
     const prevRenderDataTab = renderDataTab;
     renderDataTab = function (...args) {
       const res = prevRenderDataTab.apply(this, args);
+      if (!ppIsSessionLocked()) {
+        renderAdminAccessCardInSetup();
+      }
+      return res;
+    };
+  }
+  if (typeof renderSyncTab === 'function') {
+    const prevRenderSyncTab = renderSyncTab;
+    renderSyncTab = function (...args) {
+      const res = prevRenderSyncTab.apply(this, args);
       if (!ppIsSessionLocked()) {
         renderAdminAccessCardInSetup();
       }

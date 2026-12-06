@@ -79,10 +79,11 @@
   }
 
   function makeSetupTablesSortable() {
-    const dataTab = document.getElementById('tab-data');
-    if (!dataTab) return;
     if (globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceTable === 'function') {
-      dataTab.querySelectorAll('table').forEach(table => globalThis.ppTableSort.enhanceTable(table));
+      ['tab-projects', 'tab-data'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.querySelectorAll('table').forEach(table => globalThis.ppTableSort.enhanceTable(table));
+      });
     }
   }
 
@@ -518,6 +519,14 @@
     const nativeRenderData = renderDataTab;
     renderDataTab = function (...args) {
       const res = nativeRenderData.apply(this, args);
+      makeSetupTablesSortable();
+      return res;
+    };
+  }
+  if (typeof renderProjectsTab === 'function') {
+    const nativeRenderProjects = renderProjectsTab;
+    renderProjectsTab = function (...args) {
+      const res = nativeRenderProjects.apply(this, args);
       makeSetupTablesSortable();
       return res;
     };

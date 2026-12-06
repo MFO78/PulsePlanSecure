@@ -420,6 +420,7 @@
     function openFte3TuneModal() {
       const cfg = getFte3Settings(getActiveDB());
       const isAbs = cfg.basis === 'absoluteFte';
+      const isSolid = cfg.style === 'solid';
       showModal(`
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
@@ -431,13 +432,22 @@
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
 
-          <div>
-            <label for="mFte3Basis" class="block font-semibold text-slate-700 mb-1">Evaluation Basis</label>
-            <select id="mFte3Basis" onchange="document.getElementById('mFte3PctRow').classList.toggle('hidden', this.value==='absoluteFte'); document.getElementById('mFte3AbsRow').classList.toggle('hidden', this.value!=='absoluteFte');"
-              class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold">
-              <option value="capacityPct" ${!isAbs ? 'selected' : ''}>% of Department Available Capacity</option>
-              <option value="absoluteFte" ${isAbs ? 'selected' : ''}>Absolute Headcount FTE</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="mFte3Basis" class="block font-semibold text-slate-700 mb-1">Evaluation Basis</label>
+              <select id="mFte3Basis" onchange="document.getElementById('mFte3PctRow').classList.toggle('hidden', this.value==='absoluteFte'); document.getElementById('mFte3AbsRow').classList.toggle('hidden', this.value!=='absoluteFte');"
+                class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold">
+                <option value="capacityPct" ${!isAbs ? 'selected' : ''}>% of Dept Capacity</option>
+                <option value="absoluteFte" ${isAbs ? 'selected' : ''}>Absolute Headcount FTE</option>
+              </select>
+            </div>
+            <div>
+              <label for="mFte3Style" class="block font-semibold text-slate-700 mb-1">Card Surface Style</label>
+              <select id="mFte3Style" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold">
+                <option value="glass" ${!isSolid ? 'selected' : ''}>Translucent Glass</option>
+                <option value="solid" ${isSolid ? 'selected' : ''}>Classic Solid</option>
+              </select>
+            </div>
           </div>
 
           <div id="mFte3PctRow" class="${isAbs ? 'hidden' : ''} grid grid-cols-2 gap-3">
@@ -494,12 +504,14 @@
     function saveFte3TuneModal() {
       const db = getActiveDB();
       const basis = document.getElementById('mFte3Basis').value === 'absoluteFte' ? 'absoluteFte' : 'capacityPct';
+      const styleEl = document.getElementById('mFte3Style');
+      const style = (styleEl ? styleEl.value : getFte3Settings(db).style) === 'solid' ? 'solid' : 'glass';
       const yellowPct = Math.max(5, Math.min(95, parseInt(document.getElementById('mFte3YellowPct').value, 10) || 25));
       const redPct = Math.max(yellowPct + 5, Math.min(150, parseInt(document.getElementById('mFte3RedPct').value, 10) || 50));
       const yellowFte = Math.max(0.25, Math.min(50, parseFloat(document.getElementById('mFte3YellowFte').value) || 1.0));
       const redFte = Math.max(yellowFte + 0.25, Math.min(100, parseFloat(document.getElementById('mFte3RedFte').value) || 2.5));
-      db.settings.fte3Scheme = { basis, yellowPct, redPct, yellowFte, redFte };
-      recordChange('Settings', `Updated 3-Level FTE demand thresholds (${basis === 'absoluteFte' ? `${yellowFte}/${redFte} FTE` : `${yellowPct}%/${redPct}%`})`);
+      db.settings.fte3Scheme = { basis, yellowPct, redPct, yellowFte, redFte, style };
+      recordChange('Settings', `Updated 3-Level FTE demand thresholds (${basis === 'absoluteFte' ? `${yellowFte}/${redFte} FTE` : `${yellowPct}%/${redPct}%`}, ${style})`);
       closeModal();
       renderAll();
       showToast('3-Level demand thresholds updated', 'success');
@@ -1232,8 +1244,13 @@
       const sortedDepts = getSortedDepartments(db);
       const sortedProjs = getSortedProjects(db).filter(p => !p.archived || p.id === preProj);
       if (sortedProjs.length === 0) {
-        showToast('All projects are archived. Restore or add a project in Setup first.', 'warning');
-        switchTab('data');
+        showToast('All projects are archived. Restore or add a project in Projects first.', 'warning');
+        if (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects')) {
+          ui.projectsSubTab = 'portfolio';
+          switchTab('projects');
+        } else {
+          switchTab('data');
+        }
         return;
       }
       const periods = getVisiblePeriods();
@@ -2794,6 +2811,9 @@
           if (prevCode && prevCode !== code && typeof window !== 'undefined' && typeof window.ppOnProjectCodeRenamedForPbs === 'function') {
             window.ppOnProjectCodeRenamedForPbs(id, prevCode, code).catch(() => {});
           }
+          if (prevCode && prevCode !== code && typeof window !== 'undefined' && typeof window.ppOnProjectCodeRenamedForGantt === 'function') {
+            window.ppOnProjectCodeRenamedForGantt(id, prevCode, code).catch(() => {});
+          }
         } else {
           db.projects.push({ id: uid('p'), name, code, status, priority, owner, techLead, color, budgetDays, budgetCost, tentative, nonFte, category, archived });
           db.projects = getSortedProjects(db);
@@ -3194,13 +3214,15 @@
           clearUndoHistory();
           demoDB = createSampleDemoDB();
           safeSetStorage(STORAGE_KEYS.DEMO_DB, JSON.stringify(demoDB));
+          if (typeof window !== 'undefined' && typeof window.ppResetDemoPbsCache === 'function') window.ppResetDemoPbsCache();
+          if (typeof window !== 'undefined' && typeof window.ppResetDemoGanttCache === 'function') window.ppResetDemoGanttCache();
           renderAll();
           showToast('Demo sample data reset', 'success');
         }
       );
     }
 
-    /* ---------- First-Use Welcome & Setup Splash Screen + PWA Install Guide ---------- */
+    /* ---------- Simplified Visual Product Tour & First-Use Welcome Guide ---------- */
 
     function openWelcomeModal(isAutoFirstRun = false) {
       const hasLiveData = Boolean(liveDB && ((liveDB.departments || []).length > 0 || (liveDB.projects || []).length > 0));
@@ -3211,77 +3233,259 @@
       const canNativeInstall = Boolean(deferredPwaPrompt) && !installed;
       const checkedAttr = (isAutoFirstRun || ui.welcomeSeen) ? 'checked' : '';
       const hasFs = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
+      const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.0-secure';
 
       showModal(`
-        <div class="p-5 sm:p-6 space-y-4 text-xs">
+        <div class="p-4 sm:p-6 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
 
-          <!-- Greeting Hero Header -->
-          <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center shadow-md shrink-0" aria-hidden="true">
-                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h3l2.5-7 4 14 3-9 2 2H21" />
-                </svg>
-              </div>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 id="modalTitle" class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">Welcome to PulsePlan</h2>
-                  <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">100% Offline &amp; Private</span>
+          <!-- Marketing Hero Banner -->
+          <div class="pp-vg-hero">
+            <div class="flex items-start justify-between gap-3 relative z-10">
+              <div class="flex items-start gap-3.5 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shadow-md shrink-0" aria-hidden="true">
+                  <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h3l2.5-7 4 14 3-9 2 2H21" />
+                  </svg>
                 </div>
-                <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Company Roadmap, Capacity &amp; Utilisation Planner — all data stays on your device or your shared JSON file.</p>
+                <div class="min-w-0 space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <h2 id="modalTitle" class="text-base sm:text-xl font-extrabold text-white tracking-tight">Welcome to PulsePlan</h2>
+                    <span class="pp-vg-pill">${escapeHtml(verBadge)}</span>
+                    <span class="pp-vg-pill">100% Offline &bull; Zero Cloud &bull; AES-256-GCM</span>
+                  </div>
+                  <p class="text-[11px] sm:text-xs text-indigo-100 leading-relaxed max-w-2xl">
+                    Your complete engineering &amp; portfolio command centre &mdash; uniting live capacity roadmaps, CPM Gantt schedules, hardware/software PBS trees, and financial burn radar in one private, zero-server app.
+                  </p>
+                </div>
               </div>
+              <button type="button" aria-label="Close welcome dialog" onclick="dismissWelcomeModal()"
+                class="w-9 h-9 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 text-xl font-bold leading-none shrink-0 cursor-pointer">&times;</button>
             </div>
-            <button type="button" aria-label="Close welcome dialog" onclick="dismissWelcomeModal()"
-              class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0">&times;</button>
           </div>
 
-          <!-- Step 1: Identify Yourself -->
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <!-- Identity Strip -->
+          <div class="pp-vg-identity">
             <div class="min-w-0">
-              <label for="welcomeUserNameInput" class="block font-bold text-slate-800">1. Your Display Name</label>
-              <p class="text-[11px] text-slate-500">${typeof ppIsNamedUser === 'function' && ppIsNamedUser() ? 'Managed by your signed-in account for audit integrity.' : 'Used to stamp snapshots, backups, and the team change log.'}</p>
+              <label for="welcomeUserNameInput" class="block font-bold text-slate-800">Your Display Name</label>
+              <p class="text-[11px] text-slate-500">${typeof ppIsNamedUser === 'function' && ppIsNamedUser() ? 'Managed by your signed-in account for audit integrity.' : 'Stamps baseline snapshots, exports, and the audit Change Log.'}</p>
             </div>
             <input id="welcomeUserNameInput" type="text" maxlength="40" value="${escapeHtml(ui.userName || 'Project Mgr')}" placeholder="e.g. Marco Rossi"
               ${typeof ppIsNamedUser === 'function' && ppIsNamedUser() ? 'readonly disabled' : ''}
-              class="w-full sm:w-52 px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800 shrink-0 disabled:opacity-70" />
+              class="w-full sm:w-52 px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 shrink-0 disabled:opacity-70" />
           </div>
 
-          <!-- Step 2: Quick-Start Paths -->
+          <!-- Visual Core Capabilities Grid (6 Illustrated Feature Cards) -->
           <div class="space-y-2">
-            <div class="font-bold text-slate-800">2. Choose How You Want to Start</div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-extrabold text-slate-900 text-xs sm:text-sm tracking-tight">What You Can Run in PulsePlanSecure</div>
+              <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Visual Tour</span>
+            </div>
+            <div class="pp-vg-grid">
+              <!-- Card 1: Roadmap & Weekly Ops -->
+              <div class="pp-vg-card">
+                <div class="pp-vg-svg-stage" aria-hidden="true">
+                  <svg viewBox="0 0 200 62" class="w-full h-full">
+                    <rect x="6" y="7" width="56" height="48" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.2"/>
+                    <rect x="11" y="13" width="22" height="7" rx="3" fill="#059669"/>
+                    <text x="14" y="31" font-size="8.5" font-weight="800" fill="#065f46" font-family="system-ui">1.5 FTE</text>
+                    <path d="M12 41l2.5 2.5L19 39" stroke="#059669" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                    <rect x="22" y="40" width="32" height="3.5" rx="1.5" fill="#6ee7b7"/>
+                    <rect x="69" y="7" width="56" height="48" rx="6" fill="#fefce8" stroke="#eab308" stroke-width="1.2"/>
+                    <rect x="74" y="13" width="24" height="7" rx="3" fill="#d97706"/>
+                    <text x="77" y="31" font-size="8.5" font-weight="800" fill="#854d0e" font-family="system-ui">2.5 FTE</text>
+                    <rect x="74" y="40" width="42" height="4" rx="2" fill="#fde047"/>
+                    <rect x="132" y="7" width="62" height="48" rx="6" fill="#fff1f2" stroke="#f43f5e" stroke-width="1.4"/>
+                    <rect x="137" y="12" width="24" height="8" rx="3" fill="#e11d48"/>
+                    <text x="142" y="18.2" font-size="5.5" font-weight="800" fill="#ffffff" font-family="system-ui">OVER</text>
+                    <text x="137" y="31" font-size="8.5" font-weight="800" fill="#9f1239" font-family="system-ui">3.8 FTE</text>
+                    <rect x="137" y="39" width="50" height="10" rx="4" fill="#4f46e5"/>
+                    <text x="146" y="46.2" font-size="6" font-weight="700" fill="#ffffff" font-family="system-ui">1-Click Fix</text>
+                  </svg>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">1. Live Roadmap &amp; Weekly Ops</div>
+                  <p class="text-[11px] text-slate-600 leading-snug mt-0.5">Balance monthly/weekly FTE demand across teams, run 2-week standups with Say-Do metrics, and resolve bottlenecks in one click.</p>
+                </div>
+              </div>
+
+              <!-- Card 2: Per-Project Gantt & Critical Path -->
+              <div class="pp-vg-card">
+                <div class="pp-vg-svg-stage" aria-hidden="true">
+                  <svg viewBox="0 0 200 62" class="w-full h-full">
+                    <rect x="8" y="8" width="184" height="4" rx="2" fill="#475569"/>
+                    <rect x="10" y="18" width="58" height="9" rx="3" fill="#4f46e5"/>
+                    <rect x="10" y="18" width="44" height="9" rx="3" fill="#818cf8"/>
+                    <text x="72" y="25" font-size="6.5" font-weight="700" fill="#334155" font-family="system-ui">Optics ICD</text>
+                    <path d="M68 22.5H78V35H84" stroke="#e11d48" stroke-width="1.4" fill="none"/>
+                    <rect x="84" y="30" width="66" height="9" rx="3" fill="#e11d48"/>
+                    <text x="89" y="36.8" font-size="6" font-weight="700" fill="#ffffff" font-family="system-ui">Critical Path</text>
+                    <path d="M150 34.5H160V48H166" stroke="#e11d48" stroke-width="1.4" fill="none"/>
+                    <polygon points="172,42 178,48 172,54 166,48" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>
+                    <rect x="84" y="42" width="62" height="3" rx="1.5" fill="#94a3b8"/>
+                    <text x="12" y="51" font-size="6" font-weight="700" fill="#64748b" font-family="system-ui">Baseline + PDF + XML</text>
+                  </svg>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">2. Per-Project Gantt &amp; CPM</div>
+                  <p class="text-[11px] text-slate-600 leading-snug mt-0.5">Schedule WBS phases, FS/SS/FF/SF links, baselines &amp; holidays &mdash; with live critical path, MS Project XML sync &amp; vector PDFs.</p>
+                </div>
+              </div>
+
+              <!-- Card 3: Product Breakdown (PBS) & SWaP -->
+              <div class="pp-vg-card">
+                <div class="pp-vg-svg-stage" aria-hidden="true">
+                  <svg viewBox="0 0 200 62" class="w-full h-full">
+                    <rect x="10" y="9" width="76" height="14" rx="4" fill="#0f766e"/>
+                    <text x="17" y="18.5" font-size="7" font-weight="700" fill="#ffffff" font-family="system-ui">1. Nova Payload</text>
+                    <path d="M22 23v24h10M22 35h10" stroke="#94a3b8" stroke-width="1.4" fill="none"/>
+                    <rect x="34" y="28" width="74" height="11" rx="3" fill="#ffffff" stroke="#0d9488" stroke-width="1.2"/>
+                    <text x="39" y="36" font-size="6.5" font-weight="700" fill="#0f172a" font-family="system-ui">1.1 LWIR Optics</text>
+                    <rect x="34" y="43" width="74" height="11" rx="3" fill="#ffffff" stroke="#6366f1" stroke-width="1.2"/>
+                    <text x="39" y="51" font-size="6.5" font-weight="700" fill="#0f172a" font-family="system-ui">1.2 Edge VPX</text>
+                    <rect x="118" y="10" width="72" height="13" rx="6.5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1"/>
+                    <text x="125" y="18.5" font-size="6.5" font-weight="700" fill="#0369a1" font-family="system-ui">Mass: 32.4 kg</text>
+                    <rect x="118" y="27" width="72" height="13" rx="6.5" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+                    <text x="125" y="35.5" font-size="6.5" font-weight="700" fill="#92400e" font-family="system-ui">Power: 254 W</text>
+                    <rect x="118" y="44" width="72" height="13" rx="6.5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+                    <text x="125" y="52.5" font-size="6.5" font-weight="700" fill="#5b21b6" font-family="system-ui">LT Risk: 18 wk</text>
+                  </svg>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">3. Product Breakdown &amp; SWaP</div>
+                  <p class="text-[11px] text-slate-600 leading-snug mt-0.5">Build multi-level deliverable trees with automatic Mass/Power/Cost rollups, procurement lead-time alerts &amp; 80/20 Pareto.</p>
+                </div>
+              </div>
+
+              <!-- Card 4: Health, Burn & Baseline Audit -->
+              <div class="pp-vg-card">
+                <div class="pp-vg-svg-stage" aria-hidden="true">
+                  <svg viewBox="0 0 200 62" class="w-full h-full">
+                    <rect x="10" y="34" width="14" height="20" rx="2.5" fill="#4f46e5"/>
+                    <rect x="10" y="26" width="14" height="8" rx="2" fill="#0d9488"/>
+                    <rect x="29" y="22" width="14" height="32" rx="2.5" fill="#4f46e5"/>
+                    <rect x="29" y="14" width="14" height="8" rx="2" fill="#f59e0b"/>
+                    <rect x="48" y="16" width="14" height="38" rx="2.5" fill="#e11d48"/>
+                    <rect x="67" y="28" width="14" height="26" rx="2.5" fill="#4f46e5"/>
+                    <line x1="8" y1="20" x2="86" y2="20" stroke="#0f172a" stroke-width="1.2" stroke-dasharray="3 2"/>
+                    <text x="95" y="16" font-size="6.5" font-weight="800" fill="#334155" font-family="system-ui">DEPT HEATMAP</text>
+                    <rect x="95" y="22" width="20" height="12" rx="2.5" fill="#22c55e"/>
+                    <rect x="118" y="22" width="20" height="12" rx="2.5" fill="#eab308"/>
+                    <rect x="141" y="22" width="20" height="12" rx="2.5" fill="#ef4444"/>
+                    <rect x="164" y="22" width="22" height="12" rx="2.5" fill="#22c55e"/>
+                    <rect x="95" y="38" width="20" height="12" rx="2.5" fill="#22c55e"/>
+                    <rect x="118" y="38" width="20" height="12" rx="2.5" fill="#22c55e"/>
+                    <rect x="141" y="38" width="20" height="12" rx="2.5" fill="#eab308"/>
+                    <rect x="164" y="38" width="22" height="12" rx="2.5" fill="#ef4444"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">4. Health, Burn &amp; Audit Radar</div>
+                  <p class="text-[11px] text-slate-600 leading-snug mt-0.5">Track Capacity, Schedule Delivery, Labour + External + PBS budgets, Pareto cost drivers &amp; pinned Baseline A vs B diffs.</p>
+                </div>
+              </div>
+
+              <!-- Card 5: What-If & Executive Slides -->
+              <div class="pp-vg-card">
+                <div class="pp-vg-svg-stage" aria-hidden="true">
+                  <svg viewBox="0 0 200 62" class="w-full h-full">
+                    <rect x="10" y="10" width="78" height="42" rx="6" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.3"/>
+                    <rect x="16" y="16" width="38" height="7" rx="3" fill="#ede9fe"/>
+                    <text x="19" y="21.5" font-size="5.5" font-weight="800" fill="#6d28d9" font-family="system-ui">WHAT-IF SIM</text>
+                    <text x="16" y="34" font-size="8" font-weight="800" fill="#059669" font-family="system-ui">-3 Bottlenecks</text>
+                    <text x="16" y="44" font-size="6.5" font-weight="600" fill="#64748b" font-family="system-ui">+1.5 FTE Hiring</text>
+                    <path d="M92 31h14m-4-4l4 4-4 4" stroke="#6366f1" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="110" y="10" width="80" height="42" rx="6" fill="#1e1b4b"/>
+                    <rect x="116" y="16" width="44" height="5" rx="2" fill="#818cf8"/>
+                    <rect x="116" y="26" width="68" height="6" rx="2" fill="#34d399"/>
+                    <rect x="116" y="36" width="52" height="6" rx="2" fill="#38bdf8"/>
+                    <text x="116" y="48.5" font-size="5.5" font-weight="700" fill="#c7d2fe" font-family="system-ui">PRESENT / VECTOR PDF</text>
+                  </svg>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">5. What-If &amp; Executive Decks</div>
+                  <p class="text-[11px] text-slate-600 leading-snug mt-0.5">Test reschedules &amp; hiring ramps in an isolated sandbox with KPI diffs, then present fullscreen or export crisp PDF packs.</p>
+                </div>
+              </div>
+
+              <!-- Card 6: Split-Vault Security & Sync -->
+              <div class="pp-vg-card">
+                <div class="pp-vg-svg-stage" aria-hidden="true">
+                  <svg viewBox="0 0 200 62" class="w-full h-full">
+                    <path d="M36 10l20 7v14c0 11.5-8.5 19.5-20 23-11.5-3.5-20-11.5-20-23V17l20-7z" fill="#0f766e"/>
+                    <rect x="29" y="27" width="14" height="11" rx="2.5" fill="#ffffff"/>
+                    <path d="M32.5 27v-3.5a3.5 3.5 0 017 0V27" stroke="#ffffff" stroke-width="2" fill="none"/>
+                    <rect x="68" y="11" width="122" height="17" rx="5" fill="#ffffff" stroke="#0d9488" stroke-width="1.2"/>
+                    <text x="75" y="22" font-size="6.8" font-weight="800" fill="#0f766e" font-family="system-ui">AES-256-GCM Shared Folder</text>
+                    <rect x="68" y="33" width="58" height="18" rx="5" fill="#eef2ff" stroke="#6366f1" stroke-width="1.1"/>
+                    <text x="74" y="44.5" font-size="6.5" font-weight="700" fill="#3730a3" font-family="system-ui">Split DEK</text>
+                    <rect x="131" y="33" width="59" height="18" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.1"/>
+                    <text x="137" y="44.5" font-size="6.5" font-weight="700" fill="#92400e" font-family="system-ui">RBAC Roles</text>
+                  </svg>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">6. Split-Vault Security &amp; Sync</div>
+                  <p class="text-[11px] text-slate-600 leading-snug mt-0.5">Sync encrypted JSON files via SharePoint, Drive or network folders with conflict guard, RBAC &amp; an isolated Finance Vault.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Who Uses It Strip -->
+          <div class="pp-vg-roles">
+            <div class="pp-vg-role-pill">
+              <div class="font-extrabold text-indigo-700 text-[11px]">Directors &amp; VPs</div>
+              <p class="text-[10.5px] text-slate-600 mt-0.5 leading-snug">24-period capacity view, Present mode &amp; executive slides.</p>
+            </div>
+            <div class="pp-vg-role-pill">
+              <div class="font-extrabold text-teal-700 text-[11px]">Project Managers</div>
+              <p class="text-[10.5px] text-slate-600 mt-0.5 leading-snug">Gantt schedules, PBS trees, milestones &amp; MS Project XML.</p>
+            </div>
+            <div class="pp-vg-role-pill">
+              <div class="font-extrabold text-amber-700 text-[11px]">Dept Leads</div>
+              <p class="text-[10.5px] text-slate-600 mt-0.5 leading-snug">Weekly Ops standups, @Owner tasks &amp; holiday dips.</p>
+            </div>
+            <div class="pp-vg-role-pill">
+              <div class="font-extrabold text-violet-700 text-[11px]">Finance &amp; PMO</div>
+              <p class="text-[10.5px] text-slate-600 mt-0.5 leading-snug">Split-DEK Finance Vault, Pareto burn &amp; baseline audit.</p>
+            </div>
+          </div>
+
+          <!-- Choose How You Want to Start -->
+          <div class="space-y-2">
+            <div class="font-extrabold text-slate-900 text-xs sm:text-sm tracking-tight">Choose How You Want to Start</div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              ${typeof ppIsStandardUser === 'function' && ppIsStandardUser() ? '' : `
+              <button type="button" onclick="welcomeQuickAction('demo')"
+                class="text-left p-3.5 rounded-xl border-2 border-amber-300 bg-amber-50/60 hover:border-amber-500 hover:bg-amber-50 transition space-y-1.5 cursor-pointer shadow-2xs">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 font-extrabold flex items-center justify-center text-sm" aria-hidden="true">&#9733;</span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-[10px] font-extrabold text-amber-900">${ui.demoMode ? 'Active' : 'Recommended Tour'}</span>
+                </div>
+                <div class="font-extrabold text-slate-900">Explore Demo Sandbox</div>
+                <p class="text-[11px] text-slate-600 leading-snug">Inspect a rich sample portfolio: Roadmap, 3 Gantt plans, 4 PBS trees, milestones &amp; burn live.</p>
+                <div class="text-[10px] font-bold text-amber-800 pt-0.5">100% isolated from Live DB &rarr;</div>
+              </button>`}
+
               <button type="button" onclick="welcomeQuickAction('setup')"
-                class="text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/50 transition space-y-1.5 cursor-pointer">
+                class="text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/50 transition space-y-1.5 cursor-pointer">
                 <div class="flex items-center justify-between gap-1">
                   <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-extrabold flex items-center justify-center text-sm" aria-hidden="true">+</span>
-                  <span class="text-[10px] font-bold text-indigo-600">Setup &rarr;</span>
+                  <span class="text-[10px] font-bold text-indigo-600">Setup &amp; Projects &rarr;</span>
                 </div>
                 <div class="font-bold text-slate-900">Build Your Roadmap</div>
-                <p class="text-[11px] text-slate-500 leading-snug">Add departments, FTE capacities, and projects in Setup &amp; Data.</p>
+                <p class="text-[11px] text-slate-500 leading-snug">Add departments, People Directory, company holidays, and projects from scratch.</p>
                 <div class="text-[10px] font-semibold text-slate-400 pt-0.5">${liveSummary}</div>
               </button>
 
-              ${typeof ppIsStandardUser === 'function' && ppIsStandardUser() ? '' : `
-              <button type="button" onclick="welcomeQuickAction('demo')"
-                class="text-left p-3 rounded-xl border border-amber-200 bg-amber-50/50 hover:border-amber-400 hover:bg-amber-50 transition space-y-1.5 cursor-pointer">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 font-extrabold flex items-center justify-center text-sm" aria-hidden="true">&#9733;</span>
-                  <span class="text-[10px] font-bold text-amber-700">${ui.demoMode ? 'Active' : 'Try Demo'} &rarr;</span>
-                </div>
-                <div class="font-bold text-slate-900">Explore Demo Sandbox</div>
-                <p class="text-[11px] text-slate-600 leading-snug">Test allocations, Timeline Gantt, and bottlenecks with isolated sample data.</p>
-                <div class="text-[10px] font-semibold text-amber-700 pt-0.5">Never touches Live DB</div>
-              </button>`}
-
-              <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-1.5 flex flex-col justify-between">
+              <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-1.5 flex flex-col justify-between">
                 <div class="space-y-1.5">
                   <div class="flex items-center justify-between gap-1">
                     <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 font-extrabold flex items-center justify-center text-sm" aria-hidden="true">&#8644;</span>
                     <span class="text-[10px] font-bold text-emerald-700">Team Sync</span>
                   </div>
                   <div class="font-bold text-slate-900">Load Shared Database</div>
-                  <p class="text-[11px] text-slate-600 leading-snug">Open a <code class="font-mono">.json</code> file from OneDrive, Google Drive, or SharePoint.</p>
+                  <p class="text-[11px] text-slate-600 leading-snug">Open an existing <code class="font-mono">.json</code> file from OneDrive, Google Drive, or SharePoint.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
                   ${hasFs
@@ -3293,45 +3497,28 @@
             </div>
           </div>
 
-          <!-- Step 3: Key Capabilities & Tips -->
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-            <div class="font-bold text-slate-800">3. Quick Tips to Get the Most Out of PulsePlan</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-600">
-              <div class="flex items-start gap-2">
-                <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-mono font-bold text-[10px] shrink-0">1-24</span>
-                <span><strong>Standard (1&ndash;6) &amp; Overview (12/18/24):</strong> Edit full cards up to 6 periods, or zoom out to 12&ndash;24 for multi-quarter scans. Use <strong>&laquo; / &raquo;</strong> (<code class="font-mono">Shift+&larr;/&rarr;</code>) to jump by interval.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 font-mono font-bold text-[10px] shrink-0">VIEW</span>
-                <span><strong>3 Views + Row Labels:</strong> Switch between <strong>By Dept</strong>, <strong>By Project</strong>, and <strong>Timeline / Gantt</strong>, and toggle <strong>Vertical</strong> (compact) vs <strong>Detailed</strong> (rich metrics) row labels.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-mono font-bold text-[10px] shrink-0">SIM</span>
-                <span><strong>What-If &amp; Snapshots:</strong> Clone Live DB into a safe What-If sandbox before committing, or save baseline snapshots to track scope drift in Health &amp; Evolution.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-mono font-bold text-[10px] shrink-0">APP</span>
-                <span><strong>Install Offline App:</strong> Click your <strong>user name / initials (top-right) &rarr; Appearance &amp; Help &rarr; Install App</strong> (or the top-bar <strong>Install</strong> button when shown). You can also reopen this guide there anytime.</span>
-              </div>
-            </div>
-          </div>
-
           <!-- Footer Controls -->
+          ${(() => {
+            const fromShowcase = typeof isLandingShowcaseOpen === 'function' && isLandingShowcaseOpen();
+            return `
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
             <label class="inline-flex items-center gap-2 cursor-pointer text-[11px] text-slate-600 font-medium">
               <input id="welcomeDontShowAgain" type="checkbox" ${checkedAttr} class="rounded text-indigo-600" />
               <span>Don&rsquo;t show automatically on startup</span>
             </label>
             <div class="flex flex-wrap items-center gap-2 ml-auto">
+              ${!fromShowcase && typeof openLandingShowcase === 'function' ? `<button type="button" onclick="dismissWelcomeModal(); openLandingShowcase(false);"
+                class="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold transition cursor-pointer">Product Showcase</button>` : ''}
               ${!installed ? `<button type="button" onclick="welcomeQuickAction('install')"
                 class="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition cursor-pointer">${canNativeInstall ? 'Install App' : 'Install Guide'}</button>` : ''}
               <button type="button" onclick="welcomeQuickAction('manual')"
-                class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">User Manual</button>
+                class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">Full User Manual</button>
               <button type="button" onclick="dismissWelcomeModal()"
-                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition cursor-pointer">Get Started</button>
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition cursor-pointer">${fromShowcase ? 'Back to Showcase' : 'Get Started'}</button>
             </div>
-          </div>
-        </div>`, 'max-w-2xl');
+          </div>`;
+          })()}
+        </div>`, 'max-w-4xl');
     }
 
     function dismissWelcomeModal() {
@@ -3362,6 +3549,14 @@
       persistUIPrefs();
       closeModal();
 
+      if (action === 'manual') {
+        renderAll();
+        setTimeout(() => openManualModal(), 40);
+        return;
+      }
+      if (typeof isLandingShowcaseOpen === 'function' && isLandingShowcaseOpen() && typeof dismissLandingShowcase === 'function') {
+        dismissLandingShowcase({ markWelcomeSeen: true, skipRender: true });
+      }
       if (action === 'setup') {
         if (ui.demoMode) ui.demoMode = false;
         switchTab('data');
@@ -3376,9 +3571,6 @@
         if (ui.demoMode) ui.demoMode = false;
         switchTab('sync');
         setTimeout(() => triggerJsonImportPicker(), 80);
-      } else if (action === 'manual') {
-        renderAll();
-        setTimeout(() => openManualModal(), 40);
       } else if (action === 'install') {
         renderAll();
         setTimeout(() => promptPwaInstall(), 40);

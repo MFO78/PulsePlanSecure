@@ -667,11 +667,13 @@
         const preservedAccessControl = liveDB && liveDB.accessControl ? JSON.parse(JSON.stringify(liveDB.accessControl)) : null;
         const preservedFinanceVault = liveDB && liveDB.settings?.financeVault ? JSON.parse(JSON.stringify(liveDB.settings.financeVault)) : null;
         const preservedPbsFolder = liveDB && liveDB.settings?.pbsFolder ? JSON.parse(JSON.stringify(liveDB.settings.pbsFolder)) : null;
+        const preservedGanttFolder = liveDB && liveDB.settings?.ganttFolder ? JSON.parse(JSON.stringify(liveDB.settings.ganttFolder)) : null;
         liveDB = JSON.parse(JSON.stringify(whatIfDB));
         if (preservedAccessControl) liveDB.accessControl = preservedAccessControl;
         if (!liveDB.settings) liveDB.settings = {};
         if (preservedFinanceVault) liveDB.settings.financeVault = preservedFinanceVault;
         if (preservedPbsFolder) liveDB.settings.pbsFolder = preservedPbsFolder;
+        if (preservedGanttFolder) liveDB.settings.ganttFolder = preservedGanttFolder;
         ui.whatIfMode = false;
         whatIfDB = null;
         clearUndoHistory();

@@ -584,6 +584,70 @@
       };
     }
 
+    function pdfGetFte3CardRgbTheme(tier3, db = getActiveDB()) {
+      if (getFte3Settings(db).style === 'solid') {
+        const SOLID_HEX = { low: '#15803d', med: '#facc15', high: '#dc2626', note: '#64748b' };
+        const key = (tier3 && tier3.tier) ? tier3.tier : 'note';
+        return pdfGetFilledCardRgbTheme((tier3 && tier3.color) || SOLID_HEX[key] || SOLID_HEX.note);
+      }
+      const key = (tier3 && tier3.tier) ? tier3.tier : 'note';
+      const PALETTE = {
+        low: {
+          bgRgb: [204, 242, 224],
+          textRgb: [6, 78, 59],
+          mutedRgb: [4, 120, 87],
+          borderRgb: [52, 211, 153],
+          pillBgRgb: [179, 233, 208],
+          commentBgRgb: [246, 253, 250],
+          commentBorderRgb: [110, 231, 183],
+          commentTextRgb: [6, 78, 59],
+        },
+        med: {
+          bgRgb: [253, 234, 188],
+          textRgb: [120, 53, 15],
+          mutedRgb: [146, 64, 14],
+          borderRgb: [245, 158, 11],
+          pillBgRgb: [252, 219, 152],
+          commentBgRgb: [255, 252, 244],
+          commentBorderRgb: [251, 191, 36],
+          commentTextRgb: [120, 53, 15],
+        },
+        high: {
+          bgRgb: [251, 212, 222],
+          textRgb: [136, 19, 55],
+          mutedRgb: [159, 18, 57],
+          borderRgb: [244, 63, 94],
+          pillBgRgb: [247, 190, 206],
+          commentBgRgb: [255, 246, 248],
+          commentBorderRgb: [253, 164, 175],
+          commentTextRgb: [136, 19, 55],
+        },
+        note: {
+          bgRgb: [226, 232, 240],
+          textRgb: [30, 41, 59],
+          mutedRgb: [51, 65, 85],
+          borderRgb: [148, 163, 184],
+          pillBgRgb: [209, 218, 229],
+          commentBgRgb: [248, 250, 252],
+          commentBorderRgb: [190, 201, 216],
+          commentTextRgb: [30, 41, 59],
+        },
+      };
+      const p = PALETTE[key] || PALETTE.note;
+      return {
+        isLight: true,
+        bgRgb: p.bgRgb,
+        textRgb: p.textRgb,
+        mutedRgb: p.mutedRgb,
+        borderRgb: p.borderRgb,
+        pillBgRgb: p.pillBgRgb,
+        pillTextRgb: p.textRgb,
+        commentBgRgb: p.commentBgRgb,
+        commentBorderRgb: p.commentBorderRgb,
+        commentTextRgb: p.commentTextRgb,
+      };
+    }
+
     function pdfFitText(doc, text, maxW) {
       const clean = pdfSafeText(text).replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
       if (!clean || maxW <= 1.2) return '';
@@ -823,11 +887,19 @@
         const u = cfg.basis === 'absoluteFte' ? ' FTE' : '%';
         const yVal = cfg.basis === 'absoluteFte' ? cfg.yellowFte : cfg.yellowPct;
         const rVal = cfg.basis === 'absoluteFte' ? cfg.redFte : cfg.redPct;
-        items.push(
-          { kind: 'tier', tier: 'low', rgb: [21, 128, 61], fg: [255, 255, 255], label: `Low (<${yVal}${u})` },
-          { kind: 'tier', tier: 'med', rgb: [250, 204, 21], fg: [15, 23, 42], label: `Med (${yVal}-${rVal}${u})` },
-          { kind: 'tier', tier: 'high', rgb: [220, 38, 38], fg: [255, 255, 255], label: `High (>=${rVal}${u})` }
-        );
+        if (cfg.style === 'solid') {
+          items.push(
+            { kind: 'tier', tier: 'low', rgb: [21, 128, 61], border: [21, 128, 61], fg: [255, 255, 255], label: `Low (<${yVal}${u})` },
+            { kind: 'tier', tier: 'med', rgb: [250, 204, 21], border: [202, 138, 4], fg: [15, 23, 42], label: `Med (${yVal}-${rVal}${u})` },
+            { kind: 'tier', tier: 'high', rgb: [220, 38, 38], border: [220, 38, 38], fg: [255, 255, 255], label: `High (>=${rVal}${u})` }
+          );
+        } else {
+          items.push(
+            { kind: 'tier', tier: 'low', rgb: [204, 242, 224], border: [52, 211, 153], fg: [6, 78, 59], label: `Low (<${yVal}${u})` },
+            { kind: 'tier', tier: 'med', rgb: [253, 234, 188], border: [245, 158, 11], fg: [120, 53, 15], label: `Med (${yVal}-${rVal}${u})` },
+            { kind: 'tier', tier: 'high', rgb: [251, 212, 222], border: [244, 63, 94], fg: [136, 19, 55], label: `High (>=${rVal}${u})` }
+          );
+        }
       } else if (colorMode === 'fte') {
         items.push(
           { kind: 'swatch', rgb: [2, 132, 199], border: [2, 132, 199], label: '<=20%' },
@@ -889,7 +961,9 @@
             x += 4.1;
           } else if (it.kind === 'tier') {
             doc.setFillColor(...it.rgb);
-            doc.roundedRect(x, cy - 1.4, 3.0, 2.8, 0.5, 0.5, 'F');
+            doc.setDrawColor(...(it.border || it.rgb));
+            doc.setLineWidth(0.25);
+            doc.roundedRect(x, cy - 1.4, 3.0, 2.8, 0.5, 0.5, 'FD');
             drawPdfVectorTierIcon(doc, it.tier, x + 1.5, cy, 2.2, it.fg);
             x += 4.3;
           }
@@ -1112,7 +1186,9 @@
         }
 
         const isFilled = colorMode !== 'accent';
-        const theme = isFilled ? pdfGetFilledCardRgbTheme(fillHex) : null;
+        const theme = isFilled
+          ? (colorMode === 'fte3' && tier3 ? pdfGetFte3CardRgbTheme(tier3, db) : pdfGetFilledCardRgbTheme(fillHex))
+          : null;
         const valText = a.hasData ? pdfSafeText(formatValue(fteToDisplayValue(a.avgFte, pk, ui.timeUnit))) : (cellTasks.length && !cmt.hasAny ? 'Tasks' : 'Note');
         const titleRaw = `[${item.code}] ${item.name}`;
 

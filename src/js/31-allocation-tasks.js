@@ -27,11 +27,11 @@
       .pp-cell-tasks-accent { background: #f8fafc; border: 1px solid #e2e8f0; color: #1e293b; }
       .pp-task-list { display: flex; flex-direction: column; gap: .22rem; }
       .pp-task-row { display: flex; align-items: flex-start; gap: .32rem; min-width: 0; }
-      .pp-task-cb { width: 13px; height: 13px; margin-top: 1px; accent-color: #4f46e5; cursor: pointer; flex-shrink: 0; }
-      .pp-task-txt { flex: 1 1 auto; min-width: 0; word-break: break-word; font-weight: 500; }
+      .pp-task-cb { width: 13px; height: 13px; margin-top: 2px; accent-color: #4f46e5; cursor: pointer; flex-shrink: 0; }
+      .pp-task-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .16rem; }
+      .pp-task-txt { display: block; min-width: 0; overflow-wrap: break-word; word-break: normal; font-weight: 500; }
       .pp-task-txt.is-done { text-decoration: line-through; opacity: .80; }
-      .pp-period-pair .pp-task-row { flex-wrap: wrap; row-gap: .15rem; }
-      .pp-period-pair .pp-task-txt { overflow-wrap: break-word; word-break: normal; flex: 1 1 calc(100% - 22px); }
+      .pp-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem; min-width: 0; }
       .pp-task-txt.is-dropped { text-decoration: line-through; font-style: italic; opacity: .52; }
       .pp-task-row.is-missed-trace { opacity: .82; }
       .pp-task-missed-icon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-top: 1px; font-size: 11px; font-weight: 800; color: #e11d48; flex-shrink: 0; line-height: 1; }
@@ -53,9 +53,9 @@
       .pp-saydo-filter { cursor: pointer; background: #f8fafc; color: #475569; border-color: #cbd5e1; transition: all .12s; }
       .pp-saydo-filter:hover { background: #eef2ff; color: #3730a3; border-color: #a5b4fc; }
       .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
-      .pp-task-owner-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+      .pp-task-owner-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
       .pp-task-blocked-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 800; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
-      .pp-task-reason-line { font-size: 9.5px; line-height: 1.25; color: #9f1239; opacity: .9; margin-top: 1px; }
+      .pp-task-reason-line { display: block; font-size: 9.5px; line-height: 1.25; color: #9f1239; opacity: .9; margin-top: 1px; }
       html.dark .pp-cell-tasks-accent, body.dark .pp-cell-tasks-accent { background: rgba(15, 23, 42, .65); border-color: #334155; color: #e2e8f0; }
       html.dark .pp-task-quick-input, body.dark .pp-task-quick-input { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
       html.dark .pp-task-roll-1, body.dark .pp-task-roll-1 { background: rgba(217, 119, 6, .28); color: #fde68a; border-color: #d97706; }
@@ -483,8 +483,10 @@
           : `Not performed in ${t.missedInWeek || periodKey} — rolled over to ${t.currentWeek} (↻${t.rollCount || 1})`;
         return `<div class="pp-task-row is-missed-trace" title="${escapeHtml(statusLabel)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
           <span class="pp-task-missed-icon" aria-hidden="true">&#8618;</span>
-          <span class="pp-task-txt is-missed">${escapeHtml(t.text)}</span>
-          <span class="pp-task-missed-badge" title="${escapeHtml(statusLabel)}">Missed &rarr; ${escapeHtml(destShort)}</span>
+          <span class="pp-task-body">
+            <span class="pp-task-txt is-missed">${escapeHtml(t.text)}</span>
+            <span class="pp-task-meta"><span class="pp-task-missed-badge" title="${escapeHtml(statusLabel)}">Missed &rarr; ${escapeHtml(destShort)}</span></span>
+          </span>
         </div>`;
       }
       const safeId = escapeHtml(t.id);
@@ -496,6 +498,9 @@
       const blockedBadge = (t.blocked && !t.done && !t.dropped)
         ? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
         : '';
+      const rollBadge = renderRollBadgeHtml(t);
+      const metaBadges = `${blockedBadge}${ownerBadge}${rollBadge}`;
+      const metaHtml = metaBadges ? `<span class="pp-task-meta">${metaBadges}</span>` : '';
       const statusTip = t.dropped
         ? 'Dropped task (will not roll over)'
         : (t.done
@@ -504,8 +509,10 @@
       return `<label class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
         <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isPresent || t.dropped ? 'disabled' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
-        <span class="pp-task-txt ${txtCls}">${wkTag}${escapeHtml(t.text)}${t.carryReason && !t.done && !t.dropped ? `<div class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</div>` : ''}</span>
-        ${blockedBadge}${ownerBadge}${renderRollBadgeHtml(t)}
+        <span class="pp-task-body">
+          <span class="pp-task-txt ${txtCls}">${wkTag}${escapeHtml(t.text)}${t.carryReason && !t.done && !t.dropped ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''}</span>
+          ${metaHtml}
+        </span>
       </label>`;
     }).join('');
 

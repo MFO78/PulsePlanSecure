@@ -179,7 +179,7 @@
 
       let visibleTabCount = 0;
       // Update Desktop Tab Bar & Mobile Fixed Bottom Nav ARIA states
-      ['matrix', 'health', 'data', 'sync'].forEach(t => {
+      ['matrix', 'projects', 'health', 'data', 'sync'].forEach(t => {
         const btn = document.getElementById(`nav-${t}`);
         const mBtn = document.getElementById(`mnav-${t}`);
         const sec = document.getElementById(`tab-${t}`);
@@ -202,8 +202,8 @@
           mBtn.setAttribute('tabindex', active ? '0' : '-1');
           if (allowed) {
             mBtn.className = active
-              ? 'flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-extrabold text-indigo-600 bg-indigo-50/80 transition relative'
-              : 'flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition relative';
+              ? 'flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-extrabold text-indigo-600 bg-indigo-50/80 transition relative'
+              : 'flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold text-slate-500 hover:text-slate-800 transition relative';
           }
         }
         if (sec) sec.classList.toggle('hidden', !active);
@@ -211,9 +211,14 @@
 
       const mobileNavGrid = document.querySelector('#mobileBottomNav > div');
       if (mobileNavGrid) {
-        const cols = Math.max(1, Math.min(4, visibleTabCount || 4));
+        const cols = Math.max(1, Math.min(5, visibleTabCount || 5));
         mobileNavGrid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       }
+
+      const headerSettingsBtn = document.getElementById('headerMenuSettingsBtn');
+      if (headerSettingsBtn) headerSettingsBtn.classList.toggle('hidden', !canTab('data'));
+      const mProjectsQuickBtn = document.getElementById('mProjectsQuickBtn');
+      if (mProjectsQuickBtn) mProjectsQuickBtn.classList.toggle('hidden', !canTab('projects'));
 
       const headerSyncDotEl = document.getElementById('headerSyncDot');
       const headerSyncBtn = (headerSyncDotEl && typeof headerSyncDotEl.closest === 'function')
@@ -573,6 +578,7 @@
         if (useMobileDeck) renderMobileMatrixCards();
         else renderMatrix();
       }
+      if (ui.activeTab === 'projects' && typeof renderProjectsTab === 'function') renderProjectsTab();
       if (ui.activeTab === 'health') renderHealthDashboard();
       if (ui.activeTab === 'data') renderDataTab();
       if (ui.activeTab === 'sync') renderSyncTab();

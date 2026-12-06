@@ -661,22 +661,24 @@
   function renderHealthPareto() {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof getActiveDB !== 'function' || typeof getVisiblePeriods !== 'function') return;
+    const mountHost = document.getElementById('healthMountPareto');
     const anchor = document.getElementById('healthCapacityHeatmap');
-    if (!anchor) return;
-    const anchorCard = anchor.closest('div.bg-white, section') || anchor.parentElement;
-    if (!anchorCard || !anchorCard.parentElement) return;
+    const anchorCard = anchor ? (anchor.closest('div.bg-white, section') || anchor.parentElement) : null;
+    if (!mountHost && (!anchorCard || !anchorCard.parentElement)) return;
 
     const hasFinance = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
     const hidePareto = !hasFinance || (typeof ui !== 'undefined' && ui.healthSubTab && ui.healthSubTab !== 'budget');
-    const paretoCls = 'grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 items-start' + (hidePareto ? ' hidden' : '');
+    const paretoCls = 'grid grid-cols-1 lg:grid-cols-3 gap-4 items-start' + (hidePareto ? ' hidden' : '');
     let card = document.getElementById('ppHealthParetoCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ppHealthParetoCard';
       card.className = paretoCls;
-      anchorCard.insertAdjacentElement('afterend', card);
+      if (mountHost) mountHost.appendChild(card);
+      else anchorCard.insertAdjacentElement('afterend', card);
     } else {
       card.className = paretoCls;
+      if (mountHost && card.parentElement !== mountHost) mountHost.appendChild(card);
     }
 
     const db = getActiveDB();
