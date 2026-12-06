@@ -49062,8 +49062,8 @@ return `
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">
               Triage (${triageCount})
             </button>` : ''}
-            <button type="button" onclick="ppCopyWeeklyMeetingMinutes('${esc(dept.id)}')"
-              title="Review, edit &amp; share Weekly Meeting Minutes"
+            <button type="button" onclick="ppCopyWeeklyMeetingMinutes('all')"
+              title="Review, edit &amp; share Weekly Meeting Minutes (All Departments)"
               class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 text-[11px] font-bold transition">
               Minutes
             </button>
@@ -49458,67 +49458,250 @@ function ppBuildWeeklyMeetingMinutes(db = (typeof getActiveDB === 'function' ? g
 if (!db) return '';
 if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
 const win = ppGetMondayWeeklyWindow(opts.todayWeek);
-const requestedDept = opts.deptId || ((typeof ui !== 'undefined' && ui && ui.weeklyFacilitatorMode) ? ui.filterDept : 'all');
+const requestedDept = (opts && opts.deptId && opts.deptId !== 'all') ? opts.deptId : 'all';
 const allDepts = getSortedDeptsSafe(db);
 const depts = (requestedDept && requestedDept !== 'all')
 ? allDepts.filter(d => d.id === requestedDept)
 : allDepts;
-const deptIds = new Set(depts.map(d => d.id));
-const deptMap = new Map(allDepts.map(d => [d.id, d]));
-const projMap = new Map((db.projects || []).map(p => [p.id, p]));
-const overT = db?.settings?.overThreshold || 100;
+const deptIds = depts.map(d => d.id);
+const deptIdSet = new Set(deptIds);
+const allProjsRaw = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || []));
+const allProjs = allProjsRaw.filter(p => p && !p.archived);
+const allProjsMap = new Map((db.projects || []).map(p => [p.id, p]));
+const warnT = Number(db?.settings?.warnThreshold) || 85;
+const overT = Number(db?.settings?.overThreshold) || 100;
 const todayIso = new Date().toISOString().slice(0, 10);
-const scopeLabel = depts.length === 1 ? `[${depts[0].code}] ${depts[0].name}` : 'All Departments';
-const lines = [
-`# PulsePlanSecure — Monday Weekly Meeting Minutes (${todayIso})`,
-`Scope: ${scopeLabel} | Window: Last Week (${win.prevWeek}) & This Week (${win.curWeek})`,
-'',
-'## 1. Department Load (Last Week -> This Week)',
-];
-depts.forEach(d => {
-const capPrev = typeof getDeptCapacityForPeriod === 'function' ? getDeptCapacityForPeriod(d.id, win.prevWeek, 'week', db).avgFte : 0;
-const allocPrev = typeof getDeptTotalAllocatedFte === 'function' ? getDeptTotalAllocatedFte(d.id, win.prevWeek, 'week', db) : 0;
-const capCur = typeof getDeptCapacityForPeriod === 'function' ? getDeptCapacityForPeriod(d.id, win.curWeek, 'week', db).avgFte : 0;
-const allocCur = typeof getDeptTotalAllocatedFte === 'function' ? getDeptTotalAllocatedFte(d.id, win.curWeek, 'week', db) : 0;
-const pctPrev = capPrev > 0 ? Math.round((allocPrev / capPrev) * 100) : (allocPrev > 0 ? 999 : 0);
-const pctCur = capCur > 0 ? Math.round((allocCur / capCur) * 100) : (allocCur > 0 ? 999 : 0);
-const flag = pctCur > overT ? ' [OVERALLOCATED]' : '';
-lines.push(`- **${d.code} (${d.name})**: ${win.prevWeek} ${pctPrev}% -> ${win.curWeek} ${pctCur}% (${allocCur.toFixed(1)}/${capCur.toFixed(1)} FTE)${flag}`);
-});
-const tasks = (db.allocationTasks || []).filter(t => t && deptIds.has(t.deptId));
-const completed = tasks.filter(t => t.done && (t.doneWeek === win.prevWeek || t.doneWeek === win.curWeek || t.currentWeek === win.prevWeek || t.currentWeek === win.curWeek));
-const carriedOrBlocked = tasks.filter(t => !t.done && !t.dropped && (t.blocked || (Number(t.rollCount) || 0) > 0));
-const thisWeekFresh = tasks.filter(t => !t.done && !t.dropped && !t.blocked && (Number(t.rollCount) || 0) === 0 && (t.currentWeek === win.curWeek || t.currentWeek === win.nextWeek));
+const scopeLabel = (requestedDept !== 'all' && depts.length === 1)
+? `[${depts[0].code}] ${depts[0].name}`
+: `All Departments (${depts.length})`;
+const fmtWkShort = (wk) => String(wk || '').split('-')[1] || wk;
+const prevShort = fmtWkShort(win.prevWeek);
+const curShort = fmtWkShort(win.curWeek);
+const nextShort = fmtWkShort(win.nextWeek);
+const computeDeptLoad = (dId, wk) => {
+const capObj = typeof getDeptCapacityForPeriod === 'function'
+? getDeptCapacityForPeriod(dId, wk, 'week', db)
+: { avgFte: 0, hasOverride: false };
+const cap = Number(capObj?.avgFte || 0);
+const alloc = typeof getDeptTotalAllocatedFte === 'function'
+? Number(getDeptTotalAllocatedFte(dId, wk, 'week', db) || 0)
+: 0;
+const pct = cap > 0 ? Math.round((alloc / cap) * 100) : (alloc > 0 ? 999 : 0);
+return { cap, alloc, pct, hasOverride: Boolean(capObj?.hasOverride) };
+};
+const fmtPct = (pct) => (pct > 990 ? 'INF' : `${pct}%`);
+const fmtLoadFlag = (pct) => (pct > overT ? ' [OVERALLOCATED]' : (pct >= warnT ? ' [HIGH LOAD]' : ''));
 const fmtTaskLine = (t) => {
-const d = deptMap.get(t.deptId);
-const p = projMap.get(t.projectId);
+const p = allProjsMap.get(t.projectId);
 const tags = [];
 if (t.owner) tags.push(`@${t.owner}`);
-if (t.rollCount > 0) tags.push(`↻${t.rollCount}`);
+if (Number(t.rollCount) > 0) tags.push(`↻${t.rollCount}`);
 if (t.blocked) tags.push(`BLOCKED${t.blockerNote ? ': ' + t.blockerNote : ''}`);
 if (t.carryReason) tags.push(`Reason: ${t.carryReason}`);
 const meta = tags.length ? ` (${tags.join(' | ')})` : '';
-return `- [${d ? d.code : t.deptId} -> ${p ? p.code : t.projectId} · ${t.currentWeek}] ${t.text}${meta}`;
+return `- **[${p ? p.code : t.projectId} · ${t.currentWeek}]** ${t.text}${meta}`;
 };
-lines.push('', '## 2. Completed Tasks');
-lines.push(...(completed.length ? completed.map(fmtTaskLine) : ['- None logged for this window.']));
-lines.push('', '## 3. Carried-Over & Blocked Items');
-lines.push(...(carriedOrBlocked.length ? carriedOrBlocked.map(fmtTaskLine) : ['- None — carry-over queue is clear.']));
-lines.push('', '## 4. Planned Actions (This Week & Next Week)');
-lines.push(...(thisWeekFresh.length ? thisWeekFresh.map(fmtTaskLine) : ['- None logged yet.']));
-const msSeen = new Map();
-depts.forEach(d => {
-getUpcomingDeptMilestones(db, d.id).forEach(m => msSeen.set(m.id, m));
-});
-const upcomingMs = [...msSeen.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-lines.push('', '## 5. Upcoming Milestones (Next 14 Days)');
-if (upcomingMs.length) {
-upcomingMs.forEach(m => {
-const p = projMap.get(m.projectId);
-lines.push(`- **${m.date}** — ${m.title}${p ? ` [${p.code} ${p.name}]` : ''}`);
-});
+const parseIsoSafe = (s) => {
+if (typeof parseISODate === 'function') return parseISODate(s);
+const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+};
+const formatSlipDelta = (m) => {
+if (!m || !m.baselineDate || !m.date || m.baselineDate === m.date) return '';
+const bD = parseIsoSafe(m.baselineDate);
+const cD = parseIsoSafe(m.date);
+if (!bD || !cD) return '';
+const days = Math.round((cD.getTime() - bD.getTime()) / 86400000);
+if (!days) return '';
+return days > 0 ? ` (+${days}d slip vs ${m.baselineDate})` : ` (${days}d early vs ${m.baselineDate})`;
+};
+let windowHolidays = [];
+const rawHols = Array.isArray(db?.settings?.companyHolidays) ? db.settings.companyHolidays : [];
+if (rawHols.length && typeof isoWeekKeyToMonday === 'function') {
+try {
+const winStart = isoWeekKeyToMonday(win.prevWeek);
+const winEnd = new Date(isoWeekKeyToMonday(win.nextWeek).getTime() + 6 * 86400000);
+const startIso = winStart.toISOString().slice(0, 10);
+const endIso = winEnd.toISOString().slice(0, 10);
+windowHolidays = rawHols.filter(h => typeof h === 'string' && h >= startIso && h <= endIso).sort();
+} catch (_e) {}
+}
+const lines = [
+`# PulsePlanSecure — Weekly Meeting Minutes (${todayIso})`,
+`Scope: ${scopeLabel} | Window: Last Week (${win.prevWeek}) & This Week (${win.curWeek}) | Next: ${win.nextWeek}`,
+];
+if (windowHolidays.length) {
+lines.push(`Company Holidays in Window: ${windowHolidays.join(', ')}`);
+}
+const commentsMap = db.comments || {};
+const allocMap = db.allocations || {};
+const allTasksInScope = (db.allocationTasks || []).filter(t => t && deptIdSet.has(t.deptId));
+const allProjIds = allProjs.map(p => p.id);
+const portfolioStats = typeof ppComputeWeeklyTaskStats === 'function'
+? ppComputeWeeklyTaskStats(db, [win.prevWeek, win.curWeek], 'week', deptIds, allProjIds)
+: null;
+let totalCapCur = 0;
+let totalAllocCur = 0;
+const msGlobalSeen = new Set();
+const deptSummaryRows = [];
+const deptSections = [];
+const ownMonthCur = typeof getWeekOwningMonth === 'function' ? getWeekOwningMonth(win.curWeek) : '';
+const ownMonthPrev = typeof getWeekOwningMonth === 'function' ? getWeekOwningMonth(win.prevWeek) : '';
+const notePeriods = [win.prevWeek, win.curWeek, win.nextWeek];
+if (ownMonthPrev && !notePeriods.includes(ownMonthPrev)) notePeriods.push(ownMonthPrev);
+if (ownMonthCur && !notePeriods.includes(ownMonthCur)) notePeriods.push(ownMonthCur);
+const collectDeptNotes = (dId) => {
+const entries = [];
+const seenKeys = new Set();
+const emitNote = (projObj, projIdFallback, pk, rawTxt) => {
+const txt = String(rawTxt || '').trim();
+if (!txt) return;
+const label = projObj ? `[${projObj.code}] ${projObj.name}` : projIdFallback;
+const pkShort = pk.includes('-W') ? fmtWkShort(pk) : pk;
+const rawLines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+if (rawLines.length <= 1) {
+entries.push(`- **${label}** *(${pk} / ${pkShort})*: ${rawLines[0] || txt}`);
 } else {
-lines.push('- None in the next 14 days.');
+entries.push(`- **${label}** *(${pk} / ${pkShort})*:`);
+rawLines.forEach(rl => {
+entries.push(rl.startsWith('- ') || rl.startsWith('* ') ? `  ${rl}` : `  - ${rl}`);
+});
+}
+};
+allProjs.forEach(p => {
+notePeriods.forEach(pk => {
+const k = `${dId}::${p.id}::${pk}`;
+if (Object.prototype.hasOwnProperty.call(commentsMap, k) && commentsMap[k]) {
+seenKeys.add(k);
+emitNote(p, p.id, pk, commentsMap[k]);
+}
+});
+});
+const periodSet = new Set(notePeriods);
+Object.keys(commentsMap).forEach(k => {
+if (seenKeys.has(k) || !k.startsWith(`${dId}::`)) return;
+const [, pId, pk] = k.split('::');
+if (periodSet.has(pk) && commentsMap[k]) {
+emitNote(allProjsMap.get(pId) || null, pId, pk, commentsMap[k]);
+}
+});
+return entries;
+};
+const collectDeptAllocations = (dId, deptTasks) => {
+const items = [];
+const taskProjIds = new Set(deptTasks.map(t => t.projectId));
+const notedProjIds = new Set();
+notePeriods.forEach(pk => {
+allProjs.forEach(p => {
+if ((commentsMap[`${dId}::${p.id}::${pk}`] || '').trim()) notedProjIds.add(p.id);
+});
+});
+allProjs.forEach(p => {
+const isNonFte = typeof isNonFteProject === 'function' && isNonFteProject(p);
+const fPrev = Number(allocMap[`${dId}::${p.id}::${win.prevWeek}`] || 0);
+const fCur = Number(allocMap[`${dId}::${p.id}::${win.curWeek}`] || 0);
+const fNext = Number(allocMap[`${dId}::${p.id}::${win.nextWeek}`] || 0);
+const hasFte = fPrev > 0.0001 || fCur > 0.0001 || fNext > 0.0001;
+const hasContext = taskProjIds.has(p.id) || notedProjIds.has(p.id);
+if (!hasFte && !(isNonFte && hasContext)) return;
+const tags = [];
+if (isNonFte) tags.push('Non-FTE / Admin');
+if (p.tentative) tags.push('Pipeline');
+if (p.status && p.status !== 'Active') tags.push(p.status);
+if (p.priority === 'Critical' || p.priority === 'High') tags.push(`${p.priority} Prio`);
+if (p.techLead) tags.push(`Lead: ${p.techLead}`);
+const tagTxt = tags.length ? ` *(${tags.join(' · ')})*` : '';
+const fteTxt = hasFte
+? `${prevShort} ${fPrev.toFixed(1)} -> ${curShort} ${fCur.toFixed(1)} FTE${fNext > 0.0001 ? ` (${nextShort}: ${fNext.toFixed(1)})` : ''}`
+: 'Notes / Tasks only';
+items.push({ sortCur: fCur, sortPrev: fPrev, code: p.code || '', line: `- **[${p.code}] ${p.name}**${tagTxt}: ${fteTxt}` });
+});
+items.sort((a, b) => (b.sortCur - a.sortCur) || (b.sortPrev - a.sortPrev) || String(a.code).localeCompare(String(b.code)));
+return items.map(it => it.line);
+};
+depts.forEach(d => {
+const prev = computeDeptLoad(d.id, win.prevWeek);
+const cur = computeDeptLoad(d.id, win.curWeek);
+const next = computeDeptLoad(d.id, win.nextWeek);
+totalCapCur += cur.cap;
+totalAllocCur += cur.alloc;
+const readiness = typeof ppGetDeptCheckInReadiness === 'function' ? ppGetDeptCheckInReadiness(d, db) : { ready: false, ageLabel: 'Update pending' };
+const readinessLabel = readiness.ready ? readiness.ageLabel : 'Update pending';
+const deptTasks = allTasksInScope.filter(t => t.deptId === d.id);
+const deptStats = (typeof ppComputeWeeklyTaskStats === 'function' && deptTasks.length)
+? ppComputeWeeklyTaskStats(db, [win.prevWeek, win.curWeek], 'week', [d.id], allProjIds)
+: null;
+const completed = deptTasks.filter(t => t.done && (t.doneWeek === win.prevWeek || t.doneWeek === win.curWeek || t.currentWeek === win.prevWeek || t.currentWeek === win.curWeek));
+const carriedOrBlocked = deptTasks.filter(t => !t.done && !t.dropped && (t.blocked || (Number(t.rollCount) || 0) > 0));
+const thisWeekFresh = deptTasks.filter(t => !t.done && !t.dropped && !t.blocked && (Number(t.rollCount) || 0) === 0 && (t.currentWeek === win.curWeek || t.currentWeek === win.nextWeek));
+const blockedCount = deptTasks.filter(t => !t.done && !t.dropped && t.blocked).length;
+const upcomingMs = getUpcomingDeptMilestones(db, d.id);
+upcomingMs.forEach(m => msGlobalSeen.add(m.id));
+const sayDoSummaryBit = deptStats && deptStats.sayDoDenominator > 0
+? ` | Say-Do: ${deptStats.sayDoDone}/${deptStats.sayDoDenominator} (${deptStats.sayDoPct}%)`
+: '';
+const blockedBit = blockedCount > 0 ? ` | ${blockedCount} blocked` : '';
+deptSummaryRows.push(
+`- **${d.code} (${d.name})**: ${win.prevWeek} ${fmtPct(prev.pct)} -> ${win.curWeek} ${fmtPct(cur.pct)} (${cur.alloc.toFixed(1)}/${cur.cap.toFixed(1)} FTE)${fmtLoadFlag(cur.pct)}${sayDoSummaryBit}${blockedBit} | Check-In: ${readinessLabel}`
+);
+const sec = ['', '---', '', `## [${d.code}] ${d.name}`];
+const metaBits = [];
+if (d.manager) metaBits.push(`**Manager:** ${d.manager}`);
+metaBits.push(`**Check-In:** ${readinessLabel}`);
+sec.push(`- ${metaBits.join(' | ')}`);
+sec.push(
+`- **Load & Capacity:** Last Week (${win.prevWeek}) ${fmtPct(prev.pct)} (${prev.alloc.toFixed(1)}/${prev.cap.toFixed(1)} FTE) -> This Week (${win.curWeek}) ${fmtPct(cur.pct)} (${cur.alloc.toFixed(1)}/${cur.cap.toFixed(1)} FTE)${fmtLoadFlag(cur.pct)}${cur.hasOverride ? ' *(Var Cap)*' : ''} | Next Week (${win.nextWeek}) ${fmtPct(next.pct)} (${next.alloc.toFixed(1)}/${next.cap.toFixed(1)} FTE)`
+);
+if (deptStats && (deptStats.sayDoDenominator > 0 || deptStats.currentWeekTotal > 0 || deptStats.open > 0)) {
+const sayDoPart = deptStats.sayDoDenominator > 0
+? `${deptStats.sayDoBasis === 'current' ? curShort : prevShort} ${deptStats.sayDoDone}/${deptStats.sayDoDenominator} (${deptStats.sayDoPct}%)`
+: 'No closed-week tasks';
+const curPart = deptStats.currentWeekTotal > 0 ? ` | This Wk: ${deptStats.currentWeekDone}/${deptStats.currentWeekTotal} done` : '';
+const queuePart = ` | Open: ${deptStats.open} (${deptStats.rolledOpen} rolled, ${deptStats.blockedOpen} blocked)`;
+sec.push(`- **Say-Do & Tasks:** ${sayDoPart}${curPart}${queuePart}`);
+}
+const allocLines = collectDeptAllocations(d.id, deptTasks);
+if (allocLines.length) {
+sec.push('', `### Active Allocations (${prevShort} -> ${curShort})`, ...allocLines);
+}
+const noteLines = collectDeptNotes(d.id);
+if (noteLines.length) {
+sec.push('', '### Roadmap Notes', ...noteLines);
+}
+if (completed.length) {
+sec.push('', '### Completed Tasks', ...completed.map(fmtTaskLine));
+}
+if (carriedOrBlocked.length) {
+sec.push('', '### Carried-Over & Blocked Items', ...carriedOrBlocked.map(fmtTaskLine));
+}
+if (thisWeekFresh.length) {
+sec.push('', '### Planned Actions (This Week & Next Week)', ...thisWeekFresh.map(fmtTaskLine));
+}
+if (upcomingMs.length) {
+sec.push('', '### Upcoming Milestones (Next 14 Days)');
+upcomingMs.forEach(m => {
+const p = allProjsMap.get(m.projectId);
+sec.push(`- **${m.date}** — ${m.title}${p ? ` [${p.code} ${p.name}]` : ''}${formatSlipDelta(m)}`);
+});
+}
+if (!allocLines.length && !noteLines.length && !completed.length && !carriedOrBlocked.length && !thisWeekFresh.length && !upcomingMs.length) {
+sec.push('- No active allocations, notes, tasks, or upcoming milestones logged for this window.');
+}
+deptSections.push(...sec);
+});
+const totalPctCur = totalCapCur > 0 ? Math.round((totalAllocCur / totalCapCur) * 100) : (totalAllocCur > 0 ? 999 : 0);
+const totalBlocked = allTasksInScope.filter(t => !t.done && !t.dropped && t.blocked).length;
+const totalOpen = allTasksInScope.filter(t => !t.done && !t.dropped).length;
+const portfolioSayDo = portfolioStats && portfolioStats.sayDoDenominator > 0
+? ` | Say-Do: ${portfolioStats.sayDoDone}/${portfolioStats.sayDoDenominator} (${portfolioStats.sayDoPct}%)`
+: '';
+lines.push('', '## 1. Executive Summary & Department Load');
+if (depts.length) {
+lines.push(`- **Portfolio Pulse (${curShort}):** ${totalAllocCur.toFixed(1)}/${totalCapCur.toFixed(1)} FTE (${fmtPct(totalPctCur)})${portfolioSayDo} | Open Tasks: ${totalOpen} (${totalBlocked} blocked) | Milestones (14d): ${msGlobalSeen.size}`);
+lines.push(...deptSummaryRows);
+lines.push(...deptSections);
+} else {
+lines.push('- No departments available.');
 }
 return lines.join('\n');
 }
@@ -49607,13 +49790,11 @@ if (err && err.name === 'AbortError') return false;
 await ppCopyEditedWeeklyMinutes();
 return false;
 }
-function ppOpenWeeklyMeetingMinutesModal(deptId) {
+function ppOpenWeeklyMeetingMinutesModal(deptId = 'all') {
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return '';
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db) return '';
-const initialScope = (deptId && deptId !== 'all')
-? deptId
-: ((typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') ? ui.filterDept : 'all');
+const initialScope = (deptId && deptId !== 'all') ? deptId : 'all';
 const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId: initialScope });
 const depts = getSortedDeptsSafe(db);
 const lineCount = minutes ? minutes.split(/\r?\n/).length : 0;

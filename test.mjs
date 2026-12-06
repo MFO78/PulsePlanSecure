@@ -11979,7 +11979,9 @@ test('Size control scales both Roadmap notes and tasks cleanly and Launch Splash
   assert.equal(splashOut.unencReconnectRanAfterClick, true, 'Unencrypted boot runs deferred reconnect after dismissing splash');
 });
 
-test('Facilitator Minutes opens editable popup modal before copying/downloading/sharing and copies edited content', async () => {
+test('Facilitator Minutes defaults to All Departments, organises rich info by department in editable popup, and copies edited content', async () => {
+  assert.equal(html.includes("ppCopyWeeklyMeetingMinutes('all')"), true, 'Facilitator bar Minutes button defaults to All Departments');
+
   const out = await vm.runInContext(`(async () => {
     const authApi = globalThis.__ppAuthRbacTestApi;
     const prevLiveDb = liveDB;
@@ -11987,6 +11989,10 @@ test('Facilitator Minutes opens editable popup modal before copying/downloading/
     const prevGetById = document.getElementById;
     const prevPass = ppSyncPassphrase;
     const prevClipboard = navigator.clipboard;
+    const prevFacMode = ui.weeklyFacilitatorMode;
+    const prevFilterDept = ui.filterDept;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
 
     let modalCount = 0;
     let lastModalHtml = '';
@@ -12016,36 +12022,71 @@ test('Facilitator Minutes opens editable popup modal before copying/downloading/
     try {
       const db = createSampleDemoDB();
       liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
       ppSyncPassphrase = 'AdminPass!2026';
       authApi.ppApplyAuthenticatedSession('admin');
 
-      // 1. Even with navigator.clipboard present, clicking Minutes opens editable popup (NOT immediate copy)
-      const dept0 = db.departments[0].id;
-      const ret = await ppCopyWeeklyMeetingMinutes(dept0);
+      const win = ppGetMondayWeeklyWindow();
+      const dept0 = db.departments[0];
+      const dept1 = db.departments[1];
+      const proj0 = db.projects[0];
+      const proj1 = db.projects[1];
+      const todayIso = new Date().toISOString().slice(0, 10);
+
+      db.allocations[\`\${dept0.id}::\${proj0.id}::\${win.curWeek}\`] = 2.5;
+      db.allocations[\`\${dept1.id}::\${proj1.id}::\${win.curWeek}\`] = 1.5;
+      db.comments[\`\${dept0.id}::\${proj0.id}::\${win.curWeek}\`] = 'Kickoff approved\\nVerify actuator seal';
+      db.comments[\`\${dept1.id}::\${proj1.id}::\${win.prevWeek}\`] = 'Wireframe sign-off completed';
+      db.milestones.push({ id: 'ms_min_94', projectId: proj0.id, deptId: dept0.id, title: 'Design Freeze M94', date: todayIso, baselineDate: todayIso });
+
+      // 1. Opening Minutes even during Facilitator mode defaults to All Departments in editable popup
+      ui.weeklyFacilitatorMode = true;
+      ui.filterDept = dept0.id;
+      const retAll = await ppCopyWeeklyMeetingMinutes();
       const openedModal = modalCount === 1 && lastModalHtml.includes('id="ppWeeklyMinutesText"') && lastModalHtml.includes('id="ppWeeklyMinutesScope"');
+      const scopeDefaultsAll = /<option value="all"\\s+selected/.test(lastModalHtml) && retAll.includes('All Departments');
       const notReadOnly = !/<textarea[^>]*id="ppWeeklyMinutesText"[^>]*\\breadonly\\b/i.test(lastModalHtml);
       const deferredCopy = copiedText === null;
 
-      // 2. Scope switcher regenerates draft for all departments
-      ppRefreshWeeklyMinutesDraft('all', false);
-      const refreshedAll = taEl.value.includes('All Departments') && taEl.value !== ret && metaEl.textContent.includes('lines');
+      // 2. Organised by department and includes Manager, Load & Capacity, Active Allocations, Roadmap Notes (single + multiline), and Milestones
+      const hasDeptHeadings = retAll.includes(\`## [\${dept0.code}] \${dept0.name}\`) && retAll.includes(\`## [\${dept1.code}] \${dept1.name}\`);
+      const hasRichSections = retAll.includes('Portfolio Pulse')
+        && retAll.includes('**Manager:**')
+        && retAll.includes('**Load & Capacity:**')
+        && retAll.includes('### Active Allocations')
+        && retAll.includes('### Roadmap Notes')
+        && retAll.includes('Kickoff approved')
+        && retAll.includes('  - Verify actuator seal')
+        && retAll.includes('Wireframe sign-off completed')
+        && retAll.includes('Design Freeze M94');
 
-      // 3. Editing textarea and clicking Copy Minutes copies exact edited text
+      // 3. Scope switcher narrows draft to a single department and updates metadata counter
+      ppRefreshWeeklyMinutesDraft(dept0.id, false);
+      const narrowedToSingle = taEl.value.includes(\`Scope: [\${dept0.code}] \${dept0.name}\`)
+        && taEl.value.includes(\`## [\${dept0.code}] \${dept0.name}\`)
+        && !taEl.value.includes(\`## [\${dept1.code}] \${dept1.name}\`)
+        && metaEl.textContent.includes('lines');
+
+      // 4. Editing textarea and clicking Copy Minutes copies exact edited text
       taEl.value = taEl.value + '\\n\\n## 6. Custom Facilitator Notes\\n- Agreed to hold buffer on Friday';
       await ppCopyEditedWeeklyMinutes();
       const copiedEditedOk = copiedText === taEl.value && copiedText.includes('Custom Facilitator Notes');
 
-      // 4. Locked session blocks opening Minutes modal
+      // 5. Locked session blocks opening Minutes modal
       const mBeforeLock = modalCount;
       authApi.ppEnterInitialLockedGate('company.json', 'manual');
-      await ppCopyWeeklyMeetingMinutes(dept0);
+      await ppCopyWeeklyMeetingMinutes();
       const lockedBlocked = modalCount === mBeforeLock;
 
       return {
         openedModal,
+        scopeDefaultsAll,
         notReadOnly,
         deferredCopy,
-        refreshedAll,
+        hasDeptHeadings,
+        hasRichSections,
+        narrowedToSingle,
         copiedEditedOk,
         lockedBlocked,
       };
@@ -12053,6 +12094,10 @@ test('Facilitator Minutes opens editable popup modal before copying/downloading/
       navigator.clipboard = prevClipboard;
       document.getElementById = prevGetById;
       showModal = prevShowModal;
+      ui.weeklyFacilitatorMode = prevFacMode;
+      ui.filterDept = prevFilterDept;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
       try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
       liveDB = prevLiveDb;
       ppSyncPassphrase = prevPass;
@@ -12060,9 +12105,12 @@ test('Facilitator Minutes opens editable popup modal before copying/downloading/
   })()`, sandbox);
 
   assert.equal(out.openedModal, true, 'ppCopyWeeklyMeetingMinutes opens editable popup modal with #ppWeeklyMinutesText and #ppWeeklyMinutesScope');
+  assert.equal(out.scopeDefaultsAll, true, 'Minutes default to All Departments even when Facilitator focus is filtered');
   assert.equal(out.notReadOnly, true, '#ppWeeklyMinutesText textarea is editable (no readonly attribute)');
   assert.equal(out.deferredCopy, true, 'Clicking Minutes waits for user edits rather than silently copying immediately');
-  assert.equal(out.refreshedAll, true, 'ppRefreshWeeklyMinutesDraft("all") regenerates draft and updates line/char counter');
+  assert.equal(out.hasDeptHeadings, true, 'Minutes are organised with ## [CODE] Name sections for each department');
+  assert.equal(out.hasRichSections, true, 'Minutes include Portfolio Pulse, Manager, Load & Capacity, Active Allocations, multi-line Roadmap Notes, and Milestones');
+  assert.equal(out.narrowedToSingle, true, 'ppRefreshWeeklyMinutesDraft narrows scope to a single department and updates counter');
   assert.equal(out.copiedEditedOk, true, 'ppCopyEditedWeeklyMinutes copies modified textarea text to clipboard');
   assert.equal(out.lockedBlocked, true, 'Locked session blocks opening Minutes modal');
 });
