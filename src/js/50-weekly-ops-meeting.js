@@ -991,7 +991,7 @@
     refreshTriageModal();
   }
 
-  /* ---------- E. One-Click Weekly Meeting Minutes (Organised by Department) ---------- */
+  /* ---------- E. One-Click Weekly Meeting Minutes (2-Level Grouping & Content Filters) ---------- */
   function ppBuildWeeklyMeetingMinutes(db = (typeof getActiveDB === 'function' ? getActiveDB() : null), opts = {}) {
     if (!db) return '';
     if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
@@ -1006,13 +1006,36 @@
     const allProjsRaw = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || []));
     const allProjs = allProjsRaw.filter(p => p && !p.archived);
     const allProjsMap = new Map((db.projects || []).map(p => [p.id, p]));
+    const projOrderMap = new Map(allProjs.map((p, idx) => [p.id, idx]));
+
+    const validL1 = ['dept', 'project', 'section'];
+    const validL2 = ['dept', 'project', 'section', 'none'];
+    const groupBy1 = validL1.includes(opts?.groupBy1) ? opts.groupBy1 : 'dept';
+    let groupBy2 = validL2.includes(opts?.groupBy2)
+      ? opts.groupBy2
+      : (groupBy1 === 'dept' ? 'project' : 'dept');
+    if (groupBy2 === groupBy1) {
+      groupBy2 = groupBy1 === 'dept' ? 'project' : 'dept';
+    }
+
+    const rawInc = (opts && opts.include && typeof opts.include === 'object') ? opts.include : {};
+    const inc = {
+      summary: rawInc.summary !== false,
+      fte: rawInc.fte !== false,
+      notes: rawInc.notes !== false,
+      completed: rawInc.completed !== false,
+      carriedBlocked: rawInc.carriedBlocked !== false,
+      actions: rawInc.actions !== false,
+      milestones: rawInc.milestones !== false,
+    };
+
     const warnT = Number(db?.settings?.warnThreshold) || 85;
     const overT = Number(db?.settings?.overThreshold) || 100;
     const todayIso = new Date().toISOString().slice(0, 10);
     const scopeLabel = (requestedDept !== 'all' && depts.length === 1)
       ? `[${depts[0].code}] ${depts[0].name}`
       : `All Departments (${depts.length})`;
-
+    const groupLabels = { dept: 'Department', project: 'Project', section: 'Section / Topic', none: 'None' };
     const fmtWkShort = (wk) => String(wk || '').split('-')[1] || wk;
     const prevShort = fmtWkShort(win.prevWeek);
     const curShort = fmtWkShort(win.curWeek);
@@ -1032,24 +1055,37 @@
 
     const fmtPct = (pct) => (pct > 990 ? 'INF' : `${pct}%`);
     const fmtLoadFlag = (pct) => (pct > overT ? ' [OVERALLOCATED]' : (pct >= warnT ? ' [HIGH LOAD]' : ''));
-
-    const fmtTaskLine = (t) => {
-      const p = allProjsMap.get(t.projectId);
+    const fmtProjLabel = (proj, fallbackId) => (proj ? `[${proj.code}] ${proj.name}` : String(fallbackId || 'Unknown Project'));
+    const fmtProjTags = (p) => {
+      if (!p) return '';
+      const isNonFte = typeof isNonFteProject === 'function' && isNonFteProject(p);
+      const tags = [];
+      if (isNonFte) tags.push('Non-FTE / Admin');
+      if (p.tentative) tags.push('Pipeline');
+      if (p.status && p.status !== 'Active') tags.push(p.status);
+      if (p.priority === 'Critical' || p.priority === 'High') tags.push(`${p.priority} Prio`);
+      if (p.techLead) tags.push(`Lead: ${p.techLead}`);
+      return tags.length ? ` *(${tags.join(' · ')})*` : '';
+    };
+    const fmtFteText = (b) => {
+      const isNonFte = b.proj && typeof isNonFteProject === 'function' && isNonFteProject(b.proj);
+      if (isNonFte && !b.fte.hasFte) return 'Non-FTE / Admin';
+      if (!b.fte.hasFte) return `${prevShort} 0.0 -> ${curShort} 0.0 FTE`;
+      return `${prevShort} ${b.fte.prev.toFixed(1)} -> ${curShort} ${b.fte.cur.toFixed(1)} FTE${b.fte.next > 0.0001 ? ` (${nextShort}: ${b.fte.next.toFixed(1)})` : ''}`;
+    };
+    const fmtTaskTags = (t) => {
       const tags = [];
       if (t.owner) tags.push(`@${t.owner}`);
       if (Number(t.rollCount) > 0) tags.push(`↻${t.rollCount}`);
       if (t.blocked) tags.push(`BLOCKED${t.blockerNote ? ': ' + t.blockerNote : ''}`);
       if (t.carryReason) tags.push(`Reason: ${t.carryReason}`);
-      const meta = tags.length ? ` (${tags.join(' | ')})` : '';
-      return `- **[${p ? p.code : t.projectId} · ${t.currentWeek}]** ${t.text}${meta}`;
+      return tags.length ? ` (${tags.join(' | ')})` : '';
     };
-
     const parseIsoSafe = (s) => {
       if (typeof parseISODate === 'function') return parseISODate(s);
       const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
       return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
     };
-
     const formatSlipDelta = (m) => {
       if (!m || !m.baselineDate || !m.date || m.baselineDate === m.date) return '';
       const bD = parseIsoSafe(m.baselineDate);
@@ -1058,6 +1094,18 @@
       const days = Math.round((cD.getTime() - bD.getTime()) / 86400000);
       if (!days) return '';
       return days > 0 ? ` (+${days}d slip vs ${m.baselineDate})` : ` (${days}d early vs ${m.baselineDate})`;
+    };
+    const emitNoteLines = (noteObj, baseIndent, prefix) => {
+      const out = [];
+      if (noteObj.lines.length <= 1) {
+        out.push(`${baseIndent}- ${prefix}*(${noteObj.period} / ${noteObj.periodShort})*: ${noteObj.lines[0] || ''}`);
+      } else {
+        out.push(`${baseIndent}- ${prefix}*(${noteObj.period} / ${noteObj.periodShort})*:`);
+        noteObj.lines.forEach(rl => {
+          out.push(rl.startsWith('- ') || rl.startsWith('* ') ? `${baseIndent}  ${rl}` : `${baseIndent}  - ${rl}`);
+        });
+      }
+      return out;
     };
 
     // Company holidays within prevWeek .. nextWeek window
@@ -1075,13 +1123,12 @@
 
     const lines = [
       `# PulsePlanSecure — Weekly Meeting Minutes (${todayIso})`,
-      `Scope: ${scopeLabel} | Window: Last Week (${win.prevWeek}) & This Week (${win.curWeek}) | Next: ${win.nextWeek}`,
+      `Scope: ${scopeLabel} | Grouping: ${groupLabels[groupBy1]}${groupBy2 !== 'none' ? ` -> ${groupLabels[groupBy2]}` : ' (Flat)'} | Window: Last Week (${win.prevWeek}) & This Week (${win.curWeek}) | Next: ${win.nextWeek}`,
     ];
-    if (windowHolidays.length) {
+    if (windowHolidays.length && (inc.summary || inc.fte)) {
       lines.push(`Company Holidays in Window: ${windowHolidays.join(', ')}`);
     }
 
-    // Precompute aggregate portfolio metrics & per-dept blocks
     const commentsMap = db.comments || {};
     const allocMap = db.allocations || {};
     const allTasksInScope = (db.allocationTasks || []).filter(t => t && deptIdSet.has(t.deptId));
@@ -1090,95 +1137,18 @@
       ? ppComputeWeeklyTaskStats(db, [win.prevWeek, win.curWeek], 'week', deptIds, allProjIds)
       : null;
 
-    let totalCapCur = 0;
-    let totalAllocCur = 0;
-    const msGlobalSeen = new Set();
-    const deptSummaryRows = [];
-    const deptSections = [];
-
     const ownMonthCur = typeof getWeekOwningMonth === 'function' ? getWeekOwningMonth(win.curWeek) : '';
     const ownMonthPrev = typeof getWeekOwningMonth === 'function' ? getWeekOwningMonth(win.prevWeek) : '';
     const notePeriods = [win.prevWeek, win.curWeek, win.nextWeek];
     if (ownMonthPrev && !notePeriods.includes(ownMonthPrev)) notePeriods.push(ownMonthPrev);
     if (ownMonthCur && !notePeriods.includes(ownMonthCur)) notePeriods.push(ownMonthCur);
+    const notePeriodSet = new Set(notePeriods);
 
-    const collectDeptNotes = (dId) => {
-      const entries = [];
-      const seenKeys = new Set();
-      const emitNote = (projObj, projIdFallback, pk, rawTxt) => {
-        const txt = String(rawTxt || '').trim();
-        if (!txt) return;
-        const label = projObj ? `[${projObj.code}] ${projObj.name}` : projIdFallback;
-        const pkShort = pk.includes('-W') ? fmtWkShort(pk) : pk;
-        const rawLines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        if (rawLines.length <= 1) {
-          entries.push(`- **${label}** *(${pk} / ${pkShort})*: ${rawLines[0] || txt}`);
-        } else {
-          entries.push(`- **${label}** *(${pk} / ${pkShort})*:`);
-          rawLines.forEach(rl => {
-            entries.push(rl.startsWith('- ') || rl.startsWith('* ') ? `  ${rl}` : `  - ${rl}`);
-          });
-        }
-      };
-
-      allProjs.forEach(p => {
-        notePeriods.forEach(pk => {
-          const k = `${dId}::${p.id}::${pk}`;
-          if (Object.prototype.hasOwnProperty.call(commentsMap, k) && commentsMap[k]) {
-            seenKeys.add(k);
-            emitNote(p, p.id, pk, commentsMap[k]);
-          }
-        });
-      });
-
-      // Fallback for any notes keyed to non-standard or archived projects in the window
-      const periodSet = new Set(notePeriods);
-      Object.keys(commentsMap).forEach(k => {
-        if (seenKeys.has(k) || !k.startsWith(`${dId}::`)) return;
-        const [, pId, pk] = k.split('::');
-        if (periodSet.has(pk) && commentsMap[k]) {
-          emitNote(allProjsMap.get(pId) || null, pId, pk, commentsMap[k]);
-        }
-      });
-
-      return entries;
-    };
-
-    const collectDeptAllocations = (dId, deptTasks) => {
-      const items = [];
-      const taskProjIds = new Set(deptTasks.map(t => t.projectId));
-      const notedProjIds = new Set();
-      notePeriods.forEach(pk => {
-        allProjs.forEach(p => {
-          if ((commentsMap[`${dId}::${p.id}::${pk}`] || '').trim()) notedProjIds.add(p.id);
-        });
-      });
-
-      allProjs.forEach(p => {
-        const isNonFte = typeof isNonFteProject === 'function' && isNonFteProject(p);
-        const fPrev = Number(allocMap[`${dId}::${p.id}::${win.prevWeek}`] || 0);
-        const fCur = Number(allocMap[`${dId}::${p.id}::${win.curWeek}`] || 0);
-        const fNext = Number(allocMap[`${dId}::${p.id}::${win.nextWeek}`] || 0);
-        const hasFte = fPrev > 0.0001 || fCur > 0.0001 || fNext > 0.0001;
-        const hasContext = taskProjIds.has(p.id) || notedProjIds.has(p.id);
-        if (!hasFte && !(isNonFte && hasContext)) return;
-
-        const tags = [];
-        if (isNonFte) tags.push('Non-FTE / Admin');
-        if (p.tentative) tags.push('Pipeline');
-        if (p.status && p.status !== 'Active') tags.push(p.status);
-        if (p.priority === 'Critical' || p.priority === 'High') tags.push(`${p.priority} Prio`);
-        if (p.techLead) tags.push(`Lead: ${p.techLead}`);
-        const tagTxt = tags.length ? ` *(${tags.join(' · ')})*` : '';
-        const fteTxt = hasFte
-          ? `${prevShort} ${fPrev.toFixed(1)} -> ${curShort} ${fCur.toFixed(1)} FTE${fNext > 0.0001 ? ` (${nextShort}: ${fNext.toFixed(1)})` : ''}`
-          : 'Notes / Tasks only';
-        items.push({ sortCur: fCur, sortPrev: fPrev, code: p.code || '', line: `- **[${p.code}] ${p.name}**${tagTxt}: ${fteTxt}` });
-      });
-
-      items.sort((a, b) => (b.sortCur - a.sortCur) || (b.sortPrev - a.sortPrev) || String(a.code).localeCompare(String(b.code)));
-      return items.map(it => it.line);
-    };
+    let totalCapCur = 0;
+    let totalAllocCur = 0;
+    const msGlobalSeen = new Set();
+    const deptSummaryRows = [];
+    const deptEntries = [];
 
     depts.forEach(d => {
       const prev = computeDeptLoad(d.id, win.prevWeek);
@@ -1202,81 +1172,388 @@
       const upcomingMs = getUpcomingDeptMilestones(db, d.id);
       upcomingMs.forEach(m => msGlobalSeen.add(m.id));
 
-      const sayDoSummaryBit = deptStats && deptStats.sayDoDenominator > 0
-        ? ` | Say-Do: ${deptStats.sayDoDone}/${deptStats.sayDoDenominator} (${deptStats.sayDoPct}%)`
-        : '';
-      const blockedBit = blockedCount > 0 ? ` | ${blockedCount} blocked` : '';
-      deptSummaryRows.push(
-        `- **${d.code} (${d.name})**: ${win.prevWeek} ${fmtPct(prev.pct)} -> ${win.curWeek} ${fmtPct(cur.pct)} (${cur.alloc.toFixed(1)}/${cur.cap.toFixed(1)} FTE)${fmtLoadFlag(cur.pct)}${sayDoSummaryBit}${blockedBit} | Check-In: ${readinessLabel}`
-      );
+      const byProj = new Map();
+      const generalMilestones = [];
+      const ensureProjBucket = (projId) => {
+        const key = String(projId || '');
+        if (!key) return null;
+        if (!byProj.has(key)) {
+          const projObj = allProjsMap.get(key) || null;
+          const fPrev = Number(allocMap[`${d.id}::${key}::${win.prevWeek}`] || 0);
+          const fCur = Number(allocMap[`${d.id}::${key}::${win.curWeek}`] || 0);
+          const fNext = Number(allocMap[`${d.id}::${key}::${win.nextWeek}`] || 0);
+          byProj.set(key, {
+            dept: d,
+            projId: key,
+            proj: projObj,
+            fte: { prev: fPrev, cur: fCur, next: fNext, hasFte: fPrev > 0.0001 || fCur > 0.0001 || fNext > 0.0001 },
+            notes: [],
+            completed: [],
+            carriedBlocked: [],
+            actions: [],
+            milestones: [],
+          });
+        }
+        return byProj.get(key);
+      };
 
-      // Build organised per-department section
-      const sec = ['', '---', '', `## [${d.code}] ${d.name}`];
-      const metaBits = [];
-      if (d.manager) metaBits.push(`**Manager:** ${d.manager}`);
-      metaBits.push(`**Check-In:** ${readinessLabel}`);
-      sec.push(`- ${metaBits.join(' | ')}`);
-      sec.push(
-        `- **Load & Capacity:** Last Week (${win.prevWeek}) ${fmtPct(prev.pct)} (${prev.alloc.toFixed(1)}/${prev.cap.toFixed(1)} FTE) -> This Week (${win.curWeek}) ${fmtPct(cur.pct)} (${cur.alloc.toFixed(1)}/${cur.cap.toFixed(1)} FTE)${fmtLoadFlag(cur.pct)}${cur.hasOverride ? ' *(Var Cap)*' : ''} | Next Week (${win.nextWeek}) ${fmtPct(next.pct)} (${next.alloc.toFixed(1)}/${next.cap.toFixed(1)} FTE)`
-      );
+      // Seed active non-archived projects with FTE
+      allProjs.forEach(p => {
+        const fPrev = Number(allocMap[`${d.id}::${p.id}::${win.prevWeek}`] || 0);
+        const fCur = Number(allocMap[`${d.id}::${p.id}::${win.curWeek}`] || 0);
+        const fNext = Number(allocMap[`${d.id}::${p.id}::${win.nextWeek}`] || 0);
+        if (fPrev > 0.0001 || fCur > 0.0001 || fNext > 0.0001) ensureProjBucket(p.id);
+      });
 
-      if (deptStats && (deptStats.sayDoDenominator > 0 || deptStats.currentWeekTotal > 0 || deptStats.open > 0)) {
-        const sayDoPart = deptStats.sayDoDenominator > 0
-          ? `${deptStats.sayDoBasis === 'current' ? curShort : prevShort} ${deptStats.sayDoDone}/${deptStats.sayDoDenominator} (${deptStats.sayDoPct}%)`
-          : 'No closed-week tasks';
-        const curPart = deptStats.currentWeekTotal > 0 ? ` | This Wk: ${deptStats.currentWeekDone}/${deptStats.currentWeekTotal} done` : '';
-        const queuePart = ` | Open: ${deptStats.open} (${deptStats.rolledOpen} rolled, ${deptStats.blockedOpen} blocked)`;
-        sec.push(`- **Say-Do & Tasks:** ${sayDoPart}${curPart}${queuePart}`);
-      }
-
-      const allocLines = collectDeptAllocations(d.id, deptTasks);
-      if (allocLines.length) {
-        sec.push('', `### Active Allocations (${prevShort} -> ${curShort})`, ...allocLines);
-      }
-
-      const noteLines = collectDeptNotes(d.id);
-      if (noteLines.length) {
-        sec.push('', '### Roadmap Notes', ...noteLines);
-      }
-
-      if (completed.length) {
-        sec.push('', '### Completed Tasks', ...completed.map(fmtTaskLine));
-      }
-      if (carriedOrBlocked.length) {
-        sec.push('', '### Carried-Over & Blocked Items', ...carriedOrBlocked.map(fmtTaskLine));
-      }
-      if (thisWeekFresh.length) {
-        sec.push('', '### Planned Actions (This Week & Next Week)', ...thisWeekFresh.map(fmtTaskLine));
-      }
-      if (upcomingMs.length) {
-        sec.push('', '### Upcoming Milestones (Next 14 Days)');
-        upcomingMs.forEach(m => {
-          const p = allProjsMap.get(m.projectId);
-          sec.push(`- **${m.date}** — ${m.title}${p ? ` [${p.code} ${p.name}]` : ''}${formatSlipDelta(m)}`);
+      // Collect Roadmap notes ordered by active project order then any fallback comment keys
+      const seenNoteKeys = new Set();
+      const pushNote = (pId, pk, rawTxt) => {
+        const txt = String(rawTxt || '').trim();
+        if (!txt) return;
+        const bucket = ensureProjBucket(pId);
+        if (!bucket) return;
+        const pkShort = pk.includes('-W') ? fmtWkShort(pk) : pk;
+        const rawLines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        bucket.notes.push({ period: pk, periodShort: pkShort, lines: rawLines.length ? rawLines : [txt] });
+      };
+      allProjs.forEach(p => {
+        notePeriods.forEach(pk => {
+          const k = `${d.id}::${p.id}::${pk}`;
+          if (Object.prototype.hasOwnProperty.call(commentsMap, k) && commentsMap[k]) {
+            seenNoteKeys.add(k);
+            pushNote(p.id, pk, commentsMap[k]);
+          }
         });
-      }
+      });
+      Object.keys(commentsMap).forEach(k => {
+        if (seenNoteKeys.has(k) || !k.startsWith(`${d.id}::`)) return;
+        const [, pId, pk] = k.split('::');
+        if (notePeriodSet.has(pk) && commentsMap[k]) pushNote(pId, pk, commentsMap[k]);
+      });
 
-      if (!allocLines.length && !noteLines.length && !completed.length && !carriedOrBlocked.length && !thisWeekFresh.length && !upcomingMs.length) {
-        sec.push('- No active allocations, notes, tasks, or upcoming milestones logged for this window.');
-      }
+      completed.forEach(t => ensureProjBucket(t.projectId)?.completed.push(t));
+      carriedOrBlocked.forEach(t => ensureProjBucket(t.projectId)?.carriedBlocked.push(t));
+      thisWeekFresh.forEach(t => ensureProjBucket(t.projectId)?.actions.push(t));
+      upcomingMs.forEach(m => {
+        if (m.projectId) ensureProjBucket(m.projectId)?.milestones.push(m);
+        else generalMilestones.push(m);
+      });
 
-      deptSections.push(...sec);
+      const hasIncludedData = (b) => Boolean(
+        (inc.fte && (b.fte.hasFte || (b.proj && typeof isNonFteProject === 'function' && isNonFteProject(b.proj) && (b.notes.length || b.completed.length || b.carriedBlocked.length || b.actions.length))))
+        || (inc.notes && b.notes.length)
+        || (inc.completed && b.completed.length)
+        || (inc.carriedBlocked && b.carriedBlocked.length)
+        || (inc.actions && b.actions.length)
+        || (inc.milestones && b.milestones.length)
+      );
+
+      const orderedBuckets = [...byProj.values()]
+        .filter(hasIncludedData)
+        .sort((a, b) => (b.fte.cur - a.fte.cur) || (b.fte.prev - a.fte.prev) || ((projOrderMap.get(a.projId) ?? 9999) - (projOrderMap.get(b.projId) ?? 9999)));
+
+      const summaryParts = [];
+      if (inc.fte) summaryParts.push(`${win.prevWeek} ${fmtPct(prev.pct)} -> ${win.curWeek} ${fmtPct(cur.pct)} (${cur.alloc.toFixed(1)}/${cur.cap.toFixed(1)} FTE)${fmtLoadFlag(cur.pct)}`);
+      if (inc.completed && deptStats && deptStats.sayDoDenominator > 0) summaryParts.push(`Say-Do: ${deptStats.sayDoDone}/${deptStats.sayDoDenominator} (${deptStats.sayDoPct}%)`);
+      if (inc.carriedBlocked && blockedCount > 0) summaryParts.push(`${blockedCount} blocked`);
+      summaryParts.push(`Check-In: ${readinessLabel}`);
+      deptSummaryRows.push(`- **${d.code} (${d.name})**: ${summaryParts.join(' | ')}`);
+
+      deptEntries.push({
+        dept: d,
+        prev,
+        cur,
+        next,
+        readinessLabel,
+        deptStats,
+        buckets: orderedBuckets,
+        generalMilestones,
+      });
     });
 
-    const totalPctCur = totalCapCur > 0 ? Math.round((totalAllocCur / totalCapCur) * 100) : (totalAllocCur > 0 ? 999 : 0);
-    const totalBlocked = allTasksInScope.filter(t => !t.done && !t.dropped && t.blocked).length;
-    const totalOpen = allTasksInScope.filter(t => !t.done && !t.dropped).length;
-    const portfolioSayDo = portfolioStats && portfolioStats.sayDoDenominator > 0
-      ? ` | Say-Do: ${portfolioStats.sayDoDone}/${portfolioStats.sayDoDenominator} (${portfolioStats.sayDoPct}%)`
-      : '';
+    if (inc.summary) {
+      const totalPctCur = totalCapCur > 0 ? Math.round((totalAllocCur / totalCapCur) * 100) : (totalAllocCur > 0 ? 999 : 0);
+      const totalBlocked = allTasksInScope.filter(t => !t.done && !t.dropped && t.blocked).length;
+      const totalOpen = allTasksInScope.filter(t => !t.done && !t.dropped).length;
+      lines.push('', '## 1. Executive Summary & Department Load');
+      if (depts.length) {
+        const pulseBits = [];
+        if (inc.fte) pulseBits.push(`${totalAllocCur.toFixed(1)}/${totalCapCur.toFixed(1)} FTE (${fmtPct(totalPctCur)})`);
+        if (inc.completed && portfolioStats && portfolioStats.sayDoDenominator > 0) {
+          pulseBits.push(`Say-Do: ${portfolioStats.sayDoDone}/${portfolioStats.sayDoDenominator} (${portfolioStats.sayDoPct}%)`);
+        }
+        if (inc.carriedBlocked || inc.actions) pulseBits.push(`Open Tasks: ${totalOpen}${inc.carriedBlocked ? ` (${totalBlocked} blocked)` : ''}`);
+        if (inc.milestones) pulseBits.push(`Milestones (14d): ${msGlobalSeen.size}`);
+        lines.push(`- **Portfolio Pulse (${curShort}):** ${pulseBits.join(' | ') || `${depts.length} departments in scope`}`);
+        lines.push(...deptSummaryRows);
+      } else {
+        lines.push('- No departments available.');
+      }
+    }
 
-    lines.push('', '## 1. Executive Summary & Department Load');
-    if (depts.length) {
-      lines.push(`- **Portfolio Pulse (${curShort}):** ${totalAllocCur.toFixed(1)}/${totalCapCur.toFixed(1)} FTE (${fmtPct(totalPctCur)})${portfolioSayDo} | Open Tasks: ${totalOpen} (${totalBlocked} blocked) | Milestones (14d): ${msGlobalSeen.size}`);
-      lines.push(...deptSummaryRows);
-      lines.push(...deptSections);
+    const anyContentEnabled = inc.fte || inc.notes || inc.completed || inc.carriedBlocked || inc.actions || inc.milestones;
+    if (!anyContentEnabled) {
+      if (!inc.summary) lines.push('', '- All content sections are deselected. Enable one or more items above to populate the minutes.');
+      return lines.join('\n');
+    }
+
+    if (!depts.length) return lines.join('\n');
+
+    const emitBucketFlatItems = (b, baseIndent, ownerTag) => {
+      const tag = ownerTag ? `**${ownerTag}** ` : '';
+      if (inc.fte && (b.fte.hasFte || (b.proj && typeof isNonFteProject === 'function' && isNonFteProject(b.proj)))) {
+        lines.push(`${baseIndent}- **FTE:** ${tag}${fmtFteText(b)}`);
+      }
+      if (inc.notes && b.notes.length) {
+        b.notes.forEach(n => lines.push(...emitNoteLines(n, baseIndent, `${tag}**Note** `)));
+      }
+      if (inc.completed && b.completed.length) {
+        b.completed.forEach(t => lines.push(`${baseIndent}- **Done** ${tag}*(${t.currentWeek})*: ${t.text}${fmtTaskTags(t)}`));
+      }
+      if (inc.carriedBlocked && b.carriedBlocked.length) {
+        b.carriedBlocked.forEach(t => lines.push(`${baseIndent}- **${t.blocked ? 'Blocked' : 'Carried'}** ${tag}*(${t.currentWeek})*: ${t.text}${fmtTaskTags(t)}`));
+      }
+      if (inc.actions && b.actions.length) {
+        b.actions.forEach(t => lines.push(`${baseIndent}- **Action** ${tag}*(${t.currentWeek})*: ${t.text}${fmtTaskTags(t)}`));
+      }
+      if (inc.milestones && b.milestones.length) {
+        b.milestones.forEach(m => lines.push(`${baseIndent}- **Milestone** ${tag}**${m.date}** — ${m.title}${formatSlipDelta(m)}`));
+      }
+    };
+
+    const emitBucketGroupedByTopicLines = (b) => {
+      const out = [];
+      if (inc.fte && (b.fte.hasFte || (b.proj && typeof isNonFteProject === 'function' && isNonFteProject(b.proj)))) {
+        out.push(`- **FTE:** ${fmtFteText(b)}`);
+      }
+      if (inc.notes && b.notes.length) {
+        out.push('- **Notes:**');
+        b.notes.forEach(n => out.push(...emitNoteLines(n, '  ', '')));
+      }
+      if (inc.completed && b.completed.length) {
+        out.push('- **Completed:**');
+        b.completed.forEach(t => out.push(`  - *(${t.currentWeek})* ${t.text}${fmtTaskTags(t)}`));
+      }
+      if (inc.carriedBlocked && b.carriedBlocked.length) {
+        out.push('- **Carried / Blocked:**');
+        b.carriedBlocked.forEach(t => out.push(`  - *(${t.currentWeek})* ${t.text}${fmtTaskTags(t)}`));
+      }
+      if (inc.actions && b.actions.length) {
+        out.push('- **Actions:**');
+        b.actions.forEach(t => out.push(`  - *(${t.currentWeek})* ${t.text}${fmtTaskTags(t)}`));
+      }
+      if (inc.milestones && b.milestones.length) {
+        out.push('- **Milestones (14d):**');
+        b.milestones.forEach(m => out.push(`  - **${m.date}** — ${m.title}${formatSlipDelta(m)}`));
+      }
+      return out;
+    };
+
+    const TOPIC_DEFS = [
+      { key: 'fte', heading: `Active FTE Allocations (${prevShort} -> ${curShort})`, enabled: inc.fte },
+      { key: 'notes', heading: 'Roadmap Notes', enabled: inc.notes },
+      { key: 'completed', heading: 'Completed Tasks', enabled: inc.completed },
+      { key: 'carriedBlocked', heading: 'Carried-Over & Blocked Items', enabled: inc.carriedBlocked },
+      { key: 'actions', heading: 'Planned Actions (This Week & Next Week)', enabled: inc.actions },
+      { key: 'milestones', heading: 'Upcoming Milestones (Next 14 Days)', enabled: inc.milestones },
+    ].filter(s => s.enabled);
+
+    const renderSectionLinesForBuckets = (topicKey, buckets, prefixMode, generalMs = []) => {
+      const out = [];
+      const mkPrefix = (b) => {
+        if (prefixMode === 'proj') return `[${b.proj ? b.proj.code : b.projId}] `;
+        if (prefixMode === 'dept') return `[${b.dept.code}] `;
+        if (prefixMode === 'deptProj') return `[${b.dept.code} -> ${b.proj ? b.proj.code : b.projId}] `;
+        return '';
+      };
+      if (topicKey === 'fte') {
+        buckets.forEach(b => {
+          if (b.fte.hasFte || (b.proj && typeof isNonFteProject === 'function' && isNonFteProject(b.proj))) {
+            const label = prefixMode === 'dept' ? `**[${b.dept.code}] ${b.dept.name}**` : (prefixMode === 'deptProj' ? `**[${b.dept.code}] -> ${fmtProjLabel(b.proj, b.projId)}**` : `**${fmtProjLabel(b.proj, b.projId)}**${fmtProjTags(b.proj)}`);
+            out.push(`- ${label}: ${fmtFteText(b)}`);
+          }
+        });
+      } else if (topicKey === 'notes') {
+        buckets.forEach(b => {
+          const ownerLbl = prefixMode === 'none' ? '' : (prefixMode === 'dept' ? `**[${b.dept.code}] ${b.dept.name}** ` : (prefixMode === 'deptProj' ? `**[${b.dept.code}] ${fmtProjLabel(b.proj, b.projId)}** ` : `**${fmtProjLabel(b.proj, b.projId)}** `));
+          b.notes.forEach(n => out.push(...emitNoteLines(n, '', ownerLbl)));
+        });
+      } else if (topicKey === 'completed' || topicKey === 'carriedBlocked' || topicKey === 'actions') {
+        buckets.forEach(b => {
+          b[topicKey].forEach(t => out.push(`- **${mkPrefix(b)}${t.currentWeek}:** ${t.text}${fmtTaskTags(t)}`));
+        });
+      } else if (topicKey === 'milestones') {
+        const msSeenLocal = new Set();
+        buckets.forEach(b => {
+          b.milestones.forEach(m => {
+            const dk = `${b.dept.id}::${m.id}`;
+            if (msSeenLocal.has(dk)) return;
+            msSeenLocal.add(dk);
+            const scopeBit = prefixMode === 'dept' ? `[${b.dept.code}] ` : (prefixMode === 'deptProj' ? `[${b.dept.code} · ${fmtProjLabel(b.proj, b.projId)}] ` : `[${fmtProjLabel(b.proj, b.projId)}] `);
+            out.push(`- **${m.date}** — ${prefixMode === 'none' ? '' : scopeBit}${m.title}${formatSlipDelta(m)}`);
+          });
+        });
+        generalMs.forEach(m => {
+          out.push(`- **${m.date}** — ${m.title}${formatSlipDelta(m)}`);
+        });
+      }
+      return out;
+    };
+
+    if (groupBy1 === 'dept') {
+      deptEntries.forEach(({ dept: d, prev, cur, next, readinessLabel, deptStats, buckets, generalMilestones }) => {
+        lines.push('', '---', '', `## [${d.code}] ${d.name}`);
+        const metaBits = [];
+        if (d.manager) metaBits.push(`**Manager:** ${d.manager}`);
+        metaBits.push(`**Check-In:** ${readinessLabel}`);
+        lines.push(`- ${metaBits.join(' | ')}`);
+        if (inc.fte) {
+          lines.push(`- **Load & Capacity:** Last Week (${win.prevWeek}) ${fmtPct(prev.pct)} (${prev.alloc.toFixed(1)}/${prev.cap.toFixed(1)} FTE) -> This Week (${win.curWeek}) ${fmtPct(cur.pct)} (${cur.alloc.toFixed(1)}/${cur.cap.toFixed(1)} FTE)${fmtLoadFlag(cur.pct)}${cur.hasOverride ? ' *(Var Cap)*' : ''} | Next Week (${win.nextWeek}) ${fmtPct(next.pct)} (${next.alloc.toFixed(1)}/${next.cap.toFixed(1)} FTE)`);
+        }
+        if ((inc.completed || inc.carriedBlocked || inc.actions) && deptStats && (deptStats.sayDoDenominator > 0 || deptStats.currentWeekTotal > 0 || deptStats.open > 0)) {
+          const sayDoPart = inc.completed && deptStats.sayDoDenominator > 0
+            ? `${deptStats.sayDoBasis === 'current' ? curShort : prevShort} ${deptStats.sayDoDone}/${deptStats.sayDoDenominator} (${deptStats.sayDoPct}%)`
+            : '';
+          const curPart = inc.completed && deptStats.currentWeekTotal > 0 ? `This Wk: ${deptStats.currentWeekDone}/${deptStats.currentWeekTotal} done` : '';
+          const queuePart = (inc.carriedBlocked || inc.actions) ? `Open: ${deptStats.open} (${deptStats.rolledOpen} rolled, ${deptStats.blockedOpen} blocked)` : '';
+          const taskBits = [sayDoPart, curPart, queuePart].filter(Boolean);
+          if (taskBits.length) lines.push(`- **Say-Do & Tasks:** ${taskBits.join(' | ')}`);
+        }
+
+        if (groupBy2 === 'project') {
+          let emittedAny = false;
+          buckets.forEach(b => {
+            const subLines = emitBucketGroupedByTopicLines(b);
+            if (!subLines.length) return;
+            emittedAny = true;
+            lines.push('', `### ${fmtProjLabel(b.proj, b.projId)}${fmtProjTags(b.proj)}`, ...subLines);
+          });
+          if (inc.milestones && generalMilestones.length) {
+            emittedAny = true;
+            lines.push('', '### Department Milestones (Next 14 Days)');
+            generalMilestones.forEach(m => lines.push(`- **${m.date}** — ${m.title}${formatSlipDelta(m)}`));
+          }
+          if (!emittedAny) lines.push('- No matching items logged for this window.');
+        } else if (groupBy2 === 'section') {
+          let emittedAny = false;
+          TOPIC_DEFS.forEach(td => {
+            const secLines = renderSectionLinesForBuckets(td.key, buckets, 'proj', td.key === 'milestones' ? generalMilestones : []);
+            if (secLines.length) {
+              emittedAny = true;
+              lines.push('', `### ${td.heading}`, ...secLines);
+            }
+          });
+          if (!emittedAny) lines.push('- No matching items logged for this window.');
+        } else {
+          const startLen = lines.length;
+          buckets.forEach(b => emitBucketFlatItems(b, '', `[${b.proj ? b.proj.code : b.projId}]`));
+          if (inc.milestones && generalMilestones.length) {
+            generalMilestones.forEach(m => lines.push(`- **Milestone** **${m.date}** — ${m.title}${formatSlipDelta(m)}`));
+          }
+          if (lines.length === startLen) lines.push('- No matching items logged for this window.');
+        }
+      });
+    } else if (groupBy1 === 'project') {
+      const projGroupMap = new Map();
+      const generalMsAll = [];
+      deptEntries.forEach(({ buckets, generalMilestones, dept }) => {
+        buckets.forEach(b => {
+          if (!projGroupMap.has(b.projId)) {
+            projGroupMap.set(b.projId, { projId: b.projId, proj: b.proj, totalCurFte: 0, totalPrevFte: 0, buckets: [] });
+          }
+          const g = projGroupMap.get(b.projId);
+          g.totalCurFte += b.fte.cur;
+          g.totalPrevFte += b.fte.prev;
+          g.buckets.push(b);
+        });
+        generalMilestones.forEach(m => generalMsAll.push({ dept, m }));
+      });
+      const projGroups = [...projGroupMap.values()].sort(
+        (a, b) => (b.totalCurFte - a.totalCurFte) || (b.totalPrevFte - a.totalPrevFte) || ((projOrderMap.get(a.projId) ?? 9999) - (projOrderMap.get(b.projId) ?? 9999))
+      );
+
+      projGroups.forEach(pg => {
+        const p = pg.proj;
+        lines.push('', '---', '', `## ${fmtProjLabel(p, pg.projId)}`);
+        const metaBits = [];
+        if (p?.status) metaBits.push(`**Status:** ${p.status}${p.tentative ? ' (Pipeline)' : ''}`);
+        if (p?.priority) metaBits.push(`**Priority:** ${p.priority}`);
+        if (p?.owner) metaBits.push(`**Owner:** ${p.owner}`);
+        if (p?.techLead) metaBits.push(`**Tech Lead:** ${p.techLead}`);
+        if (inc.fte && (pg.totalCurFte > 0.0001 || pg.totalPrevFte > 0.0001)) {
+          metaBits.push(`**Total FTE:** ${prevShort} ${pg.totalPrevFte.toFixed(1)} -> ${curShort} ${pg.totalCurFte.toFixed(1)} FTE`);
+        }
+        if (metaBits.length) lines.push(`- ${metaBits.join(' | ')}`);
+
+        if (groupBy2 === 'dept') {
+          pg.buckets.forEach(b => {
+            const subLines = emitBucketGroupedByTopicLines(b);
+            if (subLines.length) lines.push('', `### [${b.dept.code}] ${b.dept.name}`, ...subLines);
+          });
+        } else if (groupBy2 === 'section') {
+          TOPIC_DEFS.forEach(td => {
+            const secLines = renderSectionLinesForBuckets(td.key, pg.buckets, 'dept');
+            if (secLines.length) lines.push('', `### ${td.heading}`, ...secLines);
+          });
+        } else {
+          pg.buckets.forEach(b => emitBucketFlatItems(b, '', `[${b.dept.code}]`));
+        }
+      });
+
+      if (inc.milestones && generalMsAll.length) {
+        lines.push('', '---', '', '## Department Milestones (No Project Assigned)');
+        generalMsAll.forEach(({ dept, m }) => lines.push(`- **${m.date}** — [${dept.code}] ${m.title}${formatSlipDelta(m)}`));
+      }
+      if (!projGroups.length && !(inc.milestones && generalMsAll.length)) {
+        lines.push('', '- No matching project items logged for this window.');
+      }
     } else {
-      lines.push('- No departments available.');
+      // groupBy1 === 'section'
+      const allBuckets = [];
+      const generalMsAll = [];
+      deptEntries.forEach(({ buckets, generalMilestones, dept }) => {
+        buckets.forEach(b => allBuckets.push(b));
+        generalMilestones.forEach(m => generalMsAll.push({ dept, m }));
+      });
+      const projGroupMap = new Map();
+      allBuckets.forEach(b => {
+        if (!projGroupMap.has(b.projId)) projGroupMap.set(b.projId, { projId: b.projId, proj: b.proj, buckets: [] });
+        projGroupMap.get(b.projId).buckets.push(b);
+      });
+
+      TOPIC_DEFS.forEach(td => {
+        const secLines = ['', '---', '', `## ${td.heading}`];
+        let hasItems = false;
+        if (groupBy2 === 'dept') {
+          deptEntries.forEach(({ dept, buckets, generalMilestones }) => {
+            const sub = renderSectionLinesForBuckets(td.key, buckets, 'proj', td.key === 'milestones' ? generalMilestones : []);
+            if (sub.length) {
+              hasItems = true;
+              secLines.push('', `### [${dept.code}] ${dept.name}`, ...sub);
+            }
+          });
+        } else if (groupBy2 === 'project') {
+          projGroupMap.forEach(pg => {
+            const sub = renderSectionLinesForBuckets(td.key, pg.buckets, 'dept');
+            if (sub.length) {
+              hasItems = true;
+              secLines.push('', `### ${fmtProjLabel(pg.proj, pg.projId)}`, ...sub);
+            }
+          });
+          if (td.key === 'milestones' && generalMsAll.length) {
+            hasItems = true;
+            secLines.push('', '### Department Milestones', ...generalMsAll.map(({ dept, m }) => `- **${m.date}** — [${dept.code}] ${m.title}${formatSlipDelta(m)}`));
+          }
+        } else {
+          const flat = renderSectionLinesForBuckets(td.key, allBuckets, 'deptProj', td.key === 'milestones' ? generalMsAll.map(g => ({ ...g.m, title: `[${g.dept.code}] ${g.m.title}` })) : []);
+          if (flat.length) {
+            hasItems = true;
+            secLines.push(...flat);
+          }
+        }
+        if (!hasItems) secLines.push('- None logged for this window.');
+        lines.push(...secLines);
+      });
     }
 
     return lines.join('\n');
@@ -1292,12 +1569,72 @@
     metaEl.textContent = `${lineCount} lines · ${txt.length.toLocaleString()} chars`;
   }
 
-  function ppRefreshWeeklyMinutesDraft(scopeDeptId, notifyReset = false) {
+  function ppReadWeeklyMinutesOptions() {
+    const getVal = (id, fallback) => {
+      if (typeof document === 'undefined') return fallback;
+      const el = document.getElementById(id);
+      return (el && typeof el.value === 'string' && el.value) ? el.value : fallback;
+    };
+    const isChecked = (id) => {
+      if (typeof document === 'undefined') return true;
+      const el = document.getElementById(id);
+      return el && typeof el.checked === 'boolean' ? el.checked : true;
+    };
+    return {
+      deptId: getVal('ppWeeklyMinutesScope', 'all'),
+      groupBy1: getVal('ppWeeklyMinutesGroup1', 'dept'),
+      groupBy2: getVal('ppWeeklyMinutesGroup2', 'project'),
+      include: {
+        summary: isChecked('ppMinIncSummary'),
+        fte: isChecked('ppMinIncFte'),
+        notes: isChecked('ppMinIncNotes'),
+        completed: isChecked('ppMinIncCompleted'),
+        carriedBlocked: isChecked('ppMinIncCarried'),
+        actions: isChecked('ppMinIncActions'),
+        milestones: isChecked('ppMinIncMilestones'),
+      },
+    };
+  }
+
+  function ppOnWeeklyMinutesGroupChange(changedLevel) {
+    if (typeof document !== 'undefined') {
+      const g1El = document.getElementById('ppWeeklyMinutesGroup1');
+      const g2El = document.getElementById('ppWeeklyMinutesGroup2');
+      if (g1El && g2El && g2El.value === g1El.value && g2El.value !== 'none') {
+        const nextComp = g1El.value === 'dept' ? 'project' : 'dept';
+        if (changedLevel === 1) {
+          g2El.value = nextComp;
+        } else {
+          g1El.value = g2El.value === 'dept' ? 'project' : 'dept';
+        }
+      }
+    }
+    ppRefreshWeeklyMinutesDraft(undefined, false);
+  }
+
+  function ppSetAllWeeklyMinutesIncludes(checked) {
+    if (typeof document !== 'undefined') {
+      ['ppMinIncSummary', 'ppMinIncFte', 'ppMinIncNotes', 'ppMinIncCompleted', 'ppMinIncCarried', 'ppMinIncActions', 'ppMinIncMilestones'].forEach(id => {
+        const cb = document.getElementById(id);
+        if (cb) cb.checked = Boolean(checked);
+      });
+    }
+    ppRefreshWeeklyMinutesDraft(undefined, false);
+  }
+
+  function ppRefreshWeeklyMinutesDraft(scopeDeptId, notifyReset = false, extraOpts = null) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return '';
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return '';
-    const nextScope = scopeDeptId && scopeDeptId !== 'all' ? scopeDeptId : 'all';
-    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId: nextScope });
+    const domOpts = ppReadWeeklyMinutesOptions();
+    const resolvedScope = (typeof scopeDeptId === 'string' && scopeDeptId) ? scopeDeptId : domOpts.deptId;
+    const mergedOpts = {
+      deptId: resolvedScope && resolvedScope !== 'all' ? resolvedScope : 'all',
+      groupBy1: extraOpts?.groupBy1 || domOpts.groupBy1,
+      groupBy2: extraOpts?.groupBy2 || domOpts.groupBy2,
+      include: extraOpts?.include ? { ...domOpts.include, ...extraOpts.include } : domOpts.include,
+    };
+    const minutes = ppBuildWeeklyMeetingMinutes(db, mergedOpts);
     const ta = typeof document !== 'undefined' ? document.getElementById('ppWeeklyMinutesText') : null;
     if (ta) ta.value = minutes;
     ppUpdateWeeklyMinutesMeta();
@@ -1372,17 +1709,24 @@
     return false;
   }
 
-  function ppOpenWeeklyMeetingMinutesModal(deptId = 'all') {
+  function ppOpenWeeklyMeetingMinutesModal(deptId = 'all', opts = {}) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return '';
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return '';
     const initialScope = (deptId && deptId !== 'all') ? deptId : 'all';
-    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId: initialScope });
+    const initialGroup1 = ['dept', 'project', 'section'].includes(opts?.groupBy1) ? opts.groupBy1 : 'dept';
+    const initialGroup2 = ['dept', 'project', 'section', 'none'].includes(opts?.groupBy2) ? opts.groupBy2 : 'project';
+    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId: initialScope, groupBy1: initialGroup1, groupBy2: initialGroup2 });
     const depts = getSortedDeptsSafe(db);
     const lineCount = minutes ? minutes.split(/\r?\n/).length : 0;
     const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
     const scopeOptionsHtml = `<option value="all"${initialScope === 'all' ? ' selected' : ''}>All Departments (${depts.length})</option>` +
       depts.map(d => `<option value="${esc(d.id)}"${initialScope === d.id ? ' selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('');
+    const incPill = (id, label) => `
+      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 cursor-pointer select-none hover:border-indigo-300">
+        <input id="${id}" type="checkbox" checked onchange="ppRefreshWeeklyMinutesDraft(undefined, false)" class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
+        <span>${label}</span>
+      </label>`;
 
     if (typeof showModal === 'function') {
       showModal(`
@@ -1390,24 +1734,55 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">Weekly Meeting Minutes</h2>
-              <p class="text-[11px] text-slate-500 mt-0.5">Review and edit the generated Markdown before copying or sharing.</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Group, filter, and edit the Markdown summary before copying or sharing.</p>
             </div>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0 cursor-pointer">&times;</button>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <label for="ppWeeklyMinutesScope" class="sr-only">Minutes scope</label>
-            <select id="ppWeeklyMinutesScope" aria-label="Minutes scope" onchange="ppRefreshWeeklyMinutesDraft(this.value)"
-              class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 max-w-full">
-              ${scopeOptionsHtml}
-            </select>
-            <button type="button" onclick="ppRefreshWeeklyMinutesDraft(document.getElementById('ppWeeklyMinutesScope')?.value || 'all', true)"
-              title="Regenerate draft from current roadmap &amp; tasks"
-              class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
-              Reset
-            </button>
-            <span id="ppWeeklyMinutesMeta" class="ml-auto text-[11px] font-mono text-slate-400">${lineCount} lines · ${minutes.length.toLocaleString()} chars</span>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="ppWeeklyMinutesScope" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Scope</label>
+              <select id="ppWeeklyMinutesScope" aria-label="Minutes scope" onchange="ppRefreshWeeklyMinutesDraft(this.value, false)"
+                class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 max-w-full">
+                ${scopeOptionsHtml}
+              </select>
+              <label for="ppWeeklyMinutesGroup1" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Group 1</label>
+              <select id="ppWeeklyMinutesGroup1" aria-label="Primary grouping level" onchange="ppOnWeeklyMinutesGroupChange(1)"
+                class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800">
+                <option value="dept"${initialGroup1 === 'dept' ? ' selected' : ''}>Department</option>
+                <option value="project"${initialGroup1 === 'project' ? ' selected' : ''}>Project</option>
+                <option value="section"${initialGroup1 === 'section' ? ' selected' : ''}>Topic / Section</option>
+              </select>
+              <label for="ppWeeklyMinutesGroup2" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Then</label>
+              <select id="ppWeeklyMinutesGroup2" aria-label="Secondary grouping level" onchange="ppOnWeeklyMinutesGroupChange(2)"
+                class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800">
+                <option value="project"${initialGroup2 === 'project' ? ' selected' : ''}>Project</option>
+                <option value="dept"${initialGroup2 === 'dept' ? ' selected' : ''}>Department</option>
+                <option value="section"${initialGroup2 === 'section' ? ' selected' : ''}>Topic / Section</option>
+                <option value="none"${initialGroup2 === 'none' ? ' selected' : ''}>None (Flat)</option>
+              </select>
+              <button type="button" onclick="ppRefreshWeeklyMinutesDraft(undefined, true)"
+                title="Regenerate draft from current roadmap &amp; tasks"
+                class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
+                Reset
+              </button>
+              <span id="ppWeeklyMinutesMeta" class="ml-auto text-[11px] font-mono text-slate-400">${lineCount} lines · ${minutes.length.toLocaleString()} chars</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70" role="group" aria-label="Include sections in minutes">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Include:</span>
+              ${incPill('ppMinIncSummary', 'Exec Summary')}
+              ${incPill('ppMinIncFte', 'FTE / Load')}
+              ${incPill('ppMinIncNotes', 'Notes')}
+              ${incPill('ppMinIncCompleted', 'Completed')}
+              ${incPill('ppMinIncCarried', 'Carried / Blocked')}
+              ${incPill('ppMinIncActions', 'Actions')}
+              ${incPill('ppMinIncMilestones', 'Milestones')}
+              <button type="button" onclick="ppSetAllWeeklyMinutesIncludes(true)"
+                class="ml-auto px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-indigo-50 text-[10px] font-bold text-indigo-700 transition cursor-pointer">
+                All
+              </button>
+            </div>
           </div>
-          <textarea id="ppWeeklyMinutesText" rows="15" spellcheck="true" aria-label="Editable weekly meeting minutes" oninput="ppUpdateWeeklyMinutesMeta()"
+          <textarea id="ppWeeklyMinutesText" rows="14" spellcheck="true" aria-label="Editable weekly meeting minutes" oninput="ppUpdateWeeklyMinutesMeta()"
             class="w-full p-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-400">${esc(minutes)}</textarea>
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
             <button type="button" onclick="ppDownloadWeeklyMinutes()"
@@ -1569,6 +1944,9 @@
   globalThis.ppTriageToggleBlocked = ppTriageToggleBlocked;
   globalThis.ppTriageUndoDecision = ppTriageUndoDecision;
   globalThis.ppBuildWeeklyMeetingMinutes = ppBuildWeeklyMeetingMinutes;
+  globalThis.ppReadWeeklyMinutesOptions = ppReadWeeklyMinutesOptions;
+  globalThis.ppOnWeeklyMinutesGroupChange = ppOnWeeklyMinutesGroupChange;
+  globalThis.ppSetAllWeeklyMinutesIncludes = ppSetAllWeeklyMinutesIncludes;
   globalThis.ppOpenWeeklyMeetingMinutesModal = ppOpenWeeklyMeetingMinutesModal;
   globalThis.ppRefreshWeeklyMinutesDraft = ppRefreshWeeklyMinutesDraft;
   globalThis.ppUpdateWeeklyMinutesMeta = ppUpdateWeeklyMinutesMeta;

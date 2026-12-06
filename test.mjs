@@ -11979,7 +11979,7 @@ test('Size control scales both Roadmap notes and tasks cleanly and Launch Splash
   assert.equal(splashOut.unencReconnectRanAfterClick, true, 'Unencrypted boot runs deferred reconnect after dismissing splash');
 });
 
-test('Facilitator Minutes defaults to All Departments, organises rich info by department in editable popup, and copies edited content', async () => {
+test('Facilitator Minutes supports 2-level grouping (default Dept -> Project), include checkboxes (all ON by default), editable popup, and edited clipboard copy', async () => {
   assert.equal(html.includes("ppCopyWeeklyMeetingMinutes('all')"), true, 'Facilitator bar Minutes button defaults to All Departments');
 
   const out = await vm.runInContext(`(async () => {
@@ -12000,6 +12000,17 @@ test('Facilitator Minutes defaults to All Departments, organises rich info by de
     const taEl = { value: '', select() {} };
     const metaEl = { textContent: '' };
     const scopeEl = { value: 'all' };
+    const g1El = { value: 'dept' };
+    const g2El = { value: 'project' };
+    const incEls = {
+      ppMinIncSummary: { checked: true },
+      ppMinIncFte: { checked: true },
+      ppMinIncNotes: { checked: true },
+      ppMinIncCompleted: { checked: true },
+      ppMinIncCarried: { checked: true },
+      ppMinIncActions: { checked: true },
+      ppMinIncMilestones: { checked: true },
+    };
 
     showModal = (bodyHtml) => {
       modalCount++;
@@ -12013,6 +12024,9 @@ test('Facilitator Minutes defaults to All Departments, organises rich info by de
       if (id === 'ppWeeklyMinutesText') return taEl;
       if (id === 'ppWeeklyMinutesMeta') return metaEl;
       if (id === 'ppWeeklyMinutesScope') return scopeEl;
+      if (id === 'ppWeeklyMinutesGroup1') return g1El;
+      if (id === 'ppWeeklyMinutesGroup2') return g2El;
+      if (id in incEls) return incEls[id];
       return prevGetById.call(document, id);
     };
     navigator.clipboard = {
@@ -12038,42 +12052,85 @@ test('Facilitator Minutes defaults to All Departments, organises rich info by de
       db.allocations[\`\${dept1.id}::\${proj1.id}::\${win.curWeek}\`] = 1.5;
       db.comments[\`\${dept0.id}::\${proj0.id}::\${win.curWeek}\`] = 'Kickoff approved\\nVerify actuator seal';
       db.comments[\`\${dept1.id}::\${proj1.id}::\${win.prevWeek}\`] = 'Wireframe sign-off completed';
+      db.allocationTasks.push({
+        id: 'tk_min_94', deptId: dept0.id, projectId: proj0.id,
+        originWeek: win.curWeek, currentWeek: win.curWeek,
+        text: 'Confirm supplier tolerances', done: false, blocked: false, rollCount: 0,
+      });
       db.milestones.push({ id: 'ms_min_94', projectId: proj0.id, deptId: dept0.id, title: 'Design Freeze M94', date: todayIso, baselineDate: todayIso });
 
-      // 1. Opening Minutes even during Facilitator mode defaults to All Departments in editable popup
+      // 1. Default modal state: All Departments, Group 1 = dept -> Project, all 7 include checkboxes checked
       ui.weeklyFacilitatorMode = true;
       ui.filterDept = dept0.id;
       const retAll = await ppCopyWeeklyMeetingMinutes();
-      const openedModal = modalCount === 1 && lastModalHtml.includes('id="ppWeeklyMinutesText"') && lastModalHtml.includes('id="ppWeeklyMinutesScope"');
-      const scopeDefaultsAll = /<option value="all"\\s+selected/.test(lastModalHtml) && retAll.includes('All Departments');
-      const notReadOnly = !/<textarea[^>]*id="ppWeeklyMinutesText"[^>]*\\breadonly\\b/i.test(lastModalHtml);
+      const openedModal = modalCount === 1
+        && lastModalHtml.includes('id="ppWeeklyMinutesText"')
+        && lastModalHtml.includes('id="ppWeeklyMinutesScope"')
+        && lastModalHtml.includes('id="ppWeeklyMinutesGroup1"')
+        && lastModalHtml.includes('id="ppWeeklyMinutesGroup2"');
+      const scopeHasAllText = retAll.includes('All Departments');
       const deferredCopy = copiedText === null;
 
-      // 2. Organised by department and includes Manager, Load & Capacity, Active Allocations, Roadmap Notes (single + multiline), and Milestones
-      const hasDeptHeadings = retAll.includes(\`## [\${dept0.code}] \${dept0.name}\`) && retAll.includes(\`## [\${dept1.code}] \${dept1.name}\`);
-      const hasRichSections = retAll.includes('Portfolio Pulse')
+      // 2. Default Dept -> Project hierarchy renders ## [DEPT] headings with nested ### [PROJ] sections and rich content
+      const hasDeptToProjSections = retAll.includes(\`## [\${dept0.code}] \${dept0.name}\`)
+        && retAll.includes(\`## [\${dept1.code}] \${dept1.name}\`)
+        && retAll.includes(\`### [\${proj0.code}] \${proj0.name}\`)
         && retAll.includes('**Manager:**')
         && retAll.includes('**Load & Capacity:**')
-        && retAll.includes('### Active Allocations')
-        && retAll.includes('### Roadmap Notes')
+        && retAll.includes('**FTE:**')
+        && retAll.includes('**Notes:**')
         && retAll.includes('Kickoff approved')
         && retAll.includes('  - Verify actuator seal')
-        && retAll.includes('Wireframe sign-off completed')
+        && retAll.includes('Confirm supplier tolerances')
         && retAll.includes('Design Freeze M94');
 
-      // 3. Scope switcher narrows draft to a single department and updates metadata counter
+      // 3. Switch to Project -> Department via UI handler (picking 'project' for Group 1 auto-flips Group 2 if needed)
+      g1El.value = 'project';
+      ppOnWeeklyMinutesGroupChange(1);
+      const autoFlippedToDept = g2El.value === 'dept';
+      const hasProjToDeptSections = taEl.value.includes(\`## [\${proj0.code}] \${proj0.name}\`)
+        && taEl.value.includes(\`### [\${dept0.code}] \${dept0.name}\`)
+        && taEl.value.includes('Grouping: Project -> Department');
+
+      // 4. Switch to Section -> Department
+      g1El.value = 'section';
+      g2El.value = 'dept';
+      ppOnWeeklyMinutesGroupChange(1);
+      const hasSectionToDept = taEl.value.includes('## Roadmap Notes')
+        && taEl.value.includes('## Planned Actions')
+        && taEl.value.includes(\`### [\${dept0.code}] \${dept0.name}\`);
+
+      // Restore Dept -> Project and verify include filters selectively strip sections
+      g1El.value = 'dept';
+      g2El.value = 'project';
+      ppOnWeeklyMinutesGroupChange(1);
+      incEls.ppMinIncSummary.checked = false;
+      incEls.ppMinIncFte.checked = false;
+      incEls.ppMinIncNotes.checked = false;
+      incEls.ppMinIncMilestones.checked = false;
+      ppRefreshWeeklyMinutesDraft(undefined, false);
+      const filteredDraft = taEl.value;
+      const includeFiltersWork = !filteredDraft.includes('## 1. Executive Summary')
+        && !filteredDraft.includes('**FTE:**')
+        && !filteredDraft.includes('Kickoff approved')
+        && !filteredDraft.includes('Design Freeze M94')
+        && filteredDraft.includes('Confirm supplier tolerances');
+
+      // Restore all includes and test single-dept Scope narrowing
+      ppSetAllWeeklyMinutesIncludes(true);
+      scopeEl.value = dept0.id;
       ppRefreshWeeklyMinutesDraft(dept0.id, false);
       const narrowedToSingle = taEl.value.includes(\`Scope: [\${dept0.code}] \${dept0.name}\`)
         && taEl.value.includes(\`## [\${dept0.code}] \${dept0.name}\`)
         && !taEl.value.includes(\`## [\${dept1.code}] \${dept1.name}\`)
         && metaEl.textContent.includes('lines');
 
-      // 4. Editing textarea and clicking Copy Minutes copies exact edited text
-      taEl.value = taEl.value + '\\n\\n## 6. Custom Facilitator Notes\\n- Agreed to hold buffer on Friday';
+      // 5. Editing textarea and clicking Copy Minutes copies exact edited text
+      taEl.value = taEl.value + '\\n\\n## Custom Facilitator Notes\\n- Agreed to hold buffer on Friday';
       await ppCopyEditedWeeklyMinutes();
       const copiedEditedOk = copiedText === taEl.value && copiedText.includes('Custom Facilitator Notes');
 
-      // 5. Locked session blocks opening Minutes modal
+      // 6. Locked session blocks opening Minutes modal
       const mBeforeLock = modalCount;
       authApi.ppEnterInitialLockedGate('company.json', 'manual');
       await ppCopyWeeklyMeetingMinutes();
@@ -12081,11 +12138,14 @@ test('Facilitator Minutes defaults to All Departments, organises rich info by de
 
       return {
         openedModal,
-        scopeDefaultsAll,
-        notReadOnly,
+        scopeHasAllText,
+        lastModalHtml,
         deferredCopy,
-        hasDeptHeadings,
-        hasRichSections,
+        hasDeptToProjSections,
+        autoFlippedToDept,
+        hasProjToDeptSections,
+        hasSectionToDept,
+        includeFiltersWork,
         narrowedToSingle,
         copiedEditedOk,
         lockedBlocked,
@@ -12104,13 +12164,24 @@ test('Facilitator Minutes defaults to All Departments, organises rich info by de
     }
   })()`, sandbox);
 
-  assert.equal(out.openedModal, true, 'ppCopyWeeklyMeetingMinutes opens editable popup modal with #ppWeeklyMinutesText and #ppWeeklyMinutesScope');
-  assert.equal(out.scopeDefaultsAll, true, 'Minutes default to All Departments even when Facilitator focus is filtered');
-  assert.equal(out.notReadOnly, true, '#ppWeeklyMinutesText textarea is editable (no readonly attribute)');
-  assert.equal(out.deferredCopy, true, 'Clicking Minutes waits for user edits rather than silently copying immediately');
-  assert.equal(out.hasDeptHeadings, true, 'Minutes are organised with ## [CODE] Name sections for each department');
-  assert.equal(out.hasRichSections, true, 'Minutes include Portfolio Pulse, Manager, Load & Capacity, Active Allocations, multi-line Roadmap Notes, and Milestones');
-  assert.equal(out.narrowedToSingle, true, 'ppRefreshWeeklyMinutesDraft narrows scope to a single department and updates counter');
+  const scopeDefaultsAll = /id="ppWeeklyMinutesScope"[\s\S]*?<option value="all"\s+selected/.test(out.lastModalHtml) && out.scopeHasAllText;
+  const groupDefaultsDeptProj = /id="ppWeeklyMinutesGroup1"[\s\S]*?<option value="dept"\s+selected/.test(out.lastModalHtml)
+    && /id="ppWeeklyMinutesGroup2"[\s\S]*?<option value="project"\s+selected/.test(out.lastModalHtml);
+  const allIncludesChecked = ['ppMinIncSummary', 'ppMinIncFte', 'ppMinIncNotes', 'ppMinIncCompleted', 'ppMinIncCarried', 'ppMinIncActions', 'ppMinIncMilestones']
+    .every(id => new RegExp(`id="${id}" type="checkbox" checked`).test(out.lastModalHtml));
+  const notReadOnly = !/<textarea[^>]*id="ppWeeklyMinutesText"[^>]*\breadonly\b/i.test(out.lastModalHtml);
+
+  assert.equal(out.openedModal, true, 'Modal renders #ppWeeklyMinutesText, Scope, Group 1, and Then selects');
+  assert.equal(scopeDefaultsAll, true, 'Minutes default to All Departments even when Facilitator focus is filtered');
+  assert.equal(groupDefaultsDeptProj, true, '2-level grouping defaults to Department -> Project');
+  assert.equal(allIncludesChecked, true, 'All 7 include checkboxes render checked by default');
+  assert.equal(notReadOnly, true, '#ppWeeklyMinutesText textarea is editable (no readonly attribute)');
+  assert.equal(out.deferredCopy, true, 'Clicking Minutes waits for user configuration/edits rather than auto-copying');
+  assert.equal(out.hasDeptToProjSections, true, 'Default Department -> Project hierarchy renders nested FTE, Notes, Tasks & Milestones');
+  assert.equal(out.autoFlippedToDept && out.hasProjToDeptSections, true, 'Switching to Project -> Department auto-resolves Level 2 and flips headings');
+  assert.equal(out.hasSectionToDept, true, 'Section -> Department grouping renders topic sections with department subheadings');
+  assert.equal(out.includeFiltersWork, true, 'Include checkboxes cleanly omit Exec Summary, FTE, Notes, and Milestones while keeping tasks');
+  assert.equal(out.narrowedToSingle, true, 'Scope narrowing filters draft to single department and updates metadata');
   assert.equal(out.copiedEditedOk, true, 'ppCopyEditedWeeklyMinutes copies modified textarea text to clipboard');
   assert.equal(out.lockedBlocked, true, 'Locked session blocks opening Minutes modal');
 });
