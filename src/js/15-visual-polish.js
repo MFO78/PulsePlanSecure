@@ -211,6 +211,7 @@
       badge.title = active
         ? 'Database Encryption: AES-256-GCM Active (click to manage)'
         : 'Database Encryption: Plaintext (click to enable AES-256-GCM)';
+      badge.setAttribute('aria-label', badge.title);
       const lbl = document.getElementById('ppHeaderShieldLabel');
       if (lbl) lbl.textContent = active ? 'Encrypted' : 'Plain';
     }
@@ -228,7 +229,7 @@
           <svg class="w-3 h-3 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
           </svg>
-          <span id="ppHeaderShieldLabel">Plain</span>`;
+          <span id="ppHeaderShieldLabel" class="hidden lg:inline">Plain</span>`;
         btn.addEventListener('click', () => {
           const isNamed = typeof ppIsNamedUser === 'function'
             ? ppIsNamedUser()

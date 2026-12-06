@@ -1171,6 +1171,11 @@
       html.dark .pp-fin-pill.pp-fin-unlocked { border-color: rgba(52, 211, 153, .45); background: rgba(16, 185, 129, .14); color: #6ee7b7; }
       html.dark .pp-fin-pill.pp-fin-reconnect { border-color: rgba(251, 191, 36, .45); background: rgba(245, 158, 11, .16); color: #fde68a; }
       .pp-fin-lbl-short { display: none; }
+      @media (max-width: 1360px) {
+        .pp-fin-pill { padding: .28rem .52rem; }
+        .pp-fin-lbl-full { display: none; }
+        .pp-fin-lbl-short { display: inline; }
+      }
       @media (max-width: 767px) {
         .pp-fin-pill { padding: .2rem .42rem; font-size: 10px; height: 2rem; min-height: 32px; border-radius: .65rem; }
         .pp-fin-lbl-full { display: none; }

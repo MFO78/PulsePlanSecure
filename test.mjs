@@ -11785,6 +11785,27 @@ test('Gantt Driving Path traces longest chain behind pinned dates, excludes comp
   assert.equal(out.htmlMidDrive.includes('Driving &rarr; #4 Design Gate (2)'), true, 'Header badge shows selected-target Driving Predecessors scope');
 });
 
+test('Desktop header Brand & Encrypted shield badge are containment-locked and never superimpose onto Roadmap tab', () => {
+  const headerMatch = html.match(/<header\b[\s\S]*?<\/header>/);
+  assert.ok(headerMatch, 'Compiled HTML includes <header>');
+  const headerHtml = headerMatch[0];
+  assert.equal(/class="[^"]*\bmin-w-0\b[^"]*\boverflow-hidden\b[^"]*"/.test(headerHtml), true, 'Header brand outer container includes min-w-0 and overflow-hidden');
+  assert.equal(/<!-- Brand Identity -->\s*<div[^>]*>\s*<div[\s\S]*?<div class="shrink-0">/.test(headerHtml), false, 'Header brand inner text wrapper no longer uses shrink-0');
+  assert.equal(/<h1[^>]*class="[^"]*\btruncate\b[^"]*\bmin-w-0\b/.test(headerHtml), true, 'Header brand <h1> includes truncate and min-w-0');
+
+  const styleBlocks = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]);
+  const appCssBlock = styleBlocks.find(s => s.includes('POLISH: DARK-MODE PARITY'));
+  assert.ok(appCssBlock, 'Compiled CSS includes polish stylesheet');
+  assert.equal(/header\s*>\s*\.layout-container\s*>\s*:first-child\s*\{[^}]*overflow:\s*hidden/.test(appCssBlock), true, 'Compiled CSS constrains header first-child width with overflow: hidden');
+  assert.equal(/#headerSyncText\s*\{[^}]*max-width:\s*115px[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/.test(appCssBlock), true, 'Compiled CSS caps #headerSyncText width with ellipsis truncation');
+
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
+  const scriptSrc = scriptMatch ? scriptMatch[1] : html;
+  assert.equal(scriptSrc.includes('id="ppHeaderShieldLabel" class="hidden lg:inline"'), true, '#ppHeaderShieldLabel hides text below lg so Encrypted badge stays icon-compact at md');
+  assert.equal(scriptSrc.includes("badge.setAttribute('aria-label', badge.title)") || scriptSrc.includes("setAttribute('aria-label',badge.title)"), true, 'ppUpdateHeaderShieldBadge sets aria-label on #ppHeaderShieldBtn');
+  assert.equal(/@media\s*\(max-width:\s*1360px\)[^}]*\.pp-fin-pill[\s\S]*\.pp-fin-lbl-short\s*\{\s*display:\s*inline/.test(scriptSrc), true, 'Finance Vault header pill switches to short label at <= 1360px');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

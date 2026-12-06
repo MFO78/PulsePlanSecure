@@ -51,7 +51,7 @@
   <header class="relative z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
     <div class="layout-container w-full max-w-none mx-auto px-2.5 sm:px-5 lg:px-6 2xl:px-8 py-2 flex items-center justify-between gap-1.5 sm:gap-3">
       <!-- Brand Identity -->
-      <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-hidden">
         <div class="w-8 h-8 md:w-9 md:h-9 rounded-xl shadow-sm shrink-0 overflow-hidden" aria-hidden="true">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" class="w-full h-full">
             <defs>
@@ -70,9 +70,9 @@
             <circle cx="33.5" cy="20.5" r="2.3" fill="#34d399"/>
           </svg>
         </div>
-        <div class="shrink-0">
-          <div class="flex items-center gap-1.5">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 whitespace-nowrap">PulsePlanSecure</h1>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 whitespace-nowrap truncate min-w-0">PulsePlanSecure</h1>
             <span id="mobileHeaderModeChip" class="md:hidden text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">Live</span>
           </div>
           <p class="text-[11px] text-slate-500 hidden 2xl:block leading-none mt-0.5">Manpower, Milestones &amp; Org Health</p>
@@ -82,11 +82,11 @@
       <!-- Desktop Navigation Tabs (Hidden on Mobile — replaced by Fixed Bottom Tab Bar) -->
       <nav aria-label="Primary workspace navigation" class="hidden md:flex shrink-0">
         <div role="tablist" aria-label="Primary workspace views" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
-          <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
-          <button id="nav-projects" type="button" role="tab" aria-controls="tab-projects" aria-selected="false" tabindex="-1" onclick="switchTab('projects')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Projects</button>
-          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Audit</span></button>
-          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup</button>
-          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"><span class="hidden xl:inline">Data &amp; </span>Sync</button>
+          <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
+          <button id="nav-projects" type="button" role="tab" aria-controls="tab-projects" aria-selected="false" tabindex="-1" onclick="switchTab('projects')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Projects</button>
+          <button id="nav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Health<span class="hidden xl:inline"> &amp; Audit</span></button>
+          <button id="nav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Setup</button>
+          <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"><span class="hidden xl:inline">Data &amp; </span>Sync</button>
         </div>
       </nav>
 
@@ -115,7 +115,7 @@
           class="hidden sm:flex items-center gap-1 px-2 h-9 md:h-auto md:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-medium text-slate-600 hover:text-indigo-700 transition cursor-pointer whitespace-nowrap">
           <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
           <span class="hidden xl:inline">Jump</span>
-          <kbd class="hidden xl:inline px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9.5px] font-mono text-slate-500">Ctrl+K</kbd>
+          <kbd class="hidden 2xl:inline px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9.5px] font-mono text-slate-500">Ctrl+K</kbd>
         </button>
 
         <!-- Sync Indicator Pill (Compact, clicks to Sync tab) -->

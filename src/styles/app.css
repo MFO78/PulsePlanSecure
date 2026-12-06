@@ -4730,3 +4730,28 @@
       }
     }
 
+    /* Prevent desktop header brand / Encrypted shield badge from ever spilling onto nav tabs */
+    header > .layout-container > :first-child {
+      min-width: 0;
+      overflow: hidden;
+    }
+    #ppHeaderShieldBtn {
+      max-width: 100%;
+      white-space: nowrap;
+    }
+    @media screen and (min-width: 1280px) {
+      #headerSyncText {
+        display: inline-block;
+        max-width: 115px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: bottom;
+      }
+    }
+    @media screen and (min-width: 1440px) {
+      #headerSyncText {
+        max-width: 190px;
+      }
+    }
+
