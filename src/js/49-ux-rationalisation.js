@@ -59,7 +59,7 @@
         items.push({ id: 'act:weekly_fac', group: 'Actions', label: 'Weekly Facilitator Focus Mode (Dept-by-Dept)', hint: 'Admin · Hide menus & step through teams with [ and ]', run: () => typeof ppToggleWeeklyFacilitator === 'function' && ppToggleWeeklyFacilitator(true) });
       }
       items.push({ id: 'act:triage', group: 'Actions', label: 'Carry-Over Triage Queue (Rolled & Blocked Tasks)', hint: 'Done / Keep / Defer / Drop in 60s', run: () => typeof ppOpenCarryOverTriageModal === 'function' && ppOpenCarryOverTriageModal() });
-      items.push({ id: 'act:minutes', group: 'Actions', label: 'Copy Weekly Meeting Minutes', hint: 'Markdown summary for Last & This Week', run: () => typeof ppCopyWeeklyMeetingMinutes === 'function' && ppCopyWeeklyMeetingMinutes() });
+      items.push({ id: 'act:minutes', group: 'Actions', label: 'Weekly Meeting Minutes (Edit & Share)', hint: 'Editable Markdown summary for Last & This Week — copy or download', run: () => typeof ppCopyWeeklyMeetingMinutes === 'function' && ppCopyWeeklyMeetingMinutes() });
       if (!isWeeklyOpsOnly) {
         items.push({ id: 'act:monthly_preset', group: 'Actions', label: 'Monthly Loading Preset (4 Months)', hint: 'Shortcut: M · 4M dept loading grid', run: () => typeof ppApplyMeetingPreset === 'function' && ppApplyMeetingPreset('monthly') });
       }

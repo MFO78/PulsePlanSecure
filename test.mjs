@@ -11979,6 +11979,94 @@ test('Size control scales both Roadmap notes and tasks cleanly and Launch Splash
   assert.equal(splashOut.unencReconnectRanAfterClick, true, 'Unencrypted boot runs deferred reconnect after dismissing splash');
 });
 
+test('Facilitator Minutes opens editable popup modal before copying/downloading/sharing and copies edited content', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevShowModal = showModal;
+    const prevGetById = document.getElementById;
+    const prevPass = ppSyncPassphrase;
+    const prevClipboard = navigator.clipboard;
+
+    let modalCount = 0;
+    let lastModalHtml = '';
+    let copiedText = null;
+    const taEl = { value: '', select() {} };
+    const metaEl = { textContent: '' };
+    const scopeEl = { value: 'all' };
+
+    showModal = (bodyHtml) => {
+      modalCount++;
+      lastModalHtml = bodyHtml;
+      const m = bodyHtml.match(/<textarea[^>]*id="ppWeeklyMinutesText"[^>]*>([\\s\\S]*?)<\\/textarea>/);
+      if (m) {
+        taEl.value = m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+      }
+    };
+    document.getElementById = (id) => {
+      if (id === 'ppWeeklyMinutesText') return taEl;
+      if (id === 'ppWeeklyMinutesMeta') return metaEl;
+      if (id === 'ppWeeklyMinutesScope') return scopeEl;
+      return prevGetById.call(document, id);
+    };
+    navigator.clipboard = {
+      async writeText(t) { copiedText = t; },
+    };
+
+    try {
+      const db = createSampleDemoDB();
+      liveDB = db;
+      ppSyncPassphrase = 'AdminPass!2026';
+      authApi.ppApplyAuthenticatedSession('admin');
+
+      // 1. Even with navigator.clipboard present, clicking Minutes opens editable popup (NOT immediate copy)
+      const dept0 = db.departments[0].id;
+      const ret = await ppCopyWeeklyMeetingMinutes(dept0);
+      const openedModal = modalCount === 1 && lastModalHtml.includes('id="ppWeeklyMinutesText"') && lastModalHtml.includes('id="ppWeeklyMinutesScope"');
+      const notReadOnly = !/<textarea[^>]*id="ppWeeklyMinutesText"[^>]*\\breadonly\\b/i.test(lastModalHtml);
+      const deferredCopy = copiedText === null;
+
+      // 2. Scope switcher regenerates draft for all departments
+      ppRefreshWeeklyMinutesDraft('all', false);
+      const refreshedAll = taEl.value.includes('All Departments') && taEl.value !== ret && metaEl.textContent.includes('lines');
+
+      // 3. Editing textarea and clicking Copy Minutes copies exact edited text
+      taEl.value = taEl.value + '\\n\\n## 6. Custom Facilitator Notes\\n- Agreed to hold buffer on Friday';
+      await ppCopyEditedWeeklyMinutes();
+      const copiedEditedOk = copiedText === taEl.value && copiedText.includes('Custom Facilitator Notes');
+
+      // 4. Locked session blocks opening Minutes modal
+      const mBeforeLock = modalCount;
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      await ppCopyWeeklyMeetingMinutes(dept0);
+      const lockedBlocked = modalCount === mBeforeLock;
+
+      return {
+        openedModal,
+        notReadOnly,
+        deferredCopy,
+        refreshedAll,
+        copiedEditedOk,
+        lockedBlocked,
+      };
+    } finally {
+      navigator.clipboard = prevClipboard;
+      document.getElementById = prevGetById;
+      showModal = prevShowModal;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.openedModal, true, 'ppCopyWeeklyMeetingMinutes opens editable popup modal with #ppWeeklyMinutesText and #ppWeeklyMinutesScope');
+  assert.equal(out.notReadOnly, true, '#ppWeeklyMinutesText textarea is editable (no readonly attribute)');
+  assert.equal(out.deferredCopy, true, 'Clicking Minutes waits for user edits rather than silently copying immediately');
+  assert.equal(out.refreshedAll, true, 'ppRefreshWeeklyMinutesDraft("all") regenerates draft and updates line/char counter');
+  assert.equal(out.copiedEditedOk, true, 'ppCopyEditedWeeklyMinutes copies modified textarea text to clipboard');
+  assert.equal(out.lockedBlocked, true, 'Locked session blocks opening Minutes modal');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

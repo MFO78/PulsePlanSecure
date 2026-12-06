@@ -585,6 +585,7 @@
               Triage (${triageCount})
             </button>` : ''}
             <button type="button" onclick="ppCopyWeeklyMeetingMinutes('${esc(dept.id)}')"
+              title="Review, edit &amp; share Weekly Meeting Minutes"
               class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 text-[11px] font-bold transition">
               Minutes
             </button>
@@ -1070,41 +1071,167 @@
     return lines.join('\n');
   }
 
-  async function ppCopyWeeklyMeetingMinutes(deptId) {
+  function ppUpdateWeeklyMinutesMeta() {
+    if (typeof document === 'undefined') return;
+    const ta = document.getElementById('ppWeeklyMinutesText');
+    const metaEl = document.getElementById('ppWeeklyMinutesMeta');
+    if (!ta || !metaEl) return;
+    const txt = String(ta.value || '');
+    const lineCount = txt ? txt.split(/\r?\n/).length : 0;
+    metaEl.textContent = `${lineCount} lines · ${txt.length.toLocaleString()} chars`;
+  }
+
+  function ppRefreshWeeklyMinutesDraft(scopeDeptId, notifyReset = false) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return '';
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return '';
-    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId });
+    const nextScope = scopeDeptId && scopeDeptId !== 'all' ? scopeDeptId : 'all';
+    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId: nextScope });
+    const ta = typeof document !== 'undefined' ? document.getElementById('ppWeeklyMinutesText') : null;
+    if (ta) ta.value = minutes;
+    ppUpdateWeeklyMinutesMeta();
+    if (notifyReset && typeof showToast === 'function') {
+      showToast('Minutes draft regenerated from current roadmap data', 'info');
+    }
+    return minutes;
+  }
+
+  async function ppCopyEditedWeeklyMinutes() {
+    const ta = typeof document !== 'undefined' ? document.getElementById('ppWeeklyMinutesText') : null;
+    const text = ta ? String(ta.value || '') : '';
     let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(minutes);
+        await navigator.clipboard.writeText(text);
         copied = true;
       }
     } catch (_e) {}
-
-    if (copied) {
-      if (typeof showToast === 'function') showToast('Weekly Meeting Minutes copied to clipboard', 'success');
-      return minutes;
+    if (!copied && ta && typeof ta.select === 'function' && typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      try {
+        ta.select();
+        copied = Boolean(document.execCommand('copy'));
+      } catch (_e) {}
     }
+    if (copied && typeof showToast === 'function') {
+      showToast('Weekly Meeting Minutes copied to clipboard', 'success');
+    } else if (!copied && ta && typeof ta.select === 'function') {
+      ta.select();
+      if (typeof showToast === 'function') showToast('Select all and press Ctrl+C / Cmd+C to copy minutes', 'info');
+    }
+    return text;
+  }
+
+  async function ppDownloadWeeklyMinutes() {
+    const ta = typeof document !== 'undefined' ? document.getElementById('ppWeeklyMinutesText') : null;
+    const text = ta ? String(ta.value || '') : '';
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const fname = `pulseplan_weekly_minutes_${todayIso}.md`;
+    const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    if (typeof shareOrDownloadFile === 'function') {
+      const outcome = await shareOrDownloadFile(blob, fname, 'text/markdown', 'Weekly Meeting Minutes');
+      if (typeof showToast === 'function' && outcome !== 'cancelled') {
+        showToast(outcome === 'shared' ? 'Weekly Meeting Minutes shared' : `Downloaded ${fname}`, 'success');
+      }
+      return fname;
+    }
+    if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (typeof showToast === 'function') showToast(`Downloaded ${fname}`, 'success');
+    }
+    return fname;
+  }
+
+  async function ppShareWeeklyMinutes() {
+    const ta = typeof document !== 'undefined' ? document.getElementById('ppWeeklyMinutesText') : null;
+    const text = ta ? String(ta.value || '') : '';
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Weekly Meeting Minutes', text });
+        return true;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false;
+      }
+    }
+    await ppCopyEditedWeeklyMinutes();
+    return false;
+  }
+
+  function ppOpenWeeklyMeetingMinutesModal(deptId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return '';
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db) return '';
+    const initialScope = (deptId && deptId !== 'all')
+      ? deptId
+      : ((typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') ? ui.filterDept : 'all');
+    const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId: initialScope });
+    const depts = getSortedDeptsSafe(db);
+    const lineCount = minutes ? minutes.split(/\r?\n/).length : 0;
+    const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    const scopeOptionsHtml = `<option value="all"${initialScope === 'all' ? ' selected' : ''}>All Departments (${depts.length})</option>` +
+      depts.map(d => `<option value="${esc(d.id)}"${initialScope === d.id ? ' selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('');
 
     if (typeof showModal === 'function') {
       showModal(`
-        <div class="p-5 space-y-3 text-xs">
-          <div class="flex items-center justify-between">
-            <h2 id="modalTitle" class="text-base font-bold text-slate-900">Weekly Meeting Minutes</h2>
-            <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
+        <div class="p-4 sm:p-5 space-y-3 text-xs">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">Weekly Meeting Minutes</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Review and edit the generated Markdown before copying or sharing.</p>
+            </div>
+            <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0 cursor-pointer">&times;</button>
           </div>
-          <p class="text-[11px] text-slate-500">Copy the Markdown summary below for email, Teams, or Confluence:</p>
-          <textarea id="ppWeeklyMinutesText" rows="14" readonly class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-800">${esc(minutes)}</textarea>
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="const ta=document.getElementById('ppWeeklyMinutesText'); if(ta){ta.select(); document.execCommand?.('copy'); showToast('Copied minutes', 'success');}"
-              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Select &amp; Copy</button>
-            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold">Close</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="ppWeeklyMinutesScope" class="sr-only">Minutes scope</label>
+            <select id="ppWeeklyMinutesScope" aria-label="Minutes scope" onchange="ppRefreshWeeklyMinutesDraft(this.value)"
+              class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 max-w-full">
+              ${scopeOptionsHtml}
+            </select>
+            <button type="button" onclick="ppRefreshWeeklyMinutesDraft(document.getElementById('ppWeeklyMinutesScope')?.value || 'all', true)"
+              title="Regenerate draft from current roadmap &amp; tasks"
+              class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
+              Reset
+            </button>
+            <span id="ppWeeklyMinutesMeta" class="ml-auto text-[11px] font-mono text-slate-400">${lineCount} lines · ${minutes.length.toLocaleString()} chars</span>
+          </div>
+          <textarea id="ppWeeklyMinutesText" rows="15" spellcheck="true" aria-label="Editable weekly meeting minutes" oninput="ppUpdateWeeklyMinutesMeta()"
+            class="w-full p-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-400">${esc(minutes)}</textarea>
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="ppDownloadWeeklyMinutes()"
+              class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
+              Download .md
+            </button>
+            ${canNativeShare ? `<button type="button" onclick="ppShareWeeklyMinutes()"
+              class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold transition cursor-pointer">
+              Share
+            </button>` : ''}
+            <button type="button" onclick="ppCopyEditedWeeklyMinutes()"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition cursor-pointer">
+              Copy Minutes
+            </button>
+            <button type="button" onclick="closeModal()"
+              class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold transition cursor-pointer">
+              Close
+            </button>
           </div>
         </div>`, 'max-w-2xl');
+
+      if (!(typeof globalThis !== 'undefined' && globalThis.__PP_TEST_MODE__)) {
+        setTimeout(() => {
+          const ta = typeof document !== 'undefined' ? document.getElementById('ppWeeklyMinutesText') : null;
+          if (ta && typeof ta.focus === 'function') ta.focus();
+        }, 40);
+      }
     }
     return minutes;
+  }
+
+  async function ppCopyWeeklyMeetingMinutes(deptId) {
+    return ppOpenWeeklyMeetingMinutesModal(deptId);
   }
 
   /**
@@ -1233,5 +1360,11 @@
   globalThis.ppTriageToggleBlocked = ppTriageToggleBlocked;
   globalThis.ppTriageUndoDecision = ppTriageUndoDecision;
   globalThis.ppBuildWeeklyMeetingMinutes = ppBuildWeeklyMeetingMinutes;
+  globalThis.ppOpenWeeklyMeetingMinutesModal = ppOpenWeeklyMeetingMinutesModal;
+  globalThis.ppRefreshWeeklyMinutesDraft = ppRefreshWeeklyMinutesDraft;
+  globalThis.ppUpdateWeeklyMinutesMeta = ppUpdateWeeklyMinutesMeta;
+  globalThis.ppCopyEditedWeeklyMinutes = ppCopyEditedWeeklyMinutes;
+  globalThis.ppDownloadWeeklyMinutes = ppDownloadWeeklyMinutes;
+  globalThis.ppShareWeeklyMinutes = ppShareWeeklyMinutes;
   globalThis.ppCopyWeeklyMeetingMinutes = ppCopyWeeklyMeetingMinutes;
 })();
