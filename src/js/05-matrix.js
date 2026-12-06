@@ -928,6 +928,17 @@
           : '';
       }
 
+      const emptyMobileHtml = (db.departments.length === 0 || db.projects.length === 0)
+        ? `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500 space-y-2.5">
+             <div class="font-extrabold text-slate-800 text-sm">${db.departments.length === 0 ? 'Welcome! Add your first Department' : 'Add your first Project to begin'}</div>
+             <p class="text-[11px] text-slate-400">Set up departments and projects, or explore sample company data immediately.</p>
+             ${!(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) ? `<div class="flex flex-wrap items-center justify-center gap-2">
+               ${db.departments.length === 0 && (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data')) ? '<button type="button" onclick="openDeptModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold transition">+ Add Department</button>' : ''}
+               ${db.projects.length === 0 && (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data')) ? '<button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-teal-600 text-white font-bold transition">+ Add Project</button>' : ''}
+               ${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 font-bold transition">Try Demo Data</button>' : ''}
+             </div>` : ''}
+           </div>`
+        : `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters()" class="ml-1 font-bold text-indigo-600 underline">Reset</button> <button type="button" onclick="openAllocationModal('', '', getMobileSelectedPeriod())" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button></div>`;
       deck.innerHTML = `
         ${mobileFilterBannerHtml}
         <nav aria-label="Select roadmap period" class="flex items-center gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar py-0.5">
@@ -937,13 +948,15 @@
         ${mobileMilestonesFieldHtml}
         ${collapseBarHtml}
         <div class="space-y-3" ontouchstart="handleMobileDeckTouchStart(event)" ontouchend="handleMobileDeckTouchEnd(event)">
-          ${accordionCardsHtml || `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters()" class="ml-1 font-bold text-indigo-600 underline">Reset</button> <button type="button" onclick="openAllocationModal('', '', getMobileSelectedPeriod())" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button></div>`}
+          ${accordionCardsHtml || emptyMobileHtml}
         </div>`;
     }
 
     /* ---------- Mobile Touch Card Action Sheet (Replaces Drag-and-Drop on Touch) ---------- */
 
     function openMobileCardActionSheet(deptId, projId, periodKey) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('matrix')) return;
       const db = getActiveDB();
       const dept = db.departments.find(d => d.id === deptId);
       const proj = db.projects.find(p => p.id === projId);
@@ -2921,7 +2934,9 @@
             </tr>
           </thead>
           <tbody>
-            ${deptMilestonesRowHtml}${bodyRows || `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters(); if (ui.hideEmptyRows) toggleHideEmptyRows();" class="ml-1 font-bold text-indigo-600 hover:underline">Reset filters</button>${!isPresent ? ' <button type="button" onclick="openAllocationModal()" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button>' : ''}</td></tr>`}
+            ${deptMilestonesRowHtml}${bodyRows || ((db.departments.length === 0 || db.projects.length === 0)
+              ? `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500"><div class="max-w-md mx-auto space-y-2.5"><div class="font-extrabold text-slate-800 text-sm">${db.departments.length === 0 ? 'Welcome! Add your first Department' : 'Add your first Project to plan capacity'}</div><p class="text-[11px] text-slate-400">Configure departments &amp; projects, import an existing CSV/MSP schedule, or launch sample Demo data.</p>${!isPresent && !(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) ? `<div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">${db.departments.length === 0 && (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data')) ? '<button type="button" onclick="openDeptModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Department</button>' : ''}${db.projects.length === 0 && (typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data')) ? '<button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold transition">+ Add Project</button>' : ''}${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold transition">Explore Demo Data</button>' : ''}</div>` : ''}</div></td></tr>`
+              : `<tr><td colspan="${periods.length + 1}" class="px-6 py-10 text-center text-xs text-slate-500">No rows match the active filters. <button type="button" onclick="clearMatrixFilters(); if (ui.hideEmptyRows) toggleHideEmptyRows();" class="ml-1 font-bold text-indigo-600 hover:underline">Reset filters</button>${!isPresent ? ' <button type="button" onclick="openAllocationModal()" class="ml-2 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">+ Add Entry</button>' : ''}</td></tr>`)}
           </tbody>
           ${footerHtml}
         </table>`;
@@ -2971,6 +2986,11 @@
     }
 
     function handleRowDrop(event, targetRowId) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if ((typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) || (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('matrix'))) {
+        showToast('This roadmap action is restricted for your account.', 'warning');
+        return;
+      }
       if (!activeDragPayload || activeDragPayload.type !== 'row') return;
       event.preventDefault();
       const tr = event.currentTarget;
@@ -3001,6 +3021,11 @@
     }
 
     function moveRowOrder(axis, rowId, direction) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if ((typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) || (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('matrix'))) {
+        showToast('This roadmap action is restricted for your account.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const list = axis === 'department' ? db.departments : db.projects;
       const visibleIds = (axis === 'department'
@@ -3174,6 +3199,11 @@
     }
 
     function copyPeriodToNext(periodKey) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if ((typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) || (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('matrix'))) {
+        showToast('This roadmap action is restricted for your account.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
       const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);

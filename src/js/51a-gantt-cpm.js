@@ -912,12 +912,82 @@
       }
     }
 
+    // Longest Driving Path trace (tracks tightest incomplete predecessor links backward, even behind positive-float pinned gates)
+    const drivingPredsById = new Map();
+    topoOrder.forEach(id => {
+      if (completedLeafIds.has(id)) {
+        drivingPredsById.set(id, []);
+        return;
+      }
+      const meta = metaById.get(id);
+      const t = meta.task;
+      const cType = (t.constraintType === 'MSO' || t.constraintType === 'SNET') ? t.constraintType : 'ASAP';
+      const cDateMs = parseIsoDate(t.constraintDate);
+      if (cType === 'MSO' && Number.isFinite(cDateMs)) {
+        drivingPredsById.set(id, []);
+        return;
+      }
+      const isMs = leafIsMs.get(id);
+      const dur = leafDur.get(id);
+      let maxReqEs = -Infinity;
+      const candidates = [];
+      (leafPreds.get(id) || []).forEach(edge => {
+        const reqEs = computeEdgeReqEs(edge, ES, EF, dur, isMs, baseStartMs);
+        if (!Number.isFinite(reqEs)) return;
+        let predLeafIds = [];
+        let edgeFromId = '';
+        if (edge.predSummaryId) {
+          edgeFromId = edge.predSummaryId;
+          let minEs = Infinity;
+          edge.predLeaves.forEach(pl => {
+            const v = ES.get(pl);
+            if (Number.isFinite(v) && v < minEs) minEs = v;
+          });
+          predLeafIds = edge.predLeaves.filter(pl => !completedLeafIds.has(pl) && ES.get(pl) === minEs);
+        } else if (!completedLeafIds.has(edge.predId)) {
+          edgeFromId = edge.predId;
+          predLeafIds = [edge.predId];
+        }
+        if (predLeafIds.length === 0) return;
+        if (reqEs > maxReqEs) maxReqEs = reqEs;
+        predLeafIds.forEach(pid => {
+          candidates.push({ predId: pid, edgeFromId, reqEs });
+        });
+      });
+      const tight = Number.isFinite(maxReqEs)
+        ? candidates.filter(c => c.reqEs === maxReqEs).map(({ predId, edgeFromId }) => ({ predId, edgeFromId }))
+        : [];
+      drivingPredsById.set(id, tight);
+    });
+
+    const projectDrivingIds = new Set();
+    const projectDrivingEdges = new Set();
+    const driveQueue = [];
+    topoOrder.forEach(id => {
+      if (!completedLeafIds.has(id) && EF.get(id) === projectFinishMs) {
+        projectDrivingIds.add(id);
+        driveQueue.push(id);
+      }
+    });
+    while (driveQueue.length > 0) {
+      const cur = driveQueue.shift();
+      (drivingPredsById.get(cur) || []).forEach(({ predId, edgeFromId }) => {
+        projectDrivingEdges.add(`${predId}->${cur}`);
+        if (edgeFromId) projectDrivingEdges.add(`${edgeFromId}->${cur}`);
+        if (!projectDrivingIds.has(predId)) {
+          projectDrivingIds.add(predId);
+          driveQueue.push(predId);
+        }
+      });
+    }
+
     // Build output objects + bottom-up summary rollups
     const resultById = new Map();
     const idToRowNum = new Map();
     ordered.forEach(e => idToRowNum.set(e.id, e.rowNum));
 
     let criticalCount = 0;
+    let drivingCount = 0;
     let completedCount = 0;
     let milestoneCount = 0;
     let overdueCount = 0;
@@ -936,11 +1006,13 @@
         : (totalFloat.get(e.id) || 0);
       const ff = freeFloat.get(e.id) || 0;
       const isCritical = !isCompleted && tf <= 0;
+      const isDriving = !isCompleted && projectDrivingIds.has(e.id);
       const esMs = ES.get(e.id);
       const efMs = EF.get(e.id);
       const finishIso = formatIsoDate(efMs);
       const isOverdue = !isCompleted && Boolean(finishIso) && finishIso < todayIso;
       if (isCritical) criticalCount++;
+      if (isDriving) drivingCount++;
       if (isCompleted) completedCount++;
       if (isMs) milestoneCount++;
       if (isOverdue) overdueCount++;
@@ -982,6 +1054,7 @@
         totalFloat: tf,
         freeFloat: ff,
         isCritical,
+        isDriving,
         hasCycleWarning: cycleTaskIds.has(e.id),
         predecessorText: formatPredecessorString(t.predecessors, idToRowNum),
       });
@@ -1000,6 +1073,7 @@
       let weightedSum = 0;
       let weightTotal = 0;
       let hasCriticalChild = false;
+      let hasDrivingChild = false;
       let hasOverdueChild = false;
       let allDone = leaves.length > 0;
       leaves.forEach(lf => {
@@ -1011,6 +1085,7 @@
         weightedSum += lf.percentComplete * w;
         weightTotal += w;
         if (lf.isCritical) hasCriticalChild = true;
+        if (lf.isDriving) hasDrivingChild = true;
         if (lf.isOverdue) hasOverdueChild = true;
         if (!lf.isCompleted) allDone = false;
       });
@@ -1053,6 +1128,7 @@
         totalFloat: 0,
         freeFloat: 0,
         isCritical: !isCompleted && hasCriticalChild,
+        isDriving: !isCompleted && hasDrivingChild,
         predecessorText: formatPredecessorString(t.predecessors, idToRowNum),
       });
     }
@@ -1083,6 +1159,10 @@
       projectFinish,
       totalWorkingDays: workingDaysBetween(projectStart, projectFinish, cal),
       criticalCount,
+      drivingCount,
+      drivingPathIds: projectDrivingIds,
+      drivingEdgeKeys: projectDrivingEdges,
+      drivingPredsById,
       completedCount,
       milestoneCount,
       overdueCount,
@@ -1093,6 +1173,49 @@
       cycleWarnings,
       cycleDetails,
       calendar: cal,
+    };
+  }
+
+  function computeDrivingPathToTarget(scheduled, targetTaskId) {
+    const empty = { nodeIds: new Set(), edgeKeys: new Set(), targetId: '', targetLabel: '' };
+    if (!scheduled || !scheduled.byId || !scheduled.drivingPredsById) return empty;
+    const target = scheduled.byId.get(String(targetTaskId || ''));
+    if (!target || target.isCompleted) return empty;
+
+    let seeds = [];
+    if (!target.isSummary) {
+      seeds = [target.id];
+    } else {
+      const descendants = getSubtreeIds(scheduled.tasks, target.id);
+      let maxFin = -Infinity;
+      const leafTargets = descendants
+        .map(did => scheduled.byId.get(did))
+        .filter(r => r && !r.isSummary && !r.isCompleted);
+      leafTargets.forEach(r => { if (r.finishMs > maxFin) maxFin = r.finishMs; });
+      seeds = leafTargets.filter(r => r.finishMs === maxFin).map(r => r.id);
+    }
+    if (seeds.length === 0) return empty;
+
+    const nodeIds = new Set(seeds);
+    const edgeKeys = new Set();
+    const queue = [...seeds];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      const list = scheduled.drivingPredsById.get(cur) || [];
+      list.forEach(({ predId, edgeFromId }) => {
+        edgeKeys.add(`${predId}->${cur}`);
+        if (edgeFromId) edgeKeys.add(`${edgeFromId}->${cur}`);
+        if (!nodeIds.has(predId)) {
+          nodeIds.add(predId);
+          queue.push(predId);
+        }
+      });
+    }
+    return {
+      nodeIds,
+      edgeKeys,
+      targetId: target.id,
+      targetLabel: `#${target.rowNum} ${target.name}`,
     };
   }
 
@@ -1213,6 +1336,7 @@
     formatPredecessorString,
     wouldCreateCycle,
     scheduleGantt,
+    computeDrivingPathToTarget,
     computeDragDateResult,
     expandHolidayDateRange,
     groupHolidayRanges,

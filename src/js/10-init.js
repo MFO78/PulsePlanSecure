@@ -475,6 +475,15 @@
     }
     function setMatrixSearch(val) {
       ui.matrixSearch = String(val || '');
+      const dInput = document.getElementById('matrixSearchInput');
+      if (dInput && dInput.value !== ui.matrixSearch) dInput.value = ui.matrixSearch;
+      const mInput = document.getElementById('mMatrixSearchInput');
+      if (mInput && mInput.value !== ui.matrixSearch) mInput.value = ui.matrixSearch;
+      const hasSearchTxt = Boolean(ui.matrixSearch.trim());
+      const clearSearchBtn = document.getElementById('btnClearMatrixSearch');
+      if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !hasSearchTxt);
+      const mClearSearchBtn = document.getElementById('btnClearMobileMatrixSearch');
+      if (mClearSearchBtn) mClearSearchBtn.classList.toggle('hidden', !hasSearchTxt);
       if (ui.activeTab === 'matrix') {
         if (shouldRenderMobileCards()) renderMobileMatrixCards();
         else renderMatrix();
@@ -485,6 +494,16 @@
         if (mClearBtn) mClearBtn.classList.toggle('hidden', !(hasAnyFilter || ui.hideEmptyRows || !ui.includeTentative));
         if (typeof syncMobileControlsUI === 'function') syncMobileControlsUI(getActiveDB());
       }
+    }
+    function clearChangeLogSearch() {
+      const el = document.getElementById('changeLogSearch');
+      if (el) {
+        el.value = '';
+        if (typeof el.focus === 'function') el.focus();
+      }
+      const btn = document.getElementById('btnClearChangeLogSearch');
+      if (btn) btn.classList.add('hidden');
+      if (typeof renderChangeLog === 'function') renderChangeLog();
     }
     function toggleQuickFilter(kind) {
       if (kind === 'over') ui.filterOverOnly = !ui.filterOverOnly;
@@ -860,9 +879,11 @@
           e.preventDefault();
           jumpToToday();
         } else if (lower === 'f') {
+          if (isWeeklyOpsOnly) return;
           e.preventDefault();
           togglePresentMode();
         } else if (e.key === '/') {
+          if (isWeeklyOpsOnly) return;
           e.preventDefault();
           if (!ui.matrixSettingsOpen) {
             ui.matrixSettingsOpen = true;
@@ -896,6 +917,16 @@
         if (actionsWrap && !actionsWrap.contains(e.target)) closeRoadmapActionsMenu();
       });
     }
+
+    function ppHasPendingUnsavedWork() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+      if (ui && ui.demoMode) return false;
+      if (typeof saveQueued !== 'undefined' && saveQueued) return true;
+      if (typeof saveDebounceTimer !== 'undefined' && Boolean(saveDebounceTimer)) return true;
+      if (ui && ui.whatIfMode && typeof whatIfDB !== 'undefined' && Boolean(whatIfDB)) return true;
+      return false;
+    }
+    globalThis.ppHasPendingUnsavedWork = ppHasPendingUnsavedWork;
 
     async function initApp() {
       // 1. Load saved UI preferences (preserving defaults & migrating legacy Meeting View prefs)
@@ -974,6 +1005,9 @@
         if (typeof window !== 'undefined' && typeof window.ppClearPbsMemoryAndStopSync === 'function') {
           window.ppClearPbsMemoryAndStopSync();
         }
+        if (typeof window !== 'undefined' && typeof window.ppClearGanttMemoryAndStopSync === 'function') {
+          window.ppClearGanttMemoryAndStopSync();
+        }
         if (typeof window !== 'undefined' && typeof window.ppClearMspMemoryAndStopSync === 'function') {
           window.ppClearMspMemoryAndStopSync();
         }
@@ -1000,7 +1034,7 @@
       if (parsedLandingSeen === undefined) {
         ui.landingSeen = startProtectedLocked || (hasSavedUIPrefs && hasExistingLiveData);
       } else {
-        ui.landingSeen = startProtectedLocked || Boolean(parsedLandingSeen);
+        ui.landingSeen = Boolean(parsedLandingSeen);
       }
       if (parsedWelcomeSeen === undefined) {
         ui.welcomeSeen = startProtectedLocked || (hasSavedUIPrefs && hasExistingLiveData);
@@ -1027,7 +1061,7 @@
         });
       } catch (e) {}
 
-      // 5. Accessible keyboard nav, modal focus trap, floating column headers & responsive watcher
+        // 5. Accessible keyboard nav, modal focus trap, floating column headers & responsive watcher
       setupAccessibleTablistKeyboardNav();
       setupResponsiveViewportWatcher();
       setupMatrixFloatingHeaderSync();
@@ -1056,6 +1090,42 @@
           if (typeof ppClearPlaintextLocalCaches === 'function') ppClearPlaintextLocalCaches();
         }
       });
+      window.addEventListener('beforeunload', (ev) => {
+        if (ppHasPendingUnsavedWork()) {
+          ev.preventDefault();
+          ev.returnValue = '';
+        }
+      });
+      window.addEventListener('online', () => {
+        if (typeof updateSyncStatusUI === 'function') updateSyncStatusUI();
+        if (typeof showToast === 'function' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {
+          showToast('Connection restored.', 'info');
+        }
+      });
+      window.addEventListener('offline', () => {
+        if (typeof updateSyncStatusUI === 'function') updateSyncStatusUI();
+        if (typeof showToast === 'function' && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) {
+          showToast('Offline mode — all local changes remain saved on this device.', 'info');
+        }
+      });
+
+      // Apply PWA app-shortcut ?tab= deep link on unlocked startup
+      try {
+        if (!startProtectedLocked && typeof location !== 'undefined' && location.search && typeof URLSearchParams === 'function') {
+          const params = new URLSearchParams(location.search);
+          const tabParam = String(params.get('tab') || '').trim();
+          if (['matrix', 'projects', 'health', 'data', 'sync'].includes(tabParam)
+            && (typeof ppCanAccessTab !== 'function' || ppCanAccessTab(tabParam))) {
+            ui.activeTab = tabParam;
+            params.delete('tab');
+            const qs = params.toString();
+            const nextUrl = `${location.pathname || './'}${qs ? `?${qs}` : ''}${location.hash || ''}`;
+            if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+              history.replaceState(null, '', nextUrl);
+            }
+          }
+        }
+      } catch (_e) {}
 
       // 7. Apply theme & render UI (or lock screen immediately if previous session was encrypted/protected)
       ppDebug('INFO', 'PulsePlan initApp starting', getDebugEnvironmentSummary());
@@ -1084,6 +1154,7 @@
       // Hold Launch Splash until user clicks "Take Command" (or fallback directly if splash hidden)
       const splashActive = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
       if (!startProtectedLocked && splashActive) {
+        globalThis.__ppPendingPostUnlockShowcase = false;
         if (hasSavedUIPrefs && typeof applyBootSplashThemeAttr === 'function') {
           applyBootSplashThemeAttr(ui.darkMode ? 'dark' : 'light');
         }
@@ -1096,6 +1167,7 @@
         }, 60);
       } else {
         globalThis.__ppPendingPostSplash = null;
+        globalThis.__ppPendingPostUnlockShowcase = Boolean(startProtectedLocked && !ui.landingSeen);
         if (!startProtectedLocked && !ui.landingSeen && typeof openLandingShowcase === 'function') {
           setTimeout(() => {
             const isLocked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();

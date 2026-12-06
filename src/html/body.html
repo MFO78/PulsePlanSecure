@@ -115,7 +115,7 @@
           class="hidden sm:flex items-center gap-1 px-2 h-9 md:h-auto md:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-medium text-slate-600 hover:text-indigo-700 transition cursor-pointer whitespace-nowrap">
           <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
           <span class="hidden xl:inline">Jump</span>
-          <kbd class="hidden xl:inline px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-[9.5px] font-mono text-slate-500">Ctrl+K</kbd>
+          <kbd class="hidden xl:inline px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9.5px] font-mono text-slate-500">Ctrl+K</kbd>
         </button>
 
         <!-- Sync Indicator Pill (Compact, clicks to Sync tab) -->
@@ -244,6 +244,16 @@
                   <span>Visual Quick Guide</span>
                 </span>
                 <span class="text-[10px] text-slate-400">Tour</span>
+              </button>
+              <button id="headerMenuCommandPaletteBtn" type="button" onclick="closeHeaderWorkspaceMenu(); if (typeof openCommandPalette === 'function') openCommandPalette();"
+                class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                  </svg>
+                  <span>Quick Jump &amp; Search</span>
+                </span>
+                <code class="px-1 rounded bg-slate-100 font-mono text-[10px] text-slate-500">Ctrl+K</code>
               </button>
               <button id="manualBtn" type="button" onclick="closeHeaderWorkspaceMenu(); openManualModal();"
                 class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-semibold transition cursor-pointer">
@@ -379,6 +389,12 @@
             </svg>
           </button>
         </div>
+      </div>
+
+      <!-- Mobile Active Filter Reset Pill Bar -->
+      <div id="mobileFilterResetBar" class="hidden md:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
+        <span id="mobileFilterResetSummary" class="font-semibold truncate min-w-0">Filters active</span>
+        <button type="button" onclick="clearMatrixFilters()" class="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-rose-50 text-rose-600 font-bold transition">Reset Filters</button>
       </div>
 
       <!-- UNIFIED DESKTOP CONTROL BAR + COLLAPSIBLE FILTERS & DISPLAY PANEL (visible on >=768px) -->
@@ -523,10 +539,14 @@
                 <button id="btnClearMatrixFilters" type="button" onclick="clearMatrixFilters()" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Reset All</button>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <div>
+                <div class="relative">
                   <label for="matrixSearchInput" class="sr-only">Search roadmap projects, departments, owners, or comments</label>
                   <input id="matrixSearchInput" type="text" placeholder="Search projects, notes..." oninput="setMatrixSearch(this.value)"
-                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800" />
+                    onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();setMatrixSearch('');this.value='';}"
+                    class="w-full px-2.5 pr-7 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800" />
+                  <button id="btnClearMatrixSearch" type="button" aria-label="Clear roadmap search"
+                    onclick="setMatrixSearch('');const el=document.getElementById('matrixSearchInput');if(el){el.value='';el.focus();}"
+                    class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
                 </div>
                 <div>
                   <label for="spotlightSelect" class="sr-only">Spotlight a single project</label>
@@ -709,6 +729,27 @@
       <div id="subtab-projects" role="tabpanel" aria-labelledby="projSubnav-portfolio" class="space-y-3">
         <h2 class="sr-only">Projects Portfolio</h2>
         <div id="ppProjectsSidecarHost" class="grid grid-cols-1 lg:grid-cols-2 gap-2 empty:hidden"></div>
+        <div id="projectsPortfolioFilterBar" class="bg-white rounded-2xl border border-slate-200 p-2.5 sm:px-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="relative flex-1 min-w-0 sm:max-w-xs">
+            <label for="projectsSearchInput" class="sr-only">Search projects by name, code, owner, or technical lead</label>
+            <input id="projectsSearchInput" type="text" placeholder="Search projects, code, owner..." oninput="setProjectsSearch(this.value)"
+              onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();clearProjectsSearch();}"
+              class="w-full px-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
+            <button id="btnClearProjectsSearch" type="button" aria-label="Clear project search" onclick="clearProjectsSearch()"
+              class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div id="projectsStatusFilterPills" role="group" aria-label="Filter projects by status" class="inline-flex flex-wrap items-center gap-1">
+              <button type="button" data-proj-status="all" onclick="setProjectsStatusFilter('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">All</button>
+              <button type="button" data-proj-status="active" onclick="setProjectsStatusFilter('active')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Active</button>
+              <button type="button" data-proj-status="at risk" onclick="setProjectsStatusFilter('at risk')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">At Risk</button>
+              <button type="button" data-proj-status="pipeline" onclick="setProjectsStatusFilter('pipeline')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Pipeline</button>
+              <button type="button" data-proj-status="on hold" onclick="setProjectsStatusFilter('on hold')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">On Hold</button>
+              <button type="button" data-proj-status="completed" onclick="setProjectsStatusFilter('completed')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Completed</button>
+            </div>
+            <span id="projectsFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
+          </div>
+        </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -918,9 +959,15 @@
             <p class="text-xs text-slate-500">Every allocation edit, reschedule, capacity update, and milestone shift is logged automatically.</p>
           </div>
           <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
-            <label for="changeLogSearch" class="sr-only">Filter change log entries</label>
-            <input id="changeLogSearch" type="text" placeholder="Filter changes..." oninput="renderChangeLog()"
-              class="min-w-0 w-full flex-1 sm:w-52 px-3 py-2 md:py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
+            <div class="relative min-w-0 w-full flex-1 sm:w-52">
+              <label for="changeLogSearch" class="sr-only">Filter change log entries</label>
+              <input id="changeLogSearch" type="text" placeholder="Filter changes..." oninput="renderChangeLog()"
+                onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();clearChangeLogSearch();}"
+                class="min-w-0 w-full px-3 pr-7 py-2 md:py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
+              <button id="btnClearChangeLogSearch" type="button" aria-label="Clear change log filter"
+                onclick="clearChangeLogSearch()"
+                class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
+            </div>
             <button type="button" onclick="exportChangeLogCSV()" class="px-3 py-2 md:py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition shrink-0 whitespace-nowrap">Export CSV</button>
           </div>
         </div>
@@ -1494,30 +1541,30 @@
   <!-- ==================== PATTERN 2: MOBILE APP-SHELL BOTTOM NAVIGATION BAR ==================== -->
   <nav id="mobileBottomNav" aria-label="Mobile workspace navigation"
     class="md:hidden bg-white border-t border-slate-200 mobile-bottom-nav">
-    <div role="tablist" aria-label="Mobile workspace views" class="grid grid-cols-5 gap-1 px-1.5 pt-1">
+    <div role="tablist" aria-label="Mobile workspace views" class="flex items-stretch gap-1 px-1.5 pt-1">
       <button id="mnav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-bold transition">
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-bold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
         </svg>
         <span>Roadmap</span>
       </button>
       <button id="mnav-projects" type="button" role="tab" aria-controls="tab-projects" aria-selected="false" tabindex="-1" onclick="switchTab('projects')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
         </svg>
         <span>Projects</span>
       </button>
       <button id="mnav-health" type="button" role="tab" aria-controls="tab-health" aria-selected="false" tabindex="-1" onclick="switchTab('health')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
         </svg>
         <span>Health</span>
       </button>
       <button id="mnav-data" type="button" role="tab" aria-controls="tab-data" aria-selected="false" tabindex="-1" onclick="switchTab('data')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -1525,7 +1572,7 @@
         <span>Setup</span>
       </button>
       <button id="mnav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')"
-        class="flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition relative">
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min-h-[44px] rounded-xl text-[10.5px] font-semibold transition relative">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
         </svg>
@@ -1607,8 +1654,14 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div class="space-y-1">
           <label for="mMatrixSearchInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Search</label>
-          <input id="mMatrixSearchInput" type="text" placeholder="Search projects, depts, notes..." oninput="setMatrixSearch(this.value)"
-            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800" />
+          <div class="relative">
+            <input id="mMatrixSearchInput" type="text" placeholder="Search projects, depts, notes..." oninput="setMatrixSearch(this.value)"
+              onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();setMatrixSearch('');this.value='';}"
+              class="w-full px-3 pr-8 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800" />
+            <button id="btnClearMobileMatrixSearch" type="button" aria-label="Clear mobile roadmap search"
+              onclick="setMatrixSearch('');const el=document.getElementById('mMatrixSearchInput');if(el){el.value='';el.focus();}"
+              class="hidden pp-search-clear-btn w-6 h-6 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-sm font-bold leading-none">&times;</button>
+          </div>
         </div>
         <div class="space-y-1">
           <label for="mSpotlightSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Spotlight Project</label>
@@ -1688,6 +1741,11 @@
         </button>
       </div>
       <div class="grid grid-cols-1 gap-2">
+        <button id="mobileQuickCmdBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); if (typeof openCommandPalette === 'function') openCommandPalette();"
+          class="w-full min-h-[44px] px-4 rounded-xl bg-slate-50 border border-slate-200 hover:bg-indigo-50 text-slate-800 font-bold text-sm flex items-center justify-between gap-2 transition">
+          <span class="truncate">Quick Jump &amp; Search</span>
+          <span class="text-xs text-indigo-600 shrink-0">Projects / Actions</span>
+        </button>
         <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); openAllocationModal('', '', getMobileSelectedPeriod());"
           class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center justify-between gap-2 transition">
           <span class="truncate">+ Allocate Manpower</span>

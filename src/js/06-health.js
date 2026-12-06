@@ -297,7 +297,8 @@
       const deptList = document.getElementById('deptHealthList');
       if (deptList) {
       if (visibleDepts.length === 0) {
-        deptList.innerHTML = '<p class="text-xs text-slate-400">No departments configured.</p>';
+        const canSetup = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data');
+        deptList.innerHTML = `<div class="text-xs text-slate-500 space-y-2 py-2"><p>No departments configured yet.</p>${canSetup ? '<button type="button" onclick="switchTab(\'data\')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition">Open Setup &rarr;</button>' : ''}</div>`;
       } else {
         deptList.innerHTML = visibleDepts.map(d => {
           let sumA = 0, sumC = 0, peakPct = 0;
@@ -980,7 +981,11 @@
       const countBadge = document.getElementById('changeLogCountBadge');
       if (countBadge) countBadge.textContent = `${(db.changeLog || []).length} / ${ret.maxChangeLog} max`;
 
-      const q = (document.getElementById('changeLogSearch')?.value || '').trim().toLowerCase();
+      const searchEl = document.getElementById('changeLogSearch');
+      const rawQ = (searchEl?.value || '').trim();
+      const clearLogBtn = document.getElementById('btnClearChangeLogSearch');
+      if (clearLogBtn) clearLogBtn.classList.toggle('hidden', !rawQ);
+      const q = rawQ.toLowerCase();
       const filtered = (db.changeLog || []).filter(item => {
         const safeSummary = ppSanitizeChangeLogSummary(item.summary, item.type);
         return !q ||

@@ -15,6 +15,7 @@
   const uiState = {
     zoom: 'week',
     showCritical: true,
+    showDriving: false,
     showDeps: true,
     hideCompleted: false,
     showBaseline: true,
@@ -467,14 +468,26 @@
     if (!task || !ds.changed) return;
 
     C.pushUndo(ds.mode === 'move' ? 'Drag task date' : 'Resize task duration');
+    let feedbackMsg = '';
     if (ds.mode === 'move') {
       const newStartIso = M.formatIsoDate(ds.targetStartMs);
-      task.constraintType = 'MSO';
+      const hasPreds = Array.isArray(task.predecessors) && task.predecessors.length > 0;
+      task.constraintType = hasPreds ? 'SNET' : 'MSO';
       task.constraintDate = newStartIso;
+      commitScheduleEdit(`Moved "${task.name}"`);
+      if (hasPreds) {
+        const st = C.state.activeScheduled && C.state.activeScheduled.byId && C.state.activeScheduled.byId.get(task.id);
+        if (st && st.start > newStartIso) {
+          feedbackMsg = `Start set as SNET (${newStartIso}); predecessor(s) hold start at ${st.start}.`;
+        }
+      }
     } else if (!ds.isMilestone) {
       task.durationDays = Math.max(1, ds.targetDur);
+      commitScheduleEdit(`Resized "${task.name}"`);
+    } else {
+      commitScheduleEdit(`Updated "${task.name}"`);
     }
-    commitScheduleEdit(ds.mode === 'move' ? `Moved "${task.name}"` : `Resized "${task.name}"`);
+    if (feedbackMsg) showDialogFeedback(feedbackMsg, 'info');
   }
 
   function startSplitter(ev, splitterEl) {
@@ -896,6 +909,7 @@
         S.activeDoc.tasks = M.outdentTask(S.activeDoc.tasks, uiState.selectedId);
         commitScheduleEdit();
       } else if (act === 'toggle-crit') { uiState.showCritical = !uiState.showCritical; render(); }
+      else if (act === 'toggle-driving') { uiState.showDriving = !uiState.showDriving; render(); }
       else if (act === 'toggle-color-dept') { uiState.colorByDept = !uiState.colorByDept; render(); }
       else if (act === 'toggle-deps') { uiState.showDeps = !uiState.showDeps; render(); }
       else if (act === 'toggle-baseline') { uiState.showBaseline = !uiState.showBaseline; render(); }
@@ -1081,6 +1095,15 @@
         commitScheduleEdit('Toggled Setup shutdown/holiday sync');
         return;
       }
+      if (el.id === 'gtEdCDate' && el.closest && el.closest('#ppGtTaskEditForm')) {
+        const form = el.closest('#ppGtTaskEditForm');
+        const cSel = form.querySelector('#gtEdConstraint');
+        const orig = el.getAttribute('data-orig-start') || '';
+        if (cSel && !cSel.disabled && cSel.value === 'ASAP' && el.value && el.value !== orig) {
+          cSel.value = 'SNET';
+        }
+        return;
+      }
       if (el.name === 'isMilestone' && el.closest && el.closest('#ppGtTaskEditForm')) {
         const form = el.closest('#ppGtTaskEditForm');
         const durIn = form.querySelector('input[name="durationDays"]');
@@ -1161,6 +1184,30 @@
         task.name = String(el.value || '').trim() || 'Untitled Task';
       } else if (field === 'durationDays' && !task.isMilestone) {
         task.durationDays = Math.max(1, Math.round(Number(el.value) || 1));
+      } else if (field === 'start') {
+        const val = String(el.value || '').trim();
+        if (!val) {
+          task.constraintType = 'ASAP';
+          task.constraintDate = '';
+          commitScheduleEdit(`Reset "${task.name}" to ASAP`);
+          showDialogFeedback(`Reset "${task.name}" start to ASAP.`, 'info');
+          return;
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+          const hasPreds = Array.isArray(task.predecessors) && task.predecessors.length > 0;
+          const beforeProjStart = !hasPreds && Boolean(S.activeDoc.projectStart) && val < S.activeDoc.projectStart;
+          task.constraintType = beforeProjStart ? 'MSO' : 'SNET';
+          task.constraintDate = val;
+          commitScheduleEdit(`Set "${task.name}" start to ${val}`);
+          const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(task.id);
+          if (task.constraintType === 'SNET' && st && st.start > val) {
+            showDialogFeedback(`Start saved as SNET (${val}); predecessor(s) push start to ${st.start}. Use Details → MSO to override predecessors.`, 'info');
+          } else if (st) {
+            showDialogFeedback(`Start set to ${st.start} (${task.constraintType}${hasPreds ? ' — respects predecessors' : ''}).`, 'success');
+          }
+          return;
+        }
+        return;
       } else if (field === 'percentComplete') {
         task.percentComplete = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
       } else if (field === 'preds') {
@@ -1201,8 +1248,15 @@
         }
         const cTypeSel = form.querySelector('select[name="constraintType"]');
         if (cTypeSel && !cTypeSel.disabled) {
-          task.constraintType = String(fd.get('constraintType') || 'ASAP');
-          task.constraintDate = task.constraintType === 'ASAP' ? '' : String(fd.get('constraintDate') || '');
+          let nextCType = String(fd.get('constraintType') || 'ASAP');
+          const rawCDate = String(fd.get('constraintDate') || '').trim();
+          const cDateEl = form.querySelector('#gtEdCDate');
+          const origStart = cDateEl ? (cDateEl.getAttribute('data-orig-start') || '') : '';
+          if (nextCType === 'ASAP' && /^\d{4}-\d{2}-\d{2}$/.test(rawCDate) && rawCDate !== origStart) {
+            nextCType = 'SNET';
+          }
+          task.constraintType = nextCType;
+          task.constraintDate = nextCType === 'ASAP' ? '' : rawCDate;
         }
         const syncCb = form.querySelector('input[name="syncToRoadmap"]');
         if (syncCb) task.syncToRoadmap = Boolean(syncCb.checked);
@@ -1346,6 +1400,11 @@
   }
 
   async function exportFullPdfDirect(projectId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return { exported: false, reason: 'locked' };
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C.toast('Projects or Setup & Data permission is required to export the Gantt schedule.', 'warning');
+      return { exported: false, reason: 'forbidden' };
+    }
     if (!C.isGanttModuleEnabled()) {
       C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
       return { exported: false, reason: 'disabled' };
@@ -1377,6 +1436,11 @@
   }
 
   async function openProjectGanttModal(projectId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C.toast('Projects or Setup & Data permission is required to open the Gantt schedule.', 'warning');
+      return;
+    }
     if (!C.isGanttModuleEnabled()) {
       C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
       return;

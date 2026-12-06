@@ -417,7 +417,19 @@
 
     /* ---------- Mod 4: Quick 3-Level FTE Threshold Tuner Modal ---------- */
 
+    function ppGuardModalAction(checkFn, deniedMsg) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+      const canTab = (t) => typeof ppCanAccessTab !== 'function' || ppCanAccessTab(t);
+      const isWo = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
+      if (!checkFn(canTab, isWo)) {
+        if (deniedMsg && typeof showToast === 'function') showToast(deniedMsg, 'warning');
+        return false;
+      }
+      return true;
+    }
+
     function openFte3TuneModal() {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Threshold tuning is restricted for your account.')) return;
       const cfg = getFte3Settings(getActiveDB());
       const isAbs = cfg.basis === 'absoluteFte';
       const isSolid = cfg.style === 'solid';
@@ -502,6 +514,7 @@
     }
 
     function saveFte3TuneModal() {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Threshold tuning is restricted for your account.')) return;
       const db = getActiveDB();
       const basis = document.getElementById('mFte3Basis').value === 'absoluteFte' ? 'absoluteFte' : 'capacityPct';
       const styleEl = document.getElementById('mFte3Style');
@@ -540,6 +553,7 @@
     }
 
     function setActiveUserName(newName, shouldRender = true) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const clean = String(newName || '').trim() || 'Project Mgr';
       const key = clean.toLowerCase();
       ui.userName = clean;
@@ -554,6 +568,7 @@
     }
 
     function removeQuickUser(name) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const clean = String(name || '').trim();
       if (!clean) return;
       const key = clean.toLowerCase();
@@ -592,6 +607,7 @@
     }
 
     function restoreRemovedUsers() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       ui.removedUsers = [];
       persistUIPrefs();
       openUserSwitcherModal();
@@ -599,6 +615,7 @@
     }
 
     function openUserSwitcherModal() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const current = (ui.userName || 'Project Mgr').trim();
       const suggestions = getSuggestedTeamUsers();
       const removedCount = Array.isArray(ui.removedUsers) ? ui.removedUsers.length : 0;
@@ -674,6 +691,7 @@
     /* ---------- Cell Detail & Project Comments Modal ---------- */
 
     function openCellDetailModal(rowId, periodKey) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
       const isDeptAxis = ui.axis === 'department';
@@ -1233,6 +1251,7 @@
     }
 
     function openAllocationModal(preDept = '', preProj = '', prePeriod = '', opts = {}) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       if (typeof ppAutoRolloverAllocationTasks === 'function') ppAutoRolloverAllocationTasks(db);
       if (db.departments.length === 0 || db.projects.length === 0) {
@@ -1675,6 +1694,7 @@
     }
 
     function saveAllocationModal() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       const deptId = document.getElementById('mAllocDept').value;
       const projId = document.getElementById('mAllocProj').value;
@@ -1773,6 +1793,7 @@
     }
 
     function deleteAllocationFromModal() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       const deptId = document.getElementById('mAllocDept').value;
       const projId = document.getElementById('mAllocProj').value;
@@ -1905,6 +1926,7 @@
     }
 
     function openWeeklyCheckInModal(preDeptId = '', resetExtras = true, windowMode = 'monday', resetDrafts = null) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       const sortedDepts = getSortedDepartments(db);
       const activeProjs = getSortedProjects(db).filter(p => !p.archived);
@@ -2128,6 +2150,7 @@
     }
 
     function saveWeeklyCheckInModal() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       const cells = Array.from(document.querySelectorAll('[data-wc-cell]'));
       if (!cells.length) {
@@ -2367,6 +2390,7 @@
     }
 
     function openCapacityModal(deptId, periodKey, opts = {}) {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity overrides are restricted for your account.')) return;
       const db = getActiveDB();
       const dept = db.departments.find(d => d.id === deptId);
       if (!dept) return;
@@ -2495,6 +2519,7 @@
     }
 
     function saveCapacityModal() {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity overrides are restricted for your account.')) return;
       const db = getActiveDB();
       const deptId = document.getElementById('mCapDept').value;
       const unit = document.getElementById('mCapUnit')?.value === 'month' ? 'month' : 'week';
@@ -2522,6 +2547,7 @@
     }
 
     function resetCapacityOverrideFromModal() {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity overrides are restricted for your account.')) return;
       const db = getActiveDB();
       const deptId = document.getElementById('mCapDept').value;
       const unit = document.getElementById('mCapUnit')?.value === 'month' ? 'month' : 'week';
@@ -2561,6 +2587,10 @@
     }
 
     function openDeptModal(deptId = '') {
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
+        showToast('Setup & Data access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const d = db.departments.find(x => x.id === deptId);
       const color = d ? d.color : PALETTE[db.departments.length % PALETTE.length];
@@ -2618,6 +2648,10 @@
     }
 
     function saveDeptModal() {
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
+        showToast('Setup & Data access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const id = document.getElementById('mDeptId').value;
       const name = document.getElementById('mDeptName').value.trim();
@@ -2649,6 +2683,10 @@
     }
 
     function deleteDept(id) {
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
+        showToast('Setup & Data access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const d = db.departments.find(x => x.id === id);
       if (!d) return;
@@ -2659,6 +2697,11 @@
         Object.keys(db.capacityOverrides || {}).forEach(k => { if (k.startsWith(`${id}::`)) delete db.capacityOverrides[k]; });
         Object.keys(db.comments || {}).forEach(k => { if (k.startsWith(`${id}::`)) delete db.comments[k]; });
         if (Array.isArray(db.allocationTasks)) db.allocationTasks = db.allocationTasks.filter(t => t && t.deptId !== id);
+        if (Array.isArray(db.milestones)) db.milestones.forEach(m => { if (m && m.deptId === id) m.deptId = ''; });
+        if (db.settings && db.settings.deptLastCheckIn && id in db.settings.deptLastCheckIn) delete db.settings.deptLastCheckIn[id];
+        if (db.accessControl && Array.isArray(db.accessControl.users)) {
+          db.accessControl.users.forEach(u => { if (u && u.defaultDeptId === id) u.defaultDeptId = ''; });
+        }
         if (ui.filterDept === id) ui.filterDept = 'all';
         recordChange('Department', `Deleted department [${d.code}] ${d.name}`);
         renderAll();
@@ -2678,6 +2721,10 @@
     }
 
     function openProjectModal(projId = '') {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+        showToast('Projects access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const p = db.projects.find(x => x.id === projId);
       const color = p ? p.color : PALETTE[(db.projects.length + 2) % PALETTE.length];
@@ -2769,6 +2816,10 @@
     }
 
     function saveProjectModal() {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+        showToast('Projects access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const id = document.getElementById('mProjId').value;
       const name = document.getElementById('mProjName').value.trim();
@@ -2840,6 +2891,10 @@
     }
 
     function deleteProject(id) {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+        showToast('Projects access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const p = db.projects.find(x => x.id === id);
       if (!p) return;
@@ -2863,6 +2918,7 @@
     /* ---------- Milestone Modal ---------- */
 
     function openMilestoneModal(msId = '', preProjId = '', preDate = '', preDeptId = '') {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('projects') || canTab('data') || (canTab('matrix') && !isWo), 'Milestone editing is restricted for your account.')) return;
       const db = getActiveDB();
       if (db.projects.length === 0) {
         showToast('Please add a Project first before creating milestones.', 'warning');
@@ -2941,6 +2997,7 @@
     }
 
     function saveMilestoneModal() {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('projects') || canTab('data') || (canTab('matrix') && !isWo), 'Milestone editing is restricted for your account.')) return;
       const db = getActiveDB();
       const id = document.getElementById('mMsId').value;
       const title = document.getElementById('mMsTitle').value.trim();
@@ -2968,6 +3025,7 @@
     }
 
     function deleteMilestoneFromModal(id) {
+      if (!ppGuardModalAction((canTab, isWo) => canTab('projects') || canTab('data') || (canTab('matrix') && !isWo), 'Milestone editing is restricted for your account.')) return;
       const db = getActiveDB();
       const ms = db.milestones.find(x => x.id === id);
       if (!ms) return;
@@ -2989,6 +3047,10 @@
     /* ---------- Snapshot Modal & Actions ---------- */
 
     function openSnapshotModal() {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
+        return;
+      }
       showModal(`
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
@@ -3017,6 +3079,10 @@
     }
 
     function saveSnapshotModal() {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const name = document.getElementById('mSnapName').value.trim();
       const notes = document.getElementById('mSnapNotes').value.trim();
@@ -3048,6 +3114,10 @@
     }
 
     function restoreSnapshot(id) {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const snap = db.snapshots.find(s => s.id === id);
       if (!snap) return;
@@ -3067,6 +3137,10 @@
     }
 
     function deleteSnapshot(id) {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const snap = db.snapshots.find(s => s.id === id);
       if (!snap) return;
@@ -3115,6 +3189,10 @@
     }
 
     function confirmBulkDeleteSnapshots() {
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
+        return;
+      }
       const listEl = document.getElementById('snapshotsList');
       if (!listEl) return;
       const ids = Array.from(listEl.querySelectorAll('[data-pp-sel-snap]:checked'))
@@ -3195,8 +3273,12 @@
       if (isDemo) {
         demoDB = createEmptyDB();
       } else {
-        if (typeof window !== 'undefined' && typeof window.ppLockFinanceVaultSilently === 'function') {
-          window.ppLockFinanceVaultSilently(true);
+        if (typeof window !== 'undefined') {
+          window.ppLockFinanceVaultSilently?.(true);
+          window.ppClearPbsMemoryAndStopSync?.();
+          window.ppClearGanttMemoryAndStopSync?.();
+          window.ppClearMspMemoryAndStopSync?.();
+          window.ppResetPeopleDirectoryMemory?.();
         }
         liveDB = createEmptyDB();
       }
@@ -3206,6 +3288,11 @@
     }
 
     function resetDemoData() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppIsStandardUser === 'function' && ppIsStandardUser()) {
+        showToast('Administrator access required to reset Demo Sandbox.', 'warning');
+        return;
+      }
       openConfirmModal(
         'Reset Demo Sandbox',
         'Reset the Demo Sandbox back to default sample data? Any edits made in Demo mode will be discarded.',
@@ -3225,6 +3312,7 @@
     /* ---------- Simplified Visual Product Tour & First-Use Welcome Guide ---------- */
 
     function openWelcomeModal(isAutoFirstRun = false) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const hasLiveData = Boolean(liveDB && ((liveDB.departments || []).length > 0 || (liveDB.projects || []).length > 0));
       const liveSummary = hasLiveData
         ? `${liveDB.departments.length} dept${liveDB.departments.length === 1 ? '' : 's'} &bull; ${liveDB.projects.length} proj${liveDB.projects.length === 1 ? '' : 's'} ready`

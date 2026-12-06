@@ -43,14 +43,82 @@
       if (absWrap) absWrap.classList.toggle('hidden', !isAbs);
     }
 
+    function setProjectsSearch(val) {
+      ui.projectsSearch = String(val || '');
+      const clearBtn = document.getElementById('btnClearProjectsSearch');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !ui.projectsSearch.trim());
+      renderProjectsAndMilestonesTables(getActiveDB());
+    }
+
+    function clearProjectsSearch() {
+      ui.projectsSearch = '';
+      const el = document.getElementById('projectsSearchInput');
+      if (el) {
+        el.value = '';
+        if (typeof el.focus === 'function') el.focus();
+      }
+      const clearBtn = document.getElementById('btnClearProjectsSearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderProjectsAndMilestonesTables(getActiveDB());
+    }
+
+    function setProjectsStatusFilter(status) {
+      ui.projectsStatusFilter = String(status || 'all').trim().toLowerCase() || 'all';
+      renderProjectsAndMilestonesTables(getActiveDB());
+    }
+
     function renderProjectsAndMilestonesTables(db) {
       const pBody = document.getElementById('dataProjectsBody');
       if (pBody) {
         const sortedProjectsAll = getSortedProjects(db);
-        const displayedProjects = ui.showArchivedProjects ? sortedProjectsAll : sortedProjectsAll.filter(p => !p.archived);
+        const archivedFiltered = ui.showArchivedProjects ? sortedProjectsAll : sortedProjectsAll.filter(p => !p.archived);
+        const searchRaw = String(ui.projectsSearch || '');
+        const searchQ = searchRaw.trim().toLowerCase();
+        const statusFilter = String(ui.projectsStatusFilter || 'all').trim().toLowerCase() || 'all';
+
+        const searchEl = document.getElementById('projectsSearchInput');
+        if (searchEl && searchEl.value !== searchRaw) searchEl.value = searchRaw;
+        const clearBtn = document.getElementById('btnClearProjectsSearch');
+        if (clearBtn) clearBtn.classList.toggle('hidden', !searchQ);
+
+        const pillsHost = document.getElementById('projectsStatusFilterPills');
+        if (pillsHost && typeof pillsHost.querySelectorAll === 'function') {
+          pillsHost.querySelectorAll('button[data-proj-status]').forEach(btn => {
+            const on = (btn.getAttribute('data-proj-status') || 'all').toLowerCase() === statusFilter;
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.className = on
+              ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition'
+              : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+          });
+        }
+
+        const displayedProjects = archivedFiltered.filter(p => {
+          if (statusFilter === 'pipeline') {
+            if (!p.tentative) return false;
+          } else if (statusFilter !== 'all') {
+            if (String(p.status || '').trim().toLowerCase() !== statusFilter) return false;
+          }
+          if (!searchQ) return true;
+          const hay = `${p.name || ''} ${p.code || ''} ${p.owner || ''} ${p.techLead || ''} ${p.status || ''} ${p.priority || ''}`.toLowerCase();
+          return hay.includes(searchQ);
+        });
+
+        const countEl = document.getElementById('projectsFilteredCount');
+        if (countEl) {
+          countEl.textContent = (searchQ || statusFilter !== 'all')
+            ? `${displayedProjects.length} of ${archivedFiltered.length}`
+            : `${displayedProjects.length} project${displayedProjects.length === 1 ? '' : 's'}`;
+        }
+
         const hasRates = hasAnyDayRates(db);
         if (displayedProjects.length === 0) {
-          pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">${db.projects.length > 0 ? 'All projects are archived. Click "Show Archived" above to view them.' : 'No projects yet. Click "+ Add Project" to start.'}</td></tr>`;
+          if (searchQ || statusFilter !== 'all') {
+            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="ui.projectsSearch=''; ui.projectsStatusFilter='all'; renderProjectsAndMilestonesTables(getActiveDB());" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+          } else if (db.projects.length > 0) {
+            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">All projects are archived. <button type="button" onclick="toggleShowArchivedProjects()" class="ml-1.5 font-bold text-indigo-600 hover:underline">Show Archived</button></td></tr>`;
+          } else {
+            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500"><div class="max-w-md mx-auto space-y-2"><div class="font-bold text-slate-700">No projects yet</div><p class="text-[11px] text-slate-400">Create your first project manually, import a CSV/MSP schedule, or explore the sample Demo workspace.</p><div class="flex flex-wrap items-center justify-center gap-2 pt-1"><button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">+ Add First Project</button><button type="button" onclick="openCsvImportModal()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">Import CSV / Excel</button>${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Explore Demo Data</button>' : ''}</div></div></td></tr>`;
+          }
         } else {
           pBody.innerHTML = displayedProjects.map((p, pIdx) => {
             const plannedDays = getProjectTotalPlannedDays(p.id, db);
@@ -294,11 +362,19 @@
     }
 
     function saveSettingsFromTab() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('data')) {
+        showToast('Setup & Data access required to update workspace settings.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       db.settings.daysPerWeek = Math.max(1, Math.min(7, parseFloat(document.getElementById('setDaysPerWeek').value) || 5));
       db.settings.hoursPerDay = Math.max(1, Math.min(24, parseFloat(document.getElementById('setHoursPerDay').value) || 8));
       db.settings.warnThreshold = Math.max(50, Math.min(150, parseInt(document.getElementById('setWarnThreshold').value, 10) || 85));
       db.settings.overThreshold = Math.max(80, Math.min(200, parseInt(document.getElementById('setOverThreshold').value, 10) || 100));
+      if (db.settings.overThreshold < db.settings.warnThreshold) {
+        db.settings.overThreshold = Math.min(200, db.settings.warnThreshold + 5);
+      }
       const curSel = document.getElementById('setCurrency');
       if (curSel && curSel.value) db.settings.currency = curSel.value;
 
@@ -375,6 +451,12 @@
     }
 
     function resetCapacityOverrideSpan(deptId, startWk, endWk) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      const isWo = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('data') || (ppCanAccessTab('matrix') && !isWo))) {
+        showToast('Capacity overrides are restricted for your account.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const dept = db.departments.find(d => d.id === deptId);
       const wks = enumerateIsoWeekSpan(startWk, endWk).filter(wk => Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, `${deptId}::${wk}`));
@@ -412,6 +494,12 @@
     }
 
     function resetCompanyOverrideGroup(startWk, endWk, deptIdsCsv = '') {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      const isWo = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('data') || (ppCanAccessTab('matrix') && !isWo))) {
+        showToast('Capacity overrides are restricted for your account.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const wks = enumerateIsoWeekSpan(startWk, endWk);
       if (wks.length === 0) return;
@@ -922,7 +1010,17 @@
       return Boolean(ui && ui.linkedFilePaths && ui.linkedFilePaths[name]);
     }
 
+    function ppGuardSyncAction(msg = 'Data & Sync permission is required for this action.') {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('sync')) {
+        showToast(msg, 'warning');
+        return false;
+      }
+      return true;
+    }
+
     function openLinkedFilePathModal(fileName = '') {
+      if (!ppGuardSyncAction()) return;
       const name = String(fileName || linkedFileHandle?.name || rememberedFileHandle?.name || '').trim();
       if (!name) return;
       const currentSaved = (ui && ui.linkedFilePaths && ui.linkedFilePaths[name]) || linkedFileDetectedPath || '';
@@ -957,6 +1055,7 @@
 
     function saveLinkedFilePathFromModal(event) {
       if (event) event.preventDefault();
+      if (!ppGuardSyncAction()) return;
       const name = String(document.getElementById('mLinkedPathFileName')?.value || '').trim();
       const raw = String(document.getElementById('mLinkedFilePathInput')?.value || '').trim().replace(/^["']+|["']+$/g, '').trim();
       if (!name) { closeModal(); return; }
@@ -974,6 +1073,7 @@
     }
 
     function clearLinkedFilePathFromModal(fileName) {
+      if (!ppGuardSyncAction()) return;
       const name = String(fileName || '').trim();
       openConfirmModal(
         'Clear Saved File Path',
@@ -1085,6 +1185,7 @@
     }
 
     async function createSharedDatabaseFile() {
+      if (!ppGuardSyncAction()) return;
       ppDebug('INFO', 'createSharedDatabaseFile triggered', { hasFsApi: supportsFileSystemAccess(), protocol: typeof location !== 'undefined' ? location.protocol : 'n/a' });
       if (!supportsFileSystemAccess()) {
         downloadJsonBackup();
@@ -1516,6 +1617,9 @@
             if (typeof window !== 'undefined' && typeof window.ppClearPbsMemoryAndStopSync === 'function') {
               window.ppClearPbsMemoryAndStopSync();
             }
+            if (typeof window !== 'undefined' && typeof window.ppClearGanttMemoryAndStopSync === 'function') {
+              window.ppClearGanttMemoryAndStopSync();
+            }
             if (typeof window !== 'undefined' && typeof window.ppResetPeopleDirectoryMemory === 'function') {
               window.ppResetPeopleDirectoryMemory();
             }
@@ -1581,6 +1685,9 @@
           if (typeof ppCheckForcedPasswordChange === 'function' && !isSilentAutoReload) {
             setTimeout(() => ppCheckForcedPasswordChange(), 120);
           }
+          if (!isSilentAutoReload && typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') {
+            ppMaybeOpenPendingShowcaseAfterUnlock();
+          }
 
           if (isSilentAutoReload) {
             const who = liveDB.meta?.lastModifiedBy || 'a teammate';
@@ -1644,6 +1751,7 @@
     }
 
     function unlinkSharedFile() {
+      if (!ppGuardSyncAction()) return;
       const targetName = linkedFileHandle?.name || rememberedFileHandle?.name || 'the connected file';
       const isProtected = typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage();
       openConfirmModal(
@@ -1677,6 +1785,9 @@
           }
           if (typeof window !== 'undefined' && typeof window.ppClearPbsMemoryAndStopSync === 'function') {
             window.ppClearPbsMemoryAndStopSync();
+          }
+          if (typeof window !== 'undefined' && typeof window.ppClearGanttMemoryAndStopSync === 'function') {
+            window.ppClearGanttMemoryAndStopSync();
           }
           document.getElementById('externalUpdateBanner')?.classList.add('hidden');
           setSyncWarning('unlinked', '');
@@ -1713,6 +1824,7 @@
             'pulseplan_live_db_v2_rejected_backup',
             'pulseplan_people_dir_v1',
             'pulseplan_pbs_cache_v1',
+            'pulseplan_gantt_cache_v1',
             'pulseplan_msp_meta_v1',
           ].forEach(clearKey);
 
@@ -1893,6 +2005,7 @@
         const c = { ...(s || {}) };
         delete c.deptLastCheckIn;
         delete c.peopleDirectoryRemoved;
+        delete c.companyHolidays;
         return c;
       };
       const mSet = mergeMapThreeWay(stripSet(baseDB.settings), stripSet(localDB.settings), stripSet(diskDB.settings), 'settings');
@@ -1932,6 +2045,19 @@
       if (mergedRem.size > 0) {
         mSet.merged.peopleDirectoryRemoved = [...mergedRem];
       }
+      const toIsoSet = (arr) => new Set(Array.isArray(arr) ? arr.map(s => String(s || '').trim()).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)) : []);
+      const bHol = toIsoSet(baseDB.settings?.companyHolidays);
+      const lHol = toIsoSet(localDB.settings?.companyHolidays);
+      const dHol = toIsoSet(diskDB.settings?.companyHolidays);
+      const mergedHol = new Set([...lHol, ...dHol]);
+      bHol.forEach(item => {
+        const localHas = lHol.has(item);
+        const diskHas = dHol.has(item);
+        if ((!localHas && diskHas) || (!diskHas && localHas)) {
+          mergedHol.delete(item);
+        }
+      });
+      mSet.merged.companyHolidays = [...mergedHol].sort();
       const mDept = mergeArrayByIdThreeWay(baseDB.departments, localDB.departments, diskDB.departments, 'departments');
       const mProj = mergeArrayByIdThreeWay(baseDB.projects, localDB.projects, diskDB.projects, 'projects');
       const mMs = mergeArrayByIdThreeWay(baseDB.milestones, localDB.milestones, diskDB.milestones, 'milestones');
@@ -2425,12 +2551,19 @@
         if (mDot) mDot.className = `absolute top-1.5 right-4 w-2 h-2 rounded-full ${cls}`;
       };
 
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
       if (ui.demoMode) {
         setDots('bg-amber-500');
-        if (text) text.textContent = 'Demo Sandbox';
+        if (text) text.textContent = isOffline ? 'Demo (Offline)' : 'Demo Sandbox';
         return;
       }
       if (!linkedFileHandle) {
+        if (isOffline) {
+          setDots('bg-emerald-500');
+          if (text) text.textContent = 'Offline Ready';
+          return;
+        }
         if (!supportsFileSystemAccess()) {
           setDots('bg-emerald-500');
           if (text) text.textContent = 'Browser Saved';
@@ -2461,7 +2594,8 @@
         setDots('bg-emerald-500');
         const fullPath = getConnectedFileDisplayPath(linkedFileHandle.name);
         if (text) {
-          text.textContent = ui.autoReloadFromFile ? `Auto-Sync: ${linkedFileHandle.name}` : `Synced: ${linkedFileHandle.name}`;
+          const baseLabel = ui.autoReloadFromFile ? `Auto-Sync: ${linkedFileHandle.name}` : `Synced: ${linkedFileHandle.name}`;
+          text.textContent = isOffline ? `${baseLabel} (Offline)` : baseLabel;
           if (text.parentElement) text.parentElement.title = `Connected File: ${fullPath}`;
         }
       }
@@ -2816,6 +2950,11 @@
     }
 
     function compactDatabaseNow() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('sync')) {
+        showToast('Data & Sync access required to compact the database.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const limits = readSyncRetentionLimitsFromUI();
       const dry = enforceRollingHistory(db, { dryRun: true, limits });
@@ -2838,6 +2977,7 @@
     }
 
     async function archiveAndPruneHistory() {
+      if (!ppGuardSyncAction()) return;
       const db = getActiveDB();
       const limits = readSyncRetentionLimitsFromUI();
       const dry = enforceRollingHistory(db, { dryRun: true, limits });
@@ -2865,6 +3005,11 @@
     }
 
     function clearDumpHistory() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !ppCanAccessTab('sync')) {
+        showToast('Data & Sync access required to clear export history.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       if (!db.dumpHistory || db.dumpHistory.length === 0) return;
       openConfirmModal('Clear Rolling Dump History', `Clear all ${db.dumpHistory.length} entries from the rolling dump log? Your roadmap data and snapshots will not be affected.`, 'Clear Log', () => {
@@ -2876,6 +3021,11 @@
     }
 
     function toggleSnapshotPin(id) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const snap = db.snapshots.find(s => s.id === id);
       if (!snap) return;
@@ -2886,12 +3036,14 @@
     }
 
     function toggleAutoSave(checked) {
+      if (!ppGuardSyncAction()) return;
       ui.autoSaveToFile = checked;
       persistUIPrefs();
       showToast(checked ? 'Auto-save enabled' : 'Auto-save paused', 'info');
     }
 
     function toggleAutoReload(checked) {
+      if (!ppGuardSyncAction()) return;
       ui.autoReloadFromFile = checked;
       persistUIPrefs();
       updateSyncStatusUI();
@@ -2906,6 +3058,7 @@
     }
 
     function setPollInterval(val) {
+      if (!ppGuardSyncAction()) return;
       ui.pollIntervalMs = parseInt(val, 10) || 0;
       persistUIPrefs();
       startFilePolling();

@@ -560,6 +560,15 @@
           if (Array.isArray(db.allocationTasks)) {
             db.allocationTasks = db.allocationTasks.filter(t => t && !ids.has(String(t.deptId)));
           }
+          if (Array.isArray(db.milestones)) {
+            db.milestones.forEach(m => { if (m && ids.has(String(m.deptId))) m.deptId = ''; });
+          }
+          if (db.settings && db.settings.deptLastCheckIn) {
+            ids.forEach(delId => { if (delId in db.settings.deptLastCheckIn) delete db.settings.deptLastCheckIn[delId]; });
+          }
+          if (db.accessControl && Array.isArray(db.accessControl.users)) {
+            db.accessControl.users.forEach(u => { if (u && ids.has(String(u.defaultDeptId))) u.defaultDeptId = ''; });
+          }
           if (typeof ui !== 'undefined' && ids.has(String(ui.filterDept))) ui.filterDept = 'all';
         }
         if (typeof recordChange === 'function') recordChange('Setup', `Bulk deleted ${ids.size} ${listKey} item(s)`);

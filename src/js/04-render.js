@@ -54,17 +54,18 @@
         layoutBtn.setAttribute('aria-pressed', String(!showingCards));
       }
 
-      // Active filter count badge on Mobile "View" trigger button
-      let badgeCount = 0;
-      if (ui.filterDept !== 'all') badgeCount++;
-      if (ui.filterProj !== 'all') badgeCount++;
-      if ((ui.matrixSearch || '').trim()) badgeCount++;
-      if (ui.spotlightProjId) badgeCount++;
-      if (ui.filterOverOnly) badgeCount++;
-      if (ui.filterAtRiskOnly) badgeCount++;
-      if (ui.filterHasNotesOnly) badgeCount++;
-      if (ui.hideEmptyRows) badgeCount++;
-      if (!ui.includeTentative) badgeCount++;
+      // Active filter count badge on Mobile "View" trigger button + compact Mobile Reset Filters bar
+      let activeFilterOnlyCount = 0;
+      if (ui.filterDept !== 'all') activeFilterOnlyCount++;
+      if (ui.filterProj !== 'all') activeFilterOnlyCount++;
+      if ((ui.matrixSearch || '').trim()) activeFilterOnlyCount++;
+      if (ui.spotlightProjId) activeFilterOnlyCount++;
+      if (ui.filterOverOnly) activeFilterOnlyCount++;
+      if (ui.filterAtRiskOnly) activeFilterOnlyCount++;
+      if (ui.filterHasNotesOnly) activeFilterOnlyCount++;
+      if (ui.hideEmptyRows) activeFilterOnlyCount++;
+      if (!ui.includeTentative) activeFilterOnlyCount++;
+      let badgeCount = activeFilterOnlyCount;
       if (ui.timeUnit === 'week') badgeCount++;
       if (ui.manpowerUnit !== 'fte') badgeCount++;
       if (activeColorMode === 'fte3' || activeColorMode === 'fte') badgeCount++;
@@ -73,6 +74,15 @@
         badgeEl.classList.toggle('hidden', badgeCount === 0);
         badgeEl.textContent = String(badgeCount);
       }
+      const mResetBar = document.getElementById('mobileFilterResetBar');
+      const mResetSum = document.getElementById('mobileFilterResetSummary');
+      if (mResetBar) mResetBar.classList.toggle('hidden', activeFilterOnlyCount === 0);
+      if (mResetSum) mResetSum.textContent = `${activeFilterOnlyCount} active filter${activeFilterOnlyCount === 1 ? '' : 's'}`;
+      const hasSearchTxt = Boolean((ui.matrixSearch || '').trim());
+      const clearSearchBtn = document.getElementById('btnClearMatrixSearch');
+      if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !hasSearchTxt);
+      const mClearSearchBtn = document.getElementById('btnClearMobileMatrixSearch');
+      if (mClearSearchBtn) mClearSearchBtn.classList.toggle('hidden', !hasSearchTxt);
 
       // Sync Mobile Sheet Selects (Start Period, Horizon, Filters)
       const anchor = ui.timeUnit === 'month' ? ui.startMonth : ui.startWeek;

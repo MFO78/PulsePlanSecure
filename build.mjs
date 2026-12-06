@@ -212,6 +212,7 @@ function compileUtilityDecl(util) {
     'border-dashed': 'border-style: dashed;',
     'border-solid': 'border-style: solid;',
     border: 'border-width: 1px;',
+    'border-2': 'border-width: 2px;',
     'border-0': 'border-width: 0px;',
     'border-t': 'border-top-width: 1px;',
     'border-t-2': 'border-top-width: 2px;',
@@ -276,6 +277,7 @@ function compileUtilityDecl(util) {
     'snap-center': 'scroll-snap-align: center;',
     'sr-only': 'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;',
     'not-sr-only': 'position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip: auto; white-space: normal;',
+    'list-none': 'list-style-type: none;',
     'list-decimal': 'list-style-type: decimal;',
     'list-disc': 'list-style-type: disc;',
     'bg-gradient-to-br': 'background-image: linear-gradient(to bottom right, var(--tw-gradient-from, #4f46e5), var(--tw-gradient-to, #7c3aed));',
@@ -460,7 +462,7 @@ function getBaseOrder(util) {
   if (/^(p|m)-/.test(raw)) return 1;
   if (/^(px|py|mx|my)-/.test(raw)) return 2;
   if (/^(pt|pr|pb|pl|mt|mr|mb|ml)-/.test(raw)) return 3;
-  if (raw === 'border' || raw === 'border-0') return 1;
+  if (raw === 'border' || raw === 'border-0' || raw === 'border-2') return 1;
   if (raw === 'border-x' || raw === 'border-y') return 2;
   if (/^border-(t|r|b|l)(-|$)/.test(raw)) return 3;
   if (/^rounded-(t|b|l|r)-/.test(raw)) return 2;
@@ -590,12 +592,273 @@ function buildTailwindCss(sourceStrings) {
   return { css: out.join('\n'), compiledCount };
 }
 
+function minifyCss(css) {
+  let stripped = '';
+  let i = 0;
+  const len = css.length;
+  while (i < len) {
+    const ch = css[i];
+    if (ch === "'" || ch === '"') {
+      const q = ch;
+      let j = i + 1;
+      while (j < len) {
+        if (css[j] === '\\') { j += 2; continue; }
+        if (css[j] === q) { j++; break; }
+        j++;
+      }
+      stripped += css.slice(i, j);
+      i = j;
+      continue;
+    }
+    if ((ch === 'u' || ch === 'U') && /^url\s*\(/i.test(css.slice(i, i + 6))) {
+      const openIdx = css.indexOf('(', i);
+      let j = openIdx + 1;
+      let innerQ = '';
+      while (j < len) {
+        const c = css[j];
+        if (c === '\\') { j += 2; continue; }
+        if (innerQ) { if (c === innerQ) innerQ = ''; j++; continue; }
+        if (c === "'" || c === '"') { innerQ = c; j++; continue; }
+        if (c === ')') { j++; break; }
+        j++;
+      }
+      stripped += css.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      const closeIdx = end === -1 ? len : end + 2;
+      if (css[i + 2] === '!') {
+        stripped += css.slice(i, closeIdx);
+      }
+      i = closeIdx;
+      continue;
+    }
+    stripped += ch;
+    i++;
+  }
+  return stripped
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+const JS_REGEX_PREFIX_KW = new Set([
+  'return', 'case', 'throw', 'in', 'of', 'typeof', 'void',
+  'delete', 'new', 'yield', 'await', 'else', 'do', 'export', 'default',
+]);
+
+function minifyJs(src) {
+  const code = String(src || '').replace(/\r\n/g, '\n');
+  const len = code.length;
+  const out = [];
+  const tplBraceStack = [];
+  let inTemplateText = false;
+  let allowRegex = true;
+  let atLineStart = true;
+  let pendingNewline = false;
+  let i = 0;
+
+  const flushCodeChar = (ch) => {
+    if (ch === '\n') {
+      if (out.length > 0 && out[out.length - 1] !== '\n') pendingNewline = true;
+      atLineStart = true;
+      return;
+    }
+    if (pendingNewline) {
+      out.push('\n');
+      pendingNewline = false;
+    }
+    out.push(ch);
+    atLineStart = false;
+  };
+
+  const emitRaw = (str) => {
+    if (pendingNewline) {
+      out.push('\n');
+      pendingNewline = false;
+    }
+    out.push(str);
+    atLineStart = false;
+  };
+
+  while (i < len) {
+    if (inTemplateText) {
+      const ch = code[i];
+      if (ch === '\\') {
+        emitRaw(code.slice(i, i + 2));
+        i += 2;
+        continue;
+      }
+      if (ch === '`') {
+        emitRaw('`');
+        inTemplateText = false;
+        allowRegex = false;
+        i++;
+        continue;
+      }
+      if (ch === '$' && code[i + 1] === '{') {
+        emitRaw('${');
+        inTemplateText = false;
+        tplBraceStack.push(1);
+        allowRegex = true;
+        i += 2;
+        continue;
+      }
+      emitRaw(ch);
+      i++;
+      continue;
+    }
+
+    const ch = code[i];
+    if (ch === ' ' || ch === '\t') {
+      if (atLineStart) {
+        while (i < len && (code[i] === ' ' || code[i] === '\t')) i++;
+        continue;
+      }
+      while (i < len && (code[i] === ' ' || code[i] === '\t')) i++;
+      if (i < len && code[i] !== '\n' && out.length > 0 && out[out.length - 1] !== '\n') {
+        emitRaw(' ');
+      }
+      continue;
+    }
+    if (ch === '\n') {
+      flushCodeChar('\n');
+      i++;
+      continue;
+    }
+
+    // Comments
+    if (ch === '/' && code[i + 1] === '/') {
+      i += 2;
+      while (i < len && code[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '*') {
+      const end = code.indexOf('*/', i + 2);
+      const closeIdx = end === -1 ? len : end + 2;
+      const body = code.slice(i, closeIdx);
+      i = closeIdx;
+      if (body.includes('\n')) flushCodeChar('\n');
+      else if (out.length > 0 && out[out.length - 1] !== ' ' && out[out.length - 1] !== '\n') emitRaw(' ');
+      continue;
+    }
+
+    // Quoted strings
+    if (ch === "'" || ch === '"') {
+      const q = ch;
+      let j = i + 1;
+      while (j < len) {
+        if (code[j] === '\\') { j += 2; continue; }
+        if (code[j] === q || code[j] === '\n') { if (code[j] === q) j++; break; }
+        j++;
+      }
+      emitRaw(code.slice(i, j));
+      allowRegex = false;
+      i = j;
+      continue;
+    }
+
+    // Template literal start
+    if (ch === '`') {
+      emitRaw('`');
+      inTemplateText = true;
+      i++;
+      continue;
+    }
+
+    // Regex literal vs division
+    if (ch === '/' && allowRegex) {
+      let j = i + 1;
+      let inClass = false;
+      let closed = false;
+      while (j < len) {
+        const rc = code[j];
+        if (rc === '\\') { j += 2; continue; }
+        if (rc === '\n') break;
+        if (rc === '[') { inClass = true; j++; continue; }
+        if (rc === ']' && inClass) { inClass = false; j++; continue; }
+        if (rc === '/' && !inClass) { j++; closed = true; break; }
+        j++;
+      }
+      if (closed) {
+        while (j < len && /[a-zA-Z]/.test(code[j])) j++;
+        emitRaw(code.slice(i, j));
+        allowRegex = false;
+        i = j;
+        continue;
+      }
+    }
+
+    // Identifiers / keywords
+    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch === '_' || ch === '$') {
+      let j = i + 1;
+      while (j < len) {
+        const c = code[j];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c === '_' || c === '$') j++;
+        else break;
+      }
+      const word = code.slice(i, j);
+      emitRaw(word);
+      allowRegex = JS_REGEX_PREFIX_KW.has(word);
+      i = j;
+      continue;
+    }
+
+    // Numbers
+    if (ch >= '0' && ch <= '9') {
+      let j = i + 1;
+      while (j < len && /[0-9a-fA-FxXoObBn._]/.test(code[j])) j++;
+      emitRaw(code.slice(i, j));
+      allowRegex = false;
+      i = j;
+      continue;
+    }
+
+    // Template ${...} brace tracking + punctuation
+    if (ch === '{') {
+      if (tplBraceStack.length > 0) tplBraceStack[tplBraceStack.length - 1]++;
+      emitRaw(ch);
+      allowRegex = true;
+      i++;
+      continue;
+    }
+    if (ch === '}') {
+      emitRaw(ch);
+      if (tplBraceStack.length > 0) {
+        tplBraceStack[tplBraceStack.length - 1]--;
+        if (tplBraceStack[tplBraceStack.length - 1] === 0) {
+          tplBraceStack.pop();
+          inTemplateText = true;
+        }
+      }
+      allowRegex = true;
+      i++;
+      continue;
+    }
+
+    emitRaw(ch);
+    if (ch === ')' || ch === ']') {
+      allowRegex = false;
+    } else if ('([,;:=!&|?+-*%^~<>'.includes(ch)) {
+      allowRegex = true;
+    }
+    i++;
+  }
+
+  return out.join('');
+}
+
 /* ============================================================================
  * 2. STITCH MODULAR SOURCES -> SINGLE-FILE index.html
  * ============================================================================ */
 
 function build() {
-  const appCss = fs.readFileSync(path.join(SRC_DIR, 'styles', 'app.css'), 'utf8');
+  const skipMinify = process.argv.includes('--no-minify') || process.env.PP_NO_MINIFY === '1';
+  const rawAppCss = fs.readFileSync(path.join(SRC_DIR, 'styles', 'app.css'), 'utf8');
+  const appCss = skipMinify ? rawAppCss : minifyCss(rawAppCss);
   const bodyHtml = fs.readFileSync(path.join(SRC_DIR, 'html', 'body.html'), 'utf8');
   const jsDir = path.join(SRC_DIR, 'js');
   const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
@@ -604,7 +867,8 @@ function build() {
     code: fs.readFileSync(path.join(jsDir, f), 'utf8'),
   }));
 
-  const combinedJs = "'use strict';\n\n" + jsChunks.map(c => c.code.trim()).join('\n\n') + '\n';
+  const rawCombinedJs = "'use strict';\n\n" + jsChunks.map(c => c.code.trim()).join('\n\n') + '\n';
+  const combinedJs = skipMinify ? rawCombinedJs : minifyJs(rawCombinedJs);
 
   // Validate JavaScript syntax before writing output
   try {
@@ -616,7 +880,8 @@ function build() {
 
   // Compile 100% offline Tailwind CSS for all classes used in body + bodyHtml + all JS modules
   const bodyClassStr = 'class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900"';
-  const { css: tailwindCss, compiledCount } = buildTailwindCss([bodyClassStr, bodyHtml, ...jsChunks.map(c => c.code)]);
+  const { css: rawTailwindCss, compiledCount } = buildTailwindCss([bodyClassStr, bodyHtml, ...jsChunks.map(c => c.code)]);
+  const tailwindCss = skipMinify ? rawTailwindCss : minifyCss(rawTailwindCss);
 
   // Inline SVG Brand Favicon (100% offline, crisp at 16px-64px in browser tabs)
   const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none"><defs><linearGradient id="g" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0f766e"/><stop offset="55%" stop-color="#0d9488"/><stop offset="100%" stop-color="#14b8a6"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="10" fill="url(#g)"/><rect x="7" y="9" width="14" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><rect x="23" y="9" width="10" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity=".6"/><rect x="7" y="27.5" width="9" height="3.5" rx="1.75" fill="#99f6e4" fill-opacity=".6"/><rect x="18" y="27.5" width="15" height="3.5" rx="1.75" fill="#fff" fill-opacity=".38"/><path d="M6.5 20.5H13L16.2 13.5L20.4 26.5L23.8 17.5L26.5 20.5H33.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33.5" cy="20.5" r="2.4" fill="#34d399"/></svg>`;
@@ -669,7 +934,23 @@ ${combinedJs.trimEnd()}
 `;
 
   fs.writeFileSync(path.join(ROOT, 'index.html'), outputHtml, 'utf8');
-  console.log(`✅ Built index.html (${(outputHtml.length / 1024).toFixed(1)} KB) from ${jsFiles.length} JS modules + ${compiledCount} offline Tailwind utilities.`);
+  const swPath = path.join(ROOT, 'sw.js');
+  const swHash = createHash('sha256').update(outputHtml).digest('hex').slice(0, 8);
+  let swStamped = false;
+  if (fs.existsSync(swPath)) {
+    const swSrc = fs.readFileSync(swPath, 'utf8');
+    const nextSw = swSrc.replace(
+      /const CACHE_NAME = 'pulseplan-v10\.0\.0-secure-icons(?:-[a-f0-9]{8})?';/,
+      `const CACHE_NAME = 'pulseplan-v10.0.0-secure-icons-${swHash}';`
+    );
+    if (nextSw !== swSrc) {
+      fs.writeFileSync(swPath, nextSw, 'utf8');
+      swStamped = true;
+    } else if (swSrc.includes(`pulseplan-v10.0.0-secure-icons-${swHash}`)) {
+      swStamped = true;
+    }
+  }
+  console.log(`✅ Built index.html (${(outputHtml.length / 1024).toFixed(1)} KB) from ${jsFiles.length} JS modules + ${compiledCount} offline Tailwind utilities${swStamped ? ` [SW #${swHash}]` : ''}.`);
 }
 
 build();

@@ -33,6 +33,8 @@
       includeTentative: true,         // true = include Pipeline / Tentative projects in totals & grid
       spotlightProjId: '',
       matrixSearch: '',
+      projectsSearch: '',
+      projectsStatusFilter: 'all',
       filterOverOnly: false,
       filterAtRiskOnly: false,
       filterHasNotesOnly: false,
@@ -1672,6 +1674,7 @@
         milestones: db.milestones || [],
         externalCosts: db.externalCosts || [],
         allocationTasks: db.allocationTasks || [],
+        companyHolidays: Array.isArray(db.settings?.companyHolidays) ? db.settings.companyHolidays : [],
       };
       if (opts && opts.includeSnapshots) {
         payload.snapshots = db.snapshots || [];
@@ -1689,6 +1692,10 @@
       db.milestones = parsed.milestones || [];
       db.externalCosts = Array.isArray(parsed.externalCosts) ? parsed.externalCosts : [];
       db.allocationTasks = Array.isArray(parsed.allocationTasks) ? parsed.allocationTasks : [];
+      if (Array.isArray(parsed.companyHolidays)) {
+        db.settings = db.settings || {};
+        db.settings.companyHolidays = parsed.companyHolidays;
+      }
       if (Array.isArray(parsed.snapshots)) {
         db.snapshots = parsed.snapshots;
       }
@@ -1738,6 +1745,7 @@
     }
 
     function undoLastChange() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       if (_undoStack.length === 0) {
         showToast('Nothing to undo', 'info');
         return;
@@ -1754,6 +1762,7 @@
     }
 
     function redoLastChange() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       if (_redoStack.length === 0) {
         showToast('Nothing to redo', 'info');
         return;

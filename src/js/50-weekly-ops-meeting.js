@@ -458,13 +458,13 @@
 
     return `
       <div id="ppWeeklyOpsFocusBar" class="pp-facilitator-bar" role="region" aria-label="Weekly Ops Focus Mode">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">Weekly Ops</span>
-            <span class="text-[11px] font-bold text-slate-600">${esc(prevShort)} (Last Wk) + ${esc(curShort)} (This Wk)</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider shrink-0">Weekly Ops</span>
+            <span class="text-[11px] font-bold text-slate-600 min-w-0">${esc(prevShort)} (Last Wk) + ${esc(curShort)} (This Wk)</span>
             <label for="ppWeeklyOpsDeptSelect" class="sr-only">Filter department</label>
             <select id="ppWeeklyOpsDeptSelect" onchange="setFilterDept(this.value)"
-              class="px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 focus:outline-none">
+              class="w-full sm:w-auto min-w-0 max-w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 focus:outline-none">
               ${deptOptionsHtml}
             </select>
             ${stats && (stats.sayDoDenominator > 0 || stats.currentWeekTotal > 0) ? `
@@ -472,9 +472,9 @@
               ${stats.currentWeekTotal > 0 ? `<span class="pp-fac-kpi">This Wk <strong>${stats.currentWeekDone}/${stats.currentWeekTotal}</strong></span>` : ''}
             ` : ''}
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             ${hasTasks ? `
-              <div class="hidden sm:inline-flex items-center gap-1">
+              <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
                 ${filterPill('all', 'All')}
                 ${filterPill('open', 'Open')}
                 ${filterPill('rolled', 'Rolled')}
@@ -484,10 +484,10 @@
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
             ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
               ? `<button type="button" id="ppWeeklyOpsUserMenuBtn" aria-haspopup="dialog" onclick="if(typeof ppOpenWeeklyOpsUserMenu==='function')ppOpenWeeklyOpsUserMenu()" title="Account, appearance, help &amp; sign out"
-                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 text-[11px] font-bold transition cursor-pointer">
+                   class="inline-flex items-center gap-1.5 max-w-full min-w-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 text-[11px] font-bold transition cursor-pointer">
                    <span class="w-4 h-4 rounded bg-indigo-100 text-indigo-700 text-[9px] font-extrabold inline-flex items-center justify-center shrink-0">${esc(typeof getInitials === 'function' ? getInitials((ui.userName || 'Account').trim()) : 'U')}</span>
-                   <span>${esc((ui.userName || 'Account').trim())}</span>
-                   <span class="text-[9px] text-slate-400" aria-hidden="true">&#9662;</span>
+                   <span class="pp-wops-user-label truncate max-w-[140px] sm:max-w-[200px]">${esc((ui.userName || 'Account').trim())}</span>
+                   <span class="text-[9px] text-slate-400 shrink-0" aria-hidden="true">&#9662;</span>
                  </button>`
               : `${(typeof ppCanAccessTab === 'function' && ppCanAccessTab('projects')) ? `<button type="button" onclick="if(typeof ui!=='undefined')ui.weeklyOpsFocusMode=false;if(typeof switchTab==='function')switchTab('projects')" title="Open Projects Hub (exit Weekly Ops Focus)"
                    class="px-2.5 py-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold transition">Projects</button>` : ''}<button type="button" onclick="ppToggleWeeklyOps(false)" title="Exit Weekly Ops Focus Mode (W or Esc)"
@@ -618,6 +618,7 @@
   }
 
   function ppCaptureFacilitatorAction() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return null;
     const depts = getSortedDeptsSafe(db);
@@ -865,6 +866,7 @@
   }
 
   function ppOpenCarryOverTriageModal(scopeDeptId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof showModal !== 'function') return;
     if (scopeDeptId !== undefined) _triageScopeDeptId = scopeDeptId || 'all';
     else if (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') _triageScopeDeptId = ui.filterDept;
@@ -1069,6 +1071,7 @@
   }
 
   async function ppCopyWeeklyMeetingMinutes(deptId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return '';
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return '';
     const minutes = ppBuildWeeklyMeetingMinutes(db, { deptId });
@@ -1109,6 +1112,7 @@
    * whose main header and bottom nav are hidden in Weekly Ops Focus mode.
    */
   function ppOpenWeeklyOpsUserMenu() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof showModal !== 'function') return;
     const sess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
     const activeName = String(

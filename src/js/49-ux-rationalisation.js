@@ -50,8 +50,8 @@
     }
 
     // 2. Quick Actions
+    const isWeeklyOpsOnly = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
     if (canTab('matrix')) {
-      const isWeeklyOpsOnly = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
       if (!isWeeklyOpsOnly) {
         items.push({ id: 'act:weekly_ops', group: 'Actions', label: 'Toggle Weekly Ops (Last & This Week)', hint: 'Shortcut: W · Toggle Monday meeting view ON/OFF', run: () => typeof ppToggleWeeklyOps === 'function' ? ppToggleWeeklyOps() : (typeof ppApplyMeetingPreset === 'function' && ppApplyMeetingPreset('weekly')) });
       }
@@ -68,22 +68,30 @@
         items.push({ id: 'act:today', group: 'Actions', label: 'Jump Roadmap to Today', hint: 'Shortcut: T', run: () => typeof jumpToToday === 'function' && jumpToToday() });
       }
     }
-    items.push({ id: 'act:snap', group: 'Actions', label: 'Freeze Baseline Snapshot', hint: 'Save named roadmap baseline', run: () => typeof openSnapshotModal === 'function' && openSnapshotModal() });
-    items.push({ id: 'act:pdf', group: 'Actions', label: 'Export Vector PDF Report', hint: 'Executive roadmap & health PDF', run: () => typeof openExportPdfModal === 'function' && openExportPdfModal() });
-    items.push({ id: 'act:json', group: 'Actions', label: 'Download JSON Copy', hint: 'Portable backup file', run: () => typeof downloadJsonBackup === 'function' && downloadJsonBackup() });
+    if (canTab('sync') || canTab('health')) {
+      items.push({ id: 'act:snap', group: 'Actions', label: 'Freeze Baseline Snapshot', hint: 'Save named roadmap baseline', run: () => typeof openSnapshotModal === 'function' && openSnapshotModal() });
+    }
+    if (!isWeeklyOpsOnly && (canTab('sync') || canTab('health') || canTab('matrix'))) {
+      items.push({ id: 'act:pdf', group: 'Actions', label: 'Export Vector PDF Report', hint: 'Executive roadmap & health PDF', run: () => typeof openExportPdfModal === 'function' && openExportPdfModal() });
+    }
+    if (canTab('sync')) {
+      items.push({ id: 'act:json', group: 'Actions', label: 'Download JSON Copy', hint: 'Portable backup file', run: () => typeof downloadJsonBackup === 'function' && downloadJsonBackup() });
+    }
     items.push({ id: 'act:dark', group: 'Actions', label: 'Toggle Dark Mode', hint: 'Switch light / dark surface theme', run: () => typeof toggleDarkMode === 'function' && toggleDarkMode() });
-    items.push({
-      id: 'act:landing_showcase', group: 'Actions',
-      label: 'Open Product Showcase (Landing Page)',
-      hint: 'Tailored High-Tech / Mechanical / Software / Startup interactive preview',
-      run: () => typeof openLandingShowcase === 'function' && openLandingShowcase(false),
-    });
-    items.push({
-      id: 'act:reset_showcase', group: 'Actions',
-      label: 'Reset Product Showcase on Next Reload',
-      hint: 'Re-enable automatic Showcase launch when reloading',
-      run: () => typeof resetLandingShowcaseOnReload === 'function' && resetLandingShowcaseOnReload(),
-    });
+    if (!isWeeklyOpsOnly) {
+      items.push({
+        id: 'act:landing_showcase', group: 'Actions',
+        label: 'Open Product Showcase (Landing Page)',
+        hint: 'Tailored High-Tech / Mechanical / Software / Startup interactive preview',
+        run: () => typeof openLandingShowcase === 'function' && openLandingShowcase(false),
+      });
+      items.push({
+        id: 'act:reset_showcase', group: 'Actions',
+        label: 'Reset Product Showcase on Next Reload',
+        hint: 'Re-enable automatic Showcase launch when reloading',
+        run: () => typeof resetLandingShowcaseOnReload === 'function' && resetLandingShowcaseOnReload(),
+      });
+    }
     items.push({
       id: 'act:visual_guide', group: 'Actions',
       label: 'Open Visual Quick Guide (Tour)',

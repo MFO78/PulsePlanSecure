@@ -6,6 +6,29 @@
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#059669",
+  "shortcuts": [
+    {
+      "name": "Roadmap Matrix",
+      "short_name": "Roadmap",
+      "description": "Open the Roadmap & Manpower Allocation Matrix",
+      "url": "./?tab=matrix",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Projects Hub",
+      "short_name": "Projects",
+      "description": "Open the Projects Portfolio, PBS & Gantt Hub",
+      "url": "./?tab=projects",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Health & Audit",
+      "short_name": "Health",
+      "description": "Inspect Load vs Capacity, Delivery Risks & Audit Trail",
+      "url": "./?tab=health",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

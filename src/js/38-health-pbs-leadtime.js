@@ -180,7 +180,7 @@
         </div>
       </div>` : '';
 
-    const canOpenPbs = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data');
+    const canOpenPbs = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data');
     const trHtml = shownRows.map((r) => {
       const badgeCls = r.status === 'risk' ? 'pp-hlt-badge-risk' : r.status === 'tight' ? 'pp-hlt-badge-tight' : 'pp-hlt-badge-ok';
       const slipLabel = r.delivered

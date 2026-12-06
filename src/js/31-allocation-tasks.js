@@ -686,6 +686,7 @@
   }
 
   function ppAddAllocationTask(deptId, projId, periodKey, text, timeUnitOverride, meta = {}) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const cleanText = String(text || '').trim().slice(0, 300);
     if (!cleanText) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
@@ -740,6 +741,7 @@
 
   function ppToggleAllocationTask(taskId, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks)) return null;
 
@@ -775,6 +777,7 @@
 
   function ppToggleDropAllocationTask(taskId, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks)) return null;
 
@@ -804,6 +807,7 @@
   }
 
   function ppUpdateAllocationTaskMeta(taskId, patch = {}) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks) || !patch || typeof patch !== 'object') return null;
     const task = db.allocationTasks.find(t => t && t.id === taskId);
@@ -850,6 +854,7 @@
   }
 
   function ppDeferAllocationTask(taskId, weeksDelta = 1) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks)) return null;
     const task = db.allocationTasks.find(t => t && t.id === taskId);
@@ -879,6 +884,7 @@
   }
 
   function ppUpdateAllocationTaskText(taskId, newText) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const clean = String(newText || '').trim().slice(0, 300);
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks) || !clean) return null;
@@ -895,6 +901,7 @@
 
   function ppDeleteAllocationTask(taskId, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks)) return false;
     const idx = db.allocationTasks.findIndex(t => t && t.id === taskId);

@@ -60,6 +60,7 @@
       .pp-gt-btn-indigo { background: #4f46e5; border-color: #4f46e5; color: #ffffff; font-weight: 700; }
       .pp-gt-btn-indigo:hover:not(:disabled) { background: #4338ca; }
       .pp-gt-btn-active { background: #e0e7ff; border-color: #818cf8; color: #3730a3; }
+      .pp-gt-btn-drive-active { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
       .pp-gt-btn-danger { color: #be123c; border-color: #fecdd3; }
       .pp-gt-btn-danger:hover:not(:disabled) { background: #fff1f2; }
       .pp-gt-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .48rem 1rem; font-size: 11px; border-bottom: 1px solid #fde68a; background: #fffbeb; color: #92400e; flex-shrink: 0; }
@@ -72,7 +73,7 @@
       .pp-gt-splitter { cursor: col-resize; background: var(--border-subtle, #cbd5e1); transition: background-color 120ms; position: relative; }
       .pp-gt-splitter:hover, .pp-gt-splitter.is-dragging { background: #0d9488; }
       .pp-gt-tl-pane { overflow: auto; position: relative; background: var(--surface-card, #ffffff); user-select: none; min-width: 0; }
-      table.pp-gt-table { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; }
+      table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; }
       table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #f1f5f9); border-bottom: 1px solid var(--border-subtle, #cbd5e1); border-right: 1px solid var(--border-subtle, #e2e8f0); font-size: 10.5px; font-weight: 700; color: var(--text-muted, #475569); text-align: left; white-space: nowrap; overflow: visible; }
       table.pp-gt-table tbody tr { height: ${ROW_H}px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); transition: background-color 80ms; }
       table.pp-gt-table tbody tr:hover { background: rgba(99,102,241,.05); }
@@ -85,6 +86,7 @@
       .pp-gt-cell-input:hover { border-color: #cbd5e1; background: rgba(255,255,255,.7); }
       .pp-gt-cell-input:focus { outline: none; border-color: #0d9488; background: #ffffff; box-shadow: 0 0 0 2px rgba(13,148,136,.18); }
       .pp-gt-num-input { padding: 0 3px; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+      .pp-gt-date-input { font-size: 10.5px; padding: 0 3px; text-align: center; font-variant-numeric: tabular-nums; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; }
       .pp-gt-caret { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: 12px; line-height: 1; }
@@ -94,6 +96,7 @@
       .pp-gt-toast-ok { background: #064e3b; border-color: #10b981; color: #ecfdf5; }
       .pp-gt-toast-err { background: #881337; border-color: #fb7185; color: #fff1f2; }
       .pp-gt-crit-dot { width: 6px; height: 6px; border-radius: 999px; background: #e11d48; flex-shrink: 0; }
+      .pp-gt-drive-dot { width: 6px; height: 6px; border-radius: 999px; background: #d97706; flex-shrink: 0; }
       .pp-gt-ms-icon { color: #d97706; font-size: 11px; flex-shrink: 0; }
       .pp-gt-pin-btn { display: inline-flex; align-items: center; padding: 0 3px; height: 15px; border-radius: 3px; border: 1px solid #fcd34d; background: #fef3c7; color: #92400e; font-size: 8.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
       .pp-gt-pin-btn:hover { background: #fde68a; }
@@ -133,6 +136,7 @@
       html.dark .pp-gt-btn, body.dark .pp-gt-btn { background: #1e293b; color: #e2e8f0; border-color: #475569; }
       html.dark .pp-gt-btn:hover:not(:disabled), body.dark .pp-gt-btn:hover:not(:disabled) { background: #334155; }
       html.dark .pp-gt-btn-active, body.dark .pp-gt-btn-active { background: rgba(79,70,229,.35); border-color: #818cf8; color: #e0e7ff; }
+      html.dark .pp-gt-btn-drive-active, body.dark .pp-gt-btn-drive-active { background: rgba(217,119,6,.32); border-color: #fbbf24; color: #fde68a; }
       html.dark .pp-gt-btn-danger, body.dark .pp-gt-btn-danger { color: #fda4af; border-color: rgba(244,63,94,.45); }
       html.dark .pp-gt-btn-danger:hover:not(:disabled), body.dark .pp-gt-btn-danger:hover:not(:disabled) { background: rgba(225,29,72,.22); }
       html.dark .pp-gt-badge, body.dark .pp-gt-badge { background: #1e293b; color: #cbd5e1; border-color: #334155; }
@@ -155,6 +159,7 @@
       html.dark .pp-gt-caret:hover, body.dark .pp-gt-caret:hover { background: #334155; color: #f8fafc; }
       html.dark .pp-gt-cell-input:hover, body.dark .pp-gt-cell-input:hover { background: rgba(30,41,59,.75); border-color: #475569; }
       html.dark .pp-gt-cell-input:focus, body.dark .pp-gt-cell-input:focus { background: #1e293b; color: #f8fafc; }
+      html.dark .pp-gt-date-input, body.dark .pp-gt-date-input { color-scheme: dark; }
       html.dark .pp-gt-field input, html.dark .pp-gt-field select, html.dark .pp-gt-field textarea,
       body.dark .pp-gt-field input, body.dark .pp-gt-field select, body.dark .pp-gt-field textarea { background: #1e293b; border-color: #475569; color: #f1f5f9; }
       html.dark .pp-gt-field label, body.dark .pp-gt-field label { color: #cbd5e1; }
@@ -236,7 +241,28 @@
     return { spanStartMs, spanEndMs, totalCalDays, pxPerDay, totalWidth, todayMs };
   }
 
-  function buildTimelineSvg(scheduled, visibleRows, scale, uiState, cal, deptMap = {}) {
+  function resolveActiveDrivingTrace(scheduled, uiState, selectedId) {
+    if (!uiState || !uiState.showDriving || !scheduled) {
+      return { nodeIds: new Set(), edgeKeys: new Set(), targetLabel: '' };
+    }
+    const selTrace = selectedId && G.cpm && G.cpm.computeDrivingPathToTarget
+      ? G.cpm.computeDrivingPathToTarget(scheduled, selectedId)
+      : null;
+    if (selTrace && selTrace.nodeIds.size > 1) {
+      return { nodeIds: selTrace.nodeIds, edgeKeys: selTrace.edgeKeys, targetLabel: selTrace.targetLabel };
+    }
+    return {
+      nodeIds: scheduled.drivingPathIds instanceof Set ? scheduled.drivingPathIds : new Set(),
+      edgeKeys: scheduled.drivingEdgeKeys instanceof Set ? scheduled.drivingEdgeKeys : new Set(),
+      targetLabel: '',
+    };
+  }
+
+  function buildTimelineSvg(scheduled, visibleRows, scale, uiState, cal, deptMap = {}, driveTrace = null) {
+    const activeDrive = driveTrace || resolveActiveDrivingTrace(scheduled, uiState, uiState?.selectedId);
+    const drivingIds = activeDrive.nodeIds;
+    const drivingEdges = activeDrive.edgeKeys;
+    const drivingTargetLabel = activeDrive.targetLabel;
     const { spanStartMs, spanEndMs, pxPerDay, totalWidth, todayMs } = scale;
     const bodyH = Math.max(ROW_H * 6, visibleRows.length * ROW_H);
     const totalH = HEADER_H + bodyH;
@@ -357,13 +383,17 @@
             ? msToX(succ.isMilestone ? succ.finishMs + DAY_MS * 0.5 : succ.finishMs + DAY_MS)
             : msToX(succ.isMilestone ? succ.startMs + DAY_MS * 0.5 : succ.startMs);
           const isCritEdge = uiState.showCritical && pred.isCritical && succ.isCritical;
-          const col = isCritEdge ? '#e11d48' : '#64748b';
+          const isDriveEdge = uiState.showDriving && drivingEdges.has(`${pred.id}->${succ.id}`);
+          const col = isCritEdge ? '#e11d48' : (isDriveEdge ? '#d97706' : '#64748b');
+          const markerId = isCritEdge ? 'ppGtArrowCrit' : (isDriveEdge ? 'ppGtArrowDrive' : 'ppGtArrow');
           const dir = pr.type === 'SS' || pr.type === 'SF' ? -10 : 10;
           const midX = pX + dir;
           const elbowY = py < sy ? sy - ROW_H * 0.44 : sy + ROW_H * 0.44;
           const targetEdgeX = succ.isMilestone ? sX - 9 : sX;
           const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - 4 : sy + 4).toFixed(1)}`;
-          depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${isCritEdge ? '1.6' : '1.15'}" marker-end="url(#${isCritEdge ? 'ppGtArrowCrit' : 'ppGtArrow'})" opacity="0.88" />`);
+          const edgeW = isCritEdge ? '1.6' : (isDriveEdge ? '1.65' : '1.15');
+          const dashAttr = (!isCritEdge && isDriveEdge) ? ' stroke-dasharray="5 2"' : '';
+          depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${edgeW}"${dashAttr} marker-end="url(#${markerId})" opacity="0.9" />`);
         });
       });
     }
@@ -377,12 +407,14 @@
       const x1 = msToX(r.finishMs + DAY_MS);
       const bw = Math.max(6, x1 - x0);
       const isCrit = uiState.showCritical && r.isCritical;
+      const isDrive = uiState.showDriving && !r.isCompleted && drivingIds.has(r.id);
       const isDone = r.isCompleted;
       const showBase = uiState.showBaseline !== false;
       const slipStr = (showBase && typeof r.finishVarianceDays === 'number' && r.finishVarianceDays !== 0)
         ? ` (${r.finishVarianceDays > 0 ? '+' : ''}${r.finishVarianceDays}d vs base)`
         : '';
-      const tip = `${r.wbs} ${r.name} | ${r.start} -> ${r.finish} (${r.isMilestone ? 'Milestone' : r.durationDays + 'd'}) | ${r.percentComplete}% | Float: ${r.totalFloat}d${slipStr}`;
+      const driveTipStr = isDrive ? ` | Driving Path${drivingTargetLabel ? ` -> ${drivingTargetLabel}` : ''}` : '';
+      const tip = `${r.wbs} ${r.name} | ${r.start} -> ${r.finish} (${r.isMilestone ? 'Milestone' : r.durationDays + 'd'}) | ${r.percentComplete}% | Float: ${r.totalFloat}d${slipStr}${driveTipStr}`;
 
       // Baseline underlay bar or diamond
       let baselineSvg = '';
@@ -406,14 +438,15 @@
 
       if (r.isMilestone) {
         const cx = msToX(r.startMs + DAY_MS * 0.5);
-        const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : '#d97706');
-        const stroke = isDone ? '#047857' : (isCrit ? '#9f1239' : '#92400e');
+        const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#f59e0b' : '#d97706'));
+        const stroke = isDone ? '#047857' : (isCrit ? '#9f1239' : (isDrive ? '#b45309' : '#92400e'));
+        const strokeW = (isDrive && !isCrit && !isDone) ? '1.9' : '1.4';
         const pts = `${cx.toFixed(1)},${(cy - 8).toFixed(1)} ${(cx + 8).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + 8).toFixed(1)} ${(cx - 8).toFixed(1)},${cy.toFixed(1)}`;
         bars.push(`
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="1.4" />
+            <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
             ${r.syncToRoadmap !== false ? `<circle cx="${(cx + 9).toFixed(1)}" cy="${(cy - 7).toFixed(1)}" r="2.6" fill="#0d9488" />` : ''}
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + 10).toFixed(1)}" cy="${cy.toFixed(1)}" r="4.2" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
             <text x="${(cx + 15).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" font-size="10.5" font-weight="700" fill="${lblText}">${esc(r.name)}${slipBadge}</text>
@@ -433,16 +466,17 @@
           </g>`);
       } else {
         const deptObj = uiState.colorByDept && r.deptId ? deptMap[r.deptId] : null;
-        let bgCol = isDone ? '#a7f3d0' : (isCrit ? '#fecdd3' : '#c7d2fe');
-        let fgCol = isDone ? '#059669' : (isCrit ? '#e11d48' : '#4f46e5');
-        let brCol = isDone ? '#047857' : (isCrit ? '#be123c' : '#4338ca');
-        let brW = '1.1';
+        let bgCol = isDone ? '#a7f3d0' : (isCrit ? '#fecdd3' : (isDrive ? '#fef3c7' : '#c7d2fe'));
+        let fgCol = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#4f46e5'));
+        let brCol = isDone ? '#047857' : (isCrit ? '#be123c' : (isDrive ? '#d97706' : '#4338ca'));
+        let brW = (isDrive && !isCrit && !isDone) ? '2' : '1.1';
         if (deptObj && deptObj.color && !isDone) {
           bgCol = hexToRgba(deptObj.color, 0.22);
           fgCol = deptObj.color;
-          brCol = isCrit ? '#e11d48' : deptObj.color;
-          if (isCrit) brW = '2';
+          brCol = isCrit ? '#e11d48' : (isDrive ? '#d97706' : deptObj.color);
+          if (isCrit || isDrive) brW = '2';
         }
+        const barDash = (isDrive && !isCrit && !isDone && r.totalFloat > 0) ? ' stroke-dasharray="5 2"' : '';
         const pw = Math.max(0, bw * (r.percentComplete / 100));
         const barTop = showBase && Number.isFinite(r.baselineStartMs) ? y + 5 : y + 7;
         const barH = showBase && Number.isFinite(r.baselineStartMs) ? ROW_H - 15 : ROW_H - 14;
@@ -450,7 +484,7 @@
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="4" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}" />
+            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="4" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
             ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="3.5" fill="${fgCol}" />` : ''}
             <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4.2" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
@@ -477,6 +511,9 @@
         </marker>
         <marker id="ppGtArrowCrit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
+        </marker>
+        <marker id="ppGtArrowDrive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
         </marker>
       </defs>
       ${bgRects.join('')}
@@ -527,9 +564,10 @@
                 </select>
               </div>
               <div class="pp-gt-field">
-                <label for="gtEdCDate">Constraint Date</label>
-                <input id="gtEdCDate" name="constraintDate" type="date" value="${esc(t.constraintDate || st.start || '')}" ${st.isSummary ? 'disabled' : ''} />
+                <label for="gtEdCDate">Start Date (Constraint Date)</label>
+                <input id="gtEdCDate" name="constraintDate" type="date" data-orig-start="${esc(st.start || '')}" value="${esc(t.constraintDate || st.start || '')}" ${st.isSummary ? 'disabled' : ''} />
               </div>
+              <div style="grid-column:1 / -1;font-size:10px;color:#64748b;margin-top:-.2rem">SNET works with predecessors (starts on whichever is later); MSO fixes the date ignoring predecessors.</div>
               <div class="pp-gt-field">
                 <label for="gtEdDept">Owning Department</label>
                 <select id="gtEdDept" name="deptId">
@@ -764,7 +802,10 @@
     const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(r => selectedIds.has(r.id));
     const hasSummaries = (scheduled.tasks || []).some(t => t.isSummary);
     const scale = resolveTimelineScale(scheduled, visibleRows, uiState, ctx.timelineWidth || 720);
-    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, uiState, scheduled.calendar, deptMap);
+    const driveTrace = resolveActiveDrivingTrace(scheduled, uiState, selectedId);
+    const drivingIds = driveTrace.nodeIds;
+    const drivingTargetLabel = driveTrace.targetLabel;
+    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, uiState, scheduled.calendar, deptMap, driveTrace);
 
     const statusBadgeCls = syncTone === 'ok' ? 'pp-gt-badge pp-gt-badge-ok'
       : (syncTone === 'warn' ? 'pp-gt-badge pp-gt-badge-warn'
@@ -806,6 +847,7 @@
                     ? `<button type="button" class="pp-gt-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
                     : `<span style="width:20px;flex-shrink:0;text-align:center">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
                   ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
+                  ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path${drivingTargetLabel ? ` to ${esc(drivingTargetLabel)}` : ''}"></span>` : ''}
                   ${r.hasCycleWarning ? `<span class="pp-gt-badge pp-gt-badge-crit" style="padding:0 4px;font-size:9px" title="Cyclic predecessor detected — click to inspect">&#9888;</span>` : ''}
                   ${!r.isSummary && (r.constraintType === 'MSO' || r.constraintType === 'SNET') ? `<button type="button" class="pp-gt-pin-btn" data-gt-act="clear-constraint" data-task-id="${esc(r.id)}" title="Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — click to reset to ASAP">PIN</button>` : ''}
                   ${!r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}" title="${esc(deptMap[r.deptId].name)}">${esc(deptMap[r.deptId].code)}</span>` : ''}
@@ -817,7 +859,9 @@
               <td>
                 <input type="number" min="0" max="999" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="durationDays" data-task-id="${esc(r.id)}" value="${r.isMilestone ? 0 : r.durationDays}" ${r.isSummary || r.isMilestone ? 'disabled' : ''} />
               </td>
-              <td style="font-size:10.5px;white-space:nowrap;color:#64748b;text-align:center">${esc(String(r.start || '').slice(2))}</td>
+              ${r.isSummary
+                ? `<td style="font-size:10.5px;white-space:nowrap;color:#64748b;text-align:center">${esc(String(r.start || '').slice(2))}</td>`
+                : `<td><input type="date" class="pp-gt-cell-input pp-gt-date-input" data-gt-field="start" data-task-id="${esc(r.id)}" value="${esc(r.start || '')}" aria-label="Start date for ${esc(r.name)}" title="${r.constraintType === 'SNET' || r.constraintType === 'MSO' ? `Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — edit date or clear to reset to ASAP` : 'Edit start date (sets SNET so predecessors are still respected)'}" /></td>`}
               <td>
                 <input type="text" class="pp-gt-cell-input" data-gt-field="preds" data-task-id="${esc(r.id)}" value="${esc(r.predecessorText)}" placeholder="-" title="Predecessors e.g. 2, 3FS+2d, 4SS" />
               </td>
@@ -849,7 +893,8 @@
             <h2 id="ppGanttTitle" class="pp-gt-title">Gantt Schedule &mdash; [${esc(project.code)}] ${esc(project.name)}</h2>
             <span class="pp-gt-badge pp-gt-badge-info" title="Calculated start to finish">${esc(scheduled.projectStart)} &rarr; ${esc(scheduled.projectFinish)} (${scheduled.totalWorkingDays}d)</span>
             <span class="pp-gt-badge pp-gt-badge-ok">${scheduled.overallPercent}% Done</span>
-            ${scheduled.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit">${scheduled.criticalCount} Critical</span>` : ''}
+            ${scheduled.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit" title="${(scheduled.byId ? Array.from(scheduled.byId.values()) : []).some(r => !r.isSummary && (r.constraintType === 'SNET' || r.constraintType === 'MSO') && r.isCritical) ? 'Tasks with 0d total float. A pinned (SNET/MSO) date later than predecessors adds slack to upstream tasks — click PIN to reset to ASAP.' : 'Tasks on the zero-float critical path'}">${scheduled.criticalCount} Critical</span>` : ''}
+            ${uiState.showDriving && drivingIds.size > 0 ? `<span class="pp-gt-badge pp-gt-badge-warn" title="Longest driving predecessor chain${drivingTargetLabel ? ` into ${esc(drivingTargetLabel)}` : ' to project finish'}">${drivingTargetLabel ? `Driving &rarr; ${esc(drivingTargetLabel)} (${drivingIds.size})` : `${drivingIds.size} Driving`}</span>` : ''}
             ${scheduled.hasBaseline && typeof scheduled.baselineSlipDays === 'number' && scheduled.baselineSlipDays !== 0
               ? `<span class="pp-gt-badge ${scheduled.baselineSlipDays > 0 ? 'pp-gt-badge-crit' : 'pp-gt-badge-ok'}" title="Project finish variance vs baseline">${scheduled.baselineSlipDays > 0 ? `+${scheduled.baselineSlipDays}d slip` : `${scheduled.baselineSlipDays}d ahead`}</span>`
               : ''}
@@ -897,6 +942,7 @@
             </select>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="scroll-today" title="Scroll timeline to Today">Today</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showCritical ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-crit">Critical Path</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDriving ? 'pp-gt-btn-drive-active' : ''}" data-gt-act="toggle-driving" title="Highlight the longest driving predecessor chain (even behind pinned dates with positive float) — select any row to trace its driving predecessors">Driving Path</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.colorByDept ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-color-dept" title="Color task bars by owning department">Color: Dept</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDeps ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-deps">Deps</button>
             ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showBaseline !== false ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-baseline">Baseline</button>` : ''}
@@ -945,7 +991,7 @@
                   <th style="width:44px;text-align:center" title="Mark task 100% completed">Done</th>
                   <th style="width:auto;min-width:170px">Task / Milestone</th>
                   <th style="width:54px;text-align:right" title="Duration in working days">Dur</th>
-                  <th style="width:78px;text-align:center">Start</th>
+                  <th style="width:108px;text-align:center" title="Start date — edit to set a Start No Earlier Than (SNET) date alongside predecessors, or clear to reset to ASAP">Start</th>
                   <th style="width:78px" title="Predecessors (e.g. 2, 3FS+2d, 4SS)">Pred</th>
                   <th style="width:54px;text-align:right" title="Percent Complete (0-100%)">%</th>
                 </tr>

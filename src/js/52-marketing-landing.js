@@ -1359,8 +1359,45 @@
     }
     updateResetShowcaseMenuChip();
     if (typeof showToast === 'function') {
-      showToast('Product Showcase reset — it will open automatically on next reload.', 'success');
+      const isProtected = typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage();
+      showToast(
+        isProtected
+          ? 'Product Showcase reset — it will open automatically on next reload after you sign in.'
+          : 'Product Showcase reset — it will open automatically on next reload.',
+        'success'
+      );
     }
+  }
+
+  function ppMaybeOpenPendingShowcaseAfterUnlock() {
+    if (typeof globalThis === 'undefined' || !globalThis.__ppPendingPostUnlockShowcase) return false;
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    if (typeof ui === 'undefined' || !ui || ui.landingSeen) {
+      globalThis.__ppPendingPostUnlockShowcase = false;
+      return false;
+    }
+    if (typeof ppGetAuthSession === 'function') {
+      const sess = ppGetAuthSession();
+      if (sess && sess.mustChangePassword) return false;
+    }
+    if (typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser()) {
+      globalThis.__ppPendingPostUnlockShowcase = false;
+      return false;
+    }
+    globalThis.__ppPendingPostUnlockShowcase = false;
+    const launchNow = () => {
+      const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+      const modalOpen = typeof isModalOpen === 'function' && isModalOpen();
+      if (!locked && !modalOpen && typeof ui !== 'undefined' && ui && !ui.landingSeen && typeof openLandingShowcase === 'function') {
+        openLandingShowcase(true);
+      }
+    };
+    if (globalThis.__PP_TEST_MODE__) {
+      launchNow();
+    } else {
+      setTimeout(launchNow, 140);
+    }
+    return true;
   }
 
   function syncDisplayNameToUi() {
@@ -1497,6 +1534,7 @@
   globalThis.dismissLandingShowcase = dismissLandingShowcase;
   globalThis.launchFromShowcase = launchFromShowcase;
   globalThis.resetLandingShowcaseOnReload = resetLandingShowcaseOnReload;
+  globalThis.ppMaybeOpenPendingShowcaseAfterUnlock = ppMaybeOpenPendingShowcaseAfterUnlock;
   globalThis.updateResetShowcaseMenuChip = updateResetShowcaseMenuChip;
   globalThis.isBootSplashOpen = isBootSplashOpen;
   globalThis.dismissBootSplash = dismissBootSplash;

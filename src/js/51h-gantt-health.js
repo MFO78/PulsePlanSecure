@@ -182,7 +182,7 @@
         </div>
       </div>` : '';
 
-    const canOpenGantt = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('data');
+    const canOpenGantt = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data');
     const trHtml = shownRows.map(r => {
       const badgeCls = r.status === 'attention' ? 'pp-hg-badge-risk' : (r.status === 'tight' ? 'pp-hg-badge-tight' : 'pp-hg-badge-ok');
       const statusLabel = r.status === 'attention'

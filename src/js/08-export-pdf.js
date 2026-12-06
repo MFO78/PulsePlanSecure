@@ -3,7 +3,17 @@
      * ============================================================================ */
 
     async function downloadJsonBackup(opts = {}) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
       const silent = Boolean(opts && opts.silent);
+      if (typeof ppCanAccessTab === 'function') {
+        if (!silent && !ppCanAccessTab('sync')) {
+          showToast('Data & Sync access required to export a JSON database backup.', 'warning');
+          return false;
+        }
+        if (silent && !(ppCanAccessTab('sync') || ppCanAccessTab('data') || ppCanAccessTab('projects') || ppCanAccessTab('health'))) {
+          return false;
+        }
+      }
       const db = getActiveDB();
       if (getRetentionSettings(db).autoPruneOnSave) {
         enforceRollingHistory(db);
@@ -151,6 +161,10 @@
           if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppResetFinanceVaultForDbSwitch === 'function') {
             window.ppResetFinanceVaultForDbSwitch();
           }
+          if (!ui.demoMode && typeof window !== 'undefined') {
+            if (typeof window.ppClearPbsMemoryAndStopSync === 'function') window.ppClearPbsMemoryAndStopSync();
+            if (typeof window.ppClearGanttMemoryAndStopSync === 'function') window.ppClearGanttMemoryAndStopSync();
+          }
           ui.whatIfMode = false;
           whatIfDB = null;
           if (ui.demoMode) demoDB = migrated;
@@ -173,6 +187,9 @@
           renderAll();
           if (typeof ppCheckForcedPasswordChange === 'function') {
             setTimeout(() => ppCheckForcedPasswordChange(), 120);
+          }
+          if (typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') {
+            ppMaybeOpenPendingShowcaseAfterUnlock();
           }
           if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppTryAutoOpenFinanceVault === 'function') {
             window.ppTryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: false }).catch(() => {});
@@ -259,6 +276,11 @@
     }
 
     async function exportChangeLogCSV() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
+        showToast('Health or Data & Sync access required to export the change log.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const rows = ['"Timestamp","User","Category","Details"'];
       (db.changeLog || []).forEach(l => {
@@ -320,6 +342,13 @@
     }
 
     function openExportPdfModal() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      const isWo = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
+      const canAnyPdfTab = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('sync') || ppCanAccessTab('health') || ppCanAccessTab('matrix');
+      if (isWo || !canAnyPdfTab) {
+        showToast('PDF report export is restricted for your account.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const canSavePicker = typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function' && (typeof location === 'undefined' || location.protocol !== 'file:');
       const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';

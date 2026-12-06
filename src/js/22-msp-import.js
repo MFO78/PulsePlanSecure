@@ -717,6 +717,11 @@
   }
 
   async function openProjectMspModal(projectId) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      toast('Projects access required to open MS Project XML sync.', 'warning');
+      return;
+    }
     const project = getProject(projectId);
     if (!project) return;
     activeProjectId = projectId;

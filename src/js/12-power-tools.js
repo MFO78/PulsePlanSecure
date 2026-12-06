@@ -134,7 +134,19 @@
       return { movedAllocs: projAllocEntries.length, movedComments, movedMilestones, weekDelta };
     }
 
+    function ppGuardPowerTool(checkFn, deniedMsg) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+      const canTab = (t) => typeof ppCanAccessTab !== 'function' || ppCanAccessTab(t);
+      const isWo = typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser();
+      if (!checkFn(canTab, isWo)) {
+        if (deniedMsg && typeof showToast === 'function') showToast(deniedMsg, 'warning');
+        return false;
+      }
+      return true;
+    }
+
     function openShiftProjectModal(projId) {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('projects') || canTab('data') || (canTab('matrix') && !isWo), 'Project schedule shifting is restricted for your account.')) return;
       const db = getActiveDB();
       const p = db.projects.find(x => x.id === projId);
       if (!p) return;
@@ -208,6 +220,7 @@
     }
 
     function applyShiftProjectModal() {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('projects') || canTab('data') || (canTab('matrix') && !isWo), 'Project schedule shifting is restricted for your account.')) return;
       const db = getActiveDB();
       const projId = document.getElementById('mShiftProjId')?.value;
       const delta = parseInt(document.getElementById('mShiftDelta')?.value, 10) || 0;
@@ -259,6 +272,7 @@
     }
 
     function openHolidayFactorModal(prePeriod = '', opts = {}) {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity and holiday adjustments are restricted for your account.')) return;
       openPeriodCapacityModal(prePeriod, { ...opts, initialMode: 'holiday' });
     }
 
@@ -357,6 +371,7 @@
     }
 
     function openPeriodCapacityModal(prePeriod = '', opts = {}) {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity and holiday adjustments are restricted for your account.')) return;
       const db = getActiveDB();
       if (db.departments.length === 0) {
         showToast('Add at least one Department first.', 'warning');
@@ -513,6 +528,7 @@
     }
 
     function applyHolidayFactorModal() {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity and holiday adjustments are restricted for your account.')) return;
       const db = getActiveDB();
       const startPk = document.getElementById('mHolStart')?.value;
       const endPk = document.getElementById('mHolEnd')?.value || startPk;
@@ -535,6 +551,7 @@
     }
 
     function applyPeriodDeptCapacityModal() {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity and holiday adjustments are restricted for your account.')) return;
       const db = getActiveDB();
       const deptId = document.getElementById('mHolDeptSelect')?.value;
       const startPk = document.getElementById('mHolStart')?.value;
@@ -562,6 +579,7 @@
     }
 
     function resetPeriodDeptCapacityModal() {
+      if (!ppGuardPowerTool((canTab, isWo) => canTab('data') || (canTab('matrix') && !isWo), 'Capacity and holiday adjustments are restricted for your account.')) return;
       const db = getActiveDB();
       const deptId = document.getElementById('mHolDeptSelect')?.value;
       const startPk = document.getElementById('mHolStart')?.value;
@@ -661,6 +679,7 @@
     }
 
     function commitWhatIfToLive({ skipConfirm = false } = {}) {
+      if (!ppGuardPowerTool(() => !(typeof ppIsStandardUser === 'function' && ppIsStandardUser()), 'What-If Sandbox is restricted to Administrators.')) return;
       if (!whatIfDB || !ui.whatIfMode) return;
       const doCommit = () => {
         const prevLiveSnapshot = captureUndoSnapshot(liveDB);
@@ -725,6 +744,7 @@
     }
 
     function openSavedViewsModal() {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Saved Views are restricted in Weekly Ops Focus mode.')) return;
       const views = getSavedViews();
       const bulkHeaderHtml = views.length > 0 ? `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
@@ -787,6 +807,7 @@
     }
 
     function saveCurrentViewPreset() {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Saved Views are restricted in Weekly Ops Focus mode.')) return;
       const name = (document.getElementById('mSavedViewName')?.value || '').trim();
       if (!name) { showToast('Enter a name for this view preset.', 'warning'); return; }
       const list = getSavedViews();
@@ -820,6 +841,7 @@
     }
 
     function applySavedViewPreset(id) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Saved Views are restricted in Weekly Ops Focus mode.')) return;
       const view = getSavedViews().find(v => v.id === id);
       if (!view || !view.state) return;
       const st = { ...view.state };
@@ -836,6 +858,7 @@
     }
 
     function deleteSavedViewPreset(id) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Saved Views are restricted in Weekly Ops Focus mode.')) return;
       const views = getSavedViews();
       const target = views.find(v => v.id === id);
       if (!target) return;
@@ -1098,6 +1121,7 @@
     }
 
     function openCsvImportModal(defaultMode = 'allocations') {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && (canTab('matrix') || canTab('projects') || canTab('data')), 'Bulk CSV import is restricted for your account.')) return;
       _pendingCsvImportRows = [];
       _pendingCsvImportMode = defaultMode;
       const db = getActiveDB();
@@ -1225,6 +1249,7 @@
     }
 
     function executeCsvImport() {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && (canTab('matrix') || canTab('projects') || canTab('data')), 'Bulk CSV import is restricted for your account.')) return;
       if (_pendingCsvImportRows.length === 0) return;
       const db = getActiveDB();
       const mode = _pendingCsvImportMode || 'allocations';
@@ -1280,6 +1305,7 @@
     }
 
     function toggleArchiveProject(projId) {
+      if (!ppGuardPowerTool((canTab) => canTab('projects') || canTab('data'), 'Projects access required to archive or restore projects.')) return;
       const db = getActiveDB();
       const p = db.projects.find(x => x.id === projId);
       if (!p) return;
@@ -1347,6 +1373,7 @@
     }
 
     function openBottleneckResolverModal(deptId, pk) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
       const db = getActiveDB();
       const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
       if (!plan) return;
@@ -1413,6 +1440,7 @@
     }
 
     function applyBottleneckTrim(deptId, pk) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
       const db = getActiveDB();
       const projId = document.getElementById('mBotProjSelect')?.value;
       const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
@@ -1429,6 +1457,7 @@
     }
 
     function applyBottleneckShift(deptId, pk) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
       const db = getActiveDB();
       const projId = document.getElementById('mBotProjSelect')?.value;
       const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
@@ -1447,6 +1476,7 @@
     }
 
     function applyBottleneckBuffer(deptId, pk, targetCapFte) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
       const db = getActiveDB();
       const dept = db.departments.find(d => d.id === deptId);
       if (!dept) return;
@@ -1594,6 +1624,7 @@
     }
 
     async function copyExecutiveBriefing() {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && (canTab('matrix') || canTab('health')), 'Executive briefing is restricted for your account.')) return;
       const text = buildExecutiveBriefingText(getActiveDB());
       let copied = false;
       try {
@@ -1626,6 +1657,7 @@
     /* ---------- 14J. Clear Period Allocations & Duplicate Project ---------- */
 
     function clearPeriodAllocations(periodKey) {
+      if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Clearing period allocations is restricted for your account.')) return;
       const db = getActiveDB();
       const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
       const visibleProjs = db.projects.filter(p => (ui.filterProj === 'all' || p.id === ui.filterProj) && isProjectIncludedInPlan(p));
@@ -1657,21 +1689,40 @@
     }
 
     function duplicateProject(projId, opts = {}, db = getActiveDB()) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+        showToast('Projects access required.', 'warning');
+        return null;
+      }
       const src = (db.projects || []).find(p => p.id === projId);
       if (!src) return null;
       const newId = uid('p');
       const existingCodes = new Set((db.projects || []).map(p => String(p.code || '').toUpperCase()));
-      let defaultCode = `${src.code}2`.slice(0, 8);
-      let n = 2;
-      while (existingCodes.has(defaultCode.toUpperCase()) && n < 99) {
-        defaultCode = `${src.code.slice(0, 6)}${n}`;
-        n++;
+      const explicitCode = opts.code !== undefined ? String(opts.code || '').trim().toUpperCase() : '';
+      let chosenCode = '';
+      if (explicitCode) {
+        if (existingCodes.has(explicitCode)) {
+          showToast(`Project code "${explicitCode}" is already used. Choose a unique code.`, 'warning');
+          return null;
+        }
+        chosenCode = explicitCode;
+      } else {
+        let defaultCode = `${src.code}2`.slice(0, 8);
+        let n = 2;
+        while (existingCodes.has(defaultCode.toUpperCase()) && n < 99) {
+          defaultCode = `${src.code.slice(0, 6)}${n}`;
+          n++;
+        }
+        chosenCode = defaultCode.toUpperCase();
       }
+      const canFin = (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance())
+        && !(typeof isFinanceVaultLockedForEdits === 'function' && isFinanceVaultLockedForEdits(db));
       const newProj = {
         ...src,
         id: newId,
         name: String(opts.name || `${src.name} (Copy)`).trim(),
-        code: String(opts.code || defaultCode).trim().toUpperCase(),
+        code: chosenCode,
+        budgetCost: canFin ? (Number(src.budgetCost) || 0) : 0,
         tentative: opts.tentative !== undefined ? Boolean(opts.tentative) : Boolean(src.tentative),
         archived: false,
       };
@@ -1700,10 +1751,21 @@
     }
 
     function openDuplicateProjectModal(projId) {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+        showToast('Projects access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const src = db.projects.find(p => p.id === projId);
       if (!src) return;
-      const suggestedCode = `${src.code.slice(0, 6)}2`.toUpperCase();
+      const existingCodes = new Set((db.projects || []).map(p => String(p.code || '').toUpperCase()));
+      let suggestedCode = `${src.code.slice(0, 6)}2`.toUpperCase();
+      let n = 2;
+      while (existingCodes.has(suggestedCode) && n < 99) {
+        n++;
+        suggestedCode = `${src.code.slice(0, 6)}${n}`.toUpperCase();
+      }
       showModal(`
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
@@ -1744,6 +1806,11 @@
     }
 
     function applyDuplicateProjectModal() {
+      if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+      if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+        showToast('Projects access required.', 'warning');
+        return;
+      }
       const db = getActiveDB();
       const srcId = document.getElementById('mDupProjId')?.value;
       const name = (document.getElementById('mDupProjName')?.value || '').trim();
@@ -1752,6 +1819,10 @@
       const copyMilestones = Boolean(document.getElementById('mDupCopyMs')?.checked);
       const tentative = Boolean(document.getElementById('mDupTentative')?.checked);
       if (!name) { showToast('Project name is required.', 'warning'); return; }
+      if (code && (db.projects || []).some(p => p && String(p.code || '').trim().toUpperCase() === code)) {
+        showToast(`Project code "${code}" is already used. Choose a unique code.`, 'warning');
+        return;
+      }
 
       pushUndoState(`Duplicate project [${code || 'COPY'}]`);
       const res = duplicateProject(srcId, { name, code, copyAllocations, copyMilestones, tentative }, db);

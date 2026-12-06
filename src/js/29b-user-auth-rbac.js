@@ -372,6 +372,7 @@
       'dataDepartmentsBody', 'dataProjectsBody', 'dataMilestonesBody',
       'snapshotsList', 'dumpHistoryTable', 'syncFileStatusBox', 'syncDebugLogOutput', 'dataCapacityOverridesTable',
       'changeLogContainer', 'snapshotsContainer', 'modalCard', 'toastContainer',
+      'weeklyFacilitatorHost', 'ppProjectsSidecarHost', 'ppPbsDialog', 'ppGanttDialog',
     ];
     clearIds.forEach(id => {
       const el = document.getElementById(id);
@@ -569,10 +570,15 @@
       ppApplyAuthenticatedSession('open');
       if (typeof renderAll === 'function') renderAll();
       toast('Started a fresh empty workspace.', 'info');
+      if (typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') ppMaybeOpenPendingShowcaseAfterUnlock();
     });
   }
 
   function ppEnterInitialLockedGate(fileName = '', reason = 'reconnect_required') {
+    if (typeof hideBootSplashImmediate === 'function') hideBootSplashImmediate();
+    if (typeof ui !== 'undefined' && ui && !ui.landingSeen && typeof globalThis !== 'undefined') {
+      globalThis.__ppPendingPostUnlockShowcase = true;
+    }
     clearPlaintextLocalCaches();
     if (typeof liveDB !== 'undefined' && typeof createEmptyDB === 'function') {
       liveDB = createEmptyDB();
@@ -595,7 +601,7 @@
     ppAuthSession.isAdmin = false;
     ppAuthSession.mustChangePassword = false;
     ppAuthSession.permissions = {
-      tabs: { matrix: false, health: false, data: false, sync: false },
+      tabs: { matrix: false, projects: false, health: false, data: false, sync: false },
       finance: false,
     };
     ppLockedState = {
@@ -729,7 +735,7 @@
       ppAuthSession.isAdmin = false;
       ppAuthSession.mustChangePassword = false;
       ppAuthSession.permissions = {
-        tabs: { matrix: false, health: false, data: false, sync: false },
+        tabs: { matrix: false, projects: false, health: false, data: false, sync: false },
         finance: false,
       };
       ppLockedState = {
@@ -876,6 +882,7 @@
       : (res.userRecord?.name || 'User');
     toast(`Welcome back, ${who}.`, 'success');
     ppCheckForcedPasswordChange();
+    if (typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') ppMaybeOpenPendingShowcaseAfterUnlock();
   }
 
   function ppOnSessionLocked(reason = 'manual') {
@@ -3056,6 +3063,7 @@
   const nativeOpenUserSwitcherModal = typeof openUserSwitcherModal === 'function' ? openUserSwitcherModal : null;
 
   function openModernAccountModal() {
+    if (ppIsSessionLocked()) return;
     const db = getDb();
     const ac = ensureAccessControl(db);
     const hasEncOrUsers = getMasterKeyActive() || ac.users.length > 0 || ppAuthSession.mode !== 'open';
@@ -3308,6 +3316,7 @@
       encChip.className = encActive ? 'text-[10px] font-bold text-emerald-600' : 'text-[10px] font-bold text-slate-400';
     }
     if (typeof ppUpdateHeaderShieldBadge === 'function') ppUpdateHeaderShieldBadge();
+    if (typeof updateResetShowcaseMenuChip === 'function') updateResetShowcaseMenuChip();
   }
 
   function ppRefreshSyncHubUI() {

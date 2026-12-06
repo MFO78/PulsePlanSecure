@@ -7991,7 +7991,8 @@ test('Batch 5d: Service Worker runtime install, activate cleanup, canonical nav 
 
   // 1. Install precaches ./ + vendor scripts
   await waitPromises(handlers.install);
-  const currentCache = store.get('pulseplan-v10.0.0-secure-icons');
+  const activeSwCacheName = (swSrc.match(/const\s+CACHE_NAME\s*=\s*'([^']+)'/) || [])[1] || 'pulseplan-v10.0.0-secure-icons';
+  const currentCache = store.get(activeSwCacheName);
   assert.ok(currentCache && currentCache.has('https://example.test/app/'), 'SW install precaches canonical ./');
   assert.ok(currentCache.has('https://example.test/app/vendor/jspdf.umd.min.js'), 'SW install precaches local jspdf.umd.min.js');
   assert.ok(currentCache.has('https://example.test/app/vendor/jspdf.plugin.autotable.min.js'), 'SW install precaches local jspdf.plugin.autotable.min.js');
@@ -9722,7 +9723,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     assert.ok(out.manualOpenAfter && out.backToPage5AfterManual, 'Opening Full User Manual from Showcase Page 5 returns cleanly to Page 5 upon close');
     assert.ok(out.gSumTitleEsc && out.gSvgNarrow.includes(`>${out.gSumTitleEsc}`), 'Gantt chart renders regrouping summary task names beside summary bars');
     assert.ok(out.gSvgNarrow.includes('<clipPath id="ppGtMClip_'), 'Gantt SVG clips month headers per cell to eliminate overlap');
-    assert.ok(html.includes('min-width: 560px') && out.gDlgHtml.includes('width:44px;text-align:center') && out.gDlgHtml.includes('min-width:170px'), 'Gantt table prevents cropped column titles on desktop & narrow split widths');
+    assert.ok(html.includes('min-width: 590px') && out.gDlgHtml.includes('width:44px;text-align:center') && out.gDlgHtml.includes('min-width:170px'), 'Gantt table prevents cropped column titles on desktop & narrow split widths');
     assert.ok(html.includes('ui.matrixSettingsOpen = false;'), 'initApp resets Filters & Display drawer closed by default');
     assert.ok(out.appDarkAfterShowcaseDark, 'Exiting showcase in dark mode starts app in dark mode');
     assert.ok(out.appLightAfterShowcaseLight, 'Exiting showcase in light mode starts app in light mode');
@@ -10111,7 +10112,7 @@ test('Small mobile screen (<768px) forces read-only full PDF download for PBS & 
 test('Team Users default-view controls stay selectable across tabs and Weekly-Ops-only user menu includes account, theme, and help', async () => {
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
   const scriptSrc = scriptMatch ? scriptMatch[1] : html;
-  const observerFnMatch = scriptSrc.match(/function wireDomObserver\(\)\s*\{[\s\S]*?\n  \}/);
+  const observerFnMatch = scriptSrc.match(/function wireDomObserver\(\)\s*\{[\s\S]*?__ppUserDefaultViewObserver\.observe\([\s\S]*?\n\s*\}/);
   assert.ok(observerFnMatch, 'Expected wireDomObserver in compiled bundle');
   assert.equal(
     observerFnMatch[0].includes("ui.activeTab !== 'data'"),
@@ -10301,6 +10302,1487 @@ test('Team Users default-view controls stay selectable across tabs and Weekly-Op
   assert.equal(out.isOnlyUser, true, 'Weekly-Ops-only user detected accurately');
   assert.equal(out.hasExpectedMenuItems, true, 'Weekly-Ops-only user menu includes password, switch, sign out, dark mode, install, guide, manual, and licence');
   assert.equal(out.omitsRestrictedItems, true, 'Weekly-Ops-only user menu omits Admin, What-If, Demo, Encryption, and Setup items');
+});
+
+test('Show Showcase on Reload works on both protected and unencrypted Live DBs', async () => {
+  const localMem = new Map();
+  const elMap = new Map();
+  const makeClassyEl = (id, initClasses = []) => {
+    const classes = new Set(initClasses);
+    const el = makeStubEl();
+    el.id = id;
+    el.attrs = {};
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.classList = {
+      add: (...c) => c.forEach(x => classes.add(x)),
+      remove: (...c) => c.forEach(x => classes.delete(x)),
+      toggle: (x, f) => {
+        if (f === undefined) {
+          if (classes.has(x)) classes.delete(x);
+          else classes.add(x);
+        } else if (f) {
+          classes.add(x);
+        } else {
+          classes.delete(x);
+        }
+      },
+      contains: (x) => classes.has(x),
+    };
+    el.querySelector = () => makeStubEl();
+    return el;
+  };
+  elMap.set('ppLandingOverlay', makeClassyEl('ppLandingOverlay', ['hidden']));
+  elMap.set('ppBootSplash', makeClassyEl('ppBootSplash', []));
+  elMap.set('ppLockedScreen', makeClassyEl('ppLockedScreen', ['hidden']));
+  elMap.set('modalOverlay', makeClassyEl('modalOverlay', ['hidden']));
+
+  const freshSandbox = {
+    __PP_TEST_MODE__: true,
+    console,
+    Math,
+    Date,
+    JSON,
+    Object,
+    Array,
+    Set,
+    Map,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Error,
+    Promise,
+    Uint8Array,
+    TextEncoder,
+    TextDecoder,
+    btoa,
+    atob,
+    Event: globalThis.Event,
+    crypto: globalThis.crypto,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout: () => 0,
+    clearTimeout: noop,
+    setInterval: () => 0,
+    clearInterval: noop,
+    requestAnimationFrame: noop,
+    localStorage: {
+      getItem: (k) => (localMem.has(k) ? localMem.get(k) : null),
+      setItem: (k, v) => localMem.set(k, String(v)),
+      removeItem: (k) => localMem.delete(k),
+    },
+    navigator: { userAgent: 'PulsePlanTestRunner' },
+    document: {
+      documentElement: makeClassyEl('docEl', []),
+      head: makeStubEl(),
+      body: makeStubEl(),
+      activeElement: null,
+      fullscreenElement: null,
+      fonts: null,
+      getElementById: (id) => {
+        if (!elMap.has(id)) elMap.set(id, makeClassyEl(id, []));
+        return elMap.get(id);
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeClassyEl('dyn', []),
+      addEventListener: noop,
+      removeEventListener: noop,
+    },
+    window: {
+      innerWidth: 1440,
+      addEventListener: noop,
+      removeEventListener: noop,
+      matchMedia: () => ({ matches: false }),
+      print: noop,
+      scrollTo: noop,
+    },
+  };
+
+  const freshCtx = vm.createContext(freshSandbox);
+  vm.runInContext(testableCode, freshCtx);
+
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const sample = createSampleDemoDB();
+
+    // 1. Protected Live DB + Show Showcase on Reload (ui.landingSeen = false persisted)
+    localStorage.setItem(STORAGE_KEYS.UI_PREFS, JSON.stringify({ landingSeen: false, welcomeSeen: true, activeTab: 'matrix' }));
+    localStorage.setItem(STORAGE_KEYS.SECURE_MODE, JSON.stringify({ protected: true, fileName: 'company_live.json' }));
+    elMapReset: {
+      document.getElementById('ppBootSplash').classList.remove('hidden');
+      document.getElementById('ppBootSplash').classList.remove('is-leaving');
+      document.getElementById('ppLandingOverlay').classList.add('hidden');
+    }
+    await initApp();
+    const protLockedOnBoot = ppIsSessionLocked() === true;
+    const protLandingSeenPreserved = ui.landingSeen === false;
+    const protPendingArmed = globalThis.__ppPendingPostUnlockShowcase === true;
+    const protNotShownWhileLocked = isLandingShowcaseOpen() === false;
+
+    // Simulate unlocking protected Live DB as Admin
+    liveDB = JSON.parse(JSON.stringify(sample));
+    ppSyncPassphrase = 'AdminPass!2026';
+    authApi.ppApplyAuthenticatedSession('admin');
+    const triggeredAfterUnlock = ppMaybeOpenPendingShowcaseAfterUnlock() === true;
+    const showcaseOpenedAfterUnlock = isLandingShowcaseOpen() === true;
+    const pendingClearedAfterOpen = globalThis.__ppPendingPostUnlockShowcase === false;
+    dismissLandingShowcase({ markWelcomeSeen: true });
+
+    // 2. Protected Live DB WITHOUT explicit landingSeen (existing daily user defaults to skipped)
+    localStorage.setItem(STORAGE_KEYS.UI_PREFS, JSON.stringify({ welcomeSeen: true, activeTab: 'matrix' }));
+    localStorage.setItem(STORAGE_KEYS.SECURE_MODE, JSON.stringify({ protected: true, fileName: 'company_live.json' }));
+    await initApp();
+    const protDefaultSkipped = ui.landingSeen === true && globalThis.__ppPendingPostUnlockShowcase === false;
+
+    // 3. Unencrypted Live DB with existing data + resetLandingShowcaseOnReload()
+    ppSyncPassphrase = '';
+    authApi.ppApplyAuthenticatedSession('open');
+    localStorage.removeItem(STORAGE_KEYS.SECURE_MODE);
+    localStorage.setItem(STORAGE_KEYS.LIVE_DB, JSON.stringify(sample));
+    ui.landingSeen = true;
+    persistUIPrefs();
+    resetLandingShowcaseOnReload();
+    document.getElementById('ppBootSplash').classList.remove('hidden');
+    document.getElementById('ppBootSplash').classList.remove('is-leaving');
+    document.getElementById('ppLandingOverlay').classList.add('hidden');
+    await initApp();
+    const unencLandingFalse = ui.landingSeen === false;
+    const unencSplashArmed = globalThis.__ppPendingPostSplash === 'showcase';
+    dismissBootSplash();
+    const unencShowcaseOpened = isLandingShowcaseOpen() === true;
+    dismissLandingShowcase({ markWelcomeSeen: true });
+
+    // 4. Weekly-Ops-only user unlocking protected DB does not get marketing showcase forced over Weekly Ops
+    ui.landingSeen = false;
+    globalThis.__ppPendingPostUnlockShowcase = true;
+    const woUser = {
+      id: 'u_wo_showcase',
+      name: 'Ops Member',
+      roleTitle: 'Contributor',
+      isAdmin: false,
+      enabled: true,
+      defaultDeptRoadmapView: true,
+      defaultDeptId: sample.departments[0].id,
+      simplifiedCheckInPrompt: true,
+      permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+    };
+    liveDB.accessControl = { adminName: 'Admin', users: [woUser] };
+    authApi.ppApplyAuthenticatedSession('user', woUser);
+    const woSuppressed = ppMaybeOpenPendingShowcaseAfterUnlock() === false && isLandingShowcaseOpen() === false;
+
+    return {
+      protLockedOnBoot,
+      protLandingSeenPreserved,
+      protPendingArmed,
+      protNotShownWhileLocked,
+      triggeredAfterUnlock,
+      showcaseOpenedAfterUnlock,
+      pendingClearedAfterOpen,
+      protDefaultSkipped,
+      unencLandingFalse,
+      unencSplashArmed,
+      unencShowcaseOpened,
+      woSuppressed,
+    };
+  })()`, freshCtx);
+
+  assert.equal(out.protLockedOnBoot, true, 'Protected Live DB locks at boot');
+  assert.equal(out.protLandingSeenPreserved, true, 'initApp preserves explicit landingSeen=false on protected Live DB');
+  assert.equal(out.protPendingArmed, true, 'Protected Live DB arms post-unlock showcase when landingSeen=false');
+  assert.equal(out.protNotShownWhileLocked, true, 'Showcase never opens behind locked screen');
+  assert.equal(out.triggeredAfterUnlock, true, 'Post-unlock showcase helper fires after unlock');
+  assert.equal(out.showcaseOpenedAfterUnlock, true, 'Showcase opens after unlocking protected Live DB');
+  assert.equal(out.pendingClearedAfterOpen, true, 'Pending post-unlock showcase flag resets after opening');
+  assert.equal(out.protDefaultSkipped, true, 'Protected Live DB without explicit reset keeps landingSeen=true');
+  assert.equal(out.unencLandingFalse, true, 'Unencrypted Live DB preserves resetLandingShowcaseOnReload across reload');
+  assert.equal(out.unencSplashArmed, true, 'Unencrypted Live DB arms boot splash for Showcase');
+  assert.equal(out.unencShowcaseOpened, true, 'Unencrypted Live DB opens Showcase after boot splash');
+  assert.equal(out.woSuppressed, true, 'Weekly-Ops-only user suppresses marketing showcase on unlock');
+});
+
+test('Full app debug audit fixes: lock scrub, Command Palette RBAC, Health Projects drill-down RBAC, and offline CSS coverage', () => {
+  assert.ok(html.includes('.border-2{border-width:2px}') || html.includes('.border-2 {'), 'Compiled CSS includes .border-2 utility');
+  assert.ok(html.includes('.list-none{list-style-type:none}') || html.includes('.list-none {'), 'Compiled CSS includes .list-none utility');
+  assert.equal(html.includes('py-0.2'), false, 'No broken py-0.2 Tailwind class typo in compiled HTML');
+  assert.ok(
+    html.includes("const canOpenPbs = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data');"),
+    'Health PBS lead-time drill-down honors Projects tab permission'
+  );
+  assert.ok(
+    html.includes("const canOpenGantt = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data');"),
+    'Health Gantt rollup drill-down honors Projects tab permission'
+  );
+
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevGetById = document.getElementById;
+    const prevPass = ppSyncPassphrase;
+
+    const fakeEls = {};
+    ['weeklyFacilitatorHost', 'ppProjectsSidecarHost', 'ppPbsDialog', 'ppGanttDialog'].forEach(id => {
+      fakeEls[id] = { innerHTML: '<div>Sensitive ' + id + '</div>', classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false } };
+    });
+
+    try {
+      const db = createSampleDemoDB();
+      const woUser = {
+        id: 'u_wo_audit_81',
+        name: 'Ops Audit',
+        roleTitle: 'Contributor',
+        isAdmin: false,
+        enabled: true,
+        defaultDeptRoadmapView: true,
+        defaultDeptId: db.departments[0].id,
+        simplifiedCheckInPrompt: true,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const projHealthUser = {
+        id: 'u_ph_audit_81',
+        name: 'Proj Health',
+        roleTitle: 'Lead',
+        isAdmin: false,
+        enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser, projHealthUser] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+
+      // 1. Command Palette RBAC
+      authApi.ppApplyAuthenticatedSession('admin');
+      const adminCmds = ppGetCommandPaletteItems('').map(x => x.id);
+      const adminHasAll = ['act:json', 'act:snap', 'act:pdf', 'act:landing_showcase', 'act:reset_showcase'].every(id => adminCmds.includes(id));
+
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      const woCmds = ppGetCommandPaletteItems('').map(x => x.id);
+      const woHidesRestricted = !['act:json', 'act:snap', 'act:pdf', 'act:landing_showcase', 'act:reset_showcase'].some(id => woCmds.includes(id));
+
+      authApi.ppApplyAuthenticatedSession('user', projHealthUser);
+      const phCmds = ppGetCommandPaletteItems('').map(x => x.id);
+      const phHidesJsonShowsSnapPdf = !phCmds.includes('act:json') && phCmds.includes('act:snap') && phCmds.includes('act:pdf');
+
+      // 2. Lock scrubbing + tabs.projects = false
+      document.getElementById = (id) => fakeEls[id] || prevGetById.call(document, id);
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      const scrubbedAll = ['weeklyFacilitatorHost', 'ppProjectsSidecarHost', 'ppPbsDialog', 'ppGanttDialog'].every(id => fakeEls[id].innerHTML === '');
+      const lockedSess = authApi.ppGetAuthSession();
+      const lockedDeniesProjects = lockedSess && lockedSess.permissions && lockedSess.permissions.tabs && lockedSess.permissions.tabs.projects === false;
+
+      return {
+        adminHasAll,
+        woHidesRestricted,
+        phHidesJsonShowsSnapPdf,
+        scrubbedAll,
+        lockedDeniesProjects,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.adminHasAll, true, 'Admin sees all Command Palette quick actions');
+  assert.equal(out.woHidesRestricted, true, 'Weekly-Ops-only user does not see snapshot, PDF, JSON backup, or showcase actions in Command Palette');
+  assert.equal(out.phHidesJsonShowsSnapPdf, true, 'Non-Sync user cannot trigger Download JSON Copy from Command Palette while retaining Health/Matrix actions');
+  assert.equal(out.scrubbedAll, true, 'Locking clears weeklyFacilitatorHost, ppProjectsSidecarHost, ppPbsDialog, and ppGanttDialog');
+  assert.equal(out.lockedDeniesProjects, true, 'Locked session explicitly sets permissions.tabs.projects = false');
+});
+
+test('Deep debug audit fixes: 3-way holiday merge, global Undo holiday restore, modal RBAC guards, dept delete cascade, and Gantt cleanup parity', () => {
+  assert.ok(
+    html.includes('ppClearGanttMemoryAndStopSync')
+    && html.includes("'pulseplan_gantt_cache_v1'"),
+    'Compiled bundle clears Gantt memory and cache key cleanly'
+  );
+
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
+  const scriptSrc = scriptMatch ? scriptMatch[1] : html;
+  const checkCallCount = (fnName) => (scriptSrc.match(new RegExp(fnName + '(?:\\?\\.)?\\s*\\(', 'g')) || []).length;
+  assert.ok(checkCallCount('ppClearGanttMemoryAndStopSync') >= 6, 'ppClearGanttMemoryAndStopSync invoked across DB switch, unlink, JSON import, init lock, and lock/sign-out');
+
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const syncApi = globalThis.__ppSyncTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevPass = ppSyncPassphrase;
+    const prevShowModal = showModal;
+    const prevConfirm = openConfirmModal;
+
+    try {
+      // 1. 3-way set-merge for settings.companyHolidays
+      const baseDb = createSampleDemoDB();
+      baseDb.settings.companyHolidays = ['2026-12-24', '2026-12-25'];
+      const localDb = JSON.parse(JSON.stringify(baseDb));
+      const diskDb = JSON.parse(JSON.stringify(baseDb));
+      localDb.settings.companyHolidays = ['2026-12-25', '2026-12-26']; // removed Dec 24, added Dec 26
+      diskDb.settings.companyHolidays = ['2026-12-24', '2026-12-25', '2027-01-01']; // kept Dec 24, added Jan 1
+      const mergeFn = typeof tryThreeWayAutoMerge === 'function'
+        ? tryThreeWayAutoMerge
+        : (syncApi && syncApi.tryThreeWayAutoMerge);
+      const mergedRes = mergeFn(baseDb, localDb, diskDb);
+      const mergedHols = mergedRes && mergedRes.ok && mergedRes.mergedDB && mergedRes.mergedDB.settings
+        ? mergedRes.mergedDB.settings.companyHolidays
+        : [];
+      const holidayMergeOk = Boolean(mergedRes && mergedRes.ok)
+        && JSON.stringify(mergedHols) === JSON.stringify(['2026-12-25', '2026-12-26', '2027-01-01']);
+
+      // 2. Global Undo/Redo preserves settings.companyHolidays alongside allocationTasks & externalCosts
+      const db2 = createSampleDemoDB();
+      db2.settings.companyHolidays = ['2026-12-25'];
+      db2.allocationTasks = [{ id: 'at_1', deptId: db2.departments[0].id, projectId: db2.projects[0].id, originWeek: '2026-W50', currentWeek: '2026-W50', text: 'Original', done: false }];
+      db2.externalCosts = [{ id: 'ec_1', projectId: db2.projects[0].id, label: 'BaseCost', amount: 100, period: '2026-12' }];
+      liveDB = db2;
+      ui.demoMode = false;
+      clearUndoHistory();
+      pushUndoState('Holiday & task edit');
+      db2.settings.companyHolidays.push('2026-12-31');
+      db2.allocationTasks[0].text = 'Changed';
+      db2.externalCosts[0].amount = 999;
+      undoLastChange();
+      const undoRestoredHols = JSON.stringify(liveDB.settings.companyHolidays) === JSON.stringify(['2026-12-25']);
+      const undoRestoredTask = liveDB.allocationTasks[0].text === 'Original';
+      const undoRestoredCost = liveDB.externalCosts[0].amount === 100;
+      redoLastChange();
+      const redoRestoredHols = JSON.stringify(liveDB.settings.companyHolidays) === JSON.stringify(['2026-12-25', '2026-12-31']);
+
+      // 3. Direct RBAC guards on openDeptModal, openProjectModal, openSnapshotModal
+      let capturedModal = '';
+      showModal = (h) => { capturedModal = String(h || ''); };
+      const woUser = {
+        id: 'u_wo_82', name: 'WO82', roleTitle: 'Eng', isAdmin: false, enabled: true,
+        defaultDeptRoadmapView: true, defaultDeptId: db2.departments[0].id,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const projOnlyUser = {
+        id: 'u_proj_82', name: 'Proj82', roleTitle: 'Lead', isAdmin: false, enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: false, data: false, sync: false }, finance: false },
+      };
+      db2.accessControl = { adminName: 'Admin', users: [woUser, projOnlyUser] };
+      ppSyncPassphrase = 'AdminPass!2026';
+
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      capturedModal = ''; openDeptModal(db2.departments[0].id); const woBlockedDept = capturedModal === '';
+      capturedModal = ''; openProjectModal(db2.projects[0].id); const woBlockedProj = capturedModal === '';
+      capturedModal = ''; openSnapshotModal(); const woBlockedSnap = capturedModal === '';
+
+      authApi.ppApplyAuthenticatedSession('user', projOnlyUser);
+      capturedModal = ''; openProjectModal(db2.projects[0].id); const projAllowedProj = capturedModal.includes('Edit Project');
+      capturedModal = ''; openDeptModal(db2.departments[0].id); const projBlockedDept = capturedModal === '';
+      capturedModal = ''; openSnapshotModal(); const projBlockedSnap = capturedModal === '';
+
+      // 4. Department delete cascade clears milestone.deptId, deptLastCheckIn, and user.defaultDeptId
+      authApi.ppApplyAuthenticatedSession('admin');
+      const targetDeptId = db2.departments[0].id;
+      db2.milestones = [{ id: 'ms_d1', title: 'Gate', projectId: db2.projects[0].id, deptId: targetDeptId, date: '2026-12-20', status: 'Pending' }];
+      db2.settings.deptLastCheckIn = { [targetDeptId]: { at: '2026-12-01T00:00:00Z', by: 'Admin' } };
+      openConfirmModal = (_t, _m, _lbl, onOk) => { if (typeof onOk === 'function') onOk(); };
+      deleteDept(targetDeptId);
+      const msDeptCleared = db2.milestones[0].deptId === '';
+      const checkInCleared = !(targetDeptId in (db2.settings.deptLastCheckIn || {}));
+      const userDefaultDeptCleared = db2.accessControl.users[0].defaultDeptId === '';
+
+      return {
+        holidayMergeOk,
+        undoRestoredHols,
+        undoRestoredTask,
+        undoRestoredCost,
+        redoRestoredHols,
+        woBlockedDept,
+        woBlockedProj,
+        woBlockedSnap,
+        projAllowedProj,
+        projBlockedDept,
+        projBlockedSnap,
+        msDeptCleared,
+        checkInCleared,
+        userDefaultDeptCleared,
+      };
+    } finally {
+      showModal = prevShowModal;
+      openConfirmModal = prevConfirm;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.holidayMergeOk, true, '3-way auto-merge reconciles concurrent companyHolidays additions and removals without conflict');
+  assert.equal(out.undoRestoredHols, true, 'undoLastChange restores settings.companyHolidays');
+  assert.equal(out.undoRestoredTask, true, 'undoLastChange restores allocationTasks');
+  assert.equal(out.undoRestoredCost, true, 'undoLastChange restores externalCosts');
+  assert.equal(out.redoRestoredHols, true, 'redoLastChange reapplies settings.companyHolidays');
+  assert.equal(out.woBlockedDept, true, 'Weekly-Ops-only user cannot open Department modal');
+  assert.equal(out.woBlockedProj, true, 'Weekly-Ops-only user cannot open Project modal');
+  assert.equal(out.woBlockedSnap, true, 'Weekly-Ops-only user cannot open Snapshot modal');
+  assert.equal(out.projAllowedProj, true, 'Projects-only user can open Project modal');
+  assert.equal(out.projBlockedDept, true, 'Projects-only user cannot open Department modal');
+  assert.equal(out.projBlockedSnap, true, 'Projects-only user cannot open Snapshot modal');
+  assert.equal(out.msDeptCleared, true, 'Deleting a department clears stale milestone.deptId');
+  assert.equal(out.checkInCleared, true, 'Deleting a department clears stale deptLastCheckIn entry');
+  assert.equal(out.userDefaultDeptCleared, true, 'Deleting a department clears stale user.defaultDeptId');
+});
+
+test('Full review fixes: duplicateProject RBAC/finance/uniqueness, backup/changelog RBAC, snapshot mutators, MSP RBAC, and clear-DB cleanup', async () => {
+  const fnBodyMatch = html.match(/async function confirmClearCurrentData\(\)[\s\S]*?\n    \}/);
+  assert.ok(fnBodyMatch, 'Expected confirmClearCurrentData in compiled bundle');
+  assert.ok(
+    fnBodyMatch[0].includes('ppClearPbsMemoryAndStopSync')
+    && fnBodyMatch[0].includes('ppClearGanttMemoryAndStopSync')
+    && fnBodyMatch[0].includes('ppClearMspMemoryAndStopSync')
+    && fnBodyMatch[0].includes('ppResetPeopleDirectoryMemory'),
+    'confirmClearCurrentData clears PBS, Gantt, MSP, and People Directory memory on Live DB wipe'
+  );
+
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevPass = ppSyncPassphrase;
+    const prevShare = shareOrDownloadFile;
+    const prevConfirm = openConfirmModal;
+    const prevGetById = document.getElementById;
+
+    const dlCalls = [];
+    shareOrDownloadFile = async (_b, fname) => { dlCalls.push(fname); return 'downloaded'; };
+    let confirmCalls = 0;
+    openConfirmModal = (_t, _m, _l, onOk) => { confirmCalls++; if (typeof onOk === 'function') onOk(); };
+
+    try {
+      const db = createSampleDemoDB();
+      db.projects[0].budgetCost = 450000;
+      db.snapshots = [{ id: 'sn_83', name: 'Baseline', pinned: false, data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [], allocationTasks: [] } }];
+      const woUser = {
+        id: 'u_wo_83', name: 'WO83', roleTitle: 'Eng', isAdmin: false, enabled: true,
+        defaultDeptRoadmapView: true, defaultDeptId: db.departments[0].id,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const projHealthNoFin = {
+        id: 'u_ph_83', name: 'PH83', roleTitle: 'PM', isAdmin: false, enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser, projHealthNoFin] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+
+      // 1. Weekly-Ops-only user blocked from duplicateProject, downloadJsonBackup, exportChangeLogCSV, restoreSnapshot, deleteSnapshot, openProjectMspModal
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      const woDupNull = duplicateProject(db.projects[0].id) === null;
+      const woJsonBlocked = (await downloadJsonBackup()) === false;
+      await exportChangeLogCSV();
+      const woChangeLogBlocked = dlCalls.length === 0;
+
+      const beforeConfirms = confirmCalls;
+      restoreSnapshot('sn_83');
+      deleteSnapshot('sn_83');
+      const woSnapshotsBlocked = confirmCalls === beforeConfirms && db.snapshots.length === 1;
+
+      let mspDialogOpenedForWo = false;
+      document.getElementById = (id) => {
+        if (id === 'ppMspImportDialog') return { open: false, showModal: () => { mspDialogOpenedForWo = true; }, setAttribute: () => { mspDialogOpenedForWo = true; } };
+        return prevGetById.call(document, id);
+      };
+      await openProjectMspModal(db.projects[0].id);
+      const woMspBlocked = !mspDialogOpenedForWo;
+
+      // 2. Projects+Health non-Sync non-Finance user:
+      //    - duplicateProject succeeds, assigns unique code, zeroes hidden budgetCost, rejects explicit colliding code
+      //    - manual downloadJsonBackup() still blocked (no Sync tab)
+      authApi.ppApplyAuthenticatedSession('user', projHealthNoFin);
+      const phJsonBlocked = (await downloadJsonBackup()) === false && dlCalls.length === 0;
+      const dupRes = duplicateProject(db.projects[0].id, { name: 'Copy Project' }, db);
+      const dupOkZeroBudget = Boolean(dupRes && dupRes.project && dupRes.project.budgetCost === 0 && dupRes.project.code !== db.projects[0].code);
+      const collidingCode = db.projects[0].code;
+      const dupCollidingRejected = duplicateProject(db.projects[0].id, { code: collidingCode }, db) === null;
+
+      return {
+        woDupNull,
+        woJsonBlocked,
+        woChangeLogBlocked,
+        woSnapshotsBlocked,
+        woMspBlocked,
+        phJsonBlocked,
+        dupOkZeroBudget,
+        dupCollidingRejected,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      shareOrDownloadFile = prevShare;
+      openConfirmModal = prevConfirm;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.woDupNull, true, 'Weekly-Ops-only user cannot call duplicateProject()');
+  assert.equal(out.woJsonBlocked, true, 'Weekly-Ops-only user cannot call downloadJsonBackup()');
+  assert.equal(out.woChangeLogBlocked, true, 'Weekly-Ops-only user cannot call exportChangeLogCSV()');
+  assert.equal(out.woSnapshotsBlocked, true, 'Weekly-Ops-only user cannot restore or delete snapshots');
+  assert.equal(out.woMspBlocked, true, 'Weekly-Ops-only user cannot open MS Project XML modal');
+  assert.equal(out.phJsonBlocked, true, 'Non-Sync user cannot run manual downloadJsonBackup()');
+  assert.equal(out.dupOkZeroBudget, true, 'Non-finance Projects user duplicating a project gets unique code and budgetCost = 0');
+  assert.equal(out.dupCollidingRejected, true, 'duplicateProject rejects explicit colliding project code');
+});
+
+test('Review 4 fixes: locked-session modal blocks, Weekly-Ops & standard power-tool RBAC, and lock-screen CSS overlays', () => {
+  assert.ok(
+    html.includes('html.pp-session-locked #ppLandingOverlay')
+    && html.includes('html.pp-session-locked #ppMobilePdfDisclaimer'),
+    'Compiled CSS hides #ppLandingOverlay and #ppMobilePdfDisclaimer whenever session is locked'
+  );
+
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevPass = ppSyncPassphrase;
+    const prevShowModal = showModal;
+    const prevConfirm = openConfirmModal;
+
+    let capturedModal = '';
+    let confirmCount = 0;
+    showModal = (h) => { capturedModal = String(h || ''); };
+    openConfirmModal = () => { confirmCount++; };
+
+    try {
+      const db = createSampleDemoDB();
+      const woUser = {
+        id: 'u_wo_84', name: 'WO84', roleTitle: 'Eng', isAdmin: false, enabled: true,
+        defaultDeptRoadmapView: true, defaultDeptId: db.departments[0].id, simplifiedCheckInPrompt: true,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const stdUser = {
+        id: 'u_std_84', name: 'STD84', roleTitle: 'PM', isAdmin: false, enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser, stdUser] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+
+      // 1. Locked session blocks all workspace/help/power-tool modals
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      const lockedCalls = [
+        () => openExportPdfModal(),
+        () => openWelcomeModal(false),
+        () => ppOpenCarryOverTriageModal(),
+        () => ppOpenWeeklyOpsUserMenu(),
+        () => openCsvImportModal(),
+        () => openShiftProjectModal(db.projects[0].id),
+        () => openHolidayFactorModal(),
+        () => openPeriodCapacityModal('2026-W50'),
+        () => openBottleneckResolverModal(db.departments[0].id, '2026-W50'),
+        () => openSavedViewsModal(),
+        () => resetDemoData(),
+        () => compactDatabaseNow(),
+      ];
+      let lockedOpenedAny = false;
+      const beforeLockedConf = confirmCount;
+      for (const fn of lockedCalls) {
+        capturedModal = '';
+        fn();
+        if (capturedModal.trim().length > 0) lockedOpenedAny = true;
+      }
+      const lockedBlockedAll = !lockedOpenedAny && confirmCount === beforeLockedConf;
+
+      // 2. Weekly-Ops-only user blocked from power-tools / PDF / compaction, while allowed triage & user menu
+      liveDB = db;
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      const woBlockedCalls = [
+        () => openCsvImportModal(),
+        () => openShiftProjectModal(db.projects[0].id),
+        () => openHolidayFactorModal(),
+        () => openPeriodCapacityModal('2026-W50'),
+        () => openBottleneckResolverModal(db.departments[0].id, '2026-W50'),
+        () => openSavedViewsModal(),
+        () => openExportPdfModal(),
+        () => compactDatabaseNow(),
+      ];
+      let woOpenedRestricted = false;
+      const beforeWoConf = confirmCount;
+      for (const fn of woBlockedCalls) {
+        capturedModal = '';
+        fn();
+        if (capturedModal.trim().length > 0) woOpenedRestricted = true;
+      }
+      const woBlockedPowerTools = !woOpenedRestricted && confirmCount === beforeWoConf;
+
+      capturedModal = '';
+      ppOpenWeeklyOpsUserMenu();
+      const woUserMenuAllowed = capturedModal.includes('ppWoMenuDarkBtn');
+
+      capturedModal = '';
+      ppOpenCarryOverTriageModal();
+      const woTriageAllowed = capturedModal.trim().length > 0;
+
+      // 3. Standard non-admin user blocked from resetDemoData & non-Sync user blocked from compactDatabaseNow
+      authApi.ppApplyAuthenticatedSession('user', stdUser);
+      const beforeStdConf = confirmCount;
+      resetDemoData();
+      compactDatabaseNow();
+      const stdBlockedDemoAndCompact = confirmCount === beforeStdConf;
+
+      return {
+        lockedBlockedAll,
+        woBlockedPowerTools,
+        woUserMenuAllowed,
+        woTriageAllowed,
+        stdBlockedDemoAndCompact,
+      };
+    } finally {
+      showModal = prevShowModal;
+      openConfirmModal = prevConfirm;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.lockedBlockedAll, true, 'Locked session blocks all workspace, power-tool, export, help, and maintenance modals');
+  assert.equal(out.woBlockedPowerTools, true, 'Weekly-Ops-only user cannot invoke power tools, PDF export modal, or database compaction');
+  assert.equal(out.woUserMenuAllowed, true, 'Weekly-Ops-only user can still open their scoped user menu');
+  assert.equal(out.woTriageAllowed, true, 'Weekly-Ops-only user can still open Carry-Over Triage modal');
+  assert.equal(out.stdBlockedDemoAndCompact, true, 'Standard non-Sync user cannot reset Demo Sandbox or run database compaction');
+});
+
+test('Pass 5 review fixes: project archive, clearPeriodAllocations, copyExecutiveBriefing, and CSV import RBAC/lock guards', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevPass = ppSyncPassphrase;
+    const prevShowModal = showModal;
+    const prevConfirm = openConfirmModal;
+
+    let modalCount = 0;
+    let confirmCount = 0;
+    showModal = () => { modalCount++; };
+    openConfirmModal = () => { confirmCount++; };
+
+    try {
+      const db = createSampleDemoDB();
+      const wkWithAlloc = Object.keys(db.allocations || {})[0]?.split('::')[2] || '2026-W50';
+      const woUser = {
+        id: 'u_wo_85', name: 'WO85', roleTitle: 'Eng', isAdmin: false, enabled: true,
+        defaultDeptRoadmapView: true, defaultDeptId: db.departments[0].id,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const projUser = {
+        id: 'u_proj_85', name: 'Proj85', roleTitle: 'PM', isAdmin: false, enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: false, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser, projUser] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+
+      // 1. Weekly-Ops-only user blocked from toggleArchiveProject, clearPeriodAllocations, copyExecutiveBriefing
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      const initArchived = Boolean(db.projects[0].archived);
+      toggleArchiveProject(db.projects[0].id);
+      const woArchiveBlocked = Boolean(db.projects[0].archived) === initArchived;
+
+      const cBefore = confirmCount;
+      clearPeriodAllocations(wkWithAlloc);
+      const woClearPeriodBlocked = confirmCount === cBefore;
+
+      const mBefore = modalCount;
+      await copyExecutiveBriefing();
+      const woBriefingBlocked = modalCount === mBefore;
+
+      // 2. Locked session blocked from toggleArchiveProject, clearPeriodAllocations, copyExecutiveBriefing
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      toggleArchiveProject(db.projects[0].id);
+      const lockedArchiveBlocked = Boolean(db.projects[0].archived) === initArchived;
+      clearPeriodAllocations(wkWithAlloc);
+      const lockedClearPeriodBlocked = confirmCount === cBefore;
+      await copyExecutiveBriefing();
+      const lockedBriefingBlocked = modalCount === mBefore;
+
+      // 3. Projects-tab user CAN archive/restore a project
+      liveDB = db;
+      authApi.ppApplyAuthenticatedSession('user', projUser);
+      toggleArchiveProject(db.projects[0].id);
+      const projUserArchived = Boolean(db.projects[0].archived) === !initArchived;
+      toggleArchiveProject(db.projects[0].id);
+
+      return {
+        woArchiveBlocked,
+        woClearPeriodBlocked,
+        woBriefingBlocked,
+        lockedArchiveBlocked,
+        lockedClearPeriodBlocked,
+        lockedBriefingBlocked,
+        projUserArchived,
+      };
+    } finally {
+      showModal = prevShowModal;
+      openConfirmModal = prevConfirm;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.woArchiveBlocked, true, 'Weekly-Ops-only user cannot toggleArchiveProject');
+  assert.equal(out.woClearPeriodBlocked, true, 'Weekly-Ops-only user cannot trigger clearPeriodAllocations');
+  assert.equal(out.woBriefingBlocked, true, 'Weekly-Ops-only user cannot trigger copyExecutiveBriefing');
+  assert.equal(out.lockedArchiveBlocked, true, 'Locked session cannot toggleArchiveProject');
+  assert.equal(out.lockedClearPeriodBlocked, true, 'Locked session cannot trigger clearPeriodAllocations');
+  assert.equal(out.lockedBriefingBlocked, true, 'Locked session cannot trigger copyExecutiveBriefing');
+  assert.equal(out.projUserArchived, true, 'Projects-tab user can archive and restore projects cleanly');
+});
+
+test('Pass 6 review fixes: Weekly-Ops & locked modal guards, Settings/Dump/Snapshot-pin RBAC, and overThreshold >= warnThreshold clamp', () => {
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevPass = ppSyncPassphrase;
+    const prevShowModal = showModal;
+    const prevConfirm = openConfirmModal;
+    const prevGetById = document.getElementById;
+
+    let modalCount = 0;
+    let confirmCount = 0;
+    showModal = () => { modalCount++; };
+    openConfirmModal = () => { confirmCount++; };
+
+    const settingsDom = {
+      setDaysPerWeek: { value: '5' },
+      setHoursPerDay: { value: '8' },
+      setWarnThreshold: { value: '120' },
+      setOverThreshold: { value: '100' },
+      setCurrency: { value: 'EUR' },
+      setFte3Basis: { value: 'capacityPct' },
+      setFte3Style: { value: 'glass' },
+      setFte3YellowPct: { value: '25' },
+      setFte3RedPct: { value: '50' },
+      setFte3YellowFte: { value: '1' },
+      setFte3RedFte: { value: '2.5' },
+      setMaxDumpHistory: { value: '15' },
+      setMaxChangeLog: { value: '100' },
+      setMaxSnapshots: { value: '10' },
+      setAutoPruneOnSave: { checked: true },
+      setUserName: { value: 'Admin' },
+    };
+
+    try {
+      const db = createSampleDemoDB();
+      db.snapshots = [{ id: 'sn_86', name: 'Snap86', pinned: false, data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [], allocationTasks: [] } }];
+      db.dumpHistory = [{ id: 'd_86', timestamp: '2026-12-01T00:00:00Z', type: 'JSON', filename: 'x.json', size: 100 }];
+      const woUser = {
+        id: 'u_wo_86', name: 'WO86', roleTitle: 'Eng', isAdmin: false, enabled: true,
+        defaultDeptRoadmapView: true, defaultDeptId: db.departments[0].id, simplifiedCheckInPrompt: true,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const projUser = {
+        id: 'u_proj_86', name: 'Proj86', roleTitle: 'PM', isAdmin: false, enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: false, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser, projUser] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+      document.getElementById = (id) => settingsDom[id] || prevGetById.call(document, id);
+
+      // 1. Weekly-Ops-only user blocked from openMilestoneModal, openCapacityModal, openFte3TuneModal, saveSettingsFromTab, clearDumpHistory, toggleSnapshotPin
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      const m0 = modalCount;
+      const c0 = confirmCount;
+      const origWarn = db.settings.warnThreshold;
+      openMilestoneModal('', db.projects[0].id);
+      openCapacityModal(db.departments[0].id, '2026-W50');
+      openFte3TuneModal();
+      saveSettingsFromTab();
+      clearDumpHistory();
+      toggleSnapshotPin('sn_86');
+      const woBlockedAll = modalCount === m0
+        && confirmCount === c0
+        && db.settings.warnThreshold === origWarn
+        && db.snapshots[0].pinned === false;
+
+      // Weekly-Ops-only user CAN still open allocation & cell detail modals cleanly
+      openAllocationModal(db.departments[0].id, db.projects[0].id, '2026-W50');
+      const woCanOpenAlloc = modalCount > m0;
+
+      // 2. Locked session blocked from cell/alloc/check-in/milestone/capacity/fte3/settings/dump/pin
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      const mLocked0 = modalCount;
+      const cLocked0 = confirmCount;
+      openCellDetailModal(db.departments[0].id, '2026-W50');
+      openAllocationModal(db.departments[0].id, db.projects[0].id, '2026-W50');
+      openWeeklyCheckInModal(db.departments[0].id);
+      openMilestoneModal('', db.projects[0].id);
+      openCapacityModal(db.departments[0].id, '2026-W50');
+      openFte3TuneModal();
+      saveSettingsFromTab();
+      clearDumpHistory();
+      toggleSnapshotPin('sn_86');
+      const lockedBlockedAll = modalCount === mLocked0 && confirmCount === cLocked0;
+
+      // 3. Projects user CAN open openMilestoneModal
+      liveDB = db;
+      authApi.ppApplyAuthenticatedSession('user', projUser);
+      const mProj0 = modalCount;
+      openMilestoneModal('', db.projects[0].id);
+      const projUserOpenedMs = modalCount > mProj0;
+
+      // 4. Admin saveSettingsFromTab clamps overThreshold >= warnThreshold
+      authApi.ppApplyAuthenticatedSession('admin');
+      saveSettingsFromTab();
+      const clampedThresholds = db.settings.warnThreshold === 120 && db.settings.overThreshold >= 120;
+
+      return {
+        woBlockedAll,
+        woCanOpenAlloc,
+        lockedBlockedAll,
+        projUserOpenedMs,
+        clampedThresholds,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      showModal = prevShowModal;
+      openConfirmModal = prevConfirm;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.woBlockedAll, true, 'Weekly-Ops-only user is blocked from milestone, capacity, FTE3 tuner, settings save, dump clear, and snapshot pin');
+  assert.equal(out.woCanOpenAlloc, true, 'Weekly-Ops-only user can still open allocation modal');
+  assert.equal(out.lockedBlockedAll, true, 'Locked session blocks cell, allocation, check-in, milestone, capacity, FTE3, settings, dump, and pin');
+  assert.equal(out.projUserOpenedMs, true, 'Projects-tab user can open Milestone modal');
+  assert.equal(out.clampedThresholds, true, 'saveSettingsFromTab clamps overThreshold >= warnThreshold');
+});
+
+test('Small-screen mobile layout containment CSS rules and bounded Weekly Ops controls prevent horizontal frame overflow', () => {
+  const styleBlocks = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]);
+  assert.ok(styleBlocks.length > 0, 'Compiled index.html contains <style> blocks');
+  const appCssBlock = styleBlocks.find(s => s.includes('SMALL-SCREEN MOBILE FRAME CONTAINMENT'));
+  assert.ok(appCssBlock, 'Compiled CSS includes SMALL-SCREEN MOBILE FRAME CONTAINMENT section');
+  const containmentIdx = appCssBlock.indexOf('SMALL-SCREEN MOBILE FRAME CONTAINMENT');
+
+  const mobileCss = appCssBlock.slice(containmentIdx);
+  const requiredTokens = [
+    '@media screen and (max-width: 767px)',
+    '@media screen and (max-width: 430px)',
+    '@media screen and (max-width: 380px)',
+    '#mobileMatrixBar',
+    '#mainWorkspace',
+    '#headerWorkspacePopover',
+    '#mobileBottomNav',
+    '#ppWeeklyOpsFocusBar',
+    '#modalCard',
+    '#ppLandingOverlay',
+    '#ppLockedScreen',
+    '#ppBootSplash',
+    'overflow-x: clip;',
+    'min-width: 0;',
+    'max-width: 100%;',
+    '.pp-wops-user-label',
+  ];
+  for (const token of requiredTokens) {
+    assert.ok(mobileCss.includes(token), `Mobile frame containment CSS includes ${token}`);
+  }
+  assert.equal(/@media\s+print\b/.test(mobileCss), false, 'Mobile frame containment block never modifies @media print rules');
+
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevFocus = ui.weeklyOpsFocusMode;
+    const prevFilterDept = ui.filterDept;
+    const prevUserName = ui.userName;
+    const prevPass = ppSyncPassphrase;
+    try {
+      const db = createSampleDemoDB();
+      db.departments[0].name = 'Very Long Cross-Functional Aerospace Propulsion & Avionics Verification Engineering Department';
+      const woUser = {
+        id: 'u_wo_mobile_87',
+        name: 'Maximilian Bartholomew Constellation-Engineering-Lead',
+        roleTitle: 'Lead',
+        isAdmin: false,
+        enabled: true,
+        defaultDeptRoadmapView: true,
+        defaultDeptId: db.departments[0].id,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      ui.weeklyOpsFocusMode = true;
+
+      return ppRenderWeeklyOpsFocusBar(db, ['2026-W50', '2026-W51'], db.projects);
+    } finally {
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ui.weeklyOpsFocusMode = prevFocus;
+      ui.filterDept = prevFilterDept;
+      ui.userName = prevUserName;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(/id="ppWeeklyOpsDeptSelect"[^>]*class="[^"]*\bw-full\b[^"]*\bmin-w-0\b[^"]*\bmax-w-full\b/.test(out), true, '#ppWeeklyOpsDeptSelect uses w-full, min-w-0, and max-w-full for narrow screens');
+  assert.equal(/id="ppWeeklyOpsUserMenuBtn"[^>]*class="[^"]*\bmax-w-full\b[^"]*\bmin-w-0\b/.test(out), true, '#ppWeeklyOpsUserMenuBtn uses max-w-full and min-w-0');
+  assert.equal(/class="[^"]*\bpp-wops-user-label\b[^"]*\btruncate\b/.test(out), true, '#ppWeeklyOpsUserMenuBtn username span truncates via .pp-wops-user-label and .truncate');
+  assert.equal(!/class="hidden sm:inline-flex[^"]*">[\s\S]*ppSetTaskFilter/.test(out), true, 'Weekly Ops task filter pills remain accessible and wrap cleanly on mobile');
+});
+
+test('Quick Wins 1-5: lock/RBAC guards on Gantt/Matrix/Sync/Tasks/UserSwitcher, dynamic mobile nav, SW cache hash, search clear & CSS trim', async () => {
+  // Check HTML, CSS trim & auto-stamped SW cache hash
+  assert.equal(html.includes('id="mobileBottomNav"'), true, 'Compiled HTML includes #mobileBottomNav');
+  assert.equal(/id="mobileBottomNav"[\s\S]{0,300}flex items-stretch/.test(html), true, '#mobileBottomNav uses flexible horizontal layout instead of fixed 5 columns');
+  assert.equal(html.includes('id="mobileFilterResetBar"'), true, 'Compiled HTML includes #mobileFilterResetBar');
+  assert.equal(html.includes('id="btnClearMatrixSearch"'), true, 'Compiled HTML includes #btnClearMatrixSearch');
+  assert.equal(html.includes('id="btnClearMobileMatrixSearch"'), true, 'Compiled HTML includes #btnClearMobileMatrixSearch');
+  assert.equal(html.includes('id="btnClearChangeLogSearch"'), true, 'Compiled HTML includes #btnClearChangeLogSearch');
+
+  const expectedSwHash = createHash('sha256').update(html).digest('hex').slice(0, 8);
+  const swTextNow = fs.readFileSync('sw.js', 'utf8');
+  assert.equal(
+    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.0.0-secure-icons-${expectedSwHash}';`),
+    true,
+    'sw.js CACHE_NAME carries the auto-stamped 8-char index.html content hash'
+  );
+
+  // Runtime checks inside sandbox
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevAutoSave = ui.autoSaveToFile;
+    const prevUserName = ui.userName;
+    const prevPass = ppSyncPassphrase;
+    const prevMatrixSearch = ui.matrixSearch;
+    const prevFilterDept = ui.filterDept;
+    const prevShowModal = showModal;
+    const prevConfirm = openConfirmModal;
+    const prevGetById = document.getElementById;
+
+    const makeEl = (val = '') => {
+      const hidden = new Set(['hidden']);
+      return {
+        value: val,
+        textContent: '',
+        innerHTML: '',
+        focused: false,
+        focus() { this.focused = true; },
+        classList: {
+          add(c) { hidden.add(c); },
+          remove(c) { hidden.delete(c); },
+          toggle(c, force) {
+            const on = force === undefined ? !hidden.has(c) : Boolean(force);
+            if (on) hidden.add(c);
+            else hidden.delete(c);
+          },
+          contains(c) { return hidden.has(c); },
+        },
+      };
+    };
+
+    const domMap = {
+      mobileFilterResetBar: makeEl(),
+      mobileFilterResetSummary: makeEl(),
+      btnClearMatrixSearch: makeEl(),
+      btnClearMobileMatrixSearch: makeEl(),
+      matrixSearchInput: makeEl(''),
+      mMatrixSearchInput: makeEl(''),
+      changeLogSearch: makeEl('pump'),
+      btnClearChangeLogSearch: makeEl(),
+      mobileActiveFiltersBadge: makeEl(),
+    };
+    domMap.btnClearChangeLogSearch.classList.remove('hidden');
+
+    let modalCount = 0;
+    let confirmCount = 0;
+    showModal = () => { modalCount++; };
+    openConfirmModal = () => { confirmCount++; };
+    document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+
+    try {
+      const db = createSampleDemoDB();
+      const woUser = {
+        id: 'u_wo_88',
+        name: 'WO88',
+        roleTitle: 'Lead',
+        isAdmin: false,
+        enabled: true,
+        defaultDeptRoadmapView: true,
+        defaultDeptId: db.departments[0].id,
+        permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false },
+      };
+      const projUser = {
+        id: 'u_proj_88',
+        name: 'Proj88',
+        roleTitle: 'PM',
+        isAdmin: false,
+        enabled: true,
+        permissions: { tabs: { matrix: true, projects: true, health: false, data: false, sync: false }, finance: false },
+      };
+      db.accessControl = { adminName: 'Admin', users: [woUser, projUser] };
+      liveDB = db;
+      ui.demoMode = false;
+      ppSyncPassphrase = 'AdminPass!2026';
+
+      // 1. Weekly-Ops-only user blocked from Gantt modal, Gantt PDF export, Matrix reorder/copyPeriod, and Sync mutators
+      authApi.ppApplyAuthenticatedSession('user', woUser);
+      const dept0Before = db.departments[0].id;
+      const autoSaveBefore = Boolean(ui.autoSaveToFile);
+      const m0 = modalCount;
+      const c0 = confirmCount;
+
+      const ganttPdfWo = await __ppGantt.ui.exportFullPdfDirect(db.projects[0].id);
+      await openProjectGanttModal(db.projects[0].id);
+      moveRowOrder('department', db.departments[0].id, 1);
+      copyPeriodToNext('2026-W50');
+      unlinkSharedFile();
+      toggleAutoSave(!autoSaveBefore);
+
+      const woBlocked = ganttPdfWo.reason === 'forbidden'
+        && modalCount === m0
+        && confirmCount === c0
+        && db.departments[0].id === dept0Before
+        && Boolean(ui.autoSaveToFile) === autoSaveBefore;
+
+      // 2. Locked session blocked from Gantt, Tasks, Quick User Switcher, and Sync
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      const ganttPdfLocked = await __ppGantt.ui.exportFullPdfDirect(db.projects[0].id);
+      const taskLocked = ppAddAllocationTask(db.departments[0].id, db.projects[0].id, '2026-W50', 'Blocked when locked');
+      const userBeforeLock = ui.userName;
+      setActiveUserName('Hacker');
+      openUserSwitcherModal();
+      openLinkedFilePathModal('company.json');
+      const lockedBlocked = ganttPdfLocked.reason === 'locked'
+        && taskLocked === null
+        && ui.userName === userBeforeLock
+        && modalCount === m0;
+
+      // 3. Projects-tab user CAN reorder roadmap and pass Gantt permission gate
+      liveDB = db;
+      authApi.ppApplyAuthenticatedSession('user', projUser);
+      moveRowOrder('department', db.departments[0].id, 1);
+      const projCanReorder = db.departments[0].id !== dept0Before;
+      moveRowOrder('department', dept0Before, -1);
+
+      // 4. Mobile reset bar + clear search controls respond to filters and clearChangeLogSearch()
+      ui.filterDept = db.departments[0].id;
+      ui.matrixSearch = 'alpha';
+      syncMobileControlsUI(db);
+      const activeBarShown = !domMap.mobileFilterResetBar.classList.contains('hidden');
+      const clearSearchShown = !domMap.btnClearMatrixSearch.classList.contains('hidden') && !domMap.btnClearMobileMatrixSearch.classList.contains('hidden');
+
+      clearChangeLogSearch();
+      const logCleared = domMap.changeLogSearch.value === ''
+        && domMap.changeLogSearch.focused === true
+        && domMap.btnClearChangeLogSearch.classList.contains('hidden');
+
+      ui.filterDept = 'all';
+      ui.matrixSearch = '';
+      syncMobileControlsUI(db);
+      const activeBarHiddenAfterReset = domMap.mobileFilterResetBar.classList.contains('hidden');
+
+      return {
+        woBlocked,
+        lockedBlocked,
+        projCanReorder,
+        activeBarShown,
+        clearSearchShown,
+        logCleared,
+        activeBarHiddenAfterReset,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      showModal = prevShowModal;
+      openConfirmModal = prevConfirm;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ui.autoSaveToFile = prevAutoSave;
+      ui.userName = prevUserName;
+      ppSyncPassphrase = prevPass;
+      ui.matrixSearch = prevMatrixSearch;
+      ui.filterDept = prevFilterDept;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.woBlocked, true, 'Weekly-Ops-only user is blocked from Gantt, matrix reorder/copy-period, and Sync actions');
+  assert.equal(out.lockedBlocked, true, 'Locked session blocks Gantt, allocation tasks, user switcher, and Sync path modal');
+  assert.equal(out.projCanReorder, true, 'Projects-tab user retains matrix row reordering');
+  assert.equal(out.activeBarShown, true, '#mobileFilterResetBar reveals when mobile filters are active');
+  assert.equal(out.clearSearchShown, true, 'Desktop and mobile roadmap clear-search buttons appear when search text is present');
+  assert.equal(out.logCleared, true, 'clearChangeLogSearch clears #changeLogSearch, hides clear button, and restores focus');
+  assert.equal(out.activeBarHiddenAfterReset, true, '#mobileFilterResetBar hides once filters are cleared');
+});
+
+test('Full polish pass: Projects filter bar, mobile Command Palette triggers, beforeunload/Undo lock guard, PWA shortcuts, dark-mode parity, scroll shadows & JS trim', () => {
+  // 1. Static HTML, Manifest, CSS & JS trim assertions
+  assert.equal(html.includes('id="projectsPortfolioFilterBar"'), true, 'Compiled HTML includes #projectsPortfolioFilterBar');
+  assert.equal(html.includes('id="projectsSearchInput"'), true, 'Compiled HTML includes #projectsSearchInput');
+  assert.equal(html.includes('id="projectsStatusFilterPills"'), true, 'Compiled HTML includes #projectsStatusFilterPills');
+  assert.equal(html.includes('data-proj-status="at risk"'), true, 'Compiled HTML includes At Risk status filter button');
+  assert.equal(html.includes('id="btnClearProjectsSearch"'), true, 'Compiled HTML includes #btnClearProjectsSearch');
+  assert.equal(html.includes('id="mobileQuickCmdBtn"'), true, 'Compiled HTML includes #mobileQuickCmdBtn');
+  assert.equal(html.includes('id="headerMenuCommandPaletteBtn"'), true, 'Compiled HTML includes #headerMenuCommandPaletteBtn');
+
+  const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+  assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 3, 'manifest.webmanifest declares at least 3 PWA shortcuts');
+  for (const sc of manifest.shortcuts) {
+    assert.ok(sc.name && sc.url && Array.isArray(sc.icons) && sc.icons[0]?.src, 'Each PWA shortcut has name, url, and icon');
+    assert.equal(fs.existsSync(sc.icons[0].src.replace(/^\.\//, '')), true, `PWA shortcut icon exists on disk (${sc.icons[0].src})`);
+  }
+
+  const styleBlocks = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]);
+  const appCssBlock = styleBlocks.find(s => s.includes('POLISH: DARK-MODE PARITY'));
+  assert.ok(appCssBlock, 'Compiled CSS includes POLISH: DARK-MODE PARITY section');
+  assert.ok(appCssBlock.includes('#mobileFilterResetBar'), 'Dark-mode CSS covers #mobileFilterResetBar');
+  assert.ok(appCssBlock.includes('.pp-search-clear-btn'), 'Dark-mode CSS covers .pp-search-clear-btn');
+  assert.ok(appCssBlock.includes('#projectsPortfolioFilterBar'), 'Dark-mode CSS covers #projectsPortfolioFilterBar');
+  assert.ok(appCssBlock.includes('@keyframes ppTabFadeIn'), 'CSS includes subtle tab-switch fade-in');
+  assert.ok(appCssBlock.includes('prefers-reduced-motion'), 'CSS includes prefers-reduced-motion safeguard');
+
+  assert.ok(Buffer.byteLength(html, 'utf8') < 3100 * 1024, 'JS comment/indent minification trimmed compiled index.html under 3100 KB');
+
+  // 2. Runtime behavior checks
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevWhatIfDb = whatIfDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevProjSearch = ui.projectsSearch;
+    const prevProjStatus = ui.projectsStatusFilter;
+    const prevPass = ppSyncPassphrase;
+    const prevGetById = document.getElementById;
+
+    const makeEl = (val = '') => {
+      const hidden = new Set(['hidden']);
+      const attrs = {};
+      return {
+        value: val,
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        focused: false,
+        focus() { this.focused = true; },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return attrs[k] ?? null; },
+        querySelectorAll: () => [],
+        classList: {
+          add(c) { hidden.add(c); },
+          remove(c) { hidden.delete(c); },
+          toggle(c, force) {
+            const on = force === undefined ? !hidden.has(c) : Boolean(force);
+            if (on) hidden.add(c);
+            else hidden.delete(c);
+          },
+          contains(c) { return hidden.has(c); },
+        },
+      };
+    };
+
+    const pillAll = makeEl(); pillAll.setAttribute('data-proj-status', 'all');
+    const pillPipe = makeEl(); pillPipe.setAttribute('data-proj-status', 'pipeline');
+    const pillsHost = makeEl();
+    pillsHost.querySelectorAll = () => [pillAll, pillPipe];
+
+    const domMap = {
+      dataProjectsBody: makeEl(),
+      dataMilestonesBody: makeEl(),
+      projectsSearchInput: makeEl(''),
+      btnClearProjectsSearch: makeEl(),
+      projectsFilteredCount: makeEl(),
+      projectsStatusFilterPills: pillsHost,
+    };
+
+    document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+
+    try {
+      const db = createSampleDemoDB();
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      whatIfDB = null;
+      saveQueued = false;
+      clearUndoHistory();
+      ppSyncPassphrase = 'AdminPass!2026';
+      authApi.ppApplyAuthenticatedSession('admin');
+
+      // Filter by status = pipeline
+      setProjectsStatusFilter('pipeline');
+      const pipelineCountTxt = domMap.projectsFilteredCount.textContent;
+      const pipelineBody = domMap.dataProjectsBody.innerHTML;
+      const pipePillPressed = pillPipe.getAttribute('aria-pressed');
+
+      // Filter by status = at risk
+      setProjectsStatusFilter('at risk');
+      const atRiskBody = domMap.dataProjectsBody.innerHTML;
+
+      // Filter by search = Nova (with status back to all)
+      setProjectsStatusFilter('all');
+      setProjectsSearch('Nova');
+      const searchCountTxt = domMap.projectsFilteredCount.textContent;
+      const searchClearVisible = !domMap.btnClearProjectsSearch.classList.contains('hidden');
+      const searchBody = domMap.dataProjectsBody.innerHTML;
+
+      // Empty result offers Reset Filters
+      setProjectsSearch('zzz_no_match_zzz');
+      const emptyFilterHasReset = domMap.dataProjectsBody.innerHTML.includes('Reset Filters');
+
+      // clearProjectsSearch restores input + hides clear button + restores focus
+      clearProjectsSearch();
+      const searchResetOk = domMap.projectsSearchInput.value === ''
+        && domMap.projectsSearchInput.focused === true
+        && domMap.btnClearProjectsSearch.classList.contains('hidden');
+
+      // ppHasPendingUnsavedWork tracks What-If edits and suppresses in Demo or Locked mode
+      const cleanUnsaved = ppHasPendingUnsavedWork();
+      ui.whatIfMode = true;
+      whatIfDB = createSampleDemoDB();
+      const whatIfUnsaved = ppHasPendingUnsavedWork();
+      ui.whatIfMode = false;
+      whatIfDB = null;
+
+      // Locked session blocks undoLastChange & redoLastChange & ppHasPendingUnsavedWork
+      pushUndoState('Test Step');
+      const undoBefore = _undoStack.length;
+      authApi.ppEnterInitialLockedGate('company.json', 'manual');
+      const lockedUnsaved = ppHasPendingUnsavedWork();
+      undoLastChange();
+      redoLastChange();
+      const undoBlockedWhenLocked = _undoStack.length === undoBefore;
+
+      return {
+        pipelineCountTxt,
+        hasBrandInPipeline: pipelineBody.includes('Enterprise Portal Refresh'),
+        excludesNovaInPipeline: !pipelineBody.includes('Project Nova'),
+        hasCloudInAtRisk: atRiskBody.includes('Cloud EU Migration'),
+        excludesNovaInAtRisk: !atRiskBody.includes('Project Nova'),
+        pipePillPressed,
+        searchCountTxt,
+        searchClearVisible,
+        hasNovaInSearch: searchBody.includes('Project Nova'),
+        emptyFilterHasReset,
+        searchResetOk,
+        cleanUnsaved,
+        whatIfUnsaved,
+        lockedUnsaved,
+        undoBlockedWhenLocked,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      whatIfDB = prevWhatIfDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.projectsSearch = prevProjSearch;
+      ui.projectsStatusFilter = prevProjStatus;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.hasBrandInPipeline && out.excludesNovaInPipeline, true, 'Pipeline status filter isolates tentative projects');
+  assert.equal(out.hasCloudInAtRisk && out.excludesNovaInAtRisk, true, 'At Risk status filter isolates At Risk projects');
+  assert.equal(out.pipePillPressed, 'true', 'Active status filter pill updates aria-pressed="true"');
+  assert.equal(out.hasNovaInSearch && out.searchClearVisible, true, 'Projects text search filters rows and reveals clear button');
+  assert.equal(out.emptyFilterHasReset, true, 'Empty project search shows one-tap Reset Filters button');
+  assert.equal(out.searchResetOk, true, 'clearProjectsSearch clears input, hides clear button, and restores focus');
+  assert.equal(out.cleanUnsaved === false && out.whatIfUnsaved === true && out.lockedUnsaved === false, true, 'ppHasPendingUnsavedWork detects What-If unsaved edits and returns false when clean or locked');
+  assert.equal(out.undoBlockedWhenLocked, true, 'undoLastChange & redoLastChange are blocked while session is locked');
+});
+
+test('Gantt supports defining both a Start Date (SNET) and Predecessors inline, by drag, and in Task Details while respecting CPM', () => {
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
+  const scriptSrc = scriptMatch ? scriptMatch[1] : html;
+  assert.equal(scriptSrc.includes("field === 'start'"), true, 'Gantt UI handles inline data-gt-field="start" edits');
+  assert.equal(scriptSrc.includes("hasPreds ? 'SNET' : 'MSO'"), true, 'Gantt bar drag uses predecessor-safe SNET when task has predecessors');
+  assert.equal(scriptSrc.includes("el.id === 'gtEdCDate'"), true, 'Task Details modal auto-promotes ASAP to SNET when Start Date changes');
+
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const db = createSampleDemoDB();
+    const doc = gt.data.createEmptyGantt(db.projects[0], 'Tester', 'p_start_pred');
+    doc.projectStart = '2026-12-07';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 's1', parentId: null, name: 'Phase 1', deptId: '', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't1', parentId: 's1', name: 'Upstream Task', deptId: 'd_eng', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't2', parentId: 's1', name: 'Combined Start+Pred', deptId: 'd_ops', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't1', type: 'FS', lagDays: 0 }], constraintType: 'SNET', constraintDate: '2026-12-14' },
+    ];
+
+    // Case A: SNET (2026-12-14) is later than pred finish (2026-12-08) -> starts on 2026-12-14
+    const schedA = gt.cpm.scheduleGantt(doc, { db });
+    const aT1 = schedA.byId.get('t1');
+    const aT2 = schedA.byId.get('t2');
+
+    // Case B: Upstream grows to 10d (finishes 2026-12-18) -> pred pushes t2 to 2026-12-21 (> SNET), zero float on both!
+    doc.tasks[1].durationDays = 10;
+    const schedB = gt.cpm.scheduleGantt(doc, { db });
+    const bT1 = schedB.byId.get('t1');
+    const bT2 = schedB.byId.get('t2');
+
+    // Case C: Clearing SNET back to ASAP in Case A scenario eliminates artificial slack so both become critical
+    doc.tasks[1].durationDays = 2;
+    doc.tasks[2].constraintType = 'ASAP';
+    doc.tasks[2].constraintDate = '';
+    const schedC = gt.cpm.scheduleGantt(doc, { db });
+    const cT1 = schedC.byId.get('t1');
+    const cT2 = schedC.byId.get('t2');
+
+    const dlgHtml = gt.view.buildDialogHtml({
+      project: db.projects[0],
+      doc,
+      scheduled: schedA,
+      uiState: { zoom: 'week', showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 540, expanded: false },
+      syncText: 'Saved',
+      syncTone: 'idle',
+      canUndo: false,
+      canRedo: false,
+      selectedId: 't2',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_SP.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 720,
+      overlay: { type: 'task', task: doc.tasks[2] },
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: db.departments,
+    });
+
+    return {
+      aT2Start: aT2.start,
+      aT1Float: aT1.totalFloat,
+      aT2Crit: aT2.isCritical,
+      bT2Start: bT2.start,
+      bT1Crit: bT1.isCritical,
+      bT2Crit: bT2.isCritical,
+      cT2Start: cT2.start,
+      cT1Crit: cT1.isCritical,
+      cT2Crit: cT2.isCritical,
+      dlgHtml,
+    };
+  })()`, sandbox);
+
+  assert.equal(out.aT2Start, '2026-12-14', 'Task with both SNET and earlier FS predecessor starts on SNET date');
+  assert.ok(out.aT1Float > 0, 'Downstream SNET later than predecessor creates positive float on upstream task');
+  assert.equal(out.aT2Crit, true, 'Constrained task at project end has zero float and is critical');
+  assert.equal(out.bT2Start, '2026-12-21', 'When predecessor extends past SNET, predecessor drives task start later');
+  assert.equal(out.bT1Crit && out.bT2Crit, true, 'Full chain becomes critical once predecessor pushes past SNET');
+  assert.equal(out.cT2Start, '2026-12-09', 'Resetting SNET to ASAP snaps task back to predecessor finish + 1 work day');
+  assert.equal(out.cT1Crit && out.cT2Crit, true, 'Resetting downstream pin to ASAP restores full critical path');
+  assert.equal(/<td[^>]*>26-12-07<\/td>/.test(out.dlgHtml), true, 'Summary row keeps read-only rolled-up start date');
+  assert.equal(/<input type="date"[^>]*data-gt-field="start" data-task-id="t2"/.test(out.dlgHtml), true, 'Leaf tasks and milestones render inline editable <input type="date" data-gt-field="start">');
+  assert.equal(/<input type="date"[^>]*data-task-id="s1"/.test(out.dlgHtml), false, 'Summary rows do not render editable start input');
+  assert.equal(/id="gtEdCDate"[^>]*data-orig-start="2026-12-09"/.test(out.dlgHtml) || /id="gtEdCDate"[^>]*data-orig-start="/.test(out.dlgHtml), true, 'Task Details modal includes data-orig-start attribute on Start Date input');
+});
+
+test('Gantt Driving Path traces longest chain behind pinned dates, excludes completed/slack branches, and targets selected milestones', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const db = createSampleDemoDB();
+    const doc = gt.data.createEmptyGantt(db.projects[0], 'Tester', 'p_drive');
+    doc.projectStart = '2026-12-07';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 's1', parentId: null, name: 'Phase 1', deptId: '', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't_done', parentId: 's1', name: 'Done Prep', deptId: 'd_eng', durationDays: 2, percentComplete: 100, isMilestone: false, predecessors: [] },
+      { id: 't1', parentId: 's1', name: 'Design', deptId: 'd_eng', durationDays: 4, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't_done', type: 'FS', lagDays: 0 }] },
+      { id: 'm_mid', parentId: 's1', name: 'Design Gate', deptId: 'd_eng', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 't1', type: 'FS', lagDays: 0 }] },
+      { id: 't2', parentId: 's1', name: 'Build', deptId: 'd_ops', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'm_mid', type: 'FS', lagDays: 0 }] },
+      { id: 't_short', parentId: 's1', name: 'Parallel Docs', deptId: 'd_des', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't_done', type: 'FS', lagDays: 0 }] },
+      // Pinned 2+ workdays later than t2 finishes -> creates positive float on t1/m_mid/t2!
+      { id: 'm_end', parentId: 's1', name: 'Final Release Gate', deptId: 'd_ops', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 't2', type: 'FS', lagDays: 0 }, { taskId: 't_short', type: 'FS', lagDays: 0 }], constraintType: 'SNET', constraintDate: '2026-12-28' },
+    ];
+
+    const sched = gt.cpm.scheduleGantt(doc, { db });
+    const midTrace = gt.cpm.computeDrivingPathToTarget(sched, 'm_mid');
+
+    const baseCtx = {
+      project: db.projects[0],
+      doc,
+      scheduled: sched,
+      syncText: 'Saved',
+      syncTone: 'idle',
+      canUndo: false,
+      canRedo: false,
+      hasConflict: false,
+      fileName: 'gantt_DR.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 720,
+      overlay: null,
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: db.departments,
+    };
+
+    const htmlProjDrive = gt.view.buildDialogHtml({
+      ...baseCtx,
+      selectedId: '',
+      uiState: { zoom: 'week', showCritical: true, showDriving: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 540, expanded: false },
+    });
+    const htmlMidDrive = gt.view.buildDialogHtml({
+      ...baseCtx,
+      selectedId: 'm_mid',
+      uiState: { zoom: 'week', showCritical: true, showDriving: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 540, expanded: false },
+    });
+
+    return {
+      criticalCount: sched.criticalCount,
+      t2Float: sched.byId.get('t2').totalFloat,
+      t2Crit: sched.byId.get('t2').isCritical,
+      drivingIds: Array.from(sched.drivingPathIds).sort(),
+      doneIsDriving: sched.byId.get('t_done').isDriving,
+      shortIsDriving: sched.byId.get('t_short').isDriving,
+      midTraceIds: Array.from(midTrace.nodeIds).sort(),
+      htmlProjDrive,
+      htmlMidDrive,
+    };
+  })()`, sandbox);
+
+  assert.equal(out.criticalCount, 1, 'Strict CPM still sees only 1 critical item (pinned m_end)');
+  assert.ok(out.t2Float > 0 && out.t2Crit === false, 'Upstream t2 has positive float due to downstream SNET pin');
+  assert.deepEqual(Array.from(out.drivingIds), ['m_end', 'm_mid', 't1', 't2'], 'Project Driving Path follows longest incomplete chain behind pinned m_end');
+  assert.equal(out.doneIsDriving, false, '100% completed task is excluded from Driving Path');
+  assert.equal(out.shortIsDriving, false, 'Shorter parallel slack branch is excluded from Driving Path');
+  assert.deepEqual(Array.from(out.midTraceIds), ['m_mid', 't1'], 'Target trace for m_mid captures only its incomplete driving predecessors');
+  assert.equal(out.htmlProjDrive.includes('data-gt-act="toggle-driving"'), true, 'Toolbar renders Driving Path toggle button');
+  assert.equal(out.htmlProjDrive.includes('#ppGtArrowDrive'), true, 'Timeline SVG marks driving dependency arrows with amber marker');
+  assert.equal(out.htmlProjDrive.includes('pp-gt-drive-dot'), true, 'Task grid renders amber driving indicator dot on driving rows');
+  assert.equal(out.htmlProjDrive.includes('4 Driving'), true, 'Header badge shows project-level Driving node count');
+  assert.equal(out.htmlMidDrive.includes('Driving &rarr; #4 Design Gate (2)'), true, 'Header badge shows selected-target Driving Predecessors scope');
 });
 
 let passed = 0;
