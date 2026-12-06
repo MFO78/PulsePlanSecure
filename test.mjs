@@ -8812,6 +8812,29 @@ test('Gantt bug-fix regressions: summary SS uses P.start, exact drag date math, 
       ui.demoMode = prevDemo;
     }
 
+    // 8. Remaining-Work Critical Path (Option 2): completing longer parallel branch puts remaining chain on critical path while keeping scheduled dates fixed
+    const remDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_rem_crit',
+      projectCode: 'RMC',
+      projectName: 'Remaining Critical',
+      projectStart: '2026-12-07',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+      tasks: [
+        { id: 't2', parentId: null, name: 'Step 2', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 't3', parentId: null, name: 'Step 3', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't2', type: 'FS', lagDays: 0 }] },
+        { id: 't4', parentId: null, name: 'Step 4', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't3', type: 'FS', lagDays: 0 }] },
+        { id: 't5', parentId: null, name: 'test', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't4', type: 'FS', lagDays: 0 }] },
+        { id: 't6', parentId: null, name: 'Parallel Done', durationDays: 10, percentComplete: 100, isMilestone: false, predecessors: [{ taskId: 't4', type: 'FS', lagDays: 0 }] },
+        { id: 't7', parentId: null, name: 'After Parallel', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't6', type: 'FS', lagDays: 0 }, { taskId: 't5', type: 'FS', lagDays: 0 }] },
+      ],
+    };
+    const remSched = gt.cpm.scheduleGantt(remDoc, { db: { departments: [], settings: { companyHolidays: [] } } });
+    const rem3Doc = JSON.parse(JSON.stringify(remDoc));
+    rem3Doc.tasks.splice(4, 0, { id: 't5b', parentId: null, name: 'Longer Open', durationDays: 8, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't4', type: 'FS', lagDays: 0 }] });
+    rem3Doc.tasks[rem3Doc.tasks.length - 1].predecessors.push({ taskId: 't5b', type: 'FS', lagDays: 0 });
+    const rem3Sched = gt.cpm.scheduleGantt(rem3Doc, { db: { departments: [], settings: { companyHolidays: [] } } });
+
     return {
       succStart: ssSched.byId.get('succ').start,
       c1Critical: ssSched.byId.get('c1').isCritical,
@@ -8861,6 +8884,20 @@ test('Gantt bug-fix regressions: summary SS uses P.start, exact drag date math, 
         companyHolidays: [],
         departments: [],
       }),
+      remCrit: {
+        t2Crit: remSched.byId.get('t2').isCritical,
+        t3Crit: remSched.byId.get('t3').isCritical,
+        t4Crit: remSched.byId.get('t4').isCritical,
+        t5Crit: remSched.byId.get('t5').isCritical,
+        t5Float: remSched.byId.get('t5').totalFloat,
+        t6Crit: remSched.byId.get('t6').isCritical,
+        t7Crit: remSched.byId.get('t7').isCritical,
+        t7Start: remSched.byId.get('t7').start,
+        b3t5Crit: rem3Sched.byId.get('t5').isCritical,
+        b3t5Float: rem3Sched.byId.get('t5').totalFloat,
+        b3t5bCrit: rem3Sched.byId.get('t5b').isCritical,
+        b3t5bFloat: rem3Sched.byId.get('t5b').totalFloat,
+      },
     };
   })()`, ctx);
 
@@ -8920,6 +8957,15 @@ test('Gantt bug-fix regressions: summary SS uses P.start, exact drag date math, 
     html.includes("dlg.addEventListener('cancel'") && html.includes('showDialogFeedback(`Added '),
     'Compiled bundle intercepts dialog cancel and surfaces holiday feedback in top layer'
   );
+  assert.equal(reg.remCrit.t7Start, '2027-01-11', 'Option 2 keeps scheduled dates fixed (t7 stays anchored after completed t6)');
+  assert.equal(reg.remCrit.t6Crit, false, 'Completed longer parallel branch stays non-critical');
+  assert.equal(reg.remCrit.t5Crit, true, 'Shorter open branch ("test") becomes critical when longer parallel branch is 100% done');
+  assert.equal(reg.remCrit.t5Float, 0);
+  assert.equal(reg.remCrit.t2Crit && reg.remCrit.t3Crit && reg.remCrit.t4Crit && reg.remCrit.t7Crit, true, 'Remaining-work critical chain connects cleanly across t2 -> t3 -> t4 -> test -> t7');
+  assert.equal(reg.remCrit.b3t5bCrit, true, 'Longest remaining parallel branch (8d) takes critical path over shorter open branch (5d)');
+  assert.equal(reg.remCrit.b3t5bFloat, 0);
+  assert.equal(reg.remCrit.b3t5Crit, false, 'Shorter open branch keeps positive remaining float against longer open branch');
+  assert.equal(reg.remCrit.b3t5Float, 3);
 });
 
 test('Gantt UX & fte3 style fixes: Glass/Solid 3-level toggle, detailed cycle diagnostics + Fix Cycles, summary collapse, uncropped % width, multiselect delete & chart in Print PDF', () => {

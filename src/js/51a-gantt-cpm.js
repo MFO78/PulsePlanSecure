@@ -655,6 +655,59 @@
       });
     }
 
+    function resolveEdgePredTimes(edge, esMap, efMap) {
+      let pEs = NaN;
+      let pEf = NaN;
+      if (edge.predSummaryId) {
+        edge.predLeaves.forEach(pl => {
+          const v = esMap.get(pl);
+          if (Number.isFinite(v) && (!Number.isFinite(pEs) || v < pEs)) pEs = v;
+        });
+      } else {
+        pEs = esMap.get(edge.predId);
+        pEf = efMap.get(edge.predId);
+      }
+      return { pEs, pEf };
+    }
+
+    function computeEdgeReqEs(edge, esMap, efMap, dur, isMs, baseMs) {
+      const { pEs, pEf } = resolveEdgePredTimes(edge, esMap, efMap);
+      if (!Number.isFinite(pEs) || (!edge.predSummaryId && !Number.isFinite(pEf))) return NaN;
+      if (edge.type === 'FS') return addWorkOffset(pEf, (isMs ? 0 : 1) + edge.lagDays, cal);
+      if (edge.type === 'SS') return addWorkOffset(pEs, edge.lagDays, cal);
+      if (edge.type === 'FF') {
+        const reqEf = addWorkOffset(pEf, edge.lagDays, cal);
+        return isMs ? reqEf : addWorkOffset(reqEf, -(dur - 1), cal);
+      }
+      if (edge.type === 'SF') {
+        const reqEf = addWorkOffset(pEs, edge.lagDays, cal);
+        return isMs ? reqEf : addWorkOffset(reqEf, -(dur - 1), cal);
+      }
+      return baseMs;
+    }
+
+    function computeSuccConstraint(edge, idEs, idEf, sLs, sLf, sEs, sEf, succIsMs, dur, isMs, curProjEndMs) {
+      let reqLf = curProjEndMs;
+      let slackToSucc = Infinity;
+      if (edge.type === 'FS') {
+        const gap = succIsMs ? 0 : 1;
+        reqLf = addWorkOffset(sLs, -(gap + edge.lagDays), cal);
+        slackToSucc = workingDaysDelta(addWorkOffset(idEf, gap + edge.lagDays, cal), sEs, cal);
+      } else if (edge.type === 'SS') {
+        const reqLs = addWorkOffset(sLs, -edge.lagDays, cal);
+        reqLf = isMs ? reqLs : addWorkOffset(reqLs, dur - 1, cal);
+        slackToSucc = workingDaysDelta(addWorkOffset(idEs, edge.lagDays, cal), sEs, cal);
+      } else if (edge.type === 'FF') {
+        reqLf = addWorkOffset(sLf, -edge.lagDays, cal);
+        slackToSucc = workingDaysDelta(addWorkOffset(idEf, edge.lagDays, cal), sEf, cal);
+      } else if (edge.type === 'SF') {
+        const reqLs = addWorkOffset(sLf, -edge.lagDays, cal);
+        reqLf = isMs ? reqLs : addWorkOffset(reqLs, dur - 1, cal);
+        slackToSucc = workingDaysDelta(addWorkOffset(idEs, edge.lagDays, cal), sEf, cal);
+      }
+      return { reqLf, slackToSucc };
+    }
+
     // Forward Pass
     const ES = new Map();
     const EF = new Map();
@@ -673,32 +726,8 @@
         es = snapToNextWorkDay(cDateMs, cal);
       } else {
         preds.forEach(edge => {
-          let pEs = NaN;
-          let pEf = NaN;
-          if (edge.predSummaryId) {
-            edge.predLeaves.forEach(pl => {
-              const v = ES.get(pl);
-              if (Number.isFinite(v) && (!Number.isFinite(pEs) || v < pEs)) pEs = v;
-            });
-          } else {
-            pEs = ES.get(edge.predId);
-            pEf = EF.get(edge.predId);
-          }
-          if (!Number.isFinite(pEs) || (!edge.predSummaryId && !Number.isFinite(pEf))) return;
-          let reqEs = baseStartMs;
-          if (edge.type === 'FS') {
-            const gap = isMs ? 0 : 1;
-            reqEs = addWorkOffset(pEf, gap + edge.lagDays, cal);
-          } else if (edge.type === 'SS') {
-            reqEs = addWorkOffset(pEs, edge.lagDays, cal);
-          } else if (edge.type === 'FF') {
-            const reqEf = addWorkOffset(pEf, edge.lagDays, cal);
-            reqEs = isMs ? reqEf : addWorkOffset(reqEf, -(dur - 1), cal);
-          } else if (edge.type === 'SF') {
-            const reqEf = addWorkOffset(pEs, edge.lagDays, cal);
-            reqEs = isMs ? reqEf : addWorkOffset(reqEf, -(dur - 1), cal);
-          }
-          if (reqEs > es) es = reqEs;
+          const reqEs = computeEdgeReqEs(edge, ES, EF, dur, isMs, baseStartMs);
+          if (Number.isFinite(reqEs) && reqEs > es) es = reqEs;
         });
         if (cType === 'SNET' && Number.isFinite(cDateMs)) {
           const snappedC = snapToNextWorkDay(cDateMs, cal);
@@ -763,30 +792,9 @@
         const succIsMs = leafIsMs.get(edge.succId);
         if (!Number.isFinite(sLs) || !Number.isFinite(sLf)) return;
 
-        let reqLf = projectFinishMs;
-        let slackToSucc = Infinity;
-
-        if (edge.type === 'FS') {
-          const gap = succIsMs ? 0 : 1;
-          reqLf = addWorkOffset(sLs, -(gap + edge.lagDays), cal);
-          const earliestAllowedSucc = addWorkOffset(EF.get(id), gap + edge.lagDays, cal);
-          slackToSucc = workingDaysDelta(earliestAllowedSucc, sEs, cal);
-        } else if (edge.type === 'SS') {
-          const reqLs = addWorkOffset(sLs, -edge.lagDays, cal);
-          reqLf = isMs ? reqLs : addWorkOffset(reqLs, dur - 1, cal);
-          const earliestAllowedSucc = addWorkOffset(ES.get(id), edge.lagDays, cal);
-          slackToSucc = workingDaysDelta(earliestAllowedSucc, sEs, cal);
-        } else if (edge.type === 'FF') {
-          reqLf = addWorkOffset(sLf, -edge.lagDays, cal);
-          const earliestAllowedSuccEf = addWorkOffset(EF.get(id), edge.lagDays, cal);
-          slackToSucc = workingDaysDelta(earliestAllowedSuccEf, sEf, cal);
-        } else if (edge.type === 'SF') {
-          const reqLs = addWorkOffset(sLf, -edge.lagDays, cal);
-          reqLf = isMs ? reqLs : addWorkOffset(reqLs, dur - 1, cal);
-          const earliestAllowedSuccEf = addWorkOffset(ES.get(id), edge.lagDays, cal);
-          slackToSucc = workingDaysDelta(earliestAllowedSuccEf, sEf, cal);
-        }
-
+        const { reqLf, slackToSucc } = computeSuccConstraint(
+          edge, ES.get(id), EF.get(id), sLs, sLf, sEs, sEf, succIsMs, dur, isMs, projectFinishMs
+        );
         if (reqLf < lf) lf = reqLf;
         if (slackToSucc < minFree) minFree = slackToSucc;
       });
@@ -797,6 +805,111 @@
       const tf = workingDaysDelta(ES.get(id), ls, cal);
       totalFloat.set(id, tf);
       freeFloat.set(id, succs.length === 0 ? tf : Math.max(0, minFree));
+    }
+
+    // Remaining-Work Critical Path pass (Option 2: keeps scheduled dates fixed while driving critical path through incomplete chain)
+    const completedLeafIds = new Set();
+    topoOrder.forEach(id => {
+      const t = metaById.get(id).task;
+      const pct = Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0)));
+      if (pct >= 100) completedLeafIds.add(id);
+    });
+    const remTotalFloat = new Map();
+    if (completedLeafIds.size > 0 && completedLeafIds.size < topoOrder.length) {
+      const rES = new Map();
+      const rEF = new Map();
+      const remActivePreds = new Map();
+      const remSuccs = new Map();
+      topoOrder.forEach(id => { if (!completedLeafIds.has(id)) remSuccs.set(id, []); });
+
+      topoOrder.forEach(id => {
+        if (completedLeafIds.has(id)) return;
+        const meta = metaById.get(id);
+        const t = meta.task;
+        const isMs = leafIsMs.get(id);
+        const dur = leafDur.get(id);
+        const cType = (t.constraintType === 'MSO' || t.constraintType === 'SNET') ? t.constraintType : 'ASAP';
+        const cDateMs = parseIsoDate(t.constraintDate);
+
+        const activeEdges = [];
+        leafPreds.get(id).forEach(edge => {
+          if (edge.predSummaryId) {
+            const remLeaves = edge.predLeaves.filter(pl => !completedLeafIds.has(pl));
+            if (remLeaves.length > 0) activeEdges.push({ ...edge, predLeaves: remLeaves });
+          } else if (!completedLeafIds.has(edge.predId)) {
+            activeEdges.push(edge);
+          }
+        });
+        remActivePreds.set(id, activeEdges);
+
+        let rEs;
+        if ((cType === 'MSO' && Number.isFinite(cDateMs)) || activeEdges.length === 0) {
+          rEs = ES.get(id);
+        } else {
+          rEs = baseStartMs;
+          activeEdges.forEach(edge => {
+            const reqEs = computeEdgeReqEs(edge, rES, rEF, dur, isMs, baseStartMs);
+            if (Number.isFinite(reqEs) && reqEs > rEs) rEs = reqEs;
+          });
+          if (cType === 'SNET' && Number.isFinite(cDateMs)) {
+            const snappedC = snapToNextWorkDay(cDateMs, cal);
+            if (snappedC > rEs) rEs = snappedC;
+          }
+        }
+        const rEf = isMs ? rEs : addWorkOffset(rEs, dur - 1, cal);
+        rES.set(id, rEs);
+        rEF.set(id, rEf);
+      });
+
+      topoOrder.forEach(id => {
+        if (completedLeafIds.has(id)) return;
+        (remActivePreds.get(id) || []).forEach(edge => {
+          if (edge.predSummaryId) {
+            let minEs = Infinity;
+            edge.predLeaves.forEach(pl => {
+              const v = rES.get(pl);
+              if (Number.isFinite(v) && v < minEs) minEs = v;
+            });
+            edge.predLeaves.forEach(pl => {
+              if (rES.get(pl) === minEs && remSuccs.has(pl)) {
+                remSuccs.get(pl).push({ succId: id, type: edge.type, lagDays: edge.lagDays });
+              }
+            });
+          } else if (remSuccs.has(edge.predId)) {
+            remSuccs.get(edge.predId).push({ succId: id, type: edge.type, lagDays: edge.lagDays });
+          }
+        });
+      });
+
+      let remProjectFinishMs = -Infinity;
+      topoOrder.forEach(id => {
+        if (!completedLeafIds.has(id) && rEF.get(id) > remProjectFinishMs) remProjectFinishMs = rEF.get(id);
+      });
+      if (!Number.isFinite(remProjectFinishMs)) remProjectFinishMs = projectFinishMs;
+
+      const rLS = new Map();
+      const rLF = new Map();
+      for (let i = topoOrder.length - 1; i >= 0; i--) {
+        const id = topoOrder[i];
+        if (completedLeafIds.has(id)) continue;
+        const isMs = leafIsMs.get(id);
+        const dur = leafDur.get(id);
+        let rLf = remProjectFinishMs;
+        (remSuccs.get(id) || []).forEach(edge => {
+          const sLs = rLS.get(edge.succId);
+          const sLf = rLF.get(edge.succId);
+          if (!Number.isFinite(sLs) || !Number.isFinite(sLf)) return;
+          const { reqLf } = computeSuccConstraint(
+            edge, rES.get(id), rEF.get(id), sLs, sLf, rES.get(edge.succId), rEF.get(edge.succId),
+            leafIsMs.get(edge.succId), dur, isMs, remProjectFinishMs
+          );
+          if (reqLf < rLf) rLf = reqLf;
+        });
+        const rLs = isMs ? rLf : addWorkOffset(rLf, -(dur - 1), cal);
+        rLS.set(id, rLs);
+        rLF.set(id, rLf);
+        remTotalFloat.set(id, workingDaysDelta(rES.get(id), rLs, cal));
+      }
     }
 
     // Build output objects + bottom-up summary rollups
@@ -818,7 +931,9 @@
       const dur = leafDur.get(e.id);
       const pct = Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0)));
       const isCompleted = pct >= 100;
-      const tf = totalFloat.get(e.id) || 0;
+      const tf = (!isCompleted && remTotalFloat.has(e.id))
+        ? (remTotalFloat.get(e.id) || 0)
+        : (totalFloat.get(e.id) || 0);
       const ff = freeFloat.get(e.id) || 0;
       const isCritical = !isCompleted && tf <= 0;
       const esMs = ES.get(e.id);
