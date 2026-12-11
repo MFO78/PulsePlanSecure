@@ -12477,6 +12477,94 @@ test('Gantt MS Project Parity ([264] ASI SDLR), 0d Milestone FS Symmetry, Durati
   assert.equal(res.pdfOverlayHtml.includes('id="gtPdfOrient"') && res.pdfOverlayHtml.includes('value="landscape" selected') && res.pdfOverlayHtml.includes('value="portrait"'), true, 'PDF modal renders Orientation selector defaulting to Landscape');
 });
 
+test('Gantt sticky timeline months/weeks header, horizontal + vertical row-padding zoom, and true Fit All mode', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_zoom', code: 'ZM', name: 'Zoom & Fit' }, 'Tester', 'p_zoom');
+    doc.projectStart = '2026-01-05';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [];
+    for (let i = 1; i <= 25; i++) {
+      doc.tasks.push({
+        id: 'tz_' + i,
+        parentId: null,
+        name: 'Task ' + i,
+        durationDays: 10,
+        percentComplete: i % 2 === 0 ? 50 : 0,
+        isMilestone: false,
+        predecessors: i > 1 ? [{ taskId: 'tz_' + (i - 1), type: 'FS', lagDays: 0 }] : [],
+      });
+    }
+    const sched = gt.cpm.scheduleGantt(doc);
+    const visRows = gt.view.getVisibleRows(sched, { hideCompleted: false });
+
+    const baseCtx = {
+      project: { id: 'p_zoom', code: 'ZM', name: 'Zoom & Fit' },
+      doc,
+      scheduled: sched,
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: '',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_ZM.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 680,
+      timelineHeight: 460,
+      overlay: null,
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: [],
+    };
+
+    // 1. Custom horizontal zoom + vertical row padding
+    const customUi = { zoom: 'custom', customPxPerDay: 4.5, rowHeight: 22, fitAll: false, showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false };
+    const customScale = gt.view.resolveTimelineScale(sched, visRows, customUi, 680);
+    const customRowH = gt.view.resolveRowHeight(visRows, customUi, 460);
+    const customDlg = gt.view.buildDialogHtml({ ...baseCtx, uiState: customUi });
+
+    const wideRowUi = { ...customUi, customPxPerDay: 20, rowHeight: 46 };
+    const wideScale = gt.view.resolveTimelineScale(sched, visRows, wideRowUi, 680);
+    const wideDlg = gt.view.buildDialogHtml({ ...baseCtx, uiState: wideRowUi });
+
+    // 2. Fit All mode (350+ calendar days, 25 rows inside 680x460 viewport)
+    const fitUi = { zoom: 'fit', customPxPerDay: 0, rowHeight: 34, fitAll: true, showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false };
+    const fitScale = gt.view.resolveTimelineScale(sched, visRows, fitUi, 680);
+    const fitRowH = gt.view.resolveRowHeight(visRows, fitUi, 460);
+    const fitDlg = gt.view.buildDialogHtml({ ...baseCtx, uiState: fitUi });
+
+    return {
+      customScale,
+      customRowH,
+      customDlg,
+      wideScale,
+      wideDlg,
+      fitScale,
+      fitRowH,
+      fitDlg,
+      styleCss: typeof document !== 'undefined' ? '' : '',
+    };
+  })()`, sandbox);
+
+  assert.equal(out.customScale.pxPerDay, 4.5, 'Custom horizontal zoom uses exact customPxPerDay');
+  assert.ok(out.wideScale.totalWidth > out.customScale.totalWidth, 'Zooming in horizontally increases timeline width');
+  assert.equal(out.customRowH, 22, 'Custom rowHeight shrinks vertical spacing between tasks');
+  assert.equal(out.customDlg.includes('class="pp-gt-tl-head"') && out.customDlg.includes('class="pp-gt-tl-body"'), true, 'Timeline splits sticky header SVG from scrollable body SVG');
+  assert.equal(out.customDlg.includes('--gt-row-h:22px'), true, 'Left table row height matches compact 22px spacing');
+  assert.equal(out.customDlg.includes('y1="21.5"') && out.wideDlg.includes('y1="45.5"'), true, 'SVG row gridlines adapt cleanly to 22px and 46px row padding');
+  assert.equal(out.fitScale.totalWidth, 680, 'Fit All clamps timeline width exactly to containerWidth with zero horizontal overflow');
+  assert.ok(out.fitScale.pxPerDay < 2.2 && out.fitScale.pxPerDay >= 0.4, 'Fit All scales down below 2px/day for long multi-month schedules');
+  assert.equal(out.fitRowH, 16, 'Fit All shrinks row height down to 16px to fit 25 rows vertically inside 460px pane');
+  assert.equal(out.fitDlg.includes('--gt-row-h:16px') && out.fitDlg.includes('data-gt-act="fit-all"') && out.fitDlg.includes('data-gt-act="row-shrink"') && out.fitDlg.includes('data-gt-act="zoom-in"'), true, 'Toolbar renders zoom, row-spacing, and Fit All controls');
+  assert.equal(/\.pp-gt-tl-head\s*\{\s*position:\s*sticky;\s*top:\s*0;\s*z-index:\s*6;/.test(html), true, 'Compiled CSS keeps .pp-gt-tl-head sticky at top:0');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

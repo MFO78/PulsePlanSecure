@@ -48,6 +48,9 @@
 
   const uiState = {
     zoom: 'week',
+    customPxPerDay: 0,
+    rowHeight: 34,
+    fitAll: false,
     showCritical: true,
     showDriving: false,
     showDeps: true,
@@ -182,7 +185,8 @@
     const gridPanePrev = dlg.querySelector('#ppGtGridPane');
     const prevScrollTop = gridPanePrev ? gridPanePrev.scrollTop : 0;
     const prevScrollLeft = tlPanePrev ? tlPanePrev.scrollLeft : 0;
-    const tlWidth = tlPanePrev ? tlPanePrev.clientWidth : 720;
+    const tlWidth = (tlPanePrev && tlPanePrev.clientWidth > 0) ? tlPanePrev.clientWidth : 720;
+    const tlHeight = (tlPanePrev && tlPanePrev.clientHeight > 0) ? tlPanePrev.clientHeight : 520;
 
     dlg.classList.toggle('pp-gt-expanded', Boolean(uiState.expanded));
     const tasks = S.activeDoc.tasks || [];
@@ -219,6 +223,7 @@
       dirConnected: syncInfo.connected,
       hasPassphrase: Boolean(C.getSessionPassphrase()),
       timelineWidth: tlWidth,
+      timelineHeight: tlHeight,
       overlay: uiState.overlay,
       pdfOpts: uiState.pdfOpts,
       companyHolidays: (C.getDb()?.settings?.companyHolidays) || [],
@@ -552,6 +557,72 @@
     if (!splitterSession) return;
     splitterSession.splitterEl.classList.remove('is-dragging');
     splitterSession = null;
+    if (uiState.zoom === 'fit' || uiState.fitAll) render();
+  }
+
+  function stepTimelineZoom(dir) {
+    const S = C.state;
+    if (!S.activeScheduled) return;
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const tlPane = dlg && dlg.querySelector('#ppGtTlPane');
+    const visRows = V.getVisibleRows(S.activeScheduled, uiState);
+    const curW = (tlPane && tlPane.clientWidth > 0) ? tlPane.clientWidth : 720;
+    const curScale = V.resolveTimelineScale(S.activeScheduled, visRows, uiState, curW);
+    const ratio = dir > 0 ? 1.35 : (1 / 1.35);
+    const nextPx = Math.max(0.6, Math.min(56, Number((curScale.pxPerDay * ratio).toFixed(2))));
+    const centerRatio = (tlPane && curScale.totalWidth > curW)
+      ? (tlPane.scrollLeft + curW / 2) / curScale.totalWidth
+      : 0;
+    uiState.zoom = 'custom';
+    uiState.customPxPerDay = nextPx;
+    uiState.fitAll = false;
+    render();
+    const nextPane = dlg && dlg.querySelector('#ppGtTlPane');
+    if (nextPane && centerRatio > 0) {
+      const nw = (nextPane.clientWidth > 0) ? nextPane.clientWidth : curW;
+      const nextScale = V.resolveTimelineScale(S.activeScheduled, visRows, uiState, nw);
+      nextPane.scrollLeft = Math.max(0, centerRatio * nextScale.totalWidth - nw / 2);
+    }
+  }
+
+  function stepRowHeight(dir) {
+    const S = C.state;
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const tlPane = dlg && dlg.querySelector('#ppGtTlPane');
+    const visRows = S.activeScheduled ? V.getVisibleRows(S.activeScheduled, uiState) : [];
+    const curH = V.resolveRowHeight(visRows, uiState, (tlPane && tlPane.clientHeight) || 520);
+    const steps = [16, 20, 24, 28, 34, 40, 46, 52];
+    let idx = steps.findIndex(s => s >= curH);
+    if (idx < 0) idx = steps.length - 1;
+    if (dir > 0) idx = Math.min(steps.length - 1, steps[idx] === curH ? idx + 1 : idx);
+    else idx = Math.max(0, idx - 1);
+    uiState.rowHeight = steps[idx];
+    uiState.fitAll = false;
+    render();
+  }
+
+  function fitAllGantt() {
+    uiState.zoom = 'fit';
+    uiState.fitAll = true;
+    uiState.customPxPerDay = 0;
+    render();
+    const resetScroll = () => {
+      const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+      if (!dlg) return;
+      const gp = dlg.querySelector('#ppGtGridPane');
+      const tp = dlg.querySelector('#ppGtTlPane');
+      if (gp) { gp.scrollTop = 0; gp.scrollLeft = 0; }
+      if (tp) { tp.scrollTop = 0; tp.scrollLeft = 0; }
+    };
+    resetScroll();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (uiState.fitAll) {
+          render();
+          resetScroll();
+        }
+      });
+    }
   }
 
   function startLinkDrag(ev, dotEl) {
@@ -883,7 +954,18 @@
       const tid = actEl.getAttribute('data-task-id') || '';
       const S = C.state;
 
-      if (act === 'toggle-expand') { uiState.expanded = !uiState.expanded; render(); }
+      if (act === 'toggle-expand') {
+        uiState.expanded = !uiState.expanded;
+        render();
+        if ((uiState.zoom === 'fit' || uiState.fitAll) && typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => render());
+        }
+      }
+      else if (act === 'zoom-in') stepTimelineZoom(1);
+      else if (act === 'zoom-out') stepTimelineZoom(-1);
+      else if (act === 'row-grow') stepRowHeight(1);
+      else if (act === 'row-shrink') stepRowHeight(-1);
+      else if (act === 'fit-all') fitAllGantt();
       else if (act === 'close-overlay') { uiState.overlay = null; render(); }
       else if (act === 'add-task') addTask({ isMilestone: false, asChild: false });
       else if (act === 'add-ms') addTask({ isMilestone: true, asChild: false });
@@ -1126,6 +1208,8 @@
       }
       if (el.id === 'ppGtZoomSel') {
         uiState.zoom = el.value || 'week';
+        uiState.fitAll = uiState.zoom === 'fit';
+        if (uiState.zoom !== 'custom') uiState.customPxPerDay = 0;
         render();
         return;
       }
@@ -1275,6 +1359,17 @@
       }
       commitScheduleEdit();
     });
+
+    dlg.addEventListener('wheel', (ev) => {
+      if (!(ev.ctrlKey || ev.metaKey)) return;
+      const inTl = Boolean(ev.target && ev.target.closest && ev.target.closest('#ppGtTlPane'));
+      const inGrid = Boolean(ev.target && ev.target.closest && ev.target.closest('#ppGtGridPane'));
+      if (!inTl && !inGrid) return;
+      ev.preventDefault();
+      const dir = ev.deltaY < 0 ? 1 : -1;
+      if (inGrid || ev.shiftKey) stepRowHeight(dir);
+      else stepTimelineZoom(dir);
+    }, { passive: false });
 
     dlg.addEventListener('submit', (ev) => {
       const form = ev.target;

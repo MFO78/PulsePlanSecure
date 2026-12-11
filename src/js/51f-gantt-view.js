@@ -73,24 +73,27 @@
       .pp-gt-splitter { cursor: col-resize; background: var(--border-subtle, #cbd5e1); transition: background-color 120ms; position: relative; }
       .pp-gt-splitter:hover, .pp-gt-splitter.is-dragging { background: #0d9488; }
       .pp-gt-tl-pane { overflow: auto; position: relative; background: var(--surface-card, #ffffff); user-select: none; min-width: 0; }
-      table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; }
-      table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #f1f5f9); border-bottom: 1px solid var(--border-subtle, #cbd5e1); border-right: 1px solid var(--border-subtle, #e2e8f0); font-size: 10.5px; font-weight: 700; color: var(--text-muted, #475569); text-align: left; white-space: nowrap; overflow: visible; }
-      table.pp-gt-table tbody tr { height: ${ROW_H}px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); transition: background-color 80ms; }
+      table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--gt-font-sz, 11.5px); }
+      table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; box-sizing: border-box; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #f1f5f9); border-bottom: 1px solid var(--border-subtle, #cbd5e1); border-right: 1px solid var(--border-subtle, #e2e8f0); font-size: 10.5px; font-weight: 700; color: var(--text-muted, #475569); text-align: left; white-space: nowrap; overflow: visible; }
+      table.pp-gt-table tbody tr { height: var(--gt-row-h, ${ROW_H}px); transition: background-color 80ms; }
       table.pp-gt-table tbody tr:hover { background: rgba(99,102,241,.05); }
       table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(13,148,136,.12); }
       table.pp-gt-table tbody tr.pp-gt-row-cycle { background: rgba(244,63,94,.08); }
       table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(241,245,249,.68); font-weight: 700; }
       table.pp-gt-table tbody tr.pp-gt-row-done td { color: #64748b; }
-      table.pp-gt-table td { height: ${ROW_H}px; padding: 0 4px; border-right: 1px solid var(--border-subtle, #f1f5f9); vertical-align: middle; overflow: hidden; }
-      .pp-gt-cell-input { width: 100%; height: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: .35rem; background: transparent; color: inherit; font: inherit; min-width: 0; }
+      table.pp-gt-table td { box-sizing: border-box; height: var(--gt-row-h, ${ROW_H}px); padding: 0 4px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); border-right: 1px solid var(--border-subtle, #f1f5f9); vertical-align: middle; overflow: hidden; }
+      .pp-gt-cell-input { width: 100%; height: var(--gt-input-h, 24px); padding: 0 4px; border: 1px solid transparent; border-radius: .35rem; background: transparent; color: inherit; font: inherit; min-width: 0; }
       .pp-gt-cell-input:hover { border-color: #cbd5e1; background: rgba(255,255,255,.7); }
       .pp-gt-cell-input:focus { outline: none; border-color: #0d9488; background: #ffffff; box-shadow: 0 0 0 2px rgba(13,148,136,.18); }
       .pp-gt-num-input { padding: 0 3px; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
       .pp-gt-date-input { font-size: 10.5px; padding: 0 3px; text-align: center; font-variant-numeric: tabular-nums; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; }
-      .pp-gt-caret { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: 12px; line-height: 1; }
+      .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: 12px; line-height: 1; }
       .pp-gt-caret:hover { background: #e2e8f0; color: #0f172a; }
+      .pp-gt-zoom-group { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); }
+      .pp-gt-zoom-group .pp-gt-btn { border: 0; border-radius: .38rem; }
+      .pp-gt-zoom-val { font-size: 10px; font-weight: 700; color: #64748b; padding: 0 4px; font-variant-numeric: tabular-nums; min-width: 32px; text-align: center; }
       .pp-gt-toast { position: absolute; right: 1rem; bottom: 1rem; z-index: 45; max-width: 24rem; padding: .5rem .8rem; border-radius: .65rem; background: #0f172a; color: #f8fafc; border: 1px solid #334155; font-size: 11.5px; font-weight: 700; box-shadow: 0 12px 28px rgba(15,23,42,.38); pointer-events: none; }
       .pp-gt-toast-warn { background: #78350f; border-color: #f59e0b; color: #fef3c7; }
       .pp-gt-toast-ok { background: #064e3b; border-color: #10b981; color: #ecfdf5; }
@@ -102,7 +105,8 @@
       .pp-gt-pin-btn:hover { background: #fde68a; }
       .pp-gt-dept-chip { display: inline-flex; align-items: center; padding: 0 4px; height: 15px; border-radius: 999px; font-size: 8.5px; font-weight: 800; color: #ffffff; flex-shrink: 0; }
       .pp-gt-tl-inner { position: relative; min-height: 100%; }
-      .pp-gt-tl-head { position: sticky; top: 0; z-index: 5; height: ${HEADER_H}px; background: var(--surface-subtle, #f1f5f9); border-bottom: 1px solid var(--border-subtle, #cbd5e1); }
+      .pp-gt-tl-head { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; background: var(--surface-subtle, #f1f5f9); overflow: hidden; }
+      .pp-gt-tl-body { position: relative; }
       .pp-gt-bar-group { cursor: grab; }
       .pp-gt-bar-group:active { cursor: grabbing; }
       .pp-gt-link-dot { opacity: 0; cursor: crosshair; transition: opacity 120ms; }
@@ -134,6 +138,8 @@
       html.dark table.pp-gt-table thead th, body.dark table.pp-gt-table thead th,
       html.dark .pp-gt-syncbar, body.dark .pp-gt-syncbar { background: #1e293b; color: #cbd5e1; border-color: #334155; }
       html.dark .pp-gt-btn, body.dark .pp-gt-btn { background: #1e293b; color: #e2e8f0; border-color: #475569; }
+      html.dark .pp-gt-zoom-group, body.dark .pp-gt-zoom-group { background: #1e293b; border-color: #475569; }
+      html.dark .pp-gt-zoom-val, body.dark .pp-gt-zoom-val { color: #94a3b8; }
       html.dark .pp-gt-btn:hover:not(:disabled), body.dark .pp-gt-btn:hover:not(:disabled) { background: #334155; }
       html.dark .pp-gt-btn-active, body.dark .pp-gt-btn-active { background: rgba(79,70,229,.35); border-color: #818cf8; color: #e0e7ff; }
       html.dark .pp-gt-btn-drive-active, body.dark .pp-gt-btn-drive-active { background: rgba(217,119,6,.32); border-color: #fbbf24; color: #fde68a; }
@@ -211,6 +217,16 @@
     return out;
   }
 
+  function resolveRowHeight(visibleRows, uiState, containerHeight) {
+    if (uiState && uiState.fitAll) {
+      const availH = Math.max(120, (Number(containerHeight) || 520) - HEADER_H - 6);
+      const count = Array.isArray(visibleRows) ? visibleRows.length : 0;
+      return count > 0 ? Math.max(16, Math.min(ROW_H, Math.floor(availH / count))) : ROW_H;
+    }
+    const raw = Number(uiState && uiState.rowHeight);
+    return Number.isFinite(raw) ? Math.max(16, Math.min(52, Math.round(raw))) : ROW_H;
+  }
+
   function resolveTimelineScale(scheduled, visibleRows, uiState, containerWidth) {
     const C = G.cpm;
     let minMs = C.parseIsoDate(scheduled?.projectStart);
@@ -223,21 +239,26 @@
     if (!Number.isFinite(minMs)) minMs = todayMs;
     if (!Number.isFinite(maxMs) || maxMs < minMs) maxMs = minMs + 21 * DAY_MS;
 
-    const spanStartMs = minMs - 3 * DAY_MS;
-    const spanEndMs = maxMs + 10 * DAY_MS;
-    const totalCalDays = Math.max(14, Math.round((spanEndMs - spanStartMs) / DAY_MS) + 1);
+    const isFit = Boolean(uiState && (uiState.zoom === 'fit' || uiState.fitAll));
+    const spanStartMs = minMs - (isFit ? 1 : 3) * DAY_MS;
+    const spanEndMs = maxMs + (isFit ? 2 : 10) * DAY_MS;
+    const totalCalDays = Math.max(7, Math.round((spanEndMs - spanStartMs) / DAY_MS) + 1);
 
     let pxPerDay = 14;
-    if (uiState.zoom === 'day') pxPerDay = 28;
-    else if (uiState.zoom === 'week') pxPerDay = 14;
-    else if (uiState.zoom === 'month') pxPerDay = 6.2;
-    else if (uiState.zoom === 'quarter') pxPerDay = 2.6;
-    else if (uiState.zoom === 'fit') {
-      const avail = Math.max(360, (containerWidth || 680) - 16);
-      pxPerDay = Math.max(2, Math.min(34, avail / totalCalDays));
+    if (uiState && uiState.zoom === 'custom' && Number(uiState.customPxPerDay) > 0) {
+      pxPerDay = Math.max(0.4, Math.min(56, Number(uiState.customPxPerDay)));
+    } else if (uiState && uiState.zoom === 'day') pxPerDay = 28;
+    else if (uiState && uiState.zoom === 'week') pxPerDay = 14;
+    else if (uiState && uiState.zoom === 'month') pxPerDay = 6.2;
+    else if (uiState && uiState.zoom === 'quarter') pxPerDay = 2.6;
+    else if (isFit) {
+      const avail = Math.max(240, (containerWidth || 680) - 8);
+      pxPerDay = Math.max(0.4, Math.min(34, avail / totalCalDays));
     }
 
-    const totalWidth = Math.max(containerWidth || 640, Math.ceil(totalCalDays * pxPerDay) + 140);
+    const totalWidth = isFit
+      ? Math.max(240, Math.floor(containerWidth || 680))
+      : Math.max(containerWidth || 640, Math.ceil(totalCalDays * pxPerDay) + 140);
     return { spanStartMs, spanEndMs, totalCalDays, pxPerDay, totalWidth, todayMs };
   }
 
@@ -264,12 +285,14 @@
     const drivingEdges = activeDrive.edgeKeys;
     const drivingTargetLabel = activeDrive.targetLabel;
     const { spanStartMs, spanEndMs, pxPerDay, totalWidth, todayMs } = scale;
-    const bodyH = Math.max(ROW_H * 6, visibleRows.length * ROW_H);
-    const totalH = HEADER_H + bodyH;
+    const rowH = Math.max(16, Math.min(52, Math.round(Number(uiState && (uiState._effectiveRowH || uiState.rowHeight)) || ROW_H)));
+    const minBodyRows = (uiState && uiState.fitAll) ? 1 : 6;
+    const bodyH = Math.max(rowH * minBodyRows, visibleRows.length * rowH);
     const msToX = (ms) => ((ms - spanStartMs) / DAY_MS) * pxPerDay;
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
 
     const gridCol = dark ? '#1e293b' : '#e2e8f0';
+    const hdrBorder = dark ? '#334155' : '#cbd5e1';
     const weekendBg = dark ? 'rgba(30,41,59,0.55)' : 'rgba(241,245,249,0.75)';
     const hdrBg = dark ? '#1e293b' : '#f1f5f9';
     const hdrText = dark ? '#cbd5e1' : '#334155';
@@ -280,10 +303,10 @@
     const gridLines = [];
     const hdrParts = [];
 
-    // Header background
+    // Sticky Header SVG content (height = HEADER_H)
     hdrParts.push(`<rect x="0" y="0" width="${totalWidth}" height="${HEADER_H}" fill="${hdrBg}" />`);
-    hdrParts.push(`<line x1="0" y1="20" x2="${totalWidth}" y2="20" stroke="${gridCol}" stroke-width="1" />`);
-    hdrParts.push(`<line x1="0" y1="${HEADER_H}" x2="${totalWidth}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="1" />`);
+    hdrParts.push(`<line x1="0" y1="20" x2="${totalWidth}" y2="20" stroke="${hdrBorder}" stroke-width="1" />`);
+    hdrParts.push(`<line x1="0" y1="${HEADER_H - 0.5}" x2="${totalWidth}" y2="${HEADER_H - 0.5}" stroke="${hdrBorder}" stroke-width="1" />`);
 
     // Top tier: Months (clipped per cell & width-adaptive to guarantee zero overlap)
     const monthClipDefs = [];
@@ -296,11 +319,11 @@
       const x1 = Math.min(totalWidth, msToX(nextM));
       const cellW = x1 - x0;
       if (cellW >= 4) {
-        hdrParts.push(`<line x1="${x0.toFixed(1)}" y1="0" x2="${x0.toFixed(1)}" y2="20" stroke="${gridCol}" stroke-width="1" />`);
+        hdrParts.push(`<line x1="${x0.toFixed(1)}" y1="0" x2="${x0.toFixed(1)}" y2="20" stroke="${hdrBorder}" stroke-width="1" />`);
         let mLabel = '';
         if (cellW >= 64) mLabel = `${MONTHS_SHORT[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
         else if (cellW >= 44) mLabel = `${MONTHS_SHORT[dt.getUTCMonth()]} '${String(dt.getUTCFullYear()).slice(2)}`;
-        else if (cellW >= 28) mLabel = MONTHS_SHORT[dt.getUTCMonth()];
+        else if (cellW >= 24) mLabel = MONTHS_SHORT[dt.getUTCMonth()];
         if (mLabel) {
           const clipId = `ppGtMClip_${monthClipIdx++}`;
           monthClipDefs.push(`<clipPath id="${clipId}"><rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, cellW - 2).toFixed(1)}" height="20" /></clipPath>`);
@@ -311,7 +334,7 @@
     }
 
     // Bottom tier ticks + Weekend / Shutdown / Holiday shading
-    const step = pxPerDay >= 20 ? 'day' : (pxPerDay >= 5 ? 'week' : 'month');
+    const step = pxPerDay >= 20 ? 'day' : (pxPerDay >= 5 ? 'week' : (pxPerDay >= 1.2 ? 'month' : 'quarter'));
     let prevWasShutdown = false;
     let prevPartialWeek = '';
     for (let dMs = spanStartMs; dMs <= spanEndMs; dMs += DAY_MS) {
@@ -325,57 +348,65 @@
       const isWork = cal && cal.workDaySet ? cal.workDaySet.has(dow) : (dow !== 0 && dow !== 6);
       const colW = Math.max(1, pxPerDay).toFixed(1);
 
-      if (isShutdown && pxPerDay >= 2) {
-        bgRects.push(`<rect x="${x.toFixed(1)}" y="${HEADER_H}" width="${colW}" height="${bodyH}" fill="rgba(244,63,94,0.14)"><title>${esc(iso)}: Company Shutdown (0% capacity)</title></rect>`);
+      if (isShutdown && pxPerDay >= 1.2) {
+        bgRects.push(`<rect x="${x.toFixed(1)}" y="0" width="${colW}" height="${bodyH}" fill="rgba(244,63,94,0.14)"><title>${esc(iso)}: Company Shutdown (0% capacity)</title></rect>`);
         if (!prevWasShutdown && pxPerDay >= 4.5) {
           hdrParts.push(`<rect x="${(x + 1).toFixed(1)}" y="21" width="${Math.min(44, Math.max(24, pxPerDay * 5 - 2)).toFixed(1)}" height="14" rx="3" fill="#e11d48"><title>Setup Company Shutdown week (0% capacity — skipped in CPM)</title></rect><text x="${(x + 4).toFixed(1)}" y="31" font-size="8" font-weight="700" fill="#ffffff">0% OFF</text>`);
         }
-      } else if (isHol && pxPerDay >= 2) {
-        bgRects.push(`<rect x="${x.toFixed(1)}" y="${HEADER_H}" width="${colW}" height="${bodyH}" fill="rgba(251,191,36,0.24)"><title>${esc(iso)}: Public / Project Holiday</title></rect>`);
-      } else if (partialInfo && pxPerDay >= 2) {
-        bgRects.push(`<rect x="${x.toFixed(1)}" y="${HEADER_H}" width="${colW}" height="${bodyH}" fill="rgba(139,92,246,0.06)"><title>${esc(iso)}: ${esc(partialInfo.label)} (${esc(partialInfo.pctLabel)}) — working days preserved</title></rect>`);
+      } else if (isHol && pxPerDay >= 1.2) {
+        bgRects.push(`<rect x="${x.toFixed(1)}" y="0" width="${colW}" height="${bodyH}" fill="rgba(251,191,36,0.24)"><title>${esc(iso)}: Public / Project Holiday</title></rect>`);
+      } else if (partialInfo && pxPerDay >= 1.2) {
+        bgRects.push(`<rect x="${x.toFixed(1)}" y="0" width="${colW}" height="${bodyH}" fill="rgba(139,92,246,0.06)"><title>${esc(iso)}: ${esc(partialInfo.label)} (${esc(partialInfo.pctLabel)}) — working days preserved</title></rect>`);
         hdrParts.push(`<rect x="${x.toFixed(1)}" y="${HEADER_H - 3}" width="${colW}" height="3" fill="#8b5cf6" />`);
       } else if (pxPerDay >= 4.5 && !isWork) {
-        bgRects.push(`<rect x="${x.toFixed(1)}" y="${HEADER_H}" width="${colW}" height="${bodyH}" fill="${weekendBg}" />`);
+        bgRects.push(`<rect x="${x.toFixed(1)}" y="0" width="${colW}" height="${bodyH}" fill="${weekendBg}" />`);
       }
       prevWasShutdown = isShutdown;
       prevPartialWeek = partialInfo ? partialInfo.weekKey : '';
       if (step === 'day') {
-        gridLines.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${totalH}" stroke="${gridCol}" stroke-width="0.7" />`);
+        hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.7" />`);
+        gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.7" />`);
         hdrParts.push(`<text x="${(x + pxPerDay / 2).toFixed(1)}" y="34" text-anchor="middle" font-size="9.5" fill="${subText}">${dt.getUTCDate()}</text>`);
       } else if (step === 'week' && dow === 1) {
-        gridLines.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${totalH}" stroke="${gridCol}" stroke-width="0.85" />`);
+        hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.85" />`);
+        gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.85" />`);
         hdrParts.push(`<text x="${(x + 3).toFixed(1)}" y="34" font-size="9.5" fill="${subText}">${dt.getUTCDate()} ${MONTHS_SHORT[dt.getUTCMonth()]}</text>`);
       } else if (step === 'month' && dt.getUTCDate() === 1) {
-        gridLines.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${totalH}" stroke="${gridCol}" stroke-width="0.9" />`);
+        hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.9" />`);
+        gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.9" />`);
         hdrParts.push(`<text x="${(x + 3).toFixed(1)}" y="34" font-size="9.5" fill="${subText}">${MONTHS_SHORT[dt.getUTCMonth()]}</text>`);
+      } else if (step === 'quarter' && dt.getUTCDate() === 1 && dt.getUTCMonth() % 3 === 0) {
+        hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.9" />`);
+        gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.9" />`);
+        hdrParts.push(`<text x="${(x + 3).toFixed(1)}" y="34" font-size="9" fill="${subText}">Q${Math.floor(dt.getUTCMonth() / 3) + 1} '${String(dt.getUTCFullYear()).slice(2)}</text>`);
       }
     }
 
-    // Horizontal row stripes
+    // Horizontal row stripes (body SVG coordinates start at y = 0 right under sticky header)
     const rowY = new Map();
     const rowLines = [];
     visibleRows.forEach((r, idx) => {
-      const y = HEADER_H + idx * ROW_H;
-      rowY.set(r.id, y + ROW_H / 2);
+      const y = idx * rowH;
+      rowY.set(r.id, y + rowH / 2);
       if (r.isSummary) {
-        rowLines.push(`<rect x="0" y="${y}" width="${totalWidth}" height="${ROW_H}" fill="${dark ? 'rgba(30,41,59,0.45)' : 'rgba(241,245,249,0.5)'}" />`);
+        rowLines.push(`<rect x="0" y="${y}" width="${totalWidth}" height="${rowH}" fill="${dark ? 'rgba(30,41,59,0.45)' : 'rgba(241,245,249,0.5)'}" />`);
       }
-      rowLines.push(`<line x1="0" y1="${y + ROW_H}" x2="${totalWidth}" y2="${y + ROW_H}" stroke="${gridCol}" stroke-width="0.8" />`);
+      rowLines.push(`<line x1="0" y1="${y + rowH - 0.5}" x2="${totalWidth}" y2="${y + rowH - 0.5}" stroke="${gridCol}" stroke-width="1" />`);
     });
 
     // Dependency Arrows
+    const msR = Math.max(4.5, Math.min(8, Math.round(rowH * 0.24)));
     const depPaths = [];
     if (uiState.showDeps) {
       const visById = new Map(visibleRows.map(r => [r.id, r]));
       visibleRows.forEach(succ => {
         const sy = rowY.get(succ.id);
-        if (!sy) return;
+        if (!Number.isFinite(sy)) return;
         (succ.predecessors || []).forEach(pr => {
           const pred = visById.get(pr.taskId);
           if (!pred) return;
           const py = rowY.get(pred.id);
-          if (!py) return;
+          if (!Number.isFinite(py)) return;
           const pX = (pr.type === 'SS' || pr.type === 'SF')
             ? msToX(pred.startMs)
             : msToX(pred.isMilestone ? pred.finishMs + DAY_MS * 0.5 : pred.finishMs + DAY_MS);
@@ -386,11 +417,11 @@
           const isDriveEdge = uiState.showDriving && drivingEdges.has(`${pred.id}->${succ.id}`);
           const col = isCritEdge ? '#e11d48' : (isDriveEdge ? '#d97706' : '#64748b');
           const markerId = isCritEdge ? 'ppGtArrowCrit' : (isDriveEdge ? 'ppGtArrowDrive' : 'ppGtArrow');
-          const dir = pr.type === 'SS' || pr.type === 'SF' ? -10 : 10;
+          const dir = pr.type === 'SS' || pr.type === 'SF' ? -8 : 8;
           const midX = pX + dir;
-          const elbowY = py < sy ? sy - ROW_H * 0.44 : sy + ROW_H * 0.44;
-          const targetEdgeX = succ.isMilestone ? sX - 9 : sX;
-          const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - 4 : sy + 4).toFixed(1)}`;
+          const elbowY = py < sy ? sy - rowH * 0.44 : sy + rowH * 0.44;
+          const targetEdgeX = succ.isMilestone ? sX - (msR + 1) : sX;
+          const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - 3 : sy + 3).toFixed(1)}`;
           const edgeW = isCritEdge ? '1.6' : (isDriveEdge ? '1.65' : '1.15');
           const dashAttr = (!isCritEdge && isDriveEdge) ? ' stroke-dasharray="5 2"' : '';
           depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${edgeW}"${dashAttr} marker-end="url(#${markerId})" opacity="0.9" />`);
@@ -399,13 +430,15 @@
     }
 
     // Bars & Milestones
+    const lblFont = rowH <= 20 ? 8.5 : (rowH <= 26 ? 9.5 : 10.5);
+    const lblDy = rowH <= 20 ? 2.8 : 3.5;
     const bars = [];
     visibleRows.forEach((r, idx) => {
-      const y = HEADER_H + idx * ROW_H;
-      const cy = y + ROW_H / 2;
+      const y = idx * rowH;
+      const cy = y + rowH / 2;
       const x0 = msToX(r.startMs);
       const x1 = msToX(r.finishMs + DAY_MS);
-      const bw = Math.max(6, x1 - x0);
+      const bw = Math.max(5, x1 - x0);
       const isCrit = uiState.showCritical && r.isCritical;
       const isDrive = uiState.showDriving && !r.isCompleted && drivingIds.has(r.id);
       const isDone = r.isCompleted;
@@ -422,14 +455,15 @@
       if (showBase && Number.isFinite(r.baselineStartMs) && Number.isFinite(r.baselineFinishMs)) {
         if (r.isMilestone) {
           const bCx = msToX(r.baselineStartMs + DAY_MS * 0.5);
-          const bCy = y + ROW_H - 5.5;
-          const bPts = `${bCx.toFixed(1)},${(bCy - 4).toFixed(1)} ${(bCx + 4).toFixed(1)},${bCy.toFixed(1)} ${bCx.toFixed(1)},${(bCy + 4).toFixed(1)} ${(bCx - 4).toFixed(1)},${bCy.toFixed(1)}`;
+          const bCy = y + rowH - 4.5;
+          const bR = Math.max(2.5, Math.min(4, msR * 0.55));
+          const bPts = `${bCx.toFixed(1)},${(bCy - bR).toFixed(1)} ${(bCx + bR).toFixed(1)},${bCy.toFixed(1)} ${bCx.toFixed(1)},${(bCy + bR).toFixed(1)} ${(bCx - bR).toFixed(1)},${bCy.toFixed(1)}`;
           baselineSvg = `<polygon points="${bPts}" fill="#e2e8f0" stroke="#64748b" stroke-width="1" />`;
         } else {
           const bx0 = msToX(r.baselineStartMs);
           const bx1 = msToX(r.baselineFinishMs + DAY_MS);
           const bbw = Math.max(4, bx1 - bx0);
-          baselineSvg = `<rect x="${bx0.toFixed(1)}" y="${(y + ROW_H - 6).toFixed(1)}" width="${bbw.toFixed(1)}" height="3.5" rx="1.5" fill="#94a3b8" opacity="0.75" />`;
+          baselineSvg = `<rect x="${bx0.toFixed(1)}" y="${(y + rowH - 4.5).toFixed(1)}" width="${bbw.toFixed(1)}" height="3" rx="1.5" fill="#94a3b8" opacity="0.75" />`;
         }
       }
 
@@ -442,28 +476,41 @@
         const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#f59e0b' : '#d97706'));
         const stroke = isDone ? '#047857' : (isCrit ? '#9f1239' : (isDrive ? '#b45309' : '#92400e'));
         const strokeW = (isDrive && !isCrit && !isDone) ? '1.9' : '1.4';
-        const pts = `${cx.toFixed(1)},${(cy - 8).toFixed(1)} ${(cx + 8).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + 8).toFixed(1)} ${(cx - 8).toFixed(1)},${cy.toFixed(1)}`;
+        const pts = `${cx.toFixed(1)},${(cy - msR).toFixed(1)} ${(cx + msR).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + msR).toFixed(1)} ${(cx - msR).toFixed(1)},${cy.toFixed(1)}`;
+        const rightRoom = totalWidth - (cx + msR + 8);
+        const leftRoom = cx - msR - 8;
+        const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
+        const lblX = flipLeft ? (cx - msR - 6) : (cx + msR + 7);
+        const anchorAttr = flipLeft ? ' text-anchor="end"' : '';
         bars.push(`
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
             <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
-            ${r.syncToRoadmap !== false ? `<circle cx="${(cx + 9).toFixed(1)}" cy="${(cy - 7).toFixed(1)}" r="2.6" fill="#0d9488" />` : ''}
-            <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + 10).toFixed(1)}" cy="${cy.toFixed(1)}" r="4.2" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
-            <text x="${(cx + 15).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" font-size="10.5" font-weight="700" fill="${lblText}">${esc(r.name)}${slipBadge}</text>
+            ${r.syncToRoadmap !== false ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
+            <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
+            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}"${anchorAttr}>${esc(r.name)}${slipBadge}</text>
           </g>`);
       } else if (r.isSummary) {
         const pw = Math.max(0, bw * (r.percentComplete / 100));
         const sumFill = dark ? '#64748b' : '#334155';
+        const sumBarH = Math.max(4, Math.min(7, Math.round(rowH * 0.21)));
+        const sumTop = Math.round(cy - sumBarH / 2) - 1;
+        const sumTick = Math.max(3, Math.min(6, Math.round(rowH * 0.16)));
+        const rightRoom = totalWidth - (x0 + bw + 8);
+        const leftRoom = x0 - 8;
+        const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
+        const lblX = flipLeft ? (x0 - 8) : (x0 + bw + 8);
+        const anchorAttr = flipLeft ? ' text-anchor="end"' : '';
         bars.push(`
           <g data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${(y + 9).toFixed(1)}" width="${bw.toFixed(1)}" height="7" rx="2" fill="${sumFill}" />
-            <polygon points="${x0.toFixed(1)},${y + 16} ${(x0 + 6).toFixed(1)},${y + 16} ${x0.toFixed(1)},${y + 22}" fill="${sumFill}" />
-            <polygon points="${(x0 + bw).toFixed(1)},${y + 16} ${(x0 + bw - 6).toFixed(1)},${y + 16} ${(x0 + bw).toFixed(1)},${y + 22}" fill="${sumFill}" />
-            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${(y + 11).toFixed(1)}" width="${pw.toFixed(1)}" height="3" rx="1" fill="#10b981" />` : ''}
-            <text x="${(x0 + bw + 8).toFixed(1)}" y="${(y + 16.5).toFixed(1)}" font-size="10.5" font-weight="700" fill="${lblText}">${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
+            <rect x="${x0.toFixed(1)}" y="${sumTop}" width="${bw.toFixed(1)}" height="${sumBarH}" rx="2" fill="${sumFill}" />
+            <polygon points="${x0.toFixed(1)},${sumTop + sumBarH} ${(x0 + sumTick).toFixed(1)},${sumTop + sumBarH} ${x0.toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
+            <polygon points="${(x0 + bw).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw - sumTick).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw).toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
+            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${sumTop + 1.5}" width="${pw.toFixed(1)}" height="${Math.max(1.5, sumBarH - 3)}" rx="1" fill="#10b981" />` : ''}
+            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}"${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       } else {
         const deptObj = uiState.colorByDept && r.deptId ? deptMap[r.deptId] : null;
@@ -479,8 +526,14 @@
         }
         const barDash = (isDrive && !isCrit && !isDone && r.totalFloat > 0) ? ' stroke-dasharray="5 2"' : '';
         const pw = Math.max(0, bw * (r.percentComplete / 100));
-        const barTop = showBase && Number.isFinite(r.baselineStartMs) ? y + 5 : y + 7;
-        const barH = showBase && Number.isFinite(r.baselineStartMs) ? ROW_H - 15 : ROW_H - 14;
+        const hasTaskBase = showBase && Number.isFinite(r.baselineStartMs);
+        const barH = Math.max(8, Math.min(20, Math.round(rowH * (hasTaskBase ? 0.50 : 0.58))));
+        const barTop = Math.round(cy - barH / 2) - (hasTaskBase ? 1 : 0);
+        const rightRoom = totalWidth - (x0 + bw + 10);
+        const leftRoom = x0 - 8;
+        const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
+        const lblX = flipLeft ? (x0 - 8) : (x0 + bw + 10);
+        const anchorAttr = flipLeft ? ' text-anchor="end"' : '';
         bars.push(`
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
@@ -488,25 +541,32 @@
             <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="4" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
             ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="3.5" fill="${fgCol}" />` : ''}
             <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
-            <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4.2" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
-            <text x="${(x0 + bw + 10).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" font-size="10.5" font-weight="600" fill="${subText}">${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
+            <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
+            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}"${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       }
     });
 
-    // Today Marker
-    let todaySvg = '';
+    // Today Marker (split across sticky header badge + full-height body line)
+    let todayHdrSvg = '';
+    let todayBodySvg = '';
     if (todayMs >= spanStartMs && todayMs <= spanEndMs) {
       const tx = msToX(todayMs + DAY_MS * 0.5);
-      todaySvg = `
-        <line x1="${tx.toFixed(1)}" y1="20" x2="${tx.toFixed(1)}" y2="${totalH}" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="4 3" />
+      todayHdrSvg = `
+        <line x1="${tx.toFixed(1)}" y1="20" x2="${tx.toFixed(1)}" y2="${HEADER_H}" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="4 3" />
         <rect x="${(tx - 17).toFixed(1)}" y="21" width="34" height="14" rx="4" fill="#0ea5e9" />
         <text x="${tx.toFixed(1)}" y="31" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">TODAY</text>`;
+      todayBodySvg = `<line x1="${tx.toFixed(1)}" y1="0" x2="${tx.toFixed(1)}" y2="${bodyH}" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="4 3" />`;
     }
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${totalH}" style="display:block">
+    const headerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${HEADER_H}" style="display:block">
+      <defs>${monthClipDefs.join('')}</defs>
+      ${hdrParts.join('')}
+      ${todayHdrSvg}
+    </svg>`;
+
+    const bodySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${bodyH}" style="display:block">
       <defs>
-        ${monthClipDefs.join('')}
         <marker id="ppGtArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
         </marker>
@@ -523,9 +583,10 @@
       ${depPaths.join('')}
       ${bars.join('')}
       <line id="ppGtLinkPreview" x1="0" y1="0" x2="0" y2="0" stroke="#0d9488" stroke-width="2" stroke-dasharray="4 3" style="display:none;pointer-events:none" />
-      ${hdrParts.join('')}
-      ${todaySvg}
+      ${todayBodySvg}
     </svg>`;
+
+    return `<div class="pp-gt-tl-head" style="width:${totalWidth}px">${headerSvg}</div><div class="pp-gt-tl-body" style="width:${totalWidth}px">${bodySvg}</div>`;
   }
 
   function buildOverlayHtml(ctx) {
@@ -811,10 +872,11 @@
     const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(r => selectedIds.has(r.id));
     const hasSummaries = (scheduled.tasks || []).some(t => t.isSummary);
     const scale = resolveTimelineScale(scheduled, visibleRows, uiState, ctx.timelineWidth || 720);
+    const effectiveRowH = resolveRowHeight(visibleRows, uiState, ctx.timelineHeight || 520);
     const driveTrace = resolveActiveDrivingTrace(scheduled, uiState, selectedId);
     const drivingIds = driveTrace.nodeIds;
     const drivingTargetLabel = driveTrace.targetLabel;
-    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, uiState, scheduled.calendar, deptMap, driveTrace);
+    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, { ...uiState, _effectiveRowH: effectiveRowH }, scheduled.calendar, deptMap, driveTrace);
 
     const statusBadgeCls = syncTone === 'ok' ? 'pp-gt-badge pp-gt-badge-ok'
       : (syncTone === 'warn' ? 'pp-gt-badge pp-gt-badge-warn'
@@ -937,13 +999,24 @@
             <label style="font-size:10.5px;font-weight:700;color:#64748b">Start
               <input type="date" id="ppGtProjStart" value="${esc(doc.projectStart)}" style="margin-left:3px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:.4rem;font-size:11px;background:inherit;color:inherit" />
             </label>
-            <select id="ppGtZoomSel" class="pp-gt-btn pp-gt-btn-xs" aria-label="Timeline zoom">
-              <option value="day" ${uiState.zoom === 'day' ? 'selected' : ''}>Day</option>
-              <option value="week" ${uiState.zoom === 'week' ? 'selected' : ''}>Week</option>
-              <option value="month" ${uiState.zoom === 'month' ? 'selected' : ''}>Month</option>
-              <option value="quarter" ${uiState.zoom === 'quarter' ? 'selected' : ''}>Quarter</option>
-              <option value="fit" ${uiState.zoom === 'fit' ? 'selected' : ''}>Fit</option>
-            </select>
+            <div class="pp-gt-zoom-group" role="group" aria-label="Timeline horizontal zoom">
+              <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="zoom-out" title="Zoom out timeline (Ctrl + scroll down)">&minus;</button>
+              <select id="ppGtZoomSel" class="pp-gt-btn pp-gt-btn-xs" aria-label="Timeline zoom">
+                <option value="day" ${uiState.zoom === 'day' ? 'selected' : ''}>Day</option>
+                <option value="week" ${uiState.zoom === 'week' ? 'selected' : ''}>Week</option>
+                <option value="month" ${uiState.zoom === 'month' ? 'selected' : ''}>Month</option>
+                <option value="quarter" ${uiState.zoom === 'quarter' ? 'selected' : ''}>Quarter</option>
+                <option value="fit" ${uiState.zoom === 'fit' ? 'selected' : ''}>Fit Width</option>
+                ${uiState.zoom === 'custom' ? `<option value="custom" selected>${scale.pxPerDay.toFixed(1)}px/d</option>` : ''}
+              </select>
+              <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="zoom-in" title="Zoom in timeline (Ctrl + scroll up)">+</button>
+            </div>
+            <div class="pp-gt-zoom-group" role="group" aria-label="Task row spacing">
+              <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="row-shrink" ${effectiveRowH <= 16 ? 'disabled' : ''} title="Tighten vertical spacing between tasks">Rows &minus;</button>
+              <span id="ppGtRowHBadge" class="pp-gt-zoom-val" title="Row height / vertical task padding">${effectiveRowH}px</span>
+              <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="row-grow" ${effectiveRowH >= 52 ? 'disabled' : ''} title="Increase vertical spacing between tasks">+</button>
+            </div>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.fitAll ? 'pp-gt-btn-active' : ''}" data-gt-act="fit-all" title="Fit entire timeline width and all visible rows into view">Fit All</button>
             <select id="ppGtDeptFilter" class="pp-gt-btn pp-gt-btn-xs" aria-label="Filter by department">
               <option value="all" ${!uiState.filterDept || uiState.filterDept === 'all' ? 'selected' : ''}>All Depts</option>
               <option value="__none__" ${uiState.filterDept === '__none__' ? 'selected' : ''}>Unassigned</option>
@@ -990,7 +1063,7 @@
 
         ${cycleBannerHtml}
 
-        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px">
+        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(14, effectiveRowH - 8)}px;--gt-caret-sz:${Math.max(14, Math.min(20, effectiveRowH - 6))}px;--gt-font-sz:${effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5)}px">
           <div id="ppGtGridPane" class="pp-gt-grid-pane">
             <table class="pp-gt-table">
               <thead>
@@ -1025,6 +1098,7 @@
     esc,
     injectStyles,
     getVisibleRows,
+    resolveRowHeight,
     resolveTimelineScale,
     buildTimelineSvg,
     buildDialogHtml,
