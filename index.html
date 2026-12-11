@@ -55175,14 +55175,13 @@ const footerSvg = opts.showDates
 `<text x="${n.x + n.w - 8}" y="${n.y + n.h - 7.5}" font-size="9" font-weight="700" fill="${escXml(accent)}" text-anchor="end">${isMs && n.durationDays === 0 ? 'Milestone' : `${n.durationDays}d`} · ${n.percentComplete}%</text>`
 : '';
 const rx = isMs ? 11 : 7;
-const dashAttr = (!isCrit && !isDone && n.isDriving) ? ' stroke-dasharray="5 2"' : '';
-const targetRing = inTargetChain
-? `<rect class="pp-fc-target-ring" x="${n.x - 3}" y="${n.y - 3}" width="${n.w + 6}" height="${n.h + 6}" rx="${rx + 2}" fill="none" stroke="${n.isTarget ? '#0d9488' : '#f59e0b'}" stroke-width="2.4"${n.isTarget ? '' : ' stroke-dasharray="6 2"'}/>`
+const targetRing = n.isTarget
+? `<rect class="pp-fc-target-ring" x="${n.x - 3}" y="${n.y - 3}" width="${n.w + 6}" height="${n.h + 6}" rx="${rx + 2}" fill="none" stroke="#0d9488" stroke-width="2.4"/>`
 : '';
 return `<g class="pp-fc-node${targetDimCls}" data-fc-node="1" data-task-id="${escXml(n.id)}">
       <title>${escXml(tip)}</title>
       ${targetRing}
-      <rect class="pp-fc-card-bg" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"${dashAttr}/>
+      <rect class="pp-fc-card-bg" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"/>
       <path d="M ${n.x + rx} ${n.y} L ${n.x + n.w - rx} ${n.y} Q ${n.x + n.w} ${n.y} ${n.x + n.w} ${n.y + rx} L ${n.x + n.w} ${n.y + headerBandH} L ${n.x} ${n.y + headerBandH} L ${n.x} ${n.y + rx} Q ${n.x} ${n.y} ${n.x + rx} ${n.y} Z" fill="${hdrFill}"/>
       <line x1="${n.x}" y1="${n.y + headerBandH}" x2="${n.x + n.w}" y2="${n.y + headerBandH}" stroke="${stroke}" stroke-width="0.7" opacity="0.6"/>
       ${msDiamond}
@@ -55248,7 +55247,7 @@ parts.push(`<line x1="0" y1="84" x2="${W}" y2="84" stroke="#cbd5e1" stroke-width
 const legendItems = [
 { kind: 'box', fill: '#ffffff', stroke: '#cbd5e1', label: 'Task' },
 { kind: 'box', fill: '#fff1f2', stroke: '#e11d48', label: 'Critical Path' },
-{ kind: 'box', fill: '#fffbeb', stroke: '#f59e0b', dash: true, label: 'Driving Path' },
+{ kind: 'box', fill: '#fffbeb', stroke: '#f59e0b', label: 'Driving Path' },
 { kind: 'box', fill: '#ecfdf5', stroke: '#10b981', label: 'Completed' },
 { kind: 'diamond', fill: '#d97706', stroke: '#78350f', label: 'Milestone' },
 { kind: 'line', stroke: '#e11d48', label: 'Critical Link' },
@@ -55315,7 +55314,7 @@ const targetDimCls = (targetMode && opts.scope !== 'driving' && !e.isDrivingEdge
 const stroke = isTargetEdge ? '#d97706' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#64748b'));
 const sw = isTargetEdge ? '2.3' : (isCrit ? '1.8' : (isDrive ? '1.8' : '1.35'));
 const marker = isTargetEdge ? 'ppFcArrDrive' : (isCrit ? 'ppFcArrCrit' : (isDrive ? 'ppFcArrDrive' : 'ppFcArr'));
-const dash = e.isBackEdge ? ' stroke-dasharray="4 3"' : (isDrive ? ' stroke-dasharray="6 3"' : '');
+const dash = e.isBackEdge ? ' stroke-dasharray="4 3"' : '';
 parts.push(`<g class="pp-fc-edge${targetDimCls}" data-fc-from="${escXml(e.from)}" data-fc-to="${escXml(e.to)}">`);
 parts.push(`<path d="${e.pathD}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dash} marker-end="url(#${marker})" opacity="0.88"/>`);
 if (opts.showEdgeLabels && e.lagLabel) {
