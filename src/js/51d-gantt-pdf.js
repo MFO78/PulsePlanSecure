@@ -493,6 +493,7 @@
 
         // Rows
         const rowGeomMap = new Map();
+        const deferredBarLabels = [];
         let curRy = bodyTop;
         vChunk.rows.forEach((r, rIdx) => {
           const rowH = r._rowH;
@@ -599,15 +600,27 @@
                 ? ` (${r.finishVarianceDays > 0 ? '+' : ''}${r.finishVarianceDays}d)`
                 : '';
               const msLabel = r.name + slipTxt;
-              doc.setFontSize(isPortrait ? 5.4 : 6.0);
+              const fontSizeMs = isPortrait ? 5.4 : 6.0;
+              doc.setFontSize(fontSizeMs);
               doc.setFont('helvetica', 'bold');
-              doc.setTextColor(51, 65, 85);
               const maxLblW = isPortrait ? 38 : 55;
               const needW = (typeof doc.getTextWidth === 'function' ? doc.getTextWidth(pdfSafe(msLabel)) : pdfSafe(msLabel).length * 1.45) + 1;
               if (rightSpace >= Math.min(needW, maxLblW) || (rightSpace >= 8 && rightSpace >= leftSpace)) {
-                doc.text(fitText(doc, msLabel, Math.min(maxLblW, rightSpace)), mCx + 3, cy + 1.0);
+                const txtOut = fitText(doc, msLabel, Math.min(maxLblW, rightSpace));
+                deferredBarLabels.push(() => {
+                  doc.setFontSize(fontSizeMs);
+                  doc.setFont('helvetica', 'bold');
+                  doc.setTextColor(51, 65, 85);
+                  doc.text(txtOut, mCx + 3, cy + 1.0);
+                });
               } else if (leftSpace >= 8) {
-                doc.text(fitText(doc, msLabel, Math.min(maxLblW, leftSpace)), mCx - 3, cy + 1.0, { align: 'right' });
+                const txtOut = fitText(doc, msLabel, Math.min(maxLblW, leftSpace));
+                deferredBarLabels.push(() => {
+                  doc.setFontSize(fontSizeMs);
+                  doc.setFont('helvetica', 'bold');
+                  doc.setTextColor(51, 65, 85);
+                  doc.text(txtOut, mCx - 3, cy + 1.0, { align: 'right' });
+                });
               }
             }
           } else if (visX1 > visX0 + 0.3) {
@@ -630,19 +643,24 @@
                 doc.setFillColor(16, 185, 129);
                 doc.rect(visX0, syTop + 0.3, pw, 0.9, 'F');
               }
-              doc.setFontSize(isPortrait ? 5.3 : 5.8);
+              const fontSizeSum = isPortrait ? 5.3 : 5.8;
+              doc.setFontSize(fontSizeSum);
               doc.setFont('helvetica', 'bold');
-              doc.setTextColor(30, 41, 59);
               if (rightRoom >= Math.min(estW, maxLblW)) {
-                doc.text(fitText(doc, lblTxt, Math.min(maxLblW, rightRoom)), visX0 + bw + 1.8, cy + 0.9);
+                const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, rightRoom));
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
               } else if (leftRoom >= Math.min(estW, maxLblW)) {
-                doc.text(fitText(doc, lblTxt, Math.min(maxLblW, leftRoom)), visX0 - 1.8, cy + 0.9, { align: 'right' });
+                const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, leftRoom));
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
               } else if (bw >= 16 && (bw - 4.4) >= Math.max(rightRoom, leftRoom)) {
-                doc.text(fitText(doc, lblTxt, bw - 4.4), visX0 + 2.2, syTop + 3.2);
+                const txtOut = fitText(doc, lblTxt, bw - 4.4);
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 + 2.2, syTop + 3.2); });
               } else if (rightRoom >= leftRoom && rightRoom >= 8) {
-                doc.text(fitText(doc, lblTxt, rightRoom), visX0 + bw + 1.8, cy + 0.9);
+                const txtOut = fitText(doc, lblTxt, rightRoom);
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
               } else if (leftRoom >= 8) {
-                doc.text(fitText(doc, lblTxt, leftRoom), visX0 - 1.8, cy + 0.9, { align: 'right' });
+                const txtOut = fitText(doc, lblTxt, leftRoom);
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
               }
             } else {
               const deptObj = model.colorByDept && r.deptId ? model.deptMap[r.deptId] : null;
@@ -666,34 +684,36 @@
                 doc.setFillColor(...progFill);
                 doc.roundedRect(visX0, barY, pw, barH, 0.7, 0.7, 'F');
               }
-              doc.setFontSize(isPortrait ? 5.3 : 5.8);
+              const fontSizeTask = isPortrait ? 5.3 : 5.8;
+              doc.setFontSize(fontSizeTask);
               doc.setFont('helvetica', 'normal');
               const uniformInside = bw >= 20 && (r.percentComplete === 0 || r.percentComplete === 100)
                 && ((bw - 3.2) >= Math.min(estW, maxLblW) || (bw - 3.2) >= Math.max(rightRoom, leftRoom));
               if (uniformInside) {
                 const tc = r.percentComplete === 100 ? [255, 255, 255] : [15, 23, 42];
-                doc.setTextColor(...tc);
-                doc.text(fitText(doc, lblTxt, bw - 3.2), visX0 + 1.6, cy + 0.9);
+                const txtOut = fitText(doc, lblTxt, bw - 3.2);
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(...tc); doc.text(txtOut, visX0 + 1.6, cy + 0.9); });
               } else if (rightRoom >= Math.min(estW, maxLblW) || (rightRoom >= 12 && rightRoom >= leftRoom && (r.percentComplete > 0 && r.percentComplete < 100 ? rightRoom >= bw - 4 : true))) {
-                doc.setTextColor(51, 65, 85);
-                doc.text(fitText(doc, lblTxt, Math.min(maxLblW, rightRoom)), visX0 + bw + 1.8, cy + 0.9);
+                const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, rightRoom));
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
               } else if (leftRoom >= Math.min(estW, maxLblW) || (leftRoom >= 12 && leftRoom >= rightRoom)) {
-                doc.setTextColor(51, 65, 85);
-                doc.text(fitText(doc, lblTxt, Math.min(maxLblW, leftRoom)), visX0 - 1.8, cy + 0.9, { align: 'right' });
+                const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, leftRoom));
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
               } else if (bw >= 10) {
                 const innerW = bw - 2.4;
                 if (r.percentComplete > 0 && r.percentComplete < 100) {
                   doc.setFillColor(255, 255, 255);
                   doc.roundedRect(visX0 + 0.8, barY + 0.35, Math.max(4, bw - 1.6), Math.max(2.2, barH - 0.7), 0.5, 0.5, 'F');
                 }
-                doc.setTextColor(r.percentComplete === 100 ? 255 : 15, r.percentComplete === 100 ? 255 : 23, r.percentComplete === 100 ? 255 : 42);
-                doc.text(fitText(doc, lblTxt, innerW), visX0 + 1.4, cy + 0.9);
+                const txtOut = fitText(doc, lblTxt, innerW);
+                const tc = r.percentComplete === 100 ? [255, 255, 255] : [15, 23, 42];
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(...tc); doc.text(txtOut, visX0 + 1.4, cy + 0.9); });
               } else if (rightRoom >= leftRoom && rightRoom >= 6) {
-                doc.setTextColor(51, 65, 85);
-                doc.text(fitText(doc, lblTxt, rightRoom), visX0 + bw + 1.8, cy + 0.9);
+                const txtOut = fitText(doc, lblTxt, rightRoom);
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
               } else if (leftRoom >= 6) {
-                doc.setTextColor(51, 65, 85);
-                doc.text(fitText(doc, lblTxt, leftRoom), visX0 - 1.8, cy + 0.9, { align: 'right' });
+                const txtOut = fitText(doc, lblTxt, leftRoom);
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
               }
             }
           }
@@ -789,7 +809,7 @@
 
             doc.setDrawColor(...(e.isEdgeCrit ? [225, 29, 72] : [148, 163, 184]));
             doc.setFillColor(...(e.isEdgeCrit ? [225, 29, 72] : [148, 163, 184]));
-            doc.setLineWidth(e.isEdgeCrit ? 0.34 : 0.22);
+            doc.setLineWidth(e.isEdgeCrit ? 0.22 : 0.14);
 
             const cpX = clampX(e.pX);
             const csX = clampX(e.sX);
@@ -849,7 +869,7 @@
               doc.line(stub, midY, landX, midY);
               doc.line(landX, midY, landX, endY);
               if (e.sX >= tlX - 1 && e.sX <= tlX + tlW + 1) {
-                doc.triangle(landX, endY, landX - 0.7, endY - dirY * 1.0, landX + 0.7, endY - dirY * 1.0, 'F');
+                doc.triangle(landX, endY, landX - 0.55, endY - dirY * 0.85, landX + 0.55, endY - dirY * 0.85, 'F');
               }
             } else if (predOnPage && !succOnPage) {
               const py = predGeom.cy;
@@ -862,11 +882,14 @@
               doc.line(stub, midY, landX, midY);
               doc.line(landX, midY, landX, endY);
               if (e.sX >= tlX - 1 && e.sX <= tlX + tlW + 1) {
-                doc.triangle(landX, endY, landX - 0.7, endY - dirY * 1.0, landX + 0.7, endY - dirY * 1.0, 'F');
+                doc.triangle(landX, endY, landX - 0.55, endY - dirY * 0.85, landX + 0.55, endY - dirY * 0.85, 'F');
               }
             }
           });
         }
+
+        // Draw timeline bar & milestone text labels on top of dependency lines
+        deferredBarLabels.forEach(drawLbl => drawLbl());
 
         // Today Marker Line
         if (model.showToday && model.todayMs >= slice.startMs && model.todayMs <= slice.endMs) {
@@ -1172,7 +1195,8 @@
       return escHtml(cut);
     };
 
-    const barClipParts = [];
+    const barShapeParts = [];
+    const barLabelParts = [];
     page.rows.forEach(r => {
       if (!Number.isFinite(r.startMs) || !Number.isFinite(r.finishMs)) return;
       const y = r.y;
@@ -1191,13 +1215,13 @@
         if (r.isMilestone) {
           const bCx = msToX(r.baselineStartMs + DAY_MS * 0.5);
           if (bCx >= 0 && bCx <= svgW) {
-            barClipParts.push(`<polygon points="${bCx.toFixed(1)},${(y + h - 7.5).toFixed(1)} ${(bCx + 3.2).toFixed(1)},${(y + h - 4.3).toFixed(1)} ${bCx.toFixed(1)},${(y + h - 1.1).toFixed(1)} ${(bCx - 3.2).toFixed(1)},${(y + h - 4.3).toFixed(1)}" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
+            barShapeParts.push(`<polygon points="${bCx.toFixed(1)},${(y + h - 7.5).toFixed(1)} ${(bCx + 3.2).toFixed(1)},${(y + h - 4.3).toFixed(1)} ${bCx.toFixed(1)},${(y + h - 1.1).toFixed(1)} ${(bCx - 3.2).toFixed(1)},${(y + h - 4.3).toFixed(1)}" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
           }
         } else {
           const bx0 = Math.max(0, msToX(r.baselineStartMs));
           const bx1 = Math.min(svgW, msToX(r.baselineFinishMs + DAY_MS));
           if (bx1 > bx0 + 0.5) {
-            barClipParts.push(`<rect x="${bx0.toFixed(1)}" y="${(y + h - 4.5).toFixed(1)}" width="${Math.max(2, bx1 - bx0).toFixed(1)}" height="2.4" rx="1.2" fill="#94a3b8" opacity="0.8"/>`);
+            barShapeParts.push(`<rect x="${bx0.toFixed(1)}" y="${(y + h - 4.5).toFixed(1)}" width="${Math.max(2, bx1 - bx0).toFixed(1)}" height="2.4" rx="1.2" fill="#94a3b8" opacity="0.8"/>`);
           }
         }
       }
@@ -1207,14 +1231,14 @@
         if (cx >= -4 && cx <= svgW + 4) {
           const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : '#d97706');
           const pts = `${cx.toFixed(1)},${(cy - 5.5).toFixed(1)} ${(cx + 5.5).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + 5.5).toFixed(1)} ${(cx - 5.5).toFixed(1)},${cy.toFixed(1)}`;
-          barClipParts.push(`<polygon points="${pts}" fill="${fill}" stroke="#334155" stroke-width="0.9"/>`);
+          barShapeParts.push(`<polygon points="${pts}" fill="${fill}" stroke="#334155" stroke-width="0.9"/>`);
           const rSpace = svgW - (cx + 8);
           const lSpace = cx - 8;
           const needPx = r.name.length * 5.2 + 8;
           if (rSpace >= Math.min(needPx, 190) || (rSpace >= 30 && rSpace >= lSpace)) {
-            barClipParts.push(`<text x="${(cx + 8).toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" font-size="9" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(r.name, Math.min(210, rSpace - 3), 5.0)}</text>`);
+            barLabelParts.push(`<text x="${(cx + 8).toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" font-size="9" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(r.name, Math.min(210, rSpace - 3), 5.0)}</text>`);
           } else if (lSpace >= 26) {
-            barClipParts.push(`<text x="${(cx - 8).toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" font-size="9" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(r.name, Math.min(210, lSpace - 3), 5.0)}</text>`);
+            barLabelParts.push(`<text x="${(cx - 8).toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" font-size="9" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(r.name, Math.min(210, lSpace - 3), 5.0)}</text>`);
           }
         }
       } else if (x1 > x0 + 0.5) {
@@ -1225,18 +1249,18 @@
         const needPx = lblTxt.length * 5.0 + 8;
         if (r.isSummary) {
           const syTop = cy - 4;
-          barClipParts.push(`<rect x="${x0.toFixed(1)}" y="${syTop.toFixed(1)}" width="${bw.toFixed(1)}" height="5" rx="1.5" fill="#334155"/>`);
-          if (progW > 0.5) barClipParts.push(`<rect x="${x0.toFixed(1)}" y="${(syTop + 1.4).toFixed(1)}" width="${progW.toFixed(1)}" height="2.2" fill="#10b981"/>`);
+          barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${syTop.toFixed(1)}" width="${bw.toFixed(1)}" height="5" rx="1.5" fill="#334155"/>`);
+          if (progW > 0.5) barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${(syTop + 1.4).toFixed(1)}" width="${progW.toFixed(1)}" height="2.2" fill="#10b981"/>`);
           if (rSpace >= Math.min(needPx, 190)) {
-            barClipParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), 4.9)}</text>`);
           } else if (lSpace >= Math.min(needPx, 190)) {
-            barClipParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), 4.9)}</text>`);
           } else if (bw >= 54 && (bw - 10) >= Math.max(rSpace, lSpace)) {
-            barClipParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(syTop + 14.5).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b">${truncSvg(lblTxt, bw - 10, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(syTop + 14.5).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b">${truncSvg(lblTxt, bw - 10, 4.9)}</text>`);
           } else if (rSpace >= lSpace && rSpace >= 24) {
-            barClipParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(lblTxt, rSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(lblTxt, rSpace - 3, 4.9)}</text>`);
           } else if (lSpace >= 24) {
-            barClipParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(lblTxt, lSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(lblTxt, lSpace - 3, 4.9)}</text>`);
           }
         } else {
           const deptObj = model.colorByDept && r.deptId ? model.deptMap[r.deptId] : null;
@@ -1252,27 +1276,27 @@
           }
           const barH = (model.showBaseline && Number.isFinite(r.baselineStartMs)) ? 10 : 12;
           const barTop = cy - barH / 2 - ((model.showBaseline && Number.isFinite(r.baselineStartMs)) ? 1.2 : 0);
-          barClipParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}" rx="3" fill="${bgCol}" stroke="${brCol}" stroke-width="0.9"/>`);
-          if (progW > 0.5) barClipParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${Math.max(2.5, progW).toFixed(1)}" height="${barH}" rx="2.5" fill="${fgCol}"/>`);
+          barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}" rx="3" fill="${bgCol}" stroke="${brCol}" stroke-width="0.9"/>`);
+          if (progW > 0.5) barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${Math.max(2.5, progW).toFixed(1)}" height="${barH}" rx="2.5" fill="${fgCol}"/>`);
           if (bw >= 75 && (r.percentComplete === 0 || r.percentComplete === 100) && ((bw - 10) >= Math.min(needPx, 180) || (bw - 10) >= Math.max(rSpace, lSpace))) {
             const tc = r.percentComplete === 100 ? '#ffffff' : '#0f172a';
-            barClipParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="${tc}">${truncSvg(lblTxt, bw - 10, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="${tc}">${truncSvg(lblTxt, bw - 10, 4.9)}</text>`);
           } else if (rSpace >= Math.min(needPx, 190)) {
-            barClipParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), 4.9)}</text>`);
           } else if (lSpace >= Math.min(needPx, 190)) {
-            barClipParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), 4.9)}</text>`);
           } else if (bw >= 44) {
-            barClipParts.push(`<text x="${(x0 + 4).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="${r.percentComplete === 100 ? '#ffffff' : '#0f172a'}">${truncSvg(lblTxt, bw - 8, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + 4).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="${r.percentComplete === 100 ? '#ffffff' : '#0f172a'}">${truncSvg(lblTxt, bw - 8, 4.9)}</text>`);
           } else if (rSpace >= lSpace && rSpace >= 22) {
-            barClipParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="start">${truncSvg(lblTxt, rSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="start">${truncSvg(lblTxt, rSpace - 3, 4.9)}</text>`);
           } else if (lSpace >= 22) {
-            barClipParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="end">${truncSvg(lblTxt, lSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="end">${truncSvg(lblTxt, lSpace - 3, 4.9)}</text>`);
           }
         }
       }
     });
-    if (barClipParts.length > 0) {
-      parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${barClipParts.join('')}</g>`);
+    if (barShapeParts.length > 0) {
+      parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${barShapeParts.join('')}</g>`);
     }
 
     if (model.showDeps) {
@@ -1364,12 +1388,12 @@
 
         const col = e.isEdgeCrit ? '#e11d48' : '#64748b';
         const markerId = e.isEdgeCrit ? `ppPrArrCrit_${page.pageNum}` : `ppPrArr_${page.pageNum}`;
-        const sw = e.isEdgeCrit ? '1.35' : '1.05';
+        const sw = e.isEdgeCrit ? '0.95' : '0.72';
         const stubDelta = 5.5 + (e.outIdx % 5) * 3.2;
         const midX = e.pX + (e.outSide === 'L' ? -stubDelta : stubDelta);
 
         if (spansThrough) {
-          depParts.push(`<path d="M ${midX.toFixed(1)} ${headerH.toFixed(1)} L ${midX.toFixed(1)} ${totalH.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"/>`);
+          depParts.push(`<path d="M ${midX.toFixed(1)} ${headerH.toFixed(1)} L ${midX.toFixed(1)} ${totalH.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="0.86"/>`);
           return;
         }
 
@@ -1413,19 +1437,23 @@
 
         if (predOnPage && succOnPage) {
           const py = predG.cy;
-          depParts.push(`<path d="M ${e.pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" marker-end="url(#${markerId})"/>`);
+          depParts.push(`<path d="M ${e.pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="0.86" marker-end="url(#${markerId})"/>`);
         } else if (predOnPage && !succOnPage) {
           const py = predG.cy;
           const edgeY = e.succV > page.vIndex ? totalH : headerH;
-          depParts.push(`<path d="M ${e.pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${edgeY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"/>`);
+          depParts.push(`<path d="M ${e.pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${edgeY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="0.86"/>`);
         } else if (!predOnPage && succOnPage) {
           const entryY = e.predV < page.vIndex ? headerH : totalH;
-          depParts.push(`<path d="M ${midX.toFixed(1)} ${entryY.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" marker-end="url(#${markerId})"/>`);
+          depParts.push(`<path d="M ${midX.toFixed(1)} ${entryY.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="0.86" marker-end="url(#${markerId})"/>`);
         }
       });
       if (depParts.length > 0) {
         parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${depParts.join('')}</g>`);
       }
+    }
+
+    if (barLabelParts.length > 0) {
+      parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${barLabelParts.join('')}</g>`);
     }
 
     if (model.showToday && model.todayMs >= slice.startMs && model.todayMs <= slice.endMs) {
@@ -1436,8 +1464,8 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${totalH}" viewBox="0 0 ${svgW} ${totalH}" style="width:${svgW}px;height:${totalH}px;display:block;flex:0 0 ${svgW}px">
       <defs>
         ${clipDefs.join('')}
-        <marker id="ppPrArr_${page.pageNum}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
-        <marker id="ppPrArrCrit_${page.pageNum}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/></marker>
+        <marker id="ppPrArr_${page.pageNum}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+        <marker id="ppPrArrCrit_${page.pageNum}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/></marker>
       </defs>
       ${parts.join('')}
     </svg>`;

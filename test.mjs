@@ -12706,23 +12706,24 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
           const h = isP ? 297 : 210;
           this.internal = { pageSize: { getWidth: () => w, getHeight: () => h } };
           this._draw = [0, 0, 0];
-          curPage = { texts: [], lines: [], triangles: [] };
+          this._lw = 0.2;
+          curPage = { seq: 0, texts: [], lines: [], triangles: [] };
           store.push(curPage);
         }
-        addPage() { curPage = { texts: [], lines: [], triangles: [] }; store.push(curPage); }
+        addPage() { curPage = { seq: 0, texts: [], lines: [], triangles: [] }; store.push(curPage); }
         setFillColor() {}
         setDrawColor(r, g, b) { this._draw = [r, g, b]; }
         setTextColor() {}
-        setLineWidth() {}
+        setLineWidth(w) { this._lw = w; }
         setFont() {}
         setFontSize() {}
         getTextWidth(str) { return String(str || '').length * 1.45; }
         rect() {}
         roundedRect() {}
         lines() {}
-        line(x1, y1, x2, y2) { curPage.lines.push({ x1, y1, x2, y2, col: [...this._draw] }); }
-        triangle(x1, y1, x2, y2, x3, y3) { curPage.triangles.push({ x1, y1, x2, y2, x3, y3, col: [...this._draw] }); }
-        text(str, x, y) { curPage.texts.push({ txt: String(str || ''), x, y }); }
+        line(x1, y1, x2, y2) { curPage.lines.push({ x1, y1, x2, y2, col: [...this._draw], lw: this._lw, seq: ++curPage.seq }); }
+        triangle(x1, y1, x2, y2, x3, y3) { curPage.triangles.push({ x1, y1, x2, y2, x3, y3, col: [...this._draw], lw: this._lw, seq: ++curPage.seq }); }
+        text(str, x, y) { curPage.texts.push({ txt: String(str || ''), x, y, seq: ++curPage.seq }); }
       }
       gt.pdf.renderPdf(MockMpPdf, model);
     };
@@ -12732,10 +12733,16 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
     const htmlL = gt.pdf.buildPrintHtml(modelL);
     const htmlP = gt.pdf.buildPrintHtml(modelP);
 
+    // Check interactive SVG thinner dependency strokes & layer order behind bar/text groups
+    const visRows = gt.view.getVisibleRows(sched, { hideCompleted: false });
+    const tlScale = gt.view.resolveTimelineScale(sched, visRows, { zoom: 'week' }, 800);
+    const canvasSvg = gt.view.buildTimelineSvg(sched, visRows, tlScale, { showCritical: true, showDeps: true }, sched.calendar);
+
     // Check Landscape Page 1 arrowheads for t4 (row 4 -> y between 46 and 52) & draw order
     const p1L = pagesL[0];
-    // Find row y bounds of t4 by locating 'System Integration' text y
+    // Find row y bounds of t4 by locating 'System Integration' text y (timeline text x >= 133 vs left table name column)
     const t4Text = p1L.texts.find(t => t.txt.includes('System Integration'));
+    const t4BarLabel = p1L.texts.find(t => t.x >= 130 && t.txt.includes('System Integration'));
     const m1Text = p1L.texts.find(t => t.txt.includes('Convergence Gate'));
     // In singleRowH=6.0: row yCenter ~ singleMidY - 1.1 -> band [yCenter-3, yCenter+3]
     const t4BandMin = (t4Text?.y || 0) - 4.5;
@@ -12745,20 +12752,25 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
     const m1BandMin = (m1Text?.y || 0) - 4.5;
     const m1BandMax = (m1Text?.y || 0) + 2.5;
     const m1Arrows = p1L.triangles.filter(tr => tr.y1 >= m1BandMin && tr.y1 <= m1BandMax);
-    const lastTriangleCol = t4Arrows.length > 0 ? t4Arrows[t4Arrows.length - 1].col : [];
+    const lastTriangle = t4Arrows.length > 0 ? t4Arrows[t4Arrows.length - 1] : null;
+    const lastTriangleCol = lastTriangle ? lastTriangle.col : [];
+    const maxArrowLw = Math.max(0, ...t4Arrows.map(a => a.lw));
 
     // Page 2 in Portrait should have a pass-through vertical bridge line (from bodyTop ~ 31 to bodyTop+bodyH) for t1 -> t_far
     const p2P = pagesP[1] || { lines: [] };
     const passThroughLines = p2P.lines.filter(l => Math.abs(l.x1 - l.x2) < 0.01 && (l.y2 - l.y1) > 100);
 
     // Check SVG ordering & marker paths on Landscape Print HTML page 1
-    const page1SvgMatch = htmlL.match(/<section class="pp-print-page" data-page-num="1"[\\s\\S]*?<\\/section>/) || [''];
-    const page1Svg = page1SvgMatch[0];
+    const page1SecMatch = htmlL.match(/<section class="pp-print-page" data-page-num="1"[\\s\\S]*?<\\/section>/) || [''];
+    const page1Sec = page1SecMatch[0];
+    const page1Svg = (page1Sec.match(/<svg[\\s\\S]*?<\\/svg>/) || [''])[0];
     const markerMatches = page1Svg.match(/marker-end="url\\(#ppPrArr[^"]*\\)"/g) || [];
     const allMarkerMatches = htmlL.match(/marker-end="url\\(#ppPrArr[^"]*\\)"/g) || [];
     const depPathsP1 = page1Svg.match(/<path d="[^"]*"[^>]*marker-end="url\\(#ppPrArr/g) || [];
     const barGroupIdx = page1Svg.indexOf('<rect x="');
     const firstArrowIdx = page1Svg.indexOf('marker-end="url(#ppPrArr');
+    const lastArrowIdx = page1Svg.lastIndexOf('marker-end="url(#ppPrArr');
+    const firstBarLabelIdx = page1Svg.indexOf('>Foundation Design<');
 
     return {
       hasIdHdrL: p1L.texts.some(t => t.txt === 'ID'),
@@ -12768,6 +12780,8 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
       t4DistinctXs: t4ArrowXs.size,
       m1ArrowCount: m1Arrows.length,
       lastTriangleIsCritRed: lastTriangleCol[0] === 225 && lastTriangleCol[1] === 29 && lastTriangleCol[2] === 72,
+      pdfArrowsBehindText: Boolean(lastTriangle && t4BarLabel && lastTriangle.seq < t4BarLabel.seq),
+      pdfArrowThinner: maxArrowLw > 0 && maxArrowLw <= 0.25,
       portraitPageCount: pagesP.length,
       passThroughCount: passThroughLines.length,
       htmlLHasIdTh: /<th[^>]*>ID<\\/th>/.test(htmlL),
@@ -12777,6 +12791,10 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
       totalHtmlMarkers: allMarkerMatches.length,
       distinctPage1Paths: new Set(depPathsP1).size,
       arrowsRenderedAfterBars: barGroupIdx > -1 && firstArrowIdx > barGroupIdx,
+      svgArrowsBehindText: lastArrowIdx > -1 && firstBarLabelIdx > lastArrowIdx,
+      svgArrowsThinner: page1Svg.includes('stroke-width="0.72"') || page1Svg.includes('stroke-width="0.95"'),
+      canvasArrowsBehindBars: canvasSvg.indexOf('marker-end="url(#ppGtArrow') > -1 && canvasSvg.indexOf('marker-end="url(#ppGtArrow') < canvasSvg.indexOf('class="pp-gt-bar-group"'),
+      canvasArrowsThinner: canvasSvg.includes('stroke-width="0.85"') && canvasSvg.includes('stroke-width="1.15"'),
       htmlPPage2HasBridge: /data-page-num="2"[\\s\\S]*?M [0-9.]+ 40\\.0 L [0-9.]+ [0-9.]+/.test(htmlP),
     };
   })()`, sandbox);
@@ -12787,10 +12805,12 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
   assert.equal(res.t4DistinctXs, 3, 'All 3 converging arrowheads land at distinct X coordinates instead of collapsing');
   assert.equal(res.m1ArrowCount, 2, 'Convergence milestone receives both predecessor arrowheads');
   assert.equal(res.lastTriangleIsCritRed, true, 'Critical red arrows draw after non-critical grey arrows so they remain visible on top');
+  assert.equal(res.pdfArrowsBehindText && res.pdfArrowThinner, true, 'Vector PDF draws thinner dependency arrows before timeline bar text labels');
   assert.ok(res.portraitPageCount >= 3 && res.passThroughCount >= 1, 'Multi-page Portrait PDF draws intermediate page vertical bridge lines for cross-page links');
   assert.equal(res.htmlLHasIdTh && res.htmlPHasIdTh && res.htmlLHasPred123, true, 'Print Preview includes ID column and Pred list in both orientations');
   assert.equal(res.svgMarkerCount === 5 && res.totalHtmlMarkers === 6 && res.distinctPage1Paths === 5, true, 'Print Preview SVG renders all multi-predecessor & milestone connector arrows with distinct paths');
-  assert.equal(res.arrowsRenderedAfterBars, true, 'Print Preview SVG renders dependency arrows after bars so bars never obscure arrowheads');
+  assert.equal(res.arrowsRenderedAfterBars && res.svgArrowsBehindText && res.svgArrowsThinner, true, 'Print Preview SVG draws thinner arrows between bars and text labels so text sits on top');
+  assert.equal(res.canvasArrowsBehindBars && res.canvasArrowsThinner, true, 'Interactive Gantt SVG draws thinner dependency lines behind bar/text groups');
   assert.equal(res.htmlPPage2HasBridge, true, 'Print Preview Page 2 SVG renders vertical bridge path for cross-page dependencies');
 });
 

@@ -443,9 +443,9 @@
           const elbowY = py < sy ? sy - rowH * 0.44 : sy + rowH * 0.44;
           const targetEdgeX = succ.isMilestone ? sX - (msR + 1) : sX;
           const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - 3 : sy + 3).toFixed(1)}`;
-          const edgeW = isCritEdge ? '1.6' : (isDriveEdge ? '1.65' : '1.15');
+          const edgeW = isCritEdge ? '1.15' : (isDriveEdge ? '1.2' : '0.85');
           const dashAttr = (!isCritEdge && isDriveEdge) ? ' stroke-dasharray="5 2"' : '';
-          depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${edgeW}"${dashAttr} marker-end="url(#${markerId})" opacity="0.9" />`);
+          depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${edgeW}"${dashAttr} marker-end="url(#${markerId})" opacity="0.82" />`);
         });
       });
     }
@@ -588,13 +588,13 @@
 
     const bodySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${bodyH}" style="display:block">
       <defs>
-        <marker id="ppGtArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <marker id="ppGtArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
         </marker>
-        <marker id="ppGtArrowCrit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <marker id="ppGtArrowCrit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
         </marker>
-        <marker id="ppGtArrowDrive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <marker id="ppGtArrowDrive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
         </marker>
       </defs>
