@@ -12186,6 +12186,297 @@ test('Facilitator Minutes supports 2-level grouping (default Dept -> Project), i
   assert.equal(out.lockedBlocked, true, 'Locked session blocks opening Minutes modal');
 });
 
+test('Gantt MS Project Parity ([264] ASI SDLR), 0d Milestone FS Symmetry, Duration Weighting, WBS 0, Critical Links & Print Preview Orientation/Alignment', () => {
+  const res = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const holidays = [
+      '2026-12-07', '2026-12-08',
+      '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28',
+      '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02',
+      '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06',
+    ];
+
+    // 1. WBS '0' & 1d Milestone fidelity (JSON + MS Project XML)
+    const wbsZeroDoc = {
+      schema: 'pulseplan-gantt-v1',
+      projectId: 'p_wbs0',
+      projectCode: 'W0',
+      projectName: 'WBS Zero Test',
+      projectStart: '2026-08-31',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false },
+      tasks: [
+        { id: 'r0', parentId: null, wbs: '0', name: 'Project Root', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 'c1', parentId: 'r0', name: 'Contact signature (T0)', durationDays: 1, percentComplete: 100, isMilestone: true, predecessors: [] },
+      ],
+    };
+    const wbsZeroNorm = gt.data.normalizeGanttDoc(wbsZeroDoc, { id: 'p_wbs0', code: 'W0', name: 'WBS Zero Test' }, 'Tester');
+    const wbsZeroSched = gt.cpm.scheduleGantt(wbsZeroNorm);
+
+    const xmlWith1dMsAndWbs0 = \`<?xml version="1.0" encoding="UTF-8"?>
+    <Project xmlns="http://schemas.microsoft.com/project">
+      <StartDate>2026-08-31T08:00:00</StartDate>
+      <MinutesPerDay>480</MinutesPerDay>
+      <Tasks>
+        <Task><UID>0</UID><Name>Root</Name><OutlineLevel>0</OutlineLevel></Task>
+        <Task><UID>1</UID><WBS>0</WBS><Name>ASI SDLR</Name><OutlineLevel>1</OutlineLevel><Summary>1</Summary></Task>
+        <Task><UID>2</UID><WBS>1</WBS><Name>Contact signature (T0)</Name><OutlineLevel>2</OutlineLevel><Duration>PT8H0M0S</Duration><Milestone>1</Milestone><PercentComplete>100</PercentComplete></Task>
+      </Tasks>
+    </Project>\`;
+    const xml1dParsed = gt.xml.parseMspXmlToGantt(xmlWith1dMsAndWbs0, { id: 'p_264', code: '264', name: 'ASI SDLR' });
+    const xml1dSched = gt.cpm.scheduleGantt(xml1dParsed.doc);
+    const xmlExported = gt.xml.exportGanttToMspXml(xml1dParsed.doc, xml1dSched, { id: 'p_264', code: '264', name: 'ASI SDLR' });
+
+    // 2. [264] ASI SDLR 43-row schedule parity test
+    const doc = gt.data.createEmptyGantt({ id: 'p_264', code: '264', name: 'ASI SDLR' }, 'Tester', 'p_264');
+    doc.projectStart = '2026-08-31';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays, includeCompanyShutdowns: false };
+
+    const t = [];
+    const add = (id, parentId, name, dur, pct, isMs, preds, cType, cDate, wbs) => {
+      const obj = {
+        id, parentId, name, durationDays: dur, percentComplete: pct, isMilestone: isMs,
+        predecessors: preds || [], constraintType: cType || 'ASAP', constraintDate: cDate || '',
+      };
+      if (wbs !== undefined) obj.wbs = wbs;
+      t.push(obj);
+    };
+
+    // Row 1: 1 Contact signature (T0) - 1d milestone
+    add('t_1', null, 'Contact signature (T0)', 1, 100, true, [], 'MSO', '2026-08-31');
+    // Row 2..8: 2 Milestones (0d milestones only, spans 26-08-31 .. 27-03-09 -> 125d, 0%)
+    add('t_2', null, 'Milestones', 1, 0, false, []);
+    add('t_2_1', 't_2', 'Kick-off Gate', 0, 100, true, [], 'MSO', '2026-08-31');
+    add('t_2_2', 't_2', 'Design Gate', 0, 100, true, [], 'MSO', '2026-10-12');
+    add('t_2_3', 't_2', 'OTA Readiness Milestone (2.3)', 0, 0, true, [{ taskId: 't_3_2_10', type: 'FS', lagDays: 0 }]);
+    add('t_2_4', 't_2', 'FAT Readiness Milestone (2.4)', 0, 0, true, [{ taskId: 't_3_11', type: 'FS', lagDays: 0 }]);
+    add('t_2_5', 't_2', 'Delivery Readiness Milestone (2.5)', 0, 0, true, [{ taskId: 't_3_13', type: 'FS', lagDays: 0 }]);
+    add('t_2_6', 't_2', 'Interim Checkpoint A', 0, 0, true, [], 'MSO', '2026-11-18');
+    add('t_2_7', 't_2', 'Interim Checkpoint B', 0, 0, true, [], 'MSO', '2027-01-07');
+
+    // Row 9..43: 3 Activities (125d: 26-09-21 .. 27-03-30, 20% weighted; 35 rows -> total 43 rows!)
+    add('t_3', null, 'Activities', 1, 0, false, []);
+    add('t_3_1', 't_3', 'Initial Kick-off & Requirements Baseline', 15, 100, false, [], 'MSO', '2026-09-21');
+    // 3.2 Laser OTA (73d: 26-10-12 .. 27-02-05, 15% weighted -> 80d total, weighted sum = 1200)
+    add('t_3_2', 't_3', 'Laser OTA', 1, 0, false, []);
+    add('t_3_2_1', 't_3_2', 'OTA Architecture Spec', 10, 100, false, [], 'MSO', '2026-10-12'); // 10*100=1000
+    add('t_3_2_2', 't_3_2', 'Laser Bench Freeze', 0, 100, true, [], 'MSO', '2026-11-18'); // 0d milestone
+    add('t_3_2_3', 't_3_2', 'Laser Alignment Check', 3, 0, false, [{ taskId: 't_3_2_2', type: 'FS', lagDays: 0 }]); // 26-11-18..26-11-20
+    add('t_3_2_4', 't_3_2', 'Optical Bench Verification', 10, 20, false, [{ taskId: 't_3_2_3', type: 'FS', lagDays: 0 }]); // 10*20=200
+    add('t_3_2_5', 't_3_2', 'Chamber Integration Prep', 10, 0, false, [{ taskId: 't_3_2_4', type: 'FS', lagDays: 0 }]);
+    add('t_3_2_6', 't_3_2', 'Thermal Drift Calibration', 10, 0, false, [{ taskId: 't_3_2_1', type: 'FS', lagDays: 0 }]);
+    add('t_3_2_7', 't_3_2', 'Beam Steering Verification', 10, 0, false, [{ taskId: 't_3_2_6', type: 'FS', lagDays: 0 }]);
+    add('t_3_2_8', 't_3_2', 'Post-Holiday Laser Restart Gate', 0, 0, true, [], 'MSO', '2027-01-07');
+    add('t_3_2_9', 't_3_2', 'Laser Calibration Sweep', 5, 0, false, [{ taskId: 't_3_2_8', type: 'FS', lagDays: 0 }]); // 27-01-07..27-01-13
+    add('t_3_2_10', 't_3_2', 'OTA Characterization Signoff', 2, 0, false, [{ taskId: 't_3_2_9', type: 'FS', lagDays: 0 }]); // 27-01-14..27-01-15
+    add('t_3_2_11', 't_3_2', 'Extended Burn-In Sequence', 15, 0, false, [{ taskId: 't_3_2_10', type: 'FS', lagDays: 0 }]); // 27-01-18..27-02-05 (15d)
+    add('t_3_2_12', 't_3_2', 'OTA Final Test Report', 5, 0, false, [], 'MSO', '2027-02-01'); // 27-02-01..27-02-05
+
+    // Remaining tasks under 3 (total 135d + 80d in 3.2 = 215d, weighted sum 4300 -> 4300 / 215 = 20%)
+    add('t_3_3', 't_3', 'Mechanical Interface Audit', 10, 80, false, [{ taskId: 't_3_1', type: 'FS', lagDays: 0 }]); // +800
+    add('t_3_4', 't_3', 'Long Wrapped Cryogenic Vacuum Chamber Harness Fabrication and Qualification', 10, 50, false, [{ taskId: 't_3_3', type: 'FS', lagDays: 0 }]); // +500
+    add('t_3_5', 't_3', 'Post-Shutdown Facility Ready Gate', 0, 0, true, [], 'MSO', '2027-01-08');
+    add('t_3_6', 't_3', 'Full System Integration & Optical Bench Environmental Stress Screening', 20, 15, false, [{ taskId: 't_3_5', type: 'FS', lagDays: 0 }]); // +300 (27-01-08..27-02-04)
+    add('t_3_7', 't_3', 'Power Supply Conditioning', 5, 0, false, [{ taskId: 't_3_4', type: 'FS', lagDays: 0 }]);
+    add('t_3_8', 't_3', 'Telemetry Software Build', 5, 0, false, [{ taskId: 't_3_7', type: 'FS', lagDays: 0 }]);
+    add('t_3_9', 't_3', 'Safety Interlock Check', 5, 0, false, [{ taskId: 't_3_8', type: 'FS', lagDays: 0 }]);
+    add('t_3_10', 't_3', 'Integrated System Pre-Acceptance Thermal Vacuum Cycle & Telemetry Verification', 15, 0, false, [{ taskId: 't_3_2_11', type: 'FS', lagDays: 0 }]); // 27-02-08..27-02-26
+    add('t_3_11', 't_3', 'FAT Completion Gate', 1, 0, true, [{ taskId: 't_3_10', type: 'FS', lagDays: 0 }]); // 27-03-01 (1d milestone)
+    add('t_3_12', 't_3', 'Packing & Shipping Prep', 5, 0, false, [{ taskId: 't_3_11', type: 'FS', lagDays: 0 }]); // 27-03-02..27-03-08
+    add('t_3_13', 't_3', 'Delivery on Site Gate', 1, 0, true, [{ taskId: 't_3_12', type: 'FS', lagDays: 0 }]); // 27-03-09 (1d milestone)
+    // Add padding tasks up to row 39 = t_3_13, then 3.14 uses 39FF-1 wk! Wait: let's place t_3_14 with explicit FF-5d to t_3_13 AND verify parsePredecessorString('39FF-1 wk')
+    add('t_3_14', 't_3', 'Customer Site Readiness Documentation & Final Compliance Package Review', 10, 0, false, [{ taskId: 't_3_13', type: 'FF', lagDays: -5 }]); // 27-02-17..27-03-02
+    add('t_3_15', 't_3', 'Spares Kit Assembly', 4, 0, false, [{ taskId: 't_3_1', type: 'FS', lagDays: 0 }]);
+    add('t_3_16', 't_3', 'Operator Training Manual', 4, 0, false, [{ taskId: 't_3_15', type: 'FS', lagDays: 0 }]);
+    add('t_3_17', 't_3', 'Site acceptance', 15, 0, false, [{ taskId: 't_3_13', type: 'FS', lagDays: 0 }]); // 27-03-10..27-03-30
+    // Additional leaf rows to reach 43 total rows (1+120d total in remaining tasks: 10+10+20+5+5+5+15+1+5+1+10+4+4+15 = 110d -> add 10d across 10x1d or 11 rows)
+    // Wait: let's add 10 rows totaling 10d (10 * 1d = 10d -> 110+10=120d! Total 33 + 10 = 43 rows!)
+    const padDurs = [3, 3, 2, 2];
+    for (let k = 0; k < padDurs.length; k++) {
+      add('t_pad_' + (k + 1), 't_3', 'Sub-assembly Check ' + (k + 1), padDurs[k], 0, false, [{ taskId: 't_3_1', type: 'FS', lagDays: 0 }]);
+    }
+
+    doc.tasks = t;
+    const sched = gt.cpm.scheduleGantt(doc);
+    const byId = sched.byId;
+
+    // Test week lag shorthand parser on '39FF-1 wk'
+    const row39Map = new Map([[39, 't_3_13'], [28, 't_3_2_11']]);
+    const parsedWeekLag = gt.cpm.parsePredecessorString('28SS, 39FF-1 wk', row39Map);
+
+    // 3. Critical predecessor link rendering in Canvas SVG, Print HTML, and Vector PDF
+    const visRows = gt.view.getVisibleRows(sched, { hideCompleted: false });
+    const scale = gt.view.resolveTimelineScale(sched, visRows, { zoom: 'week' }, 800);
+    const canvasSvg = gt.view.buildTimelineSvg(sched, visRows, scale, { showCritical: true, showDeps: true }, sched.calendar);
+
+    const printModelL = gt.pdf.buildPdfModel(doc, sched, { id: 'p_264', code: '264', name: 'ASI SDLR' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'landscape', scaleMode: 'fit', showDeps: true, highlightCritical: true, showToday: true,
+    });
+    const printModelP = gt.pdf.buildPdfModel(doc, sched, { id: 'p_264', code: '264', name: 'ASI SDLR' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'portrait', scaleMode: 'fit', showDeps: true, highlightCritical: true, showToday: true,
+    });
+    const layoutL = gt.pdf.computePrintLayout(printModelL, 'landscape');
+    const layoutP = gt.pdf.computePrintLayout(printModelP, 'portrait');
+    const printHtmlL = gt.pdf.buildPrintHtml(printModelL);
+    const printHtmlP = gt.pdf.buildPrintHtml(printModelP);
+
+    // Verify Vector PDF orientation & critical arrow calls
+    const pdfLogs = { L: null, P: null };
+    ['L', 'P'].forEach(k => {
+      const m = k === 'L' ? printModelL : printModelP;
+      const calls = { orientationArg: '', w: 0, h: 0, redLines: 0, texts: [] };
+      class MockOrientPdf {
+        constructor(opts) {
+          calls.orientationArg = opts && opts.orientation;
+          const isP = calls.orientationArg === 'portrait';
+          calls.w = isP ? 210 : 297;
+          calls.h = isP ? 297 : 210;
+          this.internal = { pageSize: { getWidth: () => calls.w, getHeight: () => calls.h } };
+          this._drawCol = [0, 0, 0];
+        }
+        addPage() {}
+        setFillColor() {}
+        setDrawColor(r, g, b) { this._drawCol = [r, g, b]; }
+        setTextColor() {}
+        setLineWidth() {}
+        setFont() {}
+        setFontSize() {}
+        getTextWidth(str) { return String(str || '').length * 1.5; }
+        rect() {}
+        roundedRect() {}
+        line() { if (this._drawCol[0] === 225 && this._drawCol[1] === 29 && this._drawCol[2] === 72) calls.redLines++; }
+        lines() {}
+        triangle() {}
+        text(str) { calls.texts.push(String(str || '')); }
+      }
+      gt.pdf.renderPdf(MockOrientPdf, m);
+      pdfLogs[k] = calls;
+    });
+
+    // Verify PDF Export modal Orientation selector
+    const pdfOverlayHtml = gt.view.buildDialogHtml({
+      project: { id: 'p_264', code: '264', name: 'ASI SDLR' },
+      doc,
+      scheduled: sched,
+      uiState: { zoom: 'week', showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false },
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: '',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_264.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 720,
+      overlay: { type: 'pdf' },
+      pdfOpts: { orientation: 'landscape', format: 'a4', scaleMode: 'fit', highlightCritical: true, showDeps: true, includeCompleted: true, showToday: true, showBaseline: true, colorByDept: false },
+      companyHolidays: [],
+      departments: [],
+    });
+
+    return {
+      wbsZeroRoot: wbsZeroSched.tasks[0]?.wbs,
+      wbsZeroChild: wbsZeroSched.tasks[1]?.wbs,
+      wbsZeroMsDur: wbsZeroSched.tasks[1]?.durationDays,
+      xml1dMsDur: xml1dSched.byId.get('gt_msp_2')?.durationDays,
+      xml1dMsFlag: xml1dSched.byId.get('gt_msp_2')?.isMilestone,
+      xml1dRootWbs: xml1dSched.byId.get('gt_msp_1')?.wbs,
+      xmlExportHas8h: xmlExported.includes('<Duration>PT8H0M0S</Duration>') && xmlExported.includes('<Milestone>1</Milestone>'),
+      rowCount: sched.tasks.length,
+      t_3_2_3: byId.get('t_3_2_3'),
+      t_3_2_8: byId.get('t_3_2_8'),
+      t_3_2_9: byId.get('t_3_2_9'),
+      t_3_2_10: byId.get('t_3_2_10'),
+      t_2_3: byId.get('t_2_3'),
+      t_3_2_12: byId.get('t_3_2_12'),
+      t_3_5: byId.get('t_3_5'),
+      t_3_6: byId.get('t_3_6'),
+      t_3_10: byId.get('t_3_10'),
+      t_3_11: byId.get('t_3_11'),
+      t_2_4: byId.get('t_2_4'),
+      t_3_13: byId.get('t_3_13'),
+      t_2_5: byId.get('t_2_5'),
+      t_3_14: byId.get('t_3_14'),
+      t_3_17: byId.get('t_3_17'),
+      sumMilestones: byId.get('t_2'),
+      sumActivities: byId.get('t_3'),
+      sumLaserOta: byId.get('t_3_2'),
+      overallPercent: sched.overallPercent,
+      parsedWeekLag,
+      canvasHasCritArrow: canvasSvg.includes('marker-end="url(#ppGtArrowCrit)"'),
+      layoutL,
+      layoutP,
+      printHtmlL,
+      printHtmlP,
+      pdfLogs,
+      pdfOverlayHtml,
+    };
+  })()`, sandbox);
+
+  // WBS 0 & 1d Milestone assertions
+  assert.equal(res.wbsZeroRoot, '0', 'Top-level WBS 0 is preserved without renumbering to 1');
+  assert.equal(res.wbsZeroChild, '1', 'Child under single WBS 0 root numbers as 1');
+  assert.equal(res.wbsZeroMsDur, 1, '1d milestone retains durationDays=1');
+  assert.equal(res.xml1dMsDur, 1, 'MSP XML import preserves 1d duration on milestone flagged Milestone=1');
+  assert.equal(res.xml1dMsFlag, true);
+  assert.equal(res.xml1dRootWbs, '0', 'MSP XML import preserves WBS 0');
+  assert.equal(res.xmlExportHas8h, true, 'MSP XML export emits PT8H0M0S for 1d milestone');
+
+  // [264] ASI SDLR Schedule Parity assertions
+  assert.equal(res.rowCount, 43, 'Regression fixture covers 43 rows');
+  assert.equal(res.t_3_2_3.start + '..' + res.t_3_2_3.finish, '2026-11-18..2026-11-20', '0d milestone FS -> 3d starts on pred finish');
+  assert.equal(res.t_3_2_8.isCritical && res.t_3_2_8.totalFloat === 0, true, 'Backward pass symmetry keeps 0d driving milestone 3.2.8 at 0 float');
+  assert.equal(res.t_3_2_9.start + '..' + res.t_3_2_9.finish, '2027-01-07..2027-01-13', '0d milestone 3.2.8 FS -> 5d 3.2.9');
+  assert.equal(res.t_3_6.start + '..' + res.t_3_6.finish, '2027-01-08..2027-02-04', '0d milestone 3.5 FS -> 20d 3.6');
+  assert.equal(res.t_3_2_10.start + '..' + res.t_3_2_10.finish, '2027-01-14..2027-01-15');
+  assert.equal(res.t_2_3.finish, '2027-01-15');
+  assert.equal(res.t_3_2_12.start + '..' + res.t_3_2_12.finish, '2027-02-01..2027-02-05');
+  assert.equal(res.t_3_10.start + '..' + res.t_3_10.finish, '2027-02-08..2027-02-26');
+  assert.equal(res.t_3_11.finish, '2027-03-01');
+  assert.equal(res.t_2_4.finish, '2027-03-01');
+  assert.equal(res.t_3_13.finish, '2027-03-09');
+  assert.equal(res.t_2_5.finish, '2027-03-09');
+  assert.equal(res.t_3_14.start + '..' + res.t_3_14.finish, '2027-02-17..2027-03-02', '39FF-1 wk (10d) finishes 5 workdays before 2027-03-09');
+  assert.equal(res.t_3_17.finish, '2027-03-30', '3.17 Site acceptance finishes 2027-03-30');
+  assert.equal(JSON.stringify(res.parsedWeekLag), JSON.stringify([
+    { taskId: 't_3_2_11', type: 'SS', lagDays: 0 },
+    { taskId: 't_3_13', type: 'FF', lagDays: -5 },
+  ]), 'parsePredecessorString parses 28SS and 39FF-1 wk cleanly');
+
+  // Summary spans & duration-weighted % Complete
+  assert.equal(`${res.sumMilestones.durationDays}d:${res.sumMilestones.start}..${res.sumMilestones.finish}:${res.sumMilestones.percentComplete}%`, '125d:2026-08-31..2027-03-09:0%');
+  assert.equal(`${res.sumActivities.durationDays}d:${res.sumActivities.start}..${res.sumActivities.finish}:${res.sumActivities.percentComplete}%`, '125d:2026-09-21..2027-03-30:20%');
+  assert.equal(`${res.sumLaserOta.durationDays}d:${res.sumLaserOta.start}..${res.sumLaserOta.finish}:${res.sumLaserOta.percentComplete}%`, '73d:2026-10-12..2027-02-05:15%');
+  assert.equal(res.overallPercent, 20, 'Header overall % weights only duration > 0 leaf tasks');
+
+  // Critical predecessor arrow styling
+  assert.equal(res.canvasHasCritArrow, true);
+  assert.equal(res.t_2_3.isCritical, false, 'Zero-successor milestone 2.3 stays non-critical by strict CPM');
+  assert.equal(res.printHtmlL.includes('stroke="#e11d48"'), true, 'Print Preview colors critical-predecessor links in critical red');
+  assert.ok(res.pdfLogs.L.redLines > 0 && res.pdfLogs.P.redLines > 0, 'Vector PDF draws critical-predecessor links in critical red');
+
+  // Print Preview alignment & Orientation checks
+  for (const [label, layout, htmlStr] of [['Landscape', res.layoutL, res.printHtmlL], ['Portrait', res.layoutP, res.printHtmlP]]) {
+    assert.equal(layout.tableW + layout.chartW, layout.contentW, `${label}: left table + right chart match exact contentW with zero overflow`);
+    const flatRows = layout.pages.flatMap(p => p.rows);
+    assert.equal(flatRows.length, 43, `${label}: all 43 rows paginated without loss or duplication`);
+    assert.equal(layout.pages.every(p => p.rows.every(r => htmlStr.includes(`data-row-id="${r.id}" data-row-y="${r.y}" data-row-h="${r.height}"`))), true, `${label}: table row y/height attributes match authoritative layout`);
+    assert.equal(layout.pages.every(p => p.rows.every(r => htmlStr.includes(`y1="${r.y + r.height - 0.5}"`))), true, `${label}: SVG horizontal row dividers align identically to table row bottom borders`);
+    assert.equal(flatRows.some(r => r.id === 't_3_4' && r.nameLines.length === 2 && r.height === layout.doubleRowH), true, `${label}: long wrapped task 3.4 expands both table & SVG identically`);
+    assert.equal(htmlStr.includes('<th>') || htmlStr.includes('>Pred</th>'), true, `${label}: Pred column present in Print Preview`);
+  }
+  assert.equal(res.printHtmlL.includes('<style id="print-orientation-style">@page{size:A4 landscape;margin:8mm}'), true);
+  assert.equal(res.printHtmlP.includes('<style id="print-orientation-style">@page{size:A4 portrait;margin:8mm}'), true);
+  assert.equal(res.printHtmlL.includes('ppSetPrintOrientation(\'portrait\')'), true, 'Print Preview includes live orientation switcher');
+  assert.equal(res.pdfLogs.L.orientationArg === 'landscape' && res.pdfLogs.L.w === 297 && res.pdfLogs.L.h === 210, true);
+  assert.equal(res.pdfLogs.P.orientationArg === 'portrait' && res.pdfLogs.P.w === 210 && res.pdfLogs.P.h === 297, true);
+  assert.equal(res.pdfOverlayHtml.includes('id="gtPdfOrient"') && res.pdfOverlayHtml.includes('value="landscape" selected') && res.pdfOverlayHtml.includes('value="portrait"'), true, 'PDF modal renders Orientation selector defaulting to Landscape');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

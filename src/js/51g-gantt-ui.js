@@ -11,6 +11,40 @@
   const V = G.view;
   const cssEsc = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(v)) : String(v));
   const encFormat = () => ((typeof PP_ENC_FORMAT === 'string' && PP_ENC_FORMAT) ? PP_ENC_FORMAT : 'pulseplan-encrypted-v1');
+  const PRINT_PREFS_KEY = 'pulseplan_gantt_print_prefs_v1';
+
+  function shouldSuppressPrintStorage() {
+    return (typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage())
+      || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+  }
+
+  function loadPrintPrefs() {
+    if (shouldSuppressPrintStorage()) return {};
+    try {
+      const raw = typeof safeGetStorage === 'function'
+        ? safeGetStorage(PRINT_PREFS_KEY)
+        : (typeof localStorage !== 'undefined' ? localStorage.getItem(PRINT_PREFS_KEY) : '');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  function savePrintPrefs(opts) {
+    if (!opts || typeof opts !== 'object' || shouldSuppressPrintStorage()) return;
+    try {
+      const payload = JSON.stringify({
+        orientation: opts.orientation === 'portrait' ? 'portrait' : 'landscape',
+        format: opts.format === 'a3' ? 'a3' : 'a4',
+        scaleMode: opts.scaleMode === 'tile' ? 'tile' : 'fit',
+      });
+      if (typeof safeSetStorage === 'function') safeSetStorage(PRINT_PREFS_KEY, payload);
+      else if (typeof localStorage !== 'undefined') localStorage.setItem(PRINT_PREFS_KEY, payload);
+    } catch (_e) {}
+  }
+
+  const initPrintPrefs = loadPrintPrefs();
 
   const uiState = {
     zoom: 'week',
@@ -30,8 +64,9 @@
     holidayScope: 'workspace',
     holidaySkipWeekends: true,
     pdfOpts: {
-      format: 'a4',
-      scaleMode: 'fit',
+      orientation: initPrintPrefs.orientation === 'portrait' ? 'portrait' : 'landscape',
+      format: initPrintPrefs.format === 'a3' ? 'a3' : 'a4',
+      scaleMode: initPrintPrefs.scaleMode === 'tile' ? 'tile' : 'fit',
       highlightCritical: true,
       showDeps: true,
       includeCompleted: true,
@@ -617,7 +652,8 @@
 
   /* ---------- Export / Import Handlers ---------- */
   function readPdfFormOpts(form) {
-    return {
+    const opts = {
+      orientation: form.querySelector('select[name="orientation"]')?.value === 'portrait' ? 'portrait' : 'landscape',
       format: form.querySelector('select[name="format"]')?.value === 'a3' ? 'a3' : 'a4',
       scaleMode: form.querySelector('select[name="scaleMode"]')?.value === 'tile' ? 'tile' : 'fit',
       highlightCritical: Boolean(form.querySelector('input[name="highlightCritical"]')?.checked),
@@ -627,6 +663,8 @@
       showBaseline: Boolean(form.querySelector('input[name="showBaseline"]')?.checked),
       colorByDept: Boolean(form.querySelector('input[name="colorByDept"]')?.checked),
     };
+    savePrintPrefs(opts);
+    return opts;
   }
 
   async function exportActiveGanttPdf(opts, forcePrint = false) {
@@ -977,6 +1015,16 @@
           C.toast('All existing Roadmap milestones for this project are already in the Gantt schedule.', 'info');
         }
       } else if (act === 'open-pdf') {
+        const latestPrefs = loadPrintPrefs();
+        if (latestPrefs.orientation === 'portrait' || latestPrefs.orientation === 'landscape') {
+          uiState.pdfOpts.orientation = latestPrefs.orientation;
+        }
+        if (latestPrefs.format === 'a3' || latestPrefs.format === 'a4') {
+          uiState.pdfOpts.format = latestPrefs.format;
+        }
+        if (latestPrefs.scaleMode === 'fit' || latestPrefs.scaleMode === 'tile') {
+          uiState.pdfOpts.scaleMode = latestPrefs.scaleMode;
+        }
         uiState.overlay = { type: 'pdf' };
         render();
       } else if (act === 'open-calendar') {
@@ -1108,9 +1156,20 @@
         const form = el.closest('#ppGtTaskEditForm');
         const durIn = form.querySelector('input[name="durationDays"]');
         if (durIn) {
-          durIn.disabled = Boolean(el.checked);
-          durIn.value = el.checked ? '0' : String(Math.max(1, Math.round(Number(durIn.value) || 5)));
+          durIn.disabled = false;
+          if (el.checked) {
+            const curD = Math.round(Number(durIn.value) || 0);
+            if (curD > 1) durIn.value = '0';
+          } else {
+            durIn.value = String(Math.max(1, Math.round(Number(durIn.value) || 5)));
+          }
         }
+        return;
+      }
+      const pdfForm = el.closest && el.closest('#ppGtPdfForm');
+      if (pdfForm && (el.id === 'gtPdfOrient' || el.id === 'gtPdfFmt')) {
+        uiState.pdfOpts = readPdfFormOpts(pdfForm);
+        render();
         return;
       }
       if (el.id === 'gtHolScope') {
@@ -1182,8 +1241,9 @@
         task.percentComplete = el.checked ? 100 : 0;
       } else if (field === 'name') {
         task.name = String(el.value || '').trim() || 'Untitled Task';
-      } else if (field === 'durationDays' && !task.isMilestone) {
-        task.durationDays = Math.max(1, Math.round(Number(el.value) || 1));
+      } else if (field === 'durationDays') {
+        const rawD = Math.round(Number(el.value) || 0);
+        task.durationDays = task.isMilestone ? Math.max(0, rawD) : Math.max(1, rawD || 1);
       } else if (field === 'start') {
         const val = String(el.value || '').trim();
         if (!val) {
@@ -1233,14 +1293,13 @@
         if (isMsInput && !isMsInput.disabled) {
           task.isMilestone = Boolean(isMsInput.checked);
         }
+        const durIn = form.querySelector('input[name="durationDays"]');
+        const wasSummary = Boolean(C.state.activeScheduled?.byId?.get(task.id)?.isSummary);
         if (task.isMilestone) {
-          task.durationDays = 0;
-        } else {
-          const durIn = form.querySelector('input[name="durationDays"]');
-          const wasSummary = Boolean(C.state.activeScheduled?.byId?.get(task.id)?.isSummary);
-          if (durIn && (!durIn.disabled || !wasSummary)) {
-            task.durationDays = Math.max(1, Math.round(Number(fd.get('durationDays')) || task.durationDays || 1));
-          }
+          const rawD = durIn ? Math.round(Number(fd.get('durationDays')) || 0) : 0;
+          task.durationDays = Math.max(0, rawD);
+        } else if (durIn && (!durIn.disabled || !wasSummary)) {
+          task.durationDays = Math.max(1, Math.round(Number(fd.get('durationDays')) || task.durationDays || 1));
         }
         const pctIn = form.querySelector('input[name="percentComplete"]');
         if (pctIn && !pctIn.disabled) {
@@ -1421,6 +1480,7 @@
       return { exported: false, reason: 'empty' };
     }
     const allOpts = {
+      orientation: loadPrintPrefs().orientation === 'portrait' ? 'portrait' : 'landscape',
       format: 'a4',
       scaleMode: 'fit',
       highlightCritical: true,

@@ -382,7 +382,7 @@
           const sX = (pr.type === 'FF' || pr.type === 'SF')
             ? msToX(succ.isMilestone ? succ.finishMs + DAY_MS * 0.5 : succ.finishMs + DAY_MS)
             : msToX(succ.isMilestone ? succ.startMs + DAY_MS * 0.5 : succ.startMs);
-          const isCritEdge = uiState.showCritical && pred.isCritical && succ.isCritical;
+          const isCritEdge = uiState.showCritical && Boolean(pred.isCritical);
           const isDriveEdge = uiState.showDriving && drivingEdges.has(`${pred.id}->${succ.id}`);
           const col = isCritEdge ? '#e11d48' : (isDriveEdge ? '#d97706' : '#64748b');
           const markerId = isCritEdge ? 'ppGtArrowCrit' : (isDriveEdge ? 'ppGtArrowDrive' : 'ppGtArrow');
@@ -414,7 +414,8 @@
         ? ` (${r.finishVarianceDays > 0 ? '+' : ''}${r.finishVarianceDays}d vs base)`
         : '';
       const driveTipStr = isDrive ? ` | Driving Path${drivingTargetLabel ? ` -> ${drivingTargetLabel}` : ''}` : '';
-      const tip = `${r.wbs} ${r.name} | ${r.start} -> ${r.finish} (${r.isMilestone ? 'Milestone' : r.durationDays + 'd'}) | ${r.percentComplete}% | Float: ${r.totalFloat}d${slipStr}${driveTipStr}`;
+      const durLabel = r.isMilestone ? (r.durationDays > 0 ? `${r.durationDays}d Milestone` : 'Milestone') : `${r.durationDays}d`;
+      const tip = `${r.wbs} ${r.name} | ${r.start} -> ${r.finish} (${durLabel}) | ${r.percentComplete}% | Float: ${r.totalFloat}d${slipStr}${driveTipStr}`;
 
       // Baseline underlay bar or diamond
       let baselineSvg = '';
@@ -549,7 +550,7 @@
             <div class="pp-gt-field-grid">
               <div class="pp-gt-field">
                 <label for="gtEdDur">Duration (working days)</label>
-                <input id="gtEdDur" name="durationDays" type="number" min="0" max="1000" value="${t.isMilestone ? 0 : t.durationDays}" ${st.isSummary || t.isMilestone ? 'disabled' : ''} />
+                <input id="gtEdDur" name="durationDays" type="number" min="0" max="1000" value="${Number.isFinite(Number(t.durationDays)) ? t.durationDays : (t.isMilestone ? 0 : 1)}" ${st.isSummary ? 'disabled' : ''} />
               </div>
               <div class="pp-gt-field">
                 <label for="gtEdPct">% Complete (0&ndash;100)</label>
@@ -588,7 +589,7 @@
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:1rem;padding:.25rem 0">
               <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600;cursor:pointer">
-                <input type="checkbox" name="isMilestone" ${t.isMilestone ? 'checked' : ''} ${st.isSummary ? 'disabled' : ''} /> Milestone (0d diamond)
+                <input type="checkbox" name="isMilestone" ${t.isMilestone ? 'checked' : ''} ${st.isSummary ? 'disabled' : ''} /> Milestone (diamond)
               </label>
               <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600;cursor:pointer">
                 <input type="checkbox" name="syncToRoadmap" ${t.syncToRoadmap !== false ? 'checked' : ''} /> Sync Milestone to Project Roadmap
@@ -652,7 +653,8 @@
     }
 
     if (ov.type === 'pdf') {
-      const po = ctx.pdfOpts;
+      const po = ctx.pdfOpts || {};
+      const orient = po.orientation === 'portrait' ? 'portrait' : 'landscape';
       return `
         <div class="pp-gt-overlay" data-gt-overlay-bg="1">
           <form id="ppGtPdfForm" class="pp-gt-modal-card">
@@ -662,13 +664,20 @@
             </div>
             <div class="pp-gt-field-grid">
               <div class="pp-gt-field">
-                <label for="gtPdfFmt">Page Size (Landscape)</label>
-                <select id="gtPdfFmt" name="format">
-                  <option value="a4" ${po.format === 'a4' ? 'selected' : ''}>A4 Landscape (297 &times; 210 mm)</option>
-                  <option value="a3" ${po.format === 'a3' ? 'selected' : ''}>A3 Landscape (420 &times; 297 mm)</option>
+                <label for="gtPdfOrient">Orientation</label>
+                <select id="gtPdfOrient" name="orientation">
+                  <option value="landscape" ${orient === 'landscape' ? 'selected' : ''}>Landscape</option>
+                  <option value="portrait" ${orient === 'portrait' ? 'selected' : ''}>Portrait</option>
                 </select>
               </div>
               <div class="pp-gt-field">
+                <label for="gtPdfFmt">Page Size (${orient === 'portrait' ? 'Portrait' : 'Landscape'})</label>
+                <select id="gtPdfFmt" name="format">
+                  <option value="a4" ${po.format === 'a4' ? 'selected' : ''}>A4 ${orient === 'portrait' ? 'Portrait (210 &times; 297 mm)' : 'Landscape (297 &times; 210 mm)'}</option>
+                  <option value="a3" ${po.format === 'a3' ? 'selected' : ''}>A3 ${orient === 'portrait' ? 'Portrait (297 &times; 420 mm)' : 'Landscape (420 &times; 297 mm)'}</option>
+                </select>
+              </div>
+              <div class="pp-gt-field" style="grid-column:1 / -1">
                 <label for="gtPdfScale">Timeline Pagination</label>
                 <select id="gtPdfScale" name="scaleMode">
                   <option value="fit" ${po.scaleMode === 'fit' ? 'selected' : ''}>Fit Entire Timeline to 1 Page Wide</option>
@@ -857,7 +866,7 @@
                 </div>
               </td>
               <td>
-                <input type="number" min="0" max="999" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="durationDays" data-task-id="${esc(r.id)}" value="${r.isMilestone ? 0 : r.durationDays}" ${r.isSummary || r.isMilestone ? 'disabled' : ''} />
+                <input type="number" min="0" max="999" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="durationDays" data-task-id="${esc(r.id)}" value="${r.durationDays}" ${r.isSummary ? 'disabled' : ''} />
               </td>
               ${r.isSummary
                 ? `<td style="font-size:10.5px;white-space:nowrap;color:#64748b;text-align:center">${esc(String(r.start || '').slice(2))}</td>`

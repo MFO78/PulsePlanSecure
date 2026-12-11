@@ -85,7 +85,9 @@
     const tasks = Array.isArray(raw.tasks) ? raw.tasks.filter(Boolean).map(t => {
       const isMilestone = Boolean(t.isMilestone);
       const durRaw = Number(t.durationDays);
-      const durationDays = isMilestone ? 0 : (Number.isFinite(durRaw) && durRaw >= 1 ? Math.round(durRaw) : 1);
+      const durationDays = isMilestone
+        ? (Number.isFinite(durRaw) && durRaw >= 0 ? Math.round(durRaw) : 0)
+        : (Number.isFinite(durRaw) && durRaw >= 1 ? Math.round(durRaw) : 1);
       const pctRaw = Number(t.percentComplete);
       const percentComplete = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, Math.round(pctRaw))) : 0;
       const cType = CONSTRAINT_TYPES.includes(String(t.constraintType || '').toUpperCase())
@@ -96,6 +98,7 @@
       const finish = ISO_DATE_RE.test(String(t.finish || '').trim()) ? String(t.finish).trim() : '';
       const baselineStart = ISO_DATE_RE.test(String(t.baselineStart || '').trim()) ? String(t.baselineStart).trim() : '';
       const baselineFinish = ISO_DATE_RE.test(String(t.baselineFinish || '').trim()) ? String(t.baselineFinish).trim() : '';
+      const rawWbs = t.wbs !== undefined && t.wbs !== null ? String(t.wbs).trim().slice(0, 40) : '';
 
       const rec = {
         id: String(t.id || makeId('gt')),
@@ -119,6 +122,7 @@
         externalUid: String(t.externalUid || '').trim().slice(0, 120),
         externalSource: String(t.externalSource || '').trim().slice(0, 40),
       };
+      if (rawWbs !== '') rec.wbs = rawWbs;
       if (t.lastSyncedDate && ISO_DATE_RE.test(String(t.lastSyncedDate).trim())) {
         rec.lastSyncedDate = String(t.lastSyncedDate).trim();
       }

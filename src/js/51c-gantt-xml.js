@@ -240,7 +240,7 @@
         else durationDays = 1;
       }
       const isMilestone = Boolean(!isSummaryXml && (isMsXml || durationDays === 0));
-      if (isMilestone) durationDays = 0;
+      const rawWbs = childText(node, 'WBS') || childText(node, 'OutlineNumber') || '';
 
       const pctRaw = Number(childText(node, 'PercentComplete') || '0');
       const percentComplete = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, Math.round(pctRaw))) : 0;
@@ -276,6 +276,7 @@
         id,
         uid,
         parentId,
+        wbs: rawWbs,
         name,
         durationDays,
         start,
@@ -310,7 +311,7 @@
         predecessors.push({ taskId: targetId, type: rp.type, lagDays });
         linkCount++;
       });
-      return {
+      const taskObj = {
         id: r.id,
         parentId: r.parentId,
         name: r.name,
@@ -331,6 +332,8 @@
         externalUid: `msp:${r.uid}`,
         externalSource: 'msproject',
       };
+      if (!r.parentId && r.wbs !== '') taskObj.wbs = r.wbs;
+      return taskObj;
     });
 
     const projectStart = projectStartRaw || earliestTaskStart || (G.cpm ? G.cpm.getTodayIsoUtc() : new Date().toISOString().slice(0, 10));
@@ -428,7 +431,8 @@
     </Task>`,
       ...tasks.map(t => {
         const tUid = uidMap.get(t.id);
-        const durH = t.isMilestone ? 0 : Math.max(1, Number(t.durationDays) || 1) * 8;
+        const durDays = Number.isFinite(Number(t.durationDays)) ? Math.max(0, Math.round(Number(t.durationDays))) : (t.isMilestone ? 0 : 1);
+        const durH = (t.isSummary ? Math.max(1, durDays) : durDays) * 8;
         const cType = MSP_CTYPE_CODE[t.constraintType] || '0';
         const cDateXml = (cType !== '0' && t.constraintDate)
           ? `\n      <ConstraintDate>${t.constraintDate}T08:00:00</ConstraintDate>`
