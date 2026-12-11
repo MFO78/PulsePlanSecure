@@ -12661,6 +12661,139 @@ test('Gantt low-padding row alignment clamping & full-line hover highlight acros
   );
 });
 
+test('PDF & Print Preview restore ID column alongside Pred and render distinct multi-predecessor & cross-page connector arrows', () => {
+  const res = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_mp', code: 'MP', name: 'Multi-Pred PDF' }, 'Tester', 'p_mp');
+    doc.projectStart = '2026-11-02';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 't1', parentId: null, name: 'Foundation Design', durationDays: 4, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't2', parentId: null, name: 'Optics Procurement', durationDays: 6, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't3', parentId: null, name: 'Electronics Bench', durationDays: 6, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't4', parentId: null, name: 'System Integration', durationDays: 8, percentComplete: 0, isMilestone: false, predecessors: [
+        { taskId: 't1', type: 'FS', lagDays: 0 },
+        { taskId: 't2', type: 'FS', lagDays: 0 },
+        { taskId: 't3', type: 'FS', lagDays: 0 },
+      ] },
+      { id: 'm1', parentId: null, name: 'Convergence Gate', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [
+        { taskId: 't1', type: 'FS', lagDays: 0 },
+        { taskId: 't4', type: 'FS', lagDays: 0 },
+      ] },
+    ];
+    // Add middle tasks so cross-page link t1 -> t_far spans Portrait Page 1 -> Page 2 -> Page 3
+    for (let k = 6; k <= 62; k++) {
+      doc.tasks.push({ id: 't_pad_' + k, parentId: null, name: 'Parallel Workstream Row ' + k, durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [] });
+    }
+    doc.tasks.push({ id: 't_far', parentId: null, name: 'Late Cross-Page Verification', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't1', type: 'FS', lagDays: 0 }] });
+
+    const sched = gt.cpm.scheduleGantt(doc);
+    const modelL = gt.pdf.buildPdfModel(doc, sched, { id: 'p_mp', code: 'MP', name: 'Multi-Pred PDF' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'landscape', scaleMode: 'fit', showDeps: true, highlightCritical: true, showToday: true,
+    });
+    const modelP = gt.pdf.buildPdfModel(doc, sched, { id: 'p_mp', code: 'MP', name: 'Multi-Pred PDF' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'portrait', scaleMode: 'fit', showDeps: true, highlightCritical: true, showToday: true,
+    });
+
+    const pagesL = [];
+    const pagesP = [];
+    const runMock = (model, store) => {
+      let curPage = null;
+      class MockMpPdf {
+        constructor(opts) {
+          const isP = opts && opts.orientation === 'portrait';
+          const w = isP ? 210 : 297;
+          const h = isP ? 297 : 210;
+          this.internal = { pageSize: { getWidth: () => w, getHeight: () => h } };
+          this._draw = [0, 0, 0];
+          curPage = { texts: [], lines: [], triangles: [] };
+          store.push(curPage);
+        }
+        addPage() { curPage = { texts: [], lines: [], triangles: [] }; store.push(curPage); }
+        setFillColor() {}
+        setDrawColor(r, g, b) { this._draw = [r, g, b]; }
+        setTextColor() {}
+        setLineWidth() {}
+        setFont() {}
+        setFontSize() {}
+        getTextWidth(str) { return String(str || '').length * 1.45; }
+        rect() {}
+        roundedRect() {}
+        lines() {}
+        line(x1, y1, x2, y2) { curPage.lines.push({ x1, y1, x2, y2, col: [...this._draw] }); }
+        triangle(x1, y1, x2, y2, x3, y3) { curPage.triangles.push({ x1, y1, x2, y2, x3, y3, col: [...this._draw] }); }
+        text(str, x, y) { curPage.texts.push({ txt: String(str || ''), x, y }); }
+      }
+      gt.pdf.renderPdf(MockMpPdf, model);
+    };
+    runMock(modelL, pagesL);
+    runMock(modelP, pagesP);
+
+    const htmlL = gt.pdf.buildPrintHtml(modelL);
+    const htmlP = gt.pdf.buildPrintHtml(modelP);
+
+    // Check Landscape Page 1 arrowheads for t4 (row 4 -> y between 46 and 52) & draw order
+    const p1L = pagesL[0];
+    // Find row y bounds of t4 by locating 'System Integration' text y
+    const t4Text = p1L.texts.find(t => t.txt.includes('System Integration'));
+    const m1Text = p1L.texts.find(t => t.txt.includes('Convergence Gate'));
+    // In singleRowH=6.0: row yCenter ~ singleMidY - 1.1 -> band [yCenter-3, yCenter+3]
+    const t4BandMin = (t4Text?.y || 0) - 4.5;
+    const t4BandMax = (t4Text?.y || 0) + 2.5;
+    const t4Arrows = p1L.triangles.filter(tr => tr.y1 >= t4BandMin && tr.y1 <= t4BandMax);
+    const t4ArrowXs = new Set(t4Arrows.map(tr => tr.x1.toFixed(2)));
+    const m1BandMin = (m1Text?.y || 0) - 4.5;
+    const m1BandMax = (m1Text?.y || 0) + 2.5;
+    const m1Arrows = p1L.triangles.filter(tr => tr.y1 >= m1BandMin && tr.y1 <= m1BandMax);
+    const lastTriangleCol = t4Arrows.length > 0 ? t4Arrows[t4Arrows.length - 1].col : [];
+
+    // Page 2 in Portrait should have a pass-through vertical bridge line (from bodyTop ~ 31 to bodyTop+bodyH) for t1 -> t_far
+    const p2P = pagesP[1] || { lines: [] };
+    const passThroughLines = p2P.lines.filter(l => Math.abs(l.x1 - l.x2) < 0.01 && (l.y2 - l.y1) > 100);
+
+    // Check SVG ordering & marker paths on Landscape Print HTML page 1
+    const page1SvgMatch = htmlL.match(/<section class="pp-print-page" data-page-num="1"[\\s\\S]*?<\\/section>/) || [''];
+    const page1Svg = page1SvgMatch[0];
+    const markerMatches = page1Svg.match(/marker-end="url\\(#ppPrArr[^"]*\\)"/g) || [];
+    const allMarkerMatches = htmlL.match(/marker-end="url\\(#ppPrArr[^"]*\\)"/g) || [];
+    const depPathsP1 = page1Svg.match(/<path d="[^"]*"[^>]*marker-end="url\\(#ppPrArr/g) || [];
+    const barGroupIdx = page1Svg.indexOf('<rect x="');
+    const firstArrowIdx = page1Svg.indexOf('marker-end="url(#ppPrArr');
+
+    return {
+      hasIdHdrL: p1L.texts.some(t => t.txt === 'ID'),
+      hasIdHdrP: (pagesP[0]?.texts || []).some(t => t.txt === 'ID'),
+      hasPred123: p1L.texts.some(t => t.txt === '1, 2, 3'),
+      t4ArrowCount: t4Arrows.length,
+      t4DistinctXs: t4ArrowXs.size,
+      m1ArrowCount: m1Arrows.length,
+      lastTriangleIsCritRed: lastTriangleCol[0] === 225 && lastTriangleCol[1] === 29 && lastTriangleCol[2] === 72,
+      portraitPageCount: pagesP.length,
+      passThroughCount: passThroughLines.length,
+      htmlLHasIdTh: /<th[^>]*>ID<\\/th>/.test(htmlL),
+      htmlPHasIdTh: /<th[^>]*>ID<\\/th>/.test(htmlP),
+      htmlLHasPred123: htmlL.includes('>1, 2, 3<') || htmlL.includes('1, 2, 3'),
+      svgMarkerCount: markerMatches.length,
+      totalHtmlMarkers: allMarkerMatches.length,
+      distinctPage1Paths: new Set(depPathsP1).size,
+      arrowsRenderedAfterBars: barGroupIdx > -1 && firstArrowIdx > barGroupIdx,
+      htmlPPage2HasBridge: /data-page-num="2"[\\s\\S]*?M [0-9.]+ 40\\.0 L [0-9.]+ [0-9.]+/.test(htmlP),
+    };
+  })()`, sandbox);
+
+  assert.equal(res.hasIdHdrL && res.hasIdHdrP, true, 'Vector PDF renders ID column header in both Landscape and Portrait');
+  assert.equal(res.hasPred123, true, 'Vector PDF renders multi-predecessor references (1, 2, 3) matching row IDs');
+  assert.equal(res.t4ArrowCount, 3, 'Task 4 receives all 3 predecessor connector arrowheads in Vector PDF');
+  assert.equal(res.t4DistinctXs, 3, 'All 3 converging arrowheads land at distinct X coordinates instead of collapsing');
+  assert.equal(res.m1ArrowCount, 2, 'Convergence milestone receives both predecessor arrowheads');
+  assert.equal(res.lastTriangleIsCritRed, true, 'Critical red arrows draw after non-critical grey arrows so they remain visible on top');
+  assert.ok(res.portraitPageCount >= 3 && res.passThroughCount >= 1, 'Multi-page Portrait PDF draws intermediate page vertical bridge lines for cross-page links');
+  assert.equal(res.htmlLHasIdTh && res.htmlPHasIdTh && res.htmlLHasPred123, true, 'Print Preview includes ID column and Pred list in both orientations');
+  assert.equal(res.svgMarkerCount === 5 && res.totalHtmlMarkers === 6 && res.distinctPage1Paths === 5, true, 'Print Preview SVG renders all multi-predecessor & milestone connector arrows with distinct paths');
+  assert.equal(res.arrowsRenderedAfterBars, true, 'Print Preview SVG renders dependency arrows after bars so bars never obscure arrowheads');
+  assert.equal(res.htmlPPage2HasBridge, true, 'Print Preview Page 2 SVG renders vertical bridge path for cross-page dependencies');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

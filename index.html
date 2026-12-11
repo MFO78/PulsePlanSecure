@@ -52747,8 +52747,37 @@ const deptMap = {};
 if (d && d.id) deptMap[String(d.id)] = d;
 });
 const allTasks = (scheduled && Array.isArray(scheduled.tasks)) ? scheduled.tasks : [];
+const allRowNumToId = new Map();
+const origRowNumById = new Map();
+allTasks.forEach((t, i) => {
+if (!t || !t.id) return;
+const rn = Number(t.rowNum) || (i + 1);
+allRowNumToId.set(rn, String(t.id));
+origRowNumById.set(String(t.id), rn);
+});
 const rows = (includeCompleted ? allTasks : allTasks.filter(t => t.isSummary || !t.isCompleted))
-.map(r => ({ ...r, predecessorText: String(r.predecessorText || '') }));
+.map((r, idx) => {
+const predStr = String(r.predecessorText || '');
+let preds = Array.isArray(r.predecessors)
+? r.predecessors
+.filter(p => p && p.taskId)
+.map(p => ({
+taskId: String(p.taskId),
+type: String(p.type || 'FS').toUpperCase(),
+lagDays: Math.trunc(Number(p.lagDays) || 0),
+}))
+: [];
+if (preds.length === 0 && predStr.trim() && G.cpm && typeof G.cpm.parsePredecessorString === 'function') {
+preds = G.cpm.parsePredecessorString(predStr, allRowNumToId);
+}
+return {
+...r,
+id: String(r.id),
+rowNum: Number(r.rowNum) || origRowNumById.get(String(r.id)) || (idx + 1),
+predecessorText: predStr,
+predecessors: preds,
+};
+});
 let minMs = parseIso(scheduled && scheduled.projectStart);
 let maxMs = parseIso(scheduled && scheduled.projectFinish);
 rows.forEach(r => {
@@ -52822,12 +52851,12 @@ doc.lines([[r, -r], [r, r], [-r, r], [-r, -r]], cx - r, cy, [1, 1], 'FD', true);
 function getPdfCols(isA3, isPortrait) {
 if (isA3) {
 return isPortrait
-? { wbs: 11, name: 46, dur: 9, start: 16, finish: 16, pred: 15, pct: 9 }
-: { wbs: 14, name: 64, dur: 11, start: 20, finish: 20, pred: 20, pct: 11 };
+? { id: 6.5, wbs: 10.5, name: 43, dur: 8.5, start: 15, finish: 15, pred: 16, pct: 8.5 }
+: { id: 8.5, wbs: 13.5, name: 60, dur: 11, start: 19, finish: 19, pred: 22, pct: 10.5 };
 }
 return isPortrait
-? { wbs: 9, name: 36, dur: 7.5, start: 14, finish: 14, pred: 12, pct: 7.5 }
-: { wbs: 11, name: 46, dur: 9, start: 16, finish: 16, pred: 15, pct: 9 };
+? { id: 5.5, wbs: 8.5, name: 33, dur: 7.5, start: 13.5, finish: 13.5, pred: 13.5, pct: 7.5 }
+: { id: 6.5, wbs: 10.5, name: 43, dur: 8.5, start: 15, finish: 15, pred: 16, pct: 8.5 };
 }
 function renderPdf(JsPdfCtor, model) {
 const isA3 = model.format === 'a3';
@@ -52839,7 +52868,7 @@ const pageH = doc.internal.pageSize.getHeight();
 const margin = isPortrait ? 8 : 10;
 const contentW = pageW - margin * 2;
 const leftCols = getPdfCols(isA3, isPortrait);
-const tableW = leftCols.wbs + leftCols.name + leftCols.dur + leftCols.start + leftCols.finish + leftCols.pred + leftCols.pct;
+const tableW = leftCols.id + leftCols.wbs + leftCols.name + leftCols.dur + leftCols.start + leftCols.finish + leftCols.pred + leftCols.pct;
 const tlX = margin + tableW;
 const tlW = contentW - tableW;
 const headerH = 18;
@@ -52855,12 +52884,23 @@ const availContH = Math.max(30, pageH - margin - footerH - contPageGridTop - tlH
 doc.setFont('helvetica', 'normal');
 doc.setFontSize(isPortrait ? 6.4 : 6.8);
 const preparedRows = (model.rows || []).map((r, idx) => {
-const indentMm = Math.min(isPortrait ? 9 : 13, (r.depth || 0) * (isPortrait ? 2.1 : 2.6));
+const indentMm = Math.min(isPortrait ? 8.5 : 12, (r.depth || 0) * (isPortrait ? 2.0 : 2.5));
 const prefix = r.isMilestone ? '* ' : '';
 doc.setFont('helvetica', r.isSummary ? 'bold' : 'normal');
 const nameLines = wrapTextLines(doc, prefix + r.name, leftCols.name - 2.4 - indentMm, 2);
-const rowH = nameLines.length > 1 ? doubleRowH : singleRowH;
-return { ...r, _globalIdx: idx, _indentMm: indentMm, _nameLines: nameLines, _rowH: rowH };
+doc.setFont('helvetica', 'normal');
+const predLines = wrapTextLines(doc, r.predecessorText || '', leftCols.pred - 1.6, 2);
+const rowH = (nameLines.length > 1 || predLines.length > 1) ? doubleRowH : singleRowH;
+return {
+...r,
+id: String(r.id),
+rowNum: Number(r.rowNum) || (idx + 1),
+_globalIdx: idx,
+_indentMm: indentMm,
+_nameLines: nameLines,
+_predLines: predLines,
+_rowH: rowH,
+};
 });
 const vChunks = [];
 if (preparedRows.length === 0) {
@@ -52885,7 +52925,7 @@ isFirst = false;
 }
 }
 const rowChunkIndex = new Map();
-vChunks.forEach((vc, vIdx) => vc.rows.forEach(r => rowChunkIndex.set(r.id, vIdx)));
+vChunks.forEach((vc, vIdx) => vc.rows.forEach(r => rowChunkIndex.set(String(r.id), vIdx)));
 const totalPages = vChunks.length * model.hSlices.length;
 let pageNum = 0;
 vChunks.forEach((vChunk, vIdx) => {
@@ -52979,6 +53019,7 @@ doc.setFontSize(isPortrait ? 6.4 : 7);
 doc.setTextColor(51, 65, 85);
 let cx = margin;
 const cols = [
+{ w: leftCols.id, label: 'ID', align: 'right' },
 { w: leftCols.wbs, label: 'WBS', align: 'left' },
 { w: leftCols.name, label: 'Task / Milestone', align: 'left' },
 { w: leftCols.dur, label: 'Dur', align: 'right' },
@@ -53062,7 +53103,7 @@ vChunk.rows.forEach((r, rIdx) => {
 const rowH = r._rowH;
 const ry = curRy;
 curRy += rowH;
-rowGeomMap.set(r.id, { cy: ry + rowH / 2, rowH, ry });
+rowGeomMap.set(String(r.id), { cy: ry + rowH / 2, rowH, ry });
 if (rIdx % 2 === 1) {
 doc.setFillColor(248, 250, 252);
 doc.rect(margin, ry, tableW, rowH, 'F');
@@ -53073,10 +53114,14 @@ const isSum = Boolean(r.isSummary);
 const isCrit = model.highlightCritical && Boolean(r.isCritical);
 const isDone = Boolean(r.isCompleted);
 const singleMidY = ry + rowH / 2 + 1.1;
-doc.setFont('helvetica', isSum ? 'bold' : 'normal');
 doc.setFontSize(isPortrait ? 6.4 : 6.8);
-doc.setTextColor(isCrit ? 190 : (isDone ? 4 : 30), isCrit ? 18 : (isDone ? 120 : 41), isCrit ? 60 : (isDone ? 87 : 59));
 let colX = margin;
+doc.setFont('helvetica', 'normal');
+doc.setTextColor(100, 116, 139);
+doc.text(fitText(doc, String(r.rowNum || (r._globalIdx + 1)), leftCols.id - 1.4), colX + leftCols.id - 1.1, singleMidY, { align: 'right' });
+colX += leftCols.id;
+doc.setFont('helvetica', isSum ? 'bold' : 'normal');
+doc.setTextColor(isCrit ? 190 : (isDone ? 4 : 30), isCrit ? 18 : (isDone ? 120 : 41), isCrit ? 60 : (isDone ? 87 : 59));
 doc.text(fitText(doc, r.wbs, leftCols.wbs - 1.8), colX + 1.1, singleMidY);
 colX += leftCols.wbs;
 const nameLines = r._nameLines || [r.name];
@@ -53095,7 +53140,13 @@ doc.text(String(r.start || '').slice(2), colX + leftCols.start / 2, singleMidY, 
 colX += leftCols.start;
 doc.text(String(r.finish || '').slice(2), colX + leftCols.finish / 2, singleMidY, { align: 'center' });
 colX += leftCols.finish;
-doc.text(fitText(doc, r.predecessorText || '', leftCols.pred - 1.8), colX + 1.0, singleMidY);
+const predLines = r._predLines || [fitText(doc, r.predecessorText || '', leftCols.pred - 1.6)];
+if (predLines.length > 1) {
+doc.text(predLines[0], colX + 1.0, ry + 3.4);
+doc.text(predLines[1], colX + 1.0, ry + 6.9);
+} else {
+doc.text(predLines[0], colX + 1.0, singleMidY);
+}
 colX += leftCols.pred;
 doc.text(`${r.percentComplete}%`, colX + leftCols.pct - 1.2, singleMidY, { align: 'right' });
 const bStartMs = r.startMs;
@@ -53237,62 +53288,160 @@ doc.text(fitText(doc, lblTxt, leftRoom), visX0 - 1.8, cy + 0.9, { align: 'right'
 });
 if (model.showDeps) {
 const clampX = (x) => Math.max(tlX, Math.min(tlX + tlW, x));
-const rowsById = new Map(preparedRows.map(x => [x.id, x]));
+const rowsById = new Map(preparedRows.map(x => [String(x.id), x]));
+const rowOrderById = new Map(preparedRows.map((x, i) => [String(x.id), i]));
+const allEdges = [];
 preparedRows.forEach(succ => {
-const succV = rowChunkIndex.get(succ.id);
-const succGeom = rowGeomMap.get(succ.id);
+const succId = String(succ.id);
+const succV = rowChunkIndex.get(succId);
+const succOrder = rowOrderById.get(succId) ?? 0;
 (succ.predecessors || []).forEach(pr => {
-const pred = rowsById.get(pr.taskId);
+const pred = rowsById.get(String(pr.taskId));
 if (!pred) return;
-const predV = rowChunkIndex.get(pred.id);
-const predGeom = rowGeomMap.get(pred.id);
-const predOnPage = predV === vIdx && predGeom;
-const succOnPage = succV === vIdx && succGeom;
-if (!predOnPage && !succOnPage) return;
-const pX = (pr.type === 'SS' || pr.type === 'SF')
-? msToX(pred.startMs)
+const predId = String(pred.id);
+const predV = rowChunkIndex.get(predId);
+const predOrder = rowOrderById.get(predId) ?? 0;
+if (!Number.isFinite(pred.startMs) || !Number.isFinite(succ.startMs)) return;
+const pType = String(pr.type || 'FS').toUpperCase();
+const pX = (pType === 'SS' || pType === 'SF')
+? msToX(pred.isMilestone ? pred.startMs + DAY_MS * 0.5 : pred.startMs)
 : msToX(pred.isMilestone ? pred.finishMs + DAY_MS * 0.5 : pred.finishMs + DAY_MS);
-const sX = (pr.type === 'FF' || pr.type === 'SF')
+const sX = (pType === 'FF' || pType === 'SF')
 ? msToX(succ.isMilestone ? succ.finishMs + DAY_MS * 0.5 : succ.finishMs + DAY_MS)
 : msToX(succ.isMilestone ? succ.startMs + DAY_MS * 0.5 : succ.startMs);
-if ((pX < tlX && sX < tlX) || (pX > tlX + tlW && sX > tlX + tlW)) return;
-const isEdgeCrit = model.highlightCritical && Boolean(pred.isCritical);
-doc.setDrawColor(...(isEdgeCrit ? [225, 29, 72] : [148, 163, 184]));
-doc.setFillColor(...(isEdgeCrit ? [225, 29, 72] : [148, 163, 184]));
-doc.setLineWidth(isEdgeCrit ? 0.32 : 0.22);
-const cpX = clampX(pX);
-const csX = clampX(sX);
-const stub = clampX(pX + (pr.type === 'SS' || pr.type === 'SF' ? -2 : 2));
+if (!Number.isFinite(pX) || !Number.isFinite(sX)) return;
+const outSide = (pType === 'SS' || pType === 'SF') ? 'L' : 'R';
+const targetSide = (pType === 'FF' || pType === 'SF') ? 'F' : 'S';
+const comingFromAbove = predV !== succV ? predV < succV : predOrder < succOrder;
+allEdges.push({
+pred,
+succ,
+predId,
+succId,
+predV,
+succV,
+predOrder,
+succOrder,
+pType,
+pX,
+sX,
+outSide,
+targetSide,
+comingFromAbove,
+isEdgeCrit: model.highlightCritical && Boolean(pred.isCritical),
+inIdx: 0,
+inCount: 1,
+outIdx: 0,
+});
+});
+});
+const fanInGroups = new Map();
+const outGroups = new Map();
+allEdges.forEach(e => {
+const fk = `${e.succId}|${e.comingFromAbove ? 'U' : 'D'}|${e.targetSide}`;
+if (!fanInGroups.has(fk)) fanInGroups.set(fk, []);
+fanInGroups.get(fk).push(e);
+const ok = `${Math.round(e.pX * 2)}|${e.outSide}`;
+if (!outGroups.has(ok)) outGroups.set(ok, []);
+outGroups.get(ok).push(e);
+});
+fanInGroups.forEach(list => {
+list.sort((a, b) => (a.predV - b.predV) || (a.predOrder - b.predOrder));
+list.forEach((e, i) => { e.inIdx = i; e.inCount = list.length; });
+});
+outGroups.forEach(list => {
+list.sort((a, b) => (a.predV - b.predV) || (a.predOrder - b.predOrder) || (a.succV - b.succV) || (a.succOrder - b.succOrder));
+list.forEach((e, i) => { e.outIdx = i; });
+});
+const pageEdges = allEdges.filter(e => {
+const predOnPage = e.predV === vIdx && Boolean(rowGeomMap.get(e.predId));
+const succOnPage = e.succV === vIdx && Boolean(rowGeomMap.get(e.succId));
+const spansThroughPage = !predOnPage && !succOnPage && e.predV !== undefined && e.succV !== undefined
+&& Math.min(e.predV, e.succV) < vIdx && vIdx < Math.max(e.predV, e.succV);
+if (!predOnPage && !succOnPage && !spansThroughPage) return false;
+if ((e.pX < tlX && e.sX < tlX) || (e.pX > tlX + tlW && e.sX > tlX + tlW)) return false;
+return true;
+});
+pageEdges.sort((a, b) => (a.isEdgeCrit ? 1 : 0) - (b.isEdgeCrit ? 1 : 0));
+pageEdges.forEach(e => {
+const predGeom = rowGeomMap.get(e.predId);
+const succGeom = rowGeomMap.get(e.succId);
+const predOnPage = e.predV === vIdx && Boolean(predGeom);
+const succOnPage = e.succV === vIdx && Boolean(succGeom);
+const spansThroughPage = !predOnPage && !succOnPage;
+doc.setDrawColor(...(e.isEdgeCrit ? [225, 29, 72] : [148, 163, 184]));
+doc.setFillColor(...(e.isEdgeCrit ? [225, 29, 72] : [148, 163, 184]));
+doc.setLineWidth(e.isEdgeCrit ? 0.34 : 0.22);
+const cpX = clampX(e.pX);
+const csX = clampX(e.sX);
+const stubDelta = 1.6 + (e.outIdx % 5) * 0.85;
+const stub = clampX(e.pX + (e.outSide === 'L' ? -stubDelta : stubDelta));
+if (spansThroughPage) {
+doc.line(stub, bodyTop, stub, bodyTop + bodyH);
+return;
+}
+let landX = csX;
+let midY = 0;
+let endY = 0;
+let dirY = 1;
+if (succOnPage) {
+const succ = e.succ;
+const barHalfH = succ.isMilestone
+? 1.8
+: (succ.isSummary ? 1.3 : ((model.showBaseline && Number.isFinite(succ.baselineStartMs)) ? 1.4 : 1.6));
+const sy = succGeom.cy;
+endY = e.comingFromAbove ? (sy - barHalfH) : (sy + barHalfH);
+dirY = e.comingFromAbove ? 1 : -1;
+const tLow = e.comingFromAbove ? (succGeom.ry + 0.25) : (succGeom.ry + succGeom.rowH - 0.25);
+const tHigh = e.comingFromAbove ? Math.max(tLow + 0.15, endY - 0.65) : Math.min(tLow - 0.15, endY + 0.65);
+midY = e.inCount > 1
+? tLow + (tHigh - tLow) * (e.inIdx / (e.inCount - 1))
+: tLow + (tHigh - tLow) * 0.5;
+if (e.inCount > 1) {
+if (succ.isMilestone) {
+const spread = Math.min(2.2, (e.inCount - 1) * 0.65);
+landX = clampX(csX + (e.inIdx / (e.inCount - 1) - 0.5) * spread);
+} else {
+const rawBx0 = msToX(succ.startMs);
+const rawBx1 = msToX(succ.finishMs + DAY_MS);
+const barSpan = Math.max(0, rawBx1 - rawBx0);
+if (barSpan >= 2.2) {
+const usable = Math.min(barSpan - 0.8, (e.inCount - 1) * 1.3);
+const stepX = usable / (e.inCount - 1);
+const targetX = e.targetSide === 'F'
+? (rawBx1 - 0.4 - e.inIdx * stepX)
+: (rawBx0 + 0.4 + e.inIdx * stepX);
+landX = clampX(targetX);
+} else {
+const spread = Math.min(2.4, (e.inCount - 1) * 0.7);
+landX = clampX(csX + (e.inIdx / (e.inCount - 1) - 0.5) * spread);
+}
+}
+}
+}
 if (predOnPage && succOnPage) {
 const py = predGeom.cy;
-const sy = succGeom.cy;
-const midY = py < sy ? sy - succGeom.rowH * 0.42 : sy + succGeom.rowH * 0.42;
 doc.line(cpX, py, stub, py);
 doc.line(stub, py, stub, midY);
-doc.line(stub, midY, csX, midY);
-doc.line(csX, midY, csX, sy);
-if (sX >= tlX && sX <= tlX + tlW) {
-const dir = py < sy ? 1 : -1;
-doc.triangle(csX, sy, csX - 0.9, sy - dir * 1.3, csX + 0.9, sy - dir * 1.3, 'F');
+doc.line(stub, midY, landX, midY);
+doc.line(landX, midY, landX, endY);
+if (e.sX >= tlX - 1 && e.sX <= tlX + tlW + 1) {
+doc.triangle(landX, endY, landX - 0.7, endY - dirY * 1.0, landX + 0.7, endY - dirY * 1.0, 'F');
 }
 } else if (predOnPage && !succOnPage) {
 const py = predGeom.cy;
-const targetEdgeY = succV > vIdx ? (bodyTop + bodyH) : bodyTop;
+const targetEdgeY = e.succV > vIdx ? (bodyTop + bodyH) : bodyTop;
 doc.line(cpX, py, stub, py);
 doc.line(stub, py, stub, targetEdgeY);
 } else if (!predOnPage && succOnPage) {
-const sy = succGeom.cy;
-const entryEdgeY = predV < vIdx ? bodyTop : (bodyTop + bodyH);
-const midY = predV < vIdx ? sy - succGeom.rowH * 0.42 : sy + succGeom.rowH * 0.42;
+const entryEdgeY = e.predV < vIdx ? bodyTop : (bodyTop + bodyH);
 doc.line(stub, entryEdgeY, stub, midY);
-doc.line(stub, midY, csX, midY);
-doc.line(csX, midY, csX, sy);
-if (sX >= tlX && sX <= tlX + tlW) {
-const dir = predV < vIdx ? 1 : -1;
-doc.triangle(csX, sy, csX - 0.9, sy - dir * 1.3, csX + 0.9, sy - dir * 1.3, 'F');
+doc.line(stub, midY, landX, midY);
+doc.line(landX, midY, landX, endY);
+if (e.sX >= tlX - 1 && e.sX <= tlX + tlW + 1) {
+doc.triangle(landX, endY, landX - 0.7, endY - dirY * 1.0, landX + 0.7, endY - dirY * 1.0, 'F');
 }
 }
-});
 });
 }
 if (model.showToday && model.todayMs >= slice.startMs && model.todayMs <= slice.endMs) {
@@ -53333,12 +53482,12 @@ const contentW = sheetWidthPx - marginPx * 2;
 const contentH = sheetHeightPx - marginPx * 2;
 const cols = isA3
 ? (isPortrait
-? { wbs: 40, name: 186, dur: 34, start: 56, finish: 56, pred: 56, pct: 32 }
-: { wbs: 46, name: 250, dur: 38, start: 62, finish: 62, pred: 68, pct: 36 })
+? { id: 24, wbs: 36, name: 174, dur: 32, start: 54, finish: 54, pred: 58, pct: 30 }
+: { id: 28, wbs: 44, name: 238, dur: 38, start: 60, finish: 60, pred: 72, pct: 36 })
 : (isPortrait
-? { wbs: 34, name: 138, dur: 28, start: 48, finish: 48, pred: 44, pct: 28 }
-: { wbs: 40, name: 186, dur: 34, start: 56, finish: 56, pred: 56, pct: 32 });
-const tableW = cols.wbs + cols.name + cols.dur + cols.start + cols.finish + cols.pred + cols.pct;
+? { id: 22, wbs: 30, name: 126, dur: 27, start: 46, finish: 46, pred: 46, pct: 27 }
+: { id: 24, wbs: 36, name: 174, dur: 32, start: 54, finish: 54, pred: 58, pct: 30 });
+const tableW = cols.id + cols.wbs + cols.name + cols.dur + cols.start + cols.finish + cols.pred + cols.pct;
 const chartW = contentW - tableW;
 return {
 format: fmt,
@@ -53414,16 +53563,21 @@ const cfg = getPrintSheetConfig(model.format, orient);
 const rows = Array.isArray(model.rows) ? model.rows : [];
 const hSlices = computePrintSlices(model, cfg);
 const prepared = rows.map((r, idx) => {
-const indentPx = Math.min(26, (r.depth || 0) * (orient === 'portrait' ? 7 : 9));
+const indentPx = Math.min(24, (r.depth || 0) * (orient === 'portrait' ? 6.5 : 8.5));
 const prefix = r.isMilestone ? '\u25C6 ' : '';
 const nameMaxPx = Math.max(24, cfg.cols.name - 10 - indentPx);
-const nameLines = wrapPrintText(prefix + r.name, nameMaxPx, orient === 'portrait' ? 5.2 : 5.3, 2);
-const height = nameLines.length > 1 ? cfg.doubleRowH : cfg.singleRowH;
+const charPx = orient === 'portrait' ? 5.2 : 5.3;
+const nameLines = wrapPrintText(prefix + r.name, nameMaxPx, charPx, 2);
+const predLines = wrapPrintText(r.predecessorText || '', Math.max(18, cfg.cols.pred - 8), orient === 'portrait' ? 5.0 : 5.2, 2);
+const height = (nameLines.length > 1 || predLines.length > 1) ? cfg.doubleRowH : cfg.singleRowH;
 return {
 ...r,
+id: String(r.id),
+rowNum: Number(r.rowNum) || (idx + 1),
 _idx: idx,
 indentPx,
 nameLines,
+predLines,
 height,
 };
 });
@@ -53451,7 +53605,7 @@ isFirst = false;
 }
 }
 const rowVChunkMap = new Map();
-vChunks.forEach((vc, vIdx) => vc.rows.forEach(r => rowVChunkMap.set(r.id, vIdx)));
+vChunks.forEach((vc, vIdx) => vc.rows.forEach(r => rowVChunkMap.set(String(r.id), vIdx)));
 const pages = [];
 let pageNum = 0;
 const totalPages = vChunks.length * hSlices.length;
@@ -53554,7 +53708,7 @@ const rowGeom = new Map();
 page.rows.forEach((r, idx) => {
 const y = r.y;
 const h = r.height;
-rowGeom.set(r.id, { y, h, cy: y + h / 2 });
+rowGeom.set(String(r.id), { y, h, cy: y + h / 2 });
 if (r.isSummary) {
 parts.push(`<rect x="0" y="${y}" width="${svgW}" height="${h}" fill="rgba(241,245,249,0.65)"/>`);
 } else if (idx % 2 === 1) {
@@ -53562,57 +53716,6 @@ parts.push(`<rect x="0" y="${y}" width="${svgW}" height="${h}" fill="rgba(248,25
 }
 parts.push(`<line x1="0" y1="${y + h - 0.5}" x2="${svgW}" y2="${y + h - 0.5}" stroke="#e2e8f0" stroke-width="1"/>`);
 });
-if (model.showDeps) {
-const depParts = [];
-const byId = new Map(layout.preparedRows.map(r => [r.id, r]));
-layout.preparedRows.forEach(succ => {
-const succV = layout.rowVChunkMap.get(succ.id);
-const succG = rowGeom.get(succ.id);
-(succ.predecessors || []).forEach(pr => {
-const pred = byId.get(pr.taskId);
-if (!pred) return;
-const predV = layout.rowVChunkMap.get(pred.id);
-const predG = rowGeom.get(pred.id);
-const predOnPage = predV === page.vIndex && predG;
-const succOnPage = succV === page.vIndex && succG;
-if (!predOnPage && !succOnPage) return;
-const pX = (pr.type === 'SS' || pr.type === 'SF')
-? msToX(pred.startMs)
-: msToX(pred.isMilestone ? pred.finishMs + DAY_MS * 0.5 : pred.finishMs + DAY_MS);
-const sX = (pr.type === 'FF' || pr.type === 'SF')
-? msToX(succ.isMilestone ? succ.finishMs + DAY_MS * 0.5 : succ.finishMs + DAY_MS)
-: msToX(succ.isMilestone ? succ.startMs + DAY_MS * 0.5 : succ.startMs);
-if ((pX < 0 && sX < 0) || (pX > svgW && sX > svgW)) return;
-const isCritEdge = model.highlightCritical && Boolean(pred.isCritical);
-const col = isCritEdge ? '#e11d48' : '#64748b';
-const markerId = isCritEdge ? `ppPrArrCrit_${page.pageNum}` : `ppPrArr_${page.pageNum}`;
-const dir = pr.type === 'SS' || pr.type === 'SF' ? -7 : 7;
-const midX = pX + dir;
-if (predOnPage && succOnPage) {
-const py = predG.cy;
-const sy = succG.cy;
-const elbowY = py < sy ? sy - succG.h * 0.42 : sy + succG.h * 0.42;
-const targetX = succ.isMilestone ? sX - 7 : sX;
-const endY = py < sy ? sy - 3.5 : sy + 3.5;
-depParts.push(`<path d="M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${isCritEdge ? '1.35' : '1.05'}" marker-end="url(#${markerId})"/>`);
-} else if (predOnPage && !succOnPage) {
-const py = predG.cy;
-const edgeY = succV > page.vIndex ? totalH : headerH;
-depParts.push(`<path d="M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${edgeY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${isCritEdge ? '1.35' : '1.05'}"/>`);
-} else if (!predOnPage && succOnPage) {
-const sy = succG.cy;
-const entryY = predV < page.vIndex ? headerH : totalH;
-const elbowY = predV < page.vIndex ? sy - succG.h * 0.42 : sy + succG.h * 0.42;
-const targetX = succ.isMilestone ? sX - 7 : sX;
-const endY = predV < page.vIndex ? sy - 3.5 : sy + 3.5;
-depParts.push(`<path d="M ${midX.toFixed(1)} ${entryY.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${isCritEdge ? '1.35' : '1.05'}" marker-end="url(#${markerId})"/>`);
-}
-});
-});
-if (depParts.length > 0) {
-parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${depParts.join('')}</g>`);
-}
-}
 const truncSvg = (str, maxPx, charPx = 5.0) => {
 const s = String(str ?? '').trim();
 if (!s || maxPx < 16) return '';
@@ -53720,6 +53823,150 @@ barClipParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}"
 if (barClipParts.length > 0) {
 parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${barClipParts.join('')}</g>`);
 }
+if (model.showDeps) {
+const depParts = [];
+const byId = new Map(layout.preparedRows.map(r => [String(r.id), r]));
+const rowOrder = new Map(layout.preparedRows.map((r, i) => [String(r.id), i]));
+const allEdges = [];
+layout.preparedRows.forEach(succ => {
+const succId = String(succ.id);
+const succV = layout.rowVChunkMap.get(succId);
+const succOrd = rowOrder.get(succId) ?? 0;
+(succ.predecessors || []).forEach(pr => {
+const pred = byId.get(String(pr.taskId));
+if (!pred) return;
+if (!Number.isFinite(pred.startMs) || !Number.isFinite(succ.startMs)) return;
+const predId = String(pred.id);
+const predV = layout.rowVChunkMap.get(predId);
+const predOrd = rowOrder.get(predId) ?? 0;
+const pType = String(pr.type || 'FS').toUpperCase();
+const pX = (pType === 'SS' || pType === 'SF')
+? msToX(pred.isMilestone ? pred.startMs + DAY_MS * 0.5 : pred.startMs)
+: msToX(pred.isMilestone ? pred.finishMs + DAY_MS * 0.5 : pred.finishMs + DAY_MS);
+const sX = (pType === 'FF' || pType === 'SF')
+? msToX(succ.isMilestone ? succ.finishMs + DAY_MS * 0.5 : succ.finishMs + DAY_MS)
+: msToX(succ.isMilestone ? succ.startMs + DAY_MS * 0.5 : succ.startMs);
+if (!Number.isFinite(pX) || !Number.isFinite(sX)) return;
+const outSide = (pType === 'SS' || pType === 'SF') ? 'L' : 'R';
+const targetSide = (pType === 'FF' || pType === 'SF') ? 'F' : 'S';
+const comingFromAbove = predV !== succV ? predV < succV : predOrd < succOrd;
+allEdges.push({
+pred,
+succ,
+predId,
+succId,
+predV,
+succV,
+predOrd,
+succOrd,
+pType,
+pX,
+sX,
+outSide,
+targetSide,
+comingFromAbove,
+isEdgeCrit: model.highlightCritical && Boolean(pred.isCritical),
+inIdx: 0,
+inCount: 1,
+outIdx: 0,
+});
+});
+});
+const fanInGroups = new Map();
+const outGroups = new Map();
+allEdges.forEach(e => {
+const fk = `${e.succId}|${e.comingFromAbove ? 'U' : 'D'}|${e.targetSide}`;
+if (!fanInGroups.has(fk)) fanInGroups.set(fk, []);
+fanInGroups.get(fk).push(e);
+const ok = `${Math.round(e.pX / 2)}|${e.outSide}`;
+if (!outGroups.has(ok)) outGroups.set(ok, []);
+outGroups.get(ok).push(e);
+});
+fanInGroups.forEach(list => {
+list.sort((a, b) => (a.predV - b.predV) || (a.predOrd - b.predOrd));
+list.forEach((e, i) => { e.inIdx = i; e.inCount = list.length; });
+});
+outGroups.forEach(list => {
+list.sort((a, b) => (a.predV - b.predV) || (a.predOrd - b.predOrd) || (a.succV - b.succV) || (a.succOrd - b.succOrd));
+list.forEach((e, i) => { e.outIdx = i; });
+});
+const pageEdges = allEdges.filter(e => {
+const predOnPage = e.predV === page.vIndex && Boolean(rowGeom.get(e.predId));
+const succOnPage = e.succV === page.vIndex && Boolean(rowGeom.get(e.succId));
+const spansThrough = !predOnPage && !succOnPage && e.predV !== undefined && e.succV !== undefined
+&& Math.min(e.predV, e.succV) < page.vIndex && page.vIndex < Math.max(e.predV, e.succV);
+if (!predOnPage && !succOnPage && !spansThrough) return false;
+if ((e.pX < 0 && e.sX < 0) || (e.pX > svgW && e.sX > svgW)) return false;
+return true;
+});
+pageEdges.sort((a, b) => (a.isEdgeCrit ? 1 : 0) - (b.isEdgeCrit ? 1 : 0));
+pageEdges.forEach(e => {
+const predG = rowGeom.get(e.predId);
+const succG = rowGeom.get(e.succId);
+const predOnPage = e.predV === page.vIndex && Boolean(predG);
+const succOnPage = e.succV === page.vIndex && Boolean(succG);
+const spansThrough = !predOnPage && !succOnPage;
+const col = e.isEdgeCrit ? '#e11d48' : '#64748b';
+const markerId = e.isEdgeCrit ? `ppPrArrCrit_${page.pageNum}` : `ppPrArr_${page.pageNum}`;
+const sw = e.isEdgeCrit ? '1.35' : '1.05';
+const stubDelta = 5.5 + (e.outIdx % 5) * 3.2;
+const midX = e.pX + (e.outSide === 'L' ? -stubDelta : stubDelta);
+if (spansThrough) {
+depParts.push(`<path d="M ${midX.toFixed(1)} ${headerH.toFixed(1)} L ${midX.toFixed(1)} ${totalH.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"/>`);
+return;
+}
+let landX = e.sX;
+let elbowY = 0;
+let endY = 0;
+if (succOnPage) {
+const succ = e.succ;
+const sy = succG.cy;
+const barHalfH = succ.isMilestone
+? 5.5
+: (succ.isSummary ? 4.0 : ((model.showBaseline && Number.isFinite(succ.baselineStartMs)) ? 5.0 : 6.0));
+endY = e.comingFromAbove ? (sy - barHalfH) : (sy + barHalfH);
+const gOuter = e.comingFromAbove ? (succG.y + 1.2) : (succG.y + succG.h - 1.2);
+const gInner = e.comingFromAbove ? Math.max(gOuter + 0.8, endY - 2.2) : Math.min(gOuter - 0.8, endY + 2.2);
+elbowY = e.inCount > 1
+? gOuter + (gInner - gOuter) * (e.inIdx / (e.inCount - 1))
+: gOuter + (gInner - gOuter) * 0.5;
+if (e.inCount > 1) {
+if (succ.isMilestone) {
+const spread = Math.min(8.0, (e.inCount - 1) * 2.4);
+landX = e.sX + (e.inIdx / (e.inCount - 1) - 0.5) * spread;
+} else {
+const bx0 = msToX(succ.startMs);
+const bx1 = msToX(succ.finishMs + DAY_MS);
+const barSpan = Math.max(0, bx1 - bx0);
+if (barSpan >= 8) {
+const usable = Math.min(barSpan - 3.0, (e.inCount - 1) * 4.8);
+const stepX = usable / (e.inCount - 1);
+landX = e.targetSide === 'F'
+? (bx1 - 1.5 - e.inIdx * stepX)
+: (bx0 + 1.5 + e.inIdx * stepX);
+} else {
+const spread = Math.min(9.0, (e.inCount - 1) * 2.8);
+landX = e.sX + (e.inIdx / (e.inCount - 1) - 0.5) * spread;
+}
+}
+}
+}
+if (predOnPage && succOnPage) {
+const py = predG.cy;
+depParts.push(`<path d="M ${e.pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" marker-end="url(#${markerId})"/>`);
+} else if (predOnPage && !succOnPage) {
+const py = predG.cy;
+const edgeY = e.succV > page.vIndex ? totalH : headerH;
+depParts.push(`<path d="M ${e.pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${edgeY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"/>`);
+} else if (!predOnPage && succOnPage) {
+const entryY = e.predV < page.vIndex ? headerH : totalH;
+depParts.push(`<path d="M ${midX.toFixed(1)} ${entryY.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${elbowY.toFixed(1)} L ${landX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" marker-end="url(#${markerId})"/>`);
+}
+});
+if (depParts.length > 0) {
+parts.push(`<g clip-path="url(#ppPrBodyClip_${page.pageNum})">${depParts.join('')}</g>`);
+}
+}
 if (model.showToday && model.todayMs >= slice.startMs && model.todayMs <= slice.endMs) {
 const tx = snapLine(msToX(model.todayMs + DAY_MS * 0.5));
 parts.push(`<line x1="${tx}" y1="20" x2="${tx}" y2="${totalH}" stroke="#0ea5e9" stroke-width="1.4" stroke-dasharray="4 3"/>`);
@@ -53727,8 +53974,8 @@ parts.push(`<line x1="${tx}" y1="20" x2="${tx}" y2="${totalH}" stroke="#0ea5e9" 
 return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${totalH}" viewBox="0 0 ${svgW} ${totalH}" style="width:${svgW}px;height:${totalH}px;display:block;flex:0 0 ${svgW}px">
       <defs>
         ${clipDefs.join('')}
-        <marker id="ppPrArr_${page.pageNum}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
-        <marker id="ppPrArrCrit_${page.pageNum}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/></marker>
+        <marker id="ppPrArr_${page.pageNum}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+        <marker id="ppPrArrCrit_${page.pageNum}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/></marker>
       </defs>
       ${parts.join('')}
     </svg>`;
@@ -53742,14 +53989,16 @@ const isCrit = model.highlightCritical && r.isCritical;
 const rowBg = r.isSummary ? '#f1f5f9' : (idx % 2 === 1 ? '#f8fafc' : '#ffffff');
 const txtCol = isCrit ? '#be123c' : (r.isCompleted ? '#047857' : '#0f172a');
 const linesHtml = (r.nameLines || [r.name]).map(ln => `<div>${escHtml(ln)}</div>`).join('');
+const predLinesHtml = (r.predLines || [r.predecessorText || '']).map(ln => `<div>${escHtml(ln)}</div>`).join('');
 return `
         <tr data-row-id="${escHtml(r.id)}" data-row-y="${r.y}" data-row-h="${r.height}" style="height:${r.height}px;background:${rowBg};color:${txtCol}">
+          <td style="width:${c.id}px;height:${r.height}px;text-align:right;color:#64748b;font-weight:600">${escHtml(String(r.rowNum || (r._idx + 1)))}</td>
           <td style="width:${c.wbs}px;height:${r.height}px">${escHtml(r.wbs)}</td>
           <td style="width:${c.name}px;height:${r.height}px;font-weight:${r.isSummary ? 700 : 400}"><div class="pp-pr-name" style="padding-left:${r.indentPx}px">${linesHtml}</div></td>
           <td style="width:${c.dur}px;height:${r.height}px;text-align:right">${r.durationDays}d</td>
           <td style="width:${c.start}px;height:${r.height}px;text-align:center">${escHtml(String(r.start || '').slice(2))}</td>
           <td style="width:${c.finish}px;height:${r.height}px;text-align:center">${escHtml(String(r.finish || '').slice(2))}</td>
-          <td style="width:${c.pred}px;height:${r.height}px">${escHtml(r.predecessorText || '')}</td>
+          <td style="width:${c.pred}px;height:${r.height}px"><div class="pp-pr-name">${predLinesHtml}</div></td>
           <td style="width:${c.pct}px;height:${r.height}px;text-align:right">${r.percentComplete}%</td>
         </tr>`;
 }).join('');
@@ -53777,6 +54026,7 @@ return `<section class="pp-print-page" data-page-num="${page.pageNum}" style="wi
             <table style="width:${layout.tableW}px">
               <thead>
                 <tr style="height:${layout.headerH}px">
+                  <th style="width:${c.id}px;height:${layout.headerH}px;text-align:right">ID</th>
                   <th style="width:${c.wbs}px;height:${layout.headerH}px">WBS</th>
                   <th style="width:${c.name}px;height:${layout.headerH}px">Task / Milestone</th>
                   <th style="width:${c.dur}px;height:${layout.headerH}px;text-align:right">Dur</th>
