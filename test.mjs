@@ -13034,6 +13034,271 @@ test('Gantt PDF & App timeline headers avoid repeating months on line 2 and prev
   assert.equal(out.appMonthCount > 0 && !out.appMonthHasMonth && !out.appMonthOverlap, true, 'Interactive App Month zoom avoids repeating month names on line 2');
 });
 
+test('Gantt PDF and Print Preview legends display Holiday, Shutdown, and Partial Holiday without Portrait overflow', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_leg', code: 'LEG', name: 'Legend Holidays' }, 'Tester', 'p_leg');
+    doc.projectStart = '2026-12-01';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: ['2026-12-07', '2026-12-08'], includeCompanyShutdowns: true };
+    doc.tasks = [
+      { id: 't1', parentId: null, name: 'Task with Baseline', durationDays: 12, percentComplete: 30, isMilestone: false, predecessors: [], baselineStart: '2026-12-01', baselineFinish: '2026-12-18' },
+    ];
+    const sched = gt.cpm.scheduleGantt(doc);
+
+    const checkLegendPdf = (orient) => {
+      const m = gt.pdf.buildPdfModel(doc, sched, { id: 'p_leg', code: 'LEG', name: 'Legend Holidays' }, 'Tester', '2026-12-11', {
+        format: 'a4', orientation: orient, scaleMode: 'fit', showDeps: false, showToday: true, showBaseline: true,
+      });
+      const margin = orient === 'portrait' ? 8 : 10;
+      const pageW = orient === 'portrait' ? 210 : 297;
+      const contentW = pageW - margin * 2;
+      const legendY = margin + 18 + 1.5 + 4;
+      const legendTexts = [];
+      let tlMinY = Infinity;
+      let fzCurrent = 7;
+      class MockLegendPdf {
+        constructor(opts) {
+          const isP = opts && opts.orientation === 'portrait';
+          this.internal = { pageSize: { getWidth: () => (isP ? 210 : 297), getHeight: () => (isP ? 297 : 210) } };
+        }
+        addPage() {}
+        setFillColor() {} setDrawColor() {} setTextColor() {} setLineWidth() {} setFont() {}
+        setFontSize(sz) { fzCurrent = sz; }
+        getTextWidth(str) { return String(str || '').length * (fzCurrent * 0.24); }
+        rect() {} roundedRect() {} line() {} lines() {} triangle() {}
+        text(str, x, y) {
+          const s = String(str || '');
+          if (Math.abs(y - legendY) < 0.15) {
+            legendTexts.push({ txt: s, x, endX: x + this.getTextWidth(s) });
+          }
+          if (x >= (orient === 'portrait' ? 110 : 126) && y >= 47) {
+            tlMinY = Math.min(tlMinY, y);
+          }
+        }
+      }
+      gt.pdf.renderPdf(MockLegendPdf, m);
+      const labels = legendTexts.map(t => t.txt);
+      const maxEndX = legendTexts.reduce((mx, t) => Math.max(mx, t.endX), 0);
+      return {
+        labels,
+        hasHoliday: labels.includes('Holiday'),
+        hasShutdown: labels.includes('Shutdown'),
+        hasPartial: labels.includes('Partial Holiday'),
+        hasBaseline: labels.includes('Baseline'),
+        fitsWidth: maxEndX <= margin + contentW,
+        maxEndX,
+        rightLimit: margin + contentW,
+        tlMinY,
+      };
+    };
+
+    const pdfL = checkLegendPdf('landscape');
+    const pdfP = checkLegendPdf('portrait');
+
+    const mPrint = gt.pdf.buildPdfModel(doc, sched, { id: 'p_leg', code: 'LEG', name: 'Legend Holidays' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'portrait', scaleMode: 'fit', showDeps: false, showToday: true, showBaseline: true,
+    });
+    const printHtml = gt.pdf.buildPrintHtml(mPrint);
+    const legendBlock = (printHtml.match(/<div class="legend">([\\s\\S]*?)<\\/div>/) || ['', ''])[1];
+    return { pdfL, pdfP, legendBlock, hasBaselineFlag: printHtml.includes('"hasBaseline":true') };
+  })()`, sandbox);
+
+  assert.equal(out.pdfL.hasHoliday && out.pdfL.hasShutdown && out.pdfL.hasPartial && out.pdfL.hasBaseline, true, 'Landscape vector PDF legend includes Holiday, Shutdown, Partial Holiday, and Baseline');
+  assert.equal(out.pdfP.hasHoliday && out.pdfP.hasShutdown && out.pdfP.hasPartial && out.pdfP.hasBaseline, true, 'Portrait vector PDF legend includes Holiday, Shutdown, Partial Holiday, and Baseline');
+  assert.equal(out.pdfL.fitsWidth, true, `Landscape legend stays within page margin (${out.pdfL.maxEndX} <= ${out.pdfL.rightLimit})`);
+  assert.equal(out.pdfP.fitsWidth, true, `Portrait legend stays within page margin (${out.pdfP.maxEndX} <= ${out.pdfP.rightLimit})`);
+  assert.equal(/Holiday/.test(out.legendBlock) && /Shutdown/.test(out.legendBlock) && /Partial Holiday/.test(out.legendBlock) && /Baseline/.test(out.legendBlock), true, 'Print Preview legend includes Holiday, Shutdown, Partial Holiday, and Baseline');
+  assert.equal(/#fef3c7/.test(out.legendBlock) && /#f59e0b/.test(out.legendBlock) && /#fee2e2/.test(out.legendBlock) && /#e11d48/.test(out.legendBlock) && /#8b5cf6/.test(out.legendBlock), true, 'Print Preview legend uses matching amber, rose, and purple holiday swatches');
+  assert.equal(out.hasBaselineFlag, true, 'Print Preview embedded model preserves hasBaseline flag across orientation toggles');
+});
+
+test('Gantt Fit All shrinks rows below 16px cleanly and uses non-input compact table rows for 55+ tasks', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_fit55', code: 'FIT55', name: 'Many Tasks Fit All' }, 'Tester', 'p_fit55');
+    doc.projectStart = '2026-10-05';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    const tasks = [{ id: 's1', parentId: null, name: 'Master Stream', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] }];
+    for (let i = 1; i <= 54; i++) {
+      tasks.push({
+        id: 't_' + i,
+        parentId: 's1',
+        name: i % 10 === 0 ? ('Gate ' + i) : ('Work Package ' + i),
+        durationDays: i % 10 === 0 ? 0 : 6,
+        percentComplete: (i * 5) % 100,
+        isMilestone: i % 10 === 0,
+        predecessors: i > 1 ? [{ taskId: 't_' + (i - 1), type: 'FS', lagDays: 0 }] : [],
+      });
+    }
+    doc.tasks = tasks;
+    const sched = gt.cpm.scheduleGantt(doc);
+    const visRows = gt.view.getVisibleRows(sched, { filterDept: 'all', hideCompleted: false });
+    const baseCtx = {
+      project: { id: 'p_fit55', code: 'FIT55', name: 'Many Tasks Fit All' },
+      doc,
+      scheduled: sched,
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: 't_2',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_FIT55.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 680,
+      timelineHeight: 500,
+      overlay: null,
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: [],
+    };
+    const fitUi = { zoom: 'fit', customPxPerDay: 0, rowHeight: 34, fitAll: true, showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false };
+    const fitRowH = gt.view.resolveRowHeight(visRows, fitUi, 500);
+    const fitDlg = gt.view.buildDialogHtml({ ...baseCtx, uiState: fitUi });
+    const tbodyMatch = fitDlg.match(/<tbody>([\\s\\S]*?)<\\/tbody>/);
+    const tbodyHtml = tbodyMatch ? tbodyMatch[1] : '';
+    const svgBodyMatch = fitDlg.match(/<div class="pp-gt-tl-body"[^>]*>[\\s\\S]*?<svg[^>]*height="([0-9.]+)"[^>]*>([\\s\\S]*?)<\\/svg>/);
+    const svgBodyH = svgBodyMatch ? Number(svgBodyMatch[1]) : 0;
+    const svgBodyContent = svgBodyMatch ? svgBodyMatch[2] : '';
+
+    const manual16Ui = { ...fitUi, zoom: 'week', fitAll: false, rowHeight: 16 };
+    const manualRowH = gt.view.resolveRowHeight(visRows, manual16Ui, 500);
+    const manualDlg = gt.view.buildDialogHtml({ ...baseCtx, uiState: manual16Ui });
+
+    return {
+      count: visRows.length,
+      fitRowH,
+      fitsVertically: visRows.length * fitRowH + gt.view.HEADER_H <= 500,
+      svgBodyH,
+      hasRowCss8px: fitDlg.includes('--gt-row-h:8px'),
+      hasCompactClass: tbodyHtml.includes('pp-gt-row-compact'),
+      hasDateInputInCompact: /<input[^>]+type="date"/.test(tbodyHtml),
+      hasSvgBand8: svgBodyContent.includes('data-tl-row-id="t_1" x="0" y="8" width="680" height="8"'),
+      hasScaledBar: /<rect x="[^"]+" y="[^"]+" width="[^"]+" height="5\\.3"/.test(svgBodyContent),
+      manualRowH,
+      manualHasDateInput: /<tbody>[\\s\\S]*<input[^>]+type="date"/.test(manualDlg),
+    };
+  })()`, sandbox);
+
+  assert.equal(out.count, 55, '55 visible tasks loaded');
+  assert.equal(out.fitRowH, 8, 'Fit All computes 8px row height for 55 tasks inside 500px pane height');
+  assert.equal(out.fitsVertically, true, 'All 55 rows + sticky header fit vertically inside 500px pane');
+  assert.equal(out.svgBodyH, 55 * 8, 'SVG body height equals 55 * 8px');
+  assert.equal(out.hasRowCss8px && out.hasCompactClass && !out.hasDateInputInCompact, true, 'Compact Fit All renders 8px non-input table rows that cannot overflow native input height');
+  assert.equal(out.hasSvgBand8 && out.hasScaledBar, true, 'SVG row bands and task bars scale down inside 8px row height');
+  assert.equal(out.manualRowH === 16 && out.manualHasDateInput, true, 'Non-Fit-All mode preserves 16px minimum row height and inline <input type="date"> controls');
+});
+
+test('Gantt Flowchart modal & SVG generator builds layered DAG, phase swimlanes, lag badges, filters, and valid XML', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_fc', code: 'FC1', name: 'R&D <Alpha>' }, 'Tester', 'p_fc');
+    doc.projectStart = '2026-10-05';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 'ph1', parentId: null, name: 'Phase 1 - Design', deptId: '', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't1', parentId: 'ph1', name: 'Arch & <Specs>', deptId: 'd_eng', durationDays: 5, percentComplete: 100, isMilestone: false, predecessors: [] },
+      { id: 't2', parentId: 'ph1', name: 'Detail CAD', deptId: 'd_eng', durationDays: 10, percentComplete: 40, isMilestone: false, predecessors: [{ taskId: 't1', type: 'SS', lagDays: 0 }] },
+      { id: 'ph2', parentId: null, name: 'Phase 2 - Build', deptId: '', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 't3', parentId: 'ph2', name: 'Assembly & Test', deptId: 'd_ops', durationDays: 8, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't2', type: 'FS', lagDays: 0 }] },
+      { id: 't4', parentId: 'ph2', name: 'QA Docs', deptId: 'd_ops', durationDays: 6, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 't3', type: 'FF', lagDays: -5 }] },
+      { id: 'ms1', parentId: 'ph2', name: 'Final Gate', deptId: 'd_ops', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 't3', type: 'FS', lagDays: 0 }] },
+      { id: 'iso1', parentId: null, name: 'Unlinked Admin Task', deptId: '', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [] },
+    ];
+    const sched = gt.cpm.scheduleGantt(doc);
+    const proj = { id: 'p_fc', code: 'FC1', name: 'R&D <Alpha>' };
+    const deptMap = {
+      d_eng: { id: 'd_eng', code: 'ENG', name: 'Engineering', color: '#4f46e5' },
+      d_ops: { id: 'd_ops', code: 'OPS', name: 'Operations', color: '#0d9488' },
+    };
+
+    const mAll = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', layoutDir: 'LR', groupByPhase: true, colorByDept: true }, deptMap);
+    const svgAll = gt.flowchart.buildFlowchartSvg(mAll);
+    const nodeById = new Map(mAll.nodes.map(n => [n.id, n]));
+    const monotonicRanks = mAll.edges.every(e => {
+      if (e.isBackEdge) return true;
+      const u = nodeById.get(e.from);
+      const v = nodeById.get(e.to);
+      return u && v && u.rank < v.rank;
+    });
+
+    const mConn = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'connected' }, deptMap);
+    const mCrit = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'critical' }, deptMap);
+    const mDrive = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'driving', targetTaskId: 'ms1' }, deptMap);
+    const mTB = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', layoutDir: 'TB', groupByPhase: false, showDates: false }, deptMap);
+    const svgTB = gt.flowchart.buildFlowchartSvg(mTB);
+    const mEmpty = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', filterDept: 'd_missing' }, deptMap);
+    const svgEmpty = gt.flowchart.buildFlowchartSvg(mEmpty);
+    const printHtml = gt.flowchart.buildFlowchartPrintHtml(mAll, svgAll);
+
+    // Cyclic safety check
+    const docCyc = gt.data.createEmptyGantt({ id: 'p_cyc', code: 'CYC', name: 'Cycle' }, 'Tester', 'p_cyc');
+    docCyc.projectStart = '2026-10-05';
+    docCyc.tasks = [
+      { id: 'a', parentId: null, name: 'A', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'b', type: 'FS', lagDays: 0 }] },
+      { id: 'b', parentId: null, name: 'B', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'a', type: 'FS', lagDays: 0 }] },
+    ];
+    const schedCyc = gt.cpm.scheduleGantt(docCyc);
+    const mCyc = gt.flowchart.buildFlowchartModel(schedCyc, { code: 'CYC', name: 'Cycle' }, {}, {});
+    const svgCyc = gt.flowchart.buildFlowchartSvg(mCyc);
+
+    // UI dialog button + interactive flowchart modal HTML
+    const uiState = { zoom: 'week', customPxPerDay: 0, rowHeight: 34, fitAll: false, showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false, selectedIds: new Set() };
+    const ctxBase = {
+      project: proj, doc, scheduled: sched, uiState, syncText: 'Saved', syncTone: 'ok', canUndo: false, canRedo: false,
+      selectedId: '', canIndent: false, canOutdent: false, hasConflict: false, fileName: 'g.json', mspLinkedFile: '',
+      canDirSync: false, dirConnected: false, hasPassphrase: false, timelineWidth: 680, timelineHeight: 460,
+      overlay: { type: 'flowchart' }, flowchartOpts: { scope: 'all', layoutDir: 'LR', groupByPhase: true, showDates: true, showEdgeLabels: true, hideCompleted: false, colorByDept: true, targetTaskId: '' },
+      pdfOpts: {}, companyHolidays: [], departments: Object.values(deptMap),
+    };
+    const dlgHtml = gt.view.buildDialogHtml(ctxBase);
+
+    return {
+      mAllStats: mAll.stats,
+      phaseCount: mAll.phases.length,
+      monotonicRanks,
+      svgAll,
+      svgTB,
+      svgEmpty,
+      svgCyc,
+      mConnIso: mConn.isolatedNodes.length,
+      mCritHasMs: mCrit.nodes.some(n => n.id === 'ms1') || mCrit.isolatedNodes.some(n => n.id === 'ms1'),
+      mDriveCount: mDrive.nodes.length,
+      hasNaN: svgAll.includes('NaN') || svgTB.includes('NaN') || svgCyc.includes('NaN') || svgEmpty.includes('NaN'),
+      printHasSvg: printHtml.includes('<svg xmlns="http://www.w3.org/2000/svg"') && printHtml.includes('window.print()'),
+      dlgHasToolbarBtn: dlgHtml.includes('data-gt-act="open-flowchart"'),
+      dlgHasFiltersAndActions: (
+        dlgHtml.includes('id="gtFcScope"') &&
+        dlgHtml.includes('id="gtFcTarget"') &&
+        dlgHtml.includes('id="gtFcDir"') &&
+        dlgHtml.includes('id="gtFcGroupPhase"') &&
+        dlgHtml.includes('id="ppGtFcViewport"') &&
+        dlgHtml.includes('data-gt-act="fc-zoom-fit"') &&
+        dlgHtml.includes('data-gt-act="fc-download-svg"') &&
+        dlgHtml.includes('data-gt-act="fc-print"')
+      ),
+    };
+  })()`, sandbox);
+
+  assert.equal(out.mAllStats.connectedNodes, 5, 'Separates 5 linked tasks into DAG');
+  assert.equal(out.mAllStats.isolatedNodes, 1, 'Places 1 unlinked task in isolated footer grid');
+  assert.equal(out.phaseCount, 2, 'Groups DAG tasks into 2 WBS phase swimlanes');
+  assert.equal(out.monotonicRanks, true, 'All non-back edges advance strictly left-to-right (rank[from] < rank[to])');
+  assert.equal(out.svgAll.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), true, 'Exports valid XML prolog for standalone .svg download');
+  assert.equal(out.svgAll.includes('&amp; &lt;Specs&gt;') && out.svgAll.includes('R&amp;D &lt;Alpha&gt;'), true, 'Properly escapes XML special characters');
+  assert.equal(out.svgAll.includes('>SS<') && out.svgAll.includes('>FF-5d<') && out.svgAll.includes('>CRIT<'), true, 'Renders lag badges (SS, FF-5d) and CRIT status pills');
+  assert.equal(out.mConnIso, 0, 'Connected Only scope hides isolated nodes');
+  assert.equal(out.mCritHasMs && out.mDriveCount >= 2, true, 'Critical and Driving Path scopes trace expected chain & critical milestone');
+  assert.equal(out.svgTB.includes('pp-fc-node') && out.svgEmpty.includes('No tasks match'), true, 'Supports TB flat layout and graceful empty-filter SVG state');
+  assert.equal(out.hasNaN, false, 'All SVG geometries across LR, TB, cyclic, and empty views contain zero NaN coordinates');
+  assert.equal(out.printHasSvg && out.dlgHasToolbarBtn && out.dlgHasFiltersAndActions, true, 'Gantt UI renders Flowchart button, filter controls, zoom actions, print view, and SVG download');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

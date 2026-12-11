@@ -96,6 +96,20 @@
       .pp-gt-date-input::-webkit-calendar-picker-indicator { width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); padding: 0; margin: 0; cursor: pointer; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
+      tr.pp-gt-row-compact td { padding-top: 0; padding-bottom: 0; line-height: 1; font-size: var(--gt-fit-font-sz, 9px); }
+      .pp-gt-fit-cell { display: flex; align-items: center; gap: 2px; min-width: 0; width: 100%; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
+      .pp-gt-fit-cell-c { justify-content: center; }
+      .pp-gt-fit-cell-r { justify-content: flex-end; }
+      .pp-gt-fit-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pp-gt-fit-chk { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 2px; background: #ffffff; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-fit-chk.is-on { background: #0d9488; border-color: #0d9488; }
+      .pp-gt-fit-done { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 999px; background: transparent; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-fit-done.is-on { background: #059669; border-color: #059669; }
+      .pp-gt-fit-done.is-dis { opacity: .35; cursor: default; }
+      .pp-gt-fit-caret { width: var(--gt-caret-sz, 12px); height: var(--gt-fit-box-sz, 10px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 9px); line-height: 1; }
+      html.dark .pp-gt-fit-chk, body.dark .pp-gt-fit-chk { background: #0f172a; border-color: #64748b; }
+      html.dark .pp-gt-fit-done, body.dark .pp-gt-fit-done { border-color: #64748b; }
+      html.dark .pp-gt-fit-caret, body.dark .pp-gt-fit-caret { color: #cbd5e1; }
       .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 11px); line-height: 1; }
       .pp-gt-caret:hover { background: #e2e8f0; color: #0f172a; }
       .pp-gt-zoom-group { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); }
@@ -128,6 +142,16 @@
       .pp-gt-resize-handle:hover { fill: rgba(15,23,42,.28); }
       .pp-gt-overlay { position: absolute; inset: 0; z-index: 30; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; padding: 1rem; }
       .pp-gt-modal-card { width: min(96vw, 38rem); max-height: 85vh; overflow-y: auto; border-radius: 1rem; background: var(--surface-card, #ffffff); border: 1px solid var(--border-subtle, #cbd5e1); box-shadow: 0 20px 40px rgba(15,23,42,.35); padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: .75rem; }
+      .pp-gt-fc-card { width: min(96vw, 88rem); height: min(90dvh, 56rem); max-height: 90dvh; border-radius: 1rem; background: var(--surface-card, #ffffff); border: 1px solid var(--border-subtle, #cbd5e1); box-shadow: 0 24px 48px rgba(15,23,42,.42); display: flex; flex-direction: column; overflow: hidden; }
+      .pp-gt-fc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; padding: .7rem 1rem; border-bottom: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-card, #ffffff); flex-shrink: 0; }
+      .pp-gt-fc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .48rem 1rem; background: var(--surface-subtle, #f8fafc); border-bottom: 1px solid var(--border-subtle, #e2e8f0); font-size: 11px; flex-shrink: 0; }
+      .pp-gt-fc-filters label { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; color: #334155; white-space: nowrap; cursor: pointer; }
+      .pp-gt-fc-filters select { padding: .22rem .42rem; border: 1px solid #cbd5e1; border-radius: .42rem; font-size: 11px; background: var(--surface-card, #ffffff); color: inherit; max-width: 14rem; }
+      .pp-gt-fc-viewport { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #e2e8f0; cursor: grab; user-select: none; }
+      .pp-gt-fc-viewport.is-panning { cursor: grabbing; }
+      .pp-gt-fc-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; box-shadow: 0 12px 32px rgba(15,23,42,.18); border-radius: 6px; overflow: hidden; background: #f8fafc; }
+      .pp-gt-fc-canvas svg { display: block; }
+      .pp-gt-fc-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .38rem 1rem; border-top: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-subtle, #f8fafc); font-size: 10.5px; color: #64748b; flex-shrink: 0; }
       .pp-gt-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
       .pp-gt-field label { display: block; font-size: 10.5px; font-weight: 700; color: #475569; margin-bottom: .2rem; }
       .pp-gt-field input, .pp-gt-field select, .pp-gt-field textarea { width: 100%; padding: .38rem .5rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: 12px; background: var(--surface-card, #ffffff); color: inherit; }
@@ -142,7 +166,14 @@
         .pp-gt-grid-pane { border-right: 0; border-bottom: 2px solid var(--border-subtle, #cbd5e1); }
       }
       html.dark dialog#ppGanttDialog, body.dark dialog#ppGanttDialog,
-      html.dark .pp-gt-modal-card, body.dark .pp-gt-modal-card { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+      html.dark .pp-gt-modal-card, body.dark .pp-gt-modal-card,
+      html.dark .pp-gt-fc-card, body.dark .pp-gt-fc-card,
+      html.dark .pp-gt-fc-head, body.dark .pp-gt-fc-head { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+      html.dark .pp-gt-fc-filters, body.dark .pp-gt-fc-filters,
+      html.dark .pp-gt-fc-footer, body.dark .pp-gt-fc-footer { background: #1e293b; color: #cbd5e1; border-color: #334155; }
+      html.dark .pp-gt-fc-filters label, body.dark .pp-gt-fc-filters label { color: #cbd5e1; }
+      html.dark .pp-gt-fc-filters select, body.dark .pp-gt-fc-filters select { background: #0f172a; color: #e2e8f0; border-color: #475569; }
+      html.dark .pp-gt-fc-viewport, body.dark .pp-gt-fc-viewport { background: #020617; }
       html.dark .pp-gt-header, body.dark .pp-gt-header,
       html.dark .pp-gt-split, body.dark .pp-gt-split,
       html.dark .pp-gt-tl-pane, body.dark .pp-gt-tl-pane { background: #0f172a; border-color: #334155; }
@@ -244,7 +275,7 @@
     if (uiState && uiState.fitAll) {
       const availH = Math.max(120, (Number(containerHeight) || 520) - HEADER_H - 6);
       const count = Array.isArray(visibleRows) ? visibleRows.length : 0;
-      return count > 0 ? Math.max(16, Math.min(ROW_H, Math.floor(availH / count))) : ROW_H;
+      return count > 0 ? Math.max(4, Math.min(ROW_H, Math.floor(availH / count))) : ROW_H;
     }
     const raw = Number(uiState && uiState.rowHeight);
     return Number.isFinite(raw) ? Math.max(16, Math.min(52, Math.round(raw))) : ROW_H;
@@ -308,7 +339,8 @@
     const drivingEdges = activeDrive.edgeKeys;
     const drivingTargetLabel = activeDrive.targetLabel;
     const { spanStartMs, spanEndMs, pxPerDay, totalWidth, todayMs } = scale;
-    const rowH = Math.max(16, Math.min(52, Math.round(Number(uiState && (uiState._effectiveRowH || uiState.rowHeight)) || ROW_H)));
+    const minRowH = (uiState && uiState.fitAll) ? 4 : 16;
+    const rowH = Math.max(minRowH, Math.min(52, Math.round(Number(uiState && (uiState._effectiveRowH || uiState.rowHeight)) || ROW_H)));
     const minBodyRows = (uiState && uiState.fitAll) ? 1 : 6;
     const bodyH = Math.max(rowH * minBodyRows, visibleRows.length * rowH);
     const msToX = (ms) => ((ms - spanStartMs) / DAY_MS) * pxPerDay;
@@ -322,7 +354,7 @@
     const hdrText = dark ? '#f1f5f9' : '#0f172a';
     const subText = dark ? '#cbd5e1' : '#334155';
     const lblText = dark ? '#f1f5f9' : '#0f172a';
-    const lblHalo = `paint-order="stroke" stroke="${dark ? 'rgba(15,23,42,0.86)' : 'rgba(255,255,255,0.86)'}" stroke-width="2.4" stroke-linejoin="round"`;
+    const lblHalo = `paint-order="stroke" stroke="${dark ? 'rgba(15,23,42,0.86)' : 'rgba(255,255,255,0.86)'}" stroke-width="${rowH <= 10 ? 1.3 : 2.4}" stroke-linejoin="round"`;
 
     const bgRects = [];
     const gridLines = [];
@@ -450,10 +482,13 @@
     });
 
     // Dependency Arrows
-    const msR = Math.max(4.5, Math.min(8, Math.round(rowH * 0.24)));
+    const msR = rowH < 16
+      ? Math.max(1.8, Math.min(4.2, Number((rowH * 0.34).toFixed(1))))
+      : Math.max(4.5, Math.min(8, Math.round(rowH * 0.24)));
     const depPaths = [];
     if (uiState.showDeps) {
       const visById = new Map(visibleRows.map(r => [r.id, r]));
+      const tipOff = Math.min(3, rowH * 0.32);
       visibleRows.forEach(succ => {
         const sy = rowY.get(succ.id);
         if (!Number.isFinite(sy)) return;
@@ -476,7 +511,7 @@
           const midX = pX + dir;
           const elbowY = py < sy ? sy - rowH * 0.44 : sy + rowH * 0.44;
           const targetEdgeX = succ.isMilestone ? sX - (msR + 1) : sX;
-          const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - 3 : sy + 3).toFixed(1)}`;
+          const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - tipOff : sy + tipOff).toFixed(1)}`;
           const edgeW = isCritEdge ? '1.15' : (isDriveEdge ? '1.2' : '0.85');
           const dashAttr = (!isCritEdge && isDriveEdge) ? ' stroke-dasharray="5 2"' : '';
           depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${edgeW}"${dashAttr} marker-end="url(#${markerId})" opacity="0.82" />`);
@@ -485,8 +520,10 @@
     }
 
     // Bars & Milestones
-    const lblFont = rowH <= 20 ? 8.5 : (rowH <= 26 ? 9.5 : 10.5);
-    const lblDy = rowH <= 20 ? 2.8 : 3.5;
+    const lblFont = rowH <= 7 ? 5.8 : (rowH <= 9 ? 6.5 : (rowH <= 12 ? 7.2 : (rowH <= 15 ? 7.8 : (rowH <= 20 ? 8.5 : (rowH <= 26 ? 9.5 : 10.5)))));
+    const lblDy = rowH <= 7 ? 1.8 : (rowH <= 10 ? 2.1 : (rowH <= 15 ? 2.4 : (rowH <= 20 ? 2.8 : 3.5)));
+    const barRx = rowH < 10 ? 1 : (rowH < 16 ? 2 : 4);
+    const pwRx = rowH < 10 ? 1 : (rowH < 16 ? 2 : 3.5);
     const bars = [];
     visibleRows.forEach((r, idx) => {
       const y = idx * rowH;
@@ -510,15 +547,17 @@
       if (showBase && Number.isFinite(r.baselineStartMs) && Number.isFinite(r.baselineFinishMs)) {
         if (r.isMilestone) {
           const bCx = msToX(r.baselineStartMs + DAY_MS * 0.5);
-          const bCy = y + rowH - 4.5;
-          const bR = Math.max(2.5, Math.min(4, msR * 0.55));
+          const bCy = rowH < 14 ? y + rowH - 1.8 : y + rowH - 4.5;
+          const bR = rowH < 14 ? Math.max(1.4, msR * 0.5) : Math.max(2.5, Math.min(4, msR * 0.55));
           const bPts = `${bCx.toFixed(1)},${(bCy - bR).toFixed(1)} ${(bCx + bR).toFixed(1)},${bCy.toFixed(1)} ${bCx.toFixed(1)},${(bCy + bR).toFixed(1)} ${(bCx - bR).toFixed(1)},${bCy.toFixed(1)}`;
           baselineSvg = `<polygon points="${bPts}" fill="#e2e8f0" stroke="#64748b" stroke-width="1" />`;
         } else {
           const bx0 = msToX(r.baselineStartMs);
           const bx1 = msToX(r.baselineFinishMs + DAY_MS);
           const bbw = Math.max(4, bx1 - bx0);
-          baselineSvg = `<rect x="${bx0.toFixed(1)}" y="${(y + rowH - 4.5).toFixed(1)}" width="${bbw.toFixed(1)}" height="3" rx="1.5" fill="#94a3b8" opacity="0.75" />`;
+          const bY = rowH < 14 ? y + rowH - 2 : y + rowH - 4.5;
+          const bH = rowH < 14 ? 1.6 : 3;
+          baselineSvg = `<rect x="${bx0.toFixed(1)}" y="${bY.toFixed(1)}" width="${bbw.toFixed(1)}" height="${bH}" rx="${bH < 2 ? 0.8 : 1.5}" fill="#94a3b8" opacity="0.75" />`;
         }
       }
 
@@ -530,7 +569,7 @@
         const cx = msToX(r.startMs + DAY_MS * 0.5);
         const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#f59e0b' : '#d97706'));
         const stroke = isDone ? '#047857' : (isCrit ? '#9f1239' : (isDrive ? '#b45309' : '#92400e'));
-        const strokeW = (isDrive && !isCrit && !isDone) ? '1.9' : '1.4';
+        const strokeW = (isDrive && !isCrit && !isDone) ? '1.9' : (rowH < 12 ? '1.0' : '1.4');
         const pts = `${cx.toFixed(1)},${(cy - msR).toFixed(1)} ${(cx + msR).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + msR).toFixed(1)} ${(cx - msR).toFixed(1)},${cy.toFixed(1)}`;
         const rightRoom = totalWidth - (cx + msR + 8);
         const leftRoom = cx - msR - 8;
@@ -542,16 +581,20 @@
             <title>${esc(tip)}</title>
             ${baselineSvg}
             <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
-            ${r.syncToRoadmap !== false ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
+            ${r.syncToRoadmap !== false && rowH >= 10 ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${slipBadge}</text>
           </g>`);
       } else if (r.isSummary) {
         const pw = Math.max(0, bw * (r.percentComplete / 100));
         const sumFill = dark ? '#64748b' : '#334155';
-        const sumBarH = Math.max(4, Math.min(7, Math.round(rowH * 0.21)));
-        const sumTop = Math.round(cy - sumBarH / 2) - 1;
-        const sumTick = Math.max(3, Math.min(6, Math.round(rowH * 0.16)));
+        const sumBarH = rowH < 16
+          ? Math.max(2, Math.min(4, Number((rowH * 0.32).toFixed(1))))
+          : Math.max(4, Math.min(7, Math.round(rowH * 0.21)));
+        const sumTop = Number((cy - sumBarH / 2 - (rowH < 16 ? 0.3 : 1)).toFixed(1));
+        const sumTick = rowH < 16
+          ? Math.max(1.2, Math.min(2.6, Number((rowH * 0.20).toFixed(1))))
+          : Math.max(3, Math.min(6, Math.round(rowH * 0.16)));
         const rightRoom = totalWidth - (x0 + bw + 8);
         const leftRoom = x0 - 8;
         const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
@@ -561,10 +604,10 @@
           <g data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${sumTop}" width="${bw.toFixed(1)}" height="${sumBarH}" rx="2" fill="${sumFill}" />
-            <polygon points="${x0.toFixed(1)},${sumTop + sumBarH} ${(x0 + sumTick).toFixed(1)},${sumTop + sumBarH} ${x0.toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
-            <polygon points="${(x0 + bw).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw - sumTick).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw).toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
-            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${sumTop + 1.5}" width="${pw.toFixed(1)}" height="${Math.max(1.5, sumBarH - 3)}" rx="1" fill="#10b981" />` : ''}
+            <rect x="${x0.toFixed(1)}" y="${sumTop}" width="${bw.toFixed(1)}" height="${sumBarH}" rx="${rowH < 12 ? 1 : 2}" fill="${sumFill}" />
+            <polygon points="${x0.toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${(x0 + sumTick).toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${x0.toFixed(1)},${(sumTop + sumBarH + sumTick).toFixed(1)}" fill="${sumFill}" />
+            <polygon points="${(x0 + bw).toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${(x0 + bw - sumTick).toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${(x0 + bw).toFixed(1)},${(sumTop + sumBarH + sumTick).toFixed(1)}" fill="${sumFill}" />
+            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${(sumTop + (sumBarH <= 3 ? 0.6 : 1.5)).toFixed(1)}" width="${pw.toFixed(1)}" height="${Math.max(1, sumBarH - (sumBarH <= 3 ? 1.2 : 3)).toFixed(1)}" rx="1" fill="#10b981" />` : ''}
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       } else {
@@ -572,7 +615,7 @@
         let bgCol = isDone ? '#a7f3d0' : (isCrit ? '#fecdd3' : (isDrive ? '#fef3c7' : '#c7d2fe'));
         let fgCol = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#4f46e5'));
         let brCol = isDone ? '#047857' : (isCrit ? '#be123c' : (isDrive ? '#d97706' : '#4338ca'));
-        let brW = (isDrive && !isCrit && !isDone) ? '2' : '1.1';
+        let brW = (isDrive && !isCrit && !isDone) ? '2' : (rowH < 12 ? '0.8' : '1.1');
         if (deptObj && deptObj.color && !isDone) {
           bgCol = hexToRgba(deptObj.color, 0.22);
           fgCol = deptObj.color;
@@ -582,8 +625,12 @@
         const barDash = (isDrive && !isCrit && !isDone && r.totalFloat > 0) ? ' stroke-dasharray="5 2"' : '';
         const pw = Math.max(0, bw * (r.percentComplete / 100));
         const hasTaskBase = showBase && Number.isFinite(r.baselineStartMs);
-        const barH = Math.max(8, Math.min(20, Math.round(rowH * (hasTaskBase ? 0.50 : 0.58))));
-        const barTop = Math.round(cy - barH / 2) - (hasTaskBase ? 1 : 0);
+        const barH = rowH < 16
+          ? Math.max(2.6, Math.min(9, Number((rowH * 0.66).toFixed(1))))
+          : Math.max(8, Math.min(20, Math.round(rowH * (hasTaskBase ? 0.50 : 0.58))));
+        const barTop = rowH < 16
+          ? Number((cy - barH / 2).toFixed(1))
+          : Math.round(cy - barH / 2) - (hasTaskBase ? 1 : 0);
         const rightRoom = totalWidth - (x0 + bw + 10);
         const leftRoom = x0 - 8;
         const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
@@ -593,8 +640,8 @@
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="4" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
-            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="3.5" fill="${fgCol}" />` : ''}
+            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="${barRx}" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
+            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="${pwRx}" fill="${fgCol}" />` : ''}
             <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
@@ -914,6 +961,85 @@
         </div>`;
     }
 
+    if (ov.type === 'flowchart' && G.flowchart) {
+      const departments = Array.isArray(ctx.departments) ? ctx.departments : [];
+      const deptMap = {};
+      departments.forEach(d => { if (d && d.id) deptMap[d.id] = d; });
+      const fcOpts = {
+        ...(ctx.flowchartOpts || {}),
+        filterDept: (ctx.uiState && ctx.uiState.filterDept) || 'all',
+      };
+      const fcModel = G.flowchart.buildFlowchartModel(ctx.scheduled, ctx.project, fcOpts, deptMap);
+      const fcSvg = G.flowchart.buildFlowchartSvg(fcModel);
+      const leafChoices = (ctx.scheduled && Array.isArray(ctx.scheduled.tasks) ? ctx.scheduled.tasks : []).filter(t => !t.isSummary);
+      const st = fcModel.stats;
+      return `
+        <div class="pp-gt-overlay" data-gt-overlay-bg="1">
+          <div class="pp-gt-fc-card" role="dialog" aria-label="Gantt Dependency Flowchart Preview">
+            <div class="pp-gt-fc-head">
+              <div class="pp-gt-title-row">
+                <h3 style="margin:0;font-size:14px;font-weight:800">Dependency Flowchart &mdash; [${esc(ctx.project.code)}] ${esc(ctx.project.name)}</h3>
+                <span class="pp-gt-badge pp-gt-badge-info">${st.totalNodes} nodes &middot; ${st.edges} links</span>
+                ${st.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit">${st.criticalCount} Critical</span>` : ''}
+                ${st.isolatedNodes > 0 && fcModel.opts.scope === 'all' ? `<span class="pp-gt-badge">${st.isolatedNodes} Independent</span>` : ''}
+              </div>
+              <div class="pp-gt-group">
+                <div class="pp-gt-zoom-group" role="group" aria-label="Flowchart zoom">
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-out" title="Zoom out">&minus;</button>
+                  <span id="ppGtFcZoomLbl" class="pp-gt-zoom-val">Fit</span>
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-in" title="Zoom in">+</button>
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-100" title="Actual size (100%)">100%</button>
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-fit" title="Fit diagram to window">Fit</button>
+                </div>
+                <button type="button" id="ppGtFcClearFocusBtn" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-clear-focus" style="display:none" title="Show all nodes cleanly">Clear Trace</button>
+                <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-print" title="Open printable diagram view">Print</button>
+                <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="fc-download-svg" title="Download standalone vector SVG file">Download .SVG</button>
+                <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="close-overlay" aria-label="Close flowchart preview">&times;</button>
+              </div>
+            </div>
+
+            <div id="ppGtFcFilters" class="pp-gt-fc-filters">
+              <label>Scope
+                <select id="gtFcScope">
+                  <option value="all" ${fcModel.opts.scope === 'all' ? 'selected' : ''}>All Tasks</option>
+                  <option value="connected" ${fcModel.opts.scope === 'connected' ? 'selected' : ''}>Connected Only</option>
+                  <option value="critical" ${fcModel.opts.scope === 'critical' ? 'selected' : ''}>Critical Path</option>
+                  <option value="driving" ${fcModel.opts.scope === 'driving' ? 'selected' : ''}>Driving Path</option>
+                </select>
+              </label>
+              <label title="Trace driving chain into a specific milestone or task (used by Driving Path scope)">Target
+                <select id="gtFcTarget">
+                  <option value="" ${!fcModel.opts.targetTaskId ? 'selected' : ''}>Project Finish</option>
+                  ${leafChoices.map(t => `<option value="${esc(t.id)}" ${fcModel.opts.targetTaskId === t.id ? 'selected' : ''}>#${t.rowNum} ${t.isMilestone ? '◆ ' : ''}${esc(t.wbs ? `${t.wbs} ` : '')}${esc(t.name)}</option>`).join('')}
+                </select>
+              </label>
+              <label>Layout
+                <select id="gtFcDir">
+                  <option value="LR" ${fcModel.opts.layoutDir === 'LR' ? 'selected' : ''}>Left &rarr; Right</option>
+                  <option value="TB" ${fcModel.opts.layoutDir === 'TB' ? 'selected' : ''}>Top &rarr; Bottom</option>
+                </select>
+              </label>
+              <label><input type="checkbox" id="gtFcGroupPhase" ${fcModel.opts.groupByPhase ? 'checked' : ''} /> Phase Swimlanes</label>
+              <label><input type="checkbox" id="gtFcShowDates" ${fcModel.opts.showDates ? 'checked' : ''} /> Dates &amp; Float</label>
+              <label><input type="checkbox" id="gtFcShowLags" ${fcModel.opts.showEdgeLabels ? 'checked' : ''} /> Link Lags</label>
+              <label><input type="checkbox" id="gtFcHideDone" ${fcModel.opts.hideCompleted ? 'checked' : ''} /> Hide Done</label>
+              ${departments.length > 0 ? `<label><input type="checkbox" id="gtFcColorDept" ${fcModel.opts.colorByDept ? 'checked' : ''} /> Color: Dept</label>` : ''}
+            </div>
+
+            <div id="ppGtFcViewport" class="pp-gt-fc-viewport">
+              <div id="ppGtFcCanvas" class="pp-gt-fc-canvas" style="width:${fcModel.width}px;height:${fcModel.height}px">
+                ${fcSvg}
+              </div>
+            </div>
+
+            <div class="pp-gt-fc-footer">
+              <span><strong>Tips:</strong> Drag background to pan &middot; Scroll wheel to zoom &middot; Click any card to trace upstream/downstream chain &middot; Double-click a card to edit task</span>
+              <span>${fcModel.width} &times; ${fcModel.height}px SVG</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
     return '';
   }
 
@@ -929,6 +1055,7 @@
     const hasSummaries = (scheduled.tasks || []).some(t => t.isSummary);
     const scale = resolveTimelineScale(scheduled, visibleRows, uiState, ctx.timelineWidth || 720);
     const effectiveRowH = resolveRowHeight(visibleRows, uiState, ctx.timelineHeight || 520);
+    const isCompactFit = Boolean(uiState && uiState.fitAll && effectiveRowH <= 18);
     const driveTrace = resolveActiveDrivingTrace(scheduled, uiState, selectedId);
     const drivingIds = driveTrace.nodeIds;
     const drivingTargetLabel = driveTrace.targetLabel;
@@ -953,12 +1080,38 @@
           const isSel = r.id === selectedId || selectedIds.has(r.id);
           const isChecked = selectedIds.has(r.id);
           const cls = [
+            isCompactFit ? 'pp-gt-row-compact' : '',
             isSel ? 'pp-gt-row-sel' : '',
             r.hasCycleWarning ? 'pp-gt-row-cycle' : '',
             r.isSummary ? 'pp-gt-row-sum' : '',
             r.isCompleted ? 'pp-gt-row-done' : '',
           ].filter(Boolean).join(' ');
-          const pad = Math.min(54, (r.depth || 0) * 14);
+          const pad = Math.min(isCompactFit ? 32 : 54, (r.depth || 0) * (isCompactFit ? 8 : 14));
+          if (isCompactFit) {
+            const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Double-click to edit)`;
+            const showExtra = effectiveRowH > 9;
+            return `
+            <tr class="${cls}" data-task-id="${esc(r.id)}" title="${esc(rowTip)}">
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-chk ${isChecked ? 'is-on' : ''}" data-gt-sel-row="${esc(r.id)}" role="checkbox" aria-checked="${isChecked ? 'true' : 'false'}" title="Select row ${r.rowNum}"></span></div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c" style="color:#64748b;font-weight:700">${r.rowNum}</div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-done ${r.isCompleted ? 'is-on' : ''} ${r.isSummary ? 'is-dis' : ''}" ${r.isSummary ? '' : `data-gt-act="toggle-done" data-task-id="${esc(r.id)}"`} title="${r.isSummary ? 'Summary' : (r.isCompleted ? 'Completed' : 'Mark 100% completed')}"></span></div></td>
+              <td>
+                <div class="pp-gt-fit-cell" style="padding-left:${pad}px">
+                  ${r.isSummary
+                    ? `<button type="button" class="pp-gt-fit-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
+                    : `<span style="width:var(--gt-caret-sz,12px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
+                  ${showExtra && uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
+                  ${showExtra && uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
+                  ${showExtra && !r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}">${esc(deptMap[r.deptId].code)}</span>` : ''}
+                  <span class="pp-gt-fit-txt" style="${r.isSummary ? 'font-weight:800' : ''}">${esc(r.name)}</span>
+                </div>
+              </td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.durationDays}d</div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c" style="color:#475569">${esc(String(r.start || '').slice(2))}</div></td>
+              <td><div class="pp-gt-fit-cell">${esc(r.predecessorText || '-')}</div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.percentComplete}%</div></td>
+            </tr>`;
+          }
           return `
             <tr class="${cls}" data-task-id="${esc(r.id)}">
               <td style="text-align:center">
@@ -1092,6 +1245,7 @@
             <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml">Import XML</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="export-xml" title="Export full MS Project XML (.xml)">Export XML</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-pdf">PDF</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="export-json">JSON &darr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="import-json">JSON &uarr;</button>
@@ -1119,7 +1273,7 @@
 
         ${cycleBannerHtml}
 
-        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(12, Math.min(26, effectiveRowH - 4))}px;--gt-caret-sz:${Math.max(12, Math.min(20, effectiveRowH - 4))}px;--gt-caret-font:${effectiveRowH <= 20 ? 10 : 12}px;--gt-cb-sz:${effectiveRowH <= 18 ? 11 : (effectiveRowH <= 22 ? 12 : 13)}px;--gt-font-sz:${effectiveRowH <= 18 ? 9.5 : (effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5))}px;--gt-date-sz:${effectiveRowH <= 18 ? 9 : (effectiveRowH <= 22 ? 9.5 : 10.5)}px">
+        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(12, Math.min(26, effectiveRowH - 4))}px;--gt-caret-sz:${Math.max(8, Math.min(20, effectiveRowH - 4))}px;--gt-caret-font:${effectiveRowH <= 10 ? 7 : (effectiveRowH <= 20 ? 10 : 12)}px;--gt-cb-sz:${effectiveRowH <= 18 ? 11 : (effectiveRowH <= 22 ? 12 : 13)}px;--gt-fit-box-sz:${Math.max(4, Math.min(11, effectiveRowH - 3))}px;--gt-font-sz:${effectiveRowH <= 18 ? 9.5 : (effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5))}px;--gt-fit-font-sz:${effectiveRowH <= 6 ? 5.5 : (effectiveRowH <= 9 ? 6.8 : (effectiveRowH <= 12 ? 8 : (effectiveRowH <= 15 ? 8.8 : 9.5)))}px;--gt-date-sz:${effectiveRowH <= 18 ? 9 : (effectiveRowH <= 22 ? 9.5 : 10.5)}px">
           <div id="ppGtGridPane" class="pp-gt-grid-pane">
             <table class="pp-gt-table">
               <thead>

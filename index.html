@@ -52980,7 +52980,6 @@ const ly = margin + headerH + 1.5;
 doc.setFillColor(248, 250, 252);
 doc.setDrawColor(226, 232, 240);
 doc.rect(margin, ly, contentW, legendH - 1, 'FD');
-let lx = margin + 3;
 const items = [
 { type: 'bar', color: [79, 70, 229], label: 'Task' },
 { type: 'bar', color: [225, 29, 72], label: 'Critical Path' },
@@ -52989,29 +52988,64 @@ const items = [
 { type: 'diamond', color: [217, 119, 6], label: 'Milestone' },
 ...(model.showBaseline && model.hasBaseline ? [{ type: 'baseline', color: [100, 116, 139], label: 'Baseline' }] : []),
 { type: 'today', color: [14, 165, 233], label: 'Today' },
+{ type: 'shade', fill: [254, 243, 199], stroke: [245, 158, 11], label: 'Holiday' },
+{ type: 'shade', fill: [254, 226, 226], stroke: [225, 29, 72], label: 'Shutdown' },
+{ type: 'partial', color: [139, 92, 246], label: 'Partial Holiday' },
 ];
-doc.setFontSize(isPortrait ? 6.4 : 7);
 doc.setFont('helvetica', 'bold');
+let fontSize = isPortrait ? 6.2 : 6.8;
+let swatchW = isPortrait ? 4.2 : 5.0;
+let labelPad = isPortrait ? 1.4 : 1.8;
+let itemGap = isPortrait ? 3.2 : 5.0;
+const measureLegendWidth = (fz, sw, pad, gap) => {
+doc.setFontSize(fz);
+return items.reduce((sum, it, idx) => {
+const tw = typeof doc.getTextWidth === 'function' ? doc.getTextWidth(it.label) : it.label.length * fz * 0.24;
+return sum + sw + pad + tw + (idx < items.length - 1 ? gap : 0);
+}, 0);
+};
+let guard = 0;
+while (
+guard++ < 12
+&& measureLegendWidth(fontSize, swatchW, labelPad, itemGap) > contentW - 5
+&& (fontSize > 4.8 || swatchW > 2.8 || labelPad > 0.8 || itemGap > 1.0)
+) {
+fontSize = Math.max(4.8, Number((fontSize - 0.3).toFixed(2)));
+swatchW = Math.max(2.8, Number((swatchW - 0.2).toFixed(2)));
+labelPad = Math.max(0.8, Number((labelPad - 0.1).toFixed(2)));
+itemGap = Math.max(1.0, Number((itemGap - 0.4).toFixed(2)));
+}
+doc.setFontSize(fontSize);
+let lx = margin + 2.5;
 items.forEach(it => {
 if (it.type === 'bar') {
 doc.setFillColor(...it.color);
-doc.roundedRect(lx, ly + 1.7, 5, 2.6, 0.7, 0.7, 'F');
+doc.roundedRect(lx, ly + 1.7, swatchW, 2.6, 0.7, 0.7, 'F');
 } else if (it.type === 'summary') {
 doc.setFillColor(...it.color);
-doc.rect(lx, ly + 1.9, 5, 1.4, 'F');
+doc.rect(lx, ly + 1.9, swatchW, 1.4, 'F');
 } else if (it.type === 'baseline') {
 doc.setFillColor(...it.color);
-doc.rect(lx, ly + 2.6, 5, 1.1, 'F');
+doc.rect(lx, ly + 2.6, swatchW, 1.1, 'F');
 } else if (it.type === 'diamond') {
-drawDiamond(doc, lx + 2.5, ly + 3, 1.5, it.color, [120, 53, 15]);
+drawDiamond(doc, lx + swatchW * 0.5, ly + 3, Math.min(1.5, swatchW * 0.34), it.color, [120, 53, 15]);
 } else if (it.type === 'today') {
 doc.setDrawColor(...it.color);
 doc.setLineWidth(0.4);
-doc.line(lx + 2.5, ly + 1.1, lx + 2.5, ly + 4.9);
+doc.line(lx + swatchW * 0.5, ly + 1.1, lx + swatchW * 0.5, ly + 4.9);
+} else if (it.type === 'shade') {
+doc.setFillColor(...it.fill);
+doc.setDrawColor(...it.stroke);
+doc.setLineWidth(0.22);
+doc.rect(lx, ly + 1.5, swatchW, 3.0, 'FD');
+} else if (it.type === 'partial') {
+doc.setFillColor(...it.color);
+doc.rect(lx, ly + 2.35, swatchW, 1.3, 'F');
 }
 doc.setTextColor(51, 65, 85);
-doc.text(it.label, lx + 6.8, ly + 4);
-lx += 6.8 + (typeof doc.getTextWidth === 'function' ? doc.getTextWidth(it.label) : it.label.length * 1.6) + (isPortrait ? 4 : 6);
+doc.text(it.label, lx + swatchW + labelPad, ly + 4);
+const tw = typeof doc.getTextWidth === 'function' ? doc.getTextWidth(it.label) : it.label.length * fontSize * 0.24;
+lx += swatchW + labelPad + tw + itemGap;
 });
 } else {
 doc.setFillColor(241, 245, 249);
@@ -54182,7 +54216,11 @@ const headerBlock = page.isFirst
             <span><i style="background:#059669"></i>Completed</span>
             <span><i style="background:#334155;height:4px"></i>Summary</span>
             <span><i style="background:#d97706;transform:rotate(45deg);width:8px;height:8px;border-radius:1px"></i>Milestone</span>
+            ${model.showBaseline && model.hasBaseline ? '<span><i style="background:#64748b;height:3px"></i>Baseline</span>' : ''}
             <span><i style="background:#0ea5e9;width:2px;height:10px"></i>Today</span>
+            <span><i style="background:#fef3c7;border:1px solid #f59e0b"></i>Holiday</span>
+            <span><i style="background:#fee2e2;border:1px solid #e11d48"></i>Shutdown</span>
+            <span><i style="background:#8b5cf6;height:4px"></i>Partial Holiday</span>
           </div>`
 : `<div class="cont-hdr">
             <strong>[${escHtml(model.projectCode)}] ${escHtml(model.projectName)} &mdash; Part ${page.vIndex + 1}.${page.hIndex + 1}</strong>
@@ -54227,6 +54265,7 @@ showDeps: model.showDeps,
 highlightCritical: model.highlightCritical,
 showToday: model.showToday,
 showBaseline: model.showBaseline,
+hasBaseline: Boolean(model.hasBaseline),
 colorByDept: model.colorByDept,
 deptMap: model.deptMap,
 projectCode: model.projectCode,
@@ -54264,7 +54303,7 @@ return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gantt - ${escHtm
         .hdr{background:#0f172a;color:#fff;padding:10px 14px;border-bottom:3px solid #0d9488}
         .hdr h2{margin:0;font-size:14px;line-height:1.25}
         .hdr p{margin:3px 0 0;font-size:10.5px;color:#cbd5e1}
-        .legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:5px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-top:0;font-size:10px;font-weight:700;color:#334155}
+        .legend{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;padding:5px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-top:0;font-size:10px;font-weight:700;color:#334155}
         .legend span{display:inline-flex;align-items:center;gap:5px}
         .legend i{display:inline-block;width:12px;height:7px;border-radius:2px}
         .cont-hdr{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:10.5px;color:#0f172a}
@@ -54381,6 +54420,893 @@ buildPdfModel,
 renderPdf,
 computePrintLayout,
 buildPrintHtml,
+};
+})();
+(function ppGanttFlowchartModule() {
+const G = (globalThis.__ppGantt = globalThis.__ppGantt || {});
+function escXml(str) {
+return String(str ?? '')
+.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+.replace(/&/g, '&amp;')
+.replace(/</g, '&lt;')
+.replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;')
+.replace(/'/g, '&#39;');
+}
+function hexToRgba(hex, alpha) {
+const clean = String(hex || '').replace('#', '').trim();
+if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+return `rgba(${parseInt(clean.slice(0, 2), 16)},${parseInt(clean.slice(2, 4), 16)},${parseInt(clean.slice(4, 6), 16)},${alpha})`;
+}
+if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+const r = parseInt(clean[0] + clean[0], 16);
+const g = parseInt(clean[1] + clean[1], 16);
+const b = parseInt(clean[2] + clean[2], 16);
+return `rgba(${r},${g},${b},${alpha})`;
+}
+return `rgba(79,70,229,${alpha})`;
+}
+function wrapLines(text, maxChars, maxLines) {
+const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+if (words.length === 0) return ['Untitled'];
+const lines = [];
+let cur = '';
+const trunc = (s) => (s.length > maxChars ? `${s.slice(0, Math.max(1, maxChars - 3)).trim()}...` : s);
+for (let i = 0; i < words.length; i++) {
+const w = words[i];
+const next = cur ? `${cur} ${w}` : w;
+if (next.length <= maxChars) {
+cur = next;
+} else {
+if (cur) lines.push(cur);
+else lines.push(trunc(w));
+cur = cur ? w : '';
+if (lines.length >= maxLines) break;
+}
+}
+if (cur && lines.length < maxLines) lines.push(trunc(cur));
+if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+lines[maxLines - 1] = trunc(lines[maxLines - 1].replace(/\.*$/, '') + '...');
+}
+return lines.slice(0, maxLines);
+}
+function fmtLagBadge(type, lagDays) {
+const t = String(type || 'FS').toUpperCase();
+const lag = Math.round(Number(lagDays) || 0);
+if (t === 'FS' && lag === 0) return '';
+const lagStr = lag === 0 ? '' : (lag > 0 ? `+${lag}d` : `${lag}d`);
+return `${t}${lagStr}`;
+}
+function shortIso(iso) {
+const s = String(iso || '').trim();
+return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(2) : s;
+}
+function buildFlowchartModel(scheduled, project = {}, rawOpts = {}, deptMap = {}) {
+const opts = {
+scope: ['all', 'connected', 'critical', 'driving'].includes(rawOpts.scope) ? rawOpts.scope : 'all',
+layoutDir: rawOpts.layoutDir === 'TB' ? 'TB' : 'LR',
+groupByPhase: rawOpts.groupByPhase !== false,
+showDates: rawOpts.showDates !== false,
+showEdgeLabels: rawOpts.showEdgeLabels !== false,
+hideCompleted: Boolean(rawOpts.hideCompleted),
+filterDept: rawOpts.filterDept ? String(rawOpts.filterDept) : 'all',
+colorByDept: Boolean(rawOpts.colorByDept),
+targetTaskId: rawOpts.targetTaskId ? String(rawOpts.targetTaskId) : '',
+};
+const allTasks = Array.isArray(scheduled && scheduled.tasks) ? scheduled.tasks : [];
+const byId = new Map(allTasks.map(t => [t.id, t]));
+let drivingNodeIds = scheduled && scheduled.drivingPathIds instanceof Set ? scheduled.drivingPathIds : new Set();
+let drivingEdgeKeys = scheduled && scheduled.drivingEdgeKeys instanceof Set ? scheduled.drivingEdgeKeys : new Set();
+let drivingTargetLabel = '';
+if (opts.targetTaskId && G.cpm && typeof G.cpm.computeDrivingPathToTarget === 'function') {
+const targetTrace = G.cpm.computeDrivingPathToTarget(scheduled, opts.targetTaskId);
+if (targetTrace && targetTrace.nodeIds && targetTrace.nodeIds.size > 0) {
+drivingNodeIds = targetTrace.nodeIds;
+drivingEdgeKeys = targetTrace.edgeKeys || new Set();
+drivingTargetLabel = targetTrace.targetLabel || '';
+}
+}
+const getTopPhase = (task) => {
+if (!task) return { id: '__root__', name: 'General Tasks', wbs: '', pct: 0, order: 0 };
+let cur = task;
+const seen = new Set([cur.id]);
+while (cur.parentId && byId.has(cur.parentId) && !seen.has(cur.parentId)) {
+cur = byId.get(cur.parentId);
+seen.add(cur.id);
+}
+if (cur.id !== task.id && cur.isSummary) {
+return {
+id: cur.id,
+name: cur.name || 'Phase',
+wbs: cur.wbs || '',
+pct: Math.round(Number(cur.percentComplete) || 0),
+order: cur.rowNum || 0,
+};
+}
+return {
+id: '__general__',
+name: 'Top-Level Tasks',
+wbs: '',
+pct: Math.round(Number(scheduled && scheduled.overallPercent) || 0),
+order: 999999,
+};
+};
+const leafDescendantsBySum = new Map();
+const collectLeaves = (sumId) => {
+if (leafDescendantsBySum.has(sumId)) return leafDescendantsBySum.get(sumId);
+const out = [];
+allTasks.forEach(t => {
+if (t.isSummary) return;
+let p = t.parentId;
+const guard = new Set();
+while (p && !guard.has(p)) {
+if (p === sumId) { out.push(t); break; }
+guard.add(p);
+p = byId.get(p) ? byId.get(p).parentId : null;
+}
+});
+leafDescendantsBySum.set(sumId, out);
+return out;
+};
+const droppedCycleKeys = new Set();
+if (Array.isArray(scheduled && scheduled.cycleDetails)) {
+scheduled.cycleDetails.forEach(cd => {
+(cd.droppedPreds || []).forEach(dp => {
+droppedCycleKeys.add(`${dp.predId}->${cd.taskId}`);
+});
+});
+}
+const leafPool = allTasks.filter(t => {
+if (t.isSummary) return false;
+if (opts.hideCompleted && t.isCompleted) return false;
+if (opts.filterDept && opts.filterDept !== 'all') {
+if (opts.filterDept === '__none__' ? Boolean(t.deptId) : t.deptId !== opts.filterDept) return false;
+}
+return true;
+});
+const poolIds = new Set(leafPool.map(t => t.id));
+const rawEdges = [];
+const edgeSeen = new Set();
+leafPool.forEach(succ => {
+(succ.predecessors || []).forEach(pr => {
+if (!pr || !pr.taskId || droppedCycleKeys.has(`${pr.taskId}->${succ.id}`)) return;
+const rawPred = byId.get(pr.taskId);
+if (!rawPred) return;
+let predLeaves = [];
+if (!rawPred.isSummary) {
+if (poolIds.has(rawPred.id)) predLeaves = [rawPred];
+} else {
+const desc = collectLeaves(rawPred.id).filter(x => poolIds.has(x.id));
+if (desc.length > 0) {
+const maxFinish = desc.reduce((m, x) => Math.max(m, Number.isFinite(x.finishMs) ? x.finishMs : -Infinity), -Infinity);
+predLeaves = desc.filter(x => !Number.isFinite(maxFinish) || x.finishMs === maxFinish);
+if (predLeaves.length === 0) predLeaves = [desc[desc.length - 1]];
+}
+}
+predLeaves.forEach(pred => {
+if (pred.id === succ.id) return;
+const type = String(pr.type || 'FS').toUpperCase();
+const lagDays = Math.round(Number(pr.lagDays) || 0);
+const key = `${pred.id}->${succ.id}:${type}:${lagDays}`;
+if (edgeSeen.has(key)) return;
+edgeSeen.add(key);
+const pairKey = `${pred.id}->${succ.id}`;
+rawEdges.push({
+id: key,
+from: pred.id,
+to: succ.id,
+type,
+lagDays,
+lagLabel: fmtLagBadge(type, lagDays),
+isCriticalEdge: Boolean(pred.isCritical),
+isDrivingEdge: drivingEdgeKeys.has(pairKey),
+isBackEdge: false,
+});
+});
+});
+});
+let keptIds = new Set(poolIds);
+if (opts.scope === 'connected') {
+const conn = new Set();
+rawEdges.forEach(e => { conn.add(e.from); conn.add(e.to); });
+keptIds = conn;
+} else if (opts.scope === 'critical') {
+const crit = new Set(leafPool.filter(t => t.isCritical).map(t => t.id));
+rawEdges.forEach(e => {
+if (e.isCriticalEdge) {
+const succ = byId.get(e.to);
+if (succ && succ.isMilestone) crit.add(succ.id);
+}
+});
+keptIds = crit;
+} else if (opts.scope === 'driving') {
+keptIds = new Set(leafPool.filter(t => drivingNodeIds.has(t.id)).map(t => t.id));
+}
+const filteredNodes = leafPool.filter(t => keptIds.has(t.id));
+const filteredIds = new Set(filteredNodes.map(t => t.id));
+const filteredEdges = rawEdges.filter(e => filteredIds.has(e.from) && filteredIds.has(e.to));
+const adjOut = new Map();
+const adjIn = new Map();
+filteredNodes.forEach(n => { adjOut.set(n.id, []); adjIn.set(n.id, []); });
+filteredEdges.forEach(e => {
+adjOut.get(e.from).push(e);
+adjIn.get(e.to).push(e);
+});
+const dagTasks = [];
+const isoTasks = [];
+filteredNodes.forEach(t => {
+const hasLinks = (adjOut.get(t.id).length > 0) || (adjIn.get(t.id).length > 0);
+if (hasLinks || opts.scope !== 'all') dagTasks.push(t);
+else isoTasks.push(t);
+});
+const makeNodeObj = (t) => {
+const ph = getTopPhase(t);
+const deptObj = opts.colorByDept && t.deptId ? (deptMap[t.deptId] || null) : null;
+return {
+id: t.id,
+rowNum: t.rowNum || 0,
+wbs: String(t.wbs || ''),
+name: String(t.name || 'Untitled'),
+durationDays: Math.max(0, Math.round(Number(t.durationDays) || 0)),
+percentComplete: Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0))),
+isMilestone: Boolean(t.isMilestone),
+isCritical: Boolean(t.isCritical),
+isCompleted: Boolean(t.isCompleted),
+isDriving: drivingNodeIds.has(t.id),
+totalFloat: Number.isFinite(Number(t.totalFloat)) ? Math.round(Number(t.totalFloat)) : 0,
+start: String(t.start || ''),
+finish: String(t.finish || ''),
+deptCode: deptObj ? String(deptObj.code || '') : '',
+deptColor: deptObj ? String(deptObj.color || '#4f46e5') : '',
+phaseId: ph.id,
+phaseName: ph.name,
+phaseWbs: ph.wbs,
+phasePct: ph.pct,
+phaseOrder: ph.order,
+rank: 0,
+orderInRank: 0,
+x: 0,
+y: 0,
+w: 0,
+h: 0,
+};
+};
+const nodes = dagTasks.map(makeNodeObj);
+const isolatedNodes = isoTasks.map(makeNodeObj);
+const nodeById = new Map(nodes.map(n => [n.id, n]));
+const color = new Map(); 
+const forwardOut = new Map();
+const forwardIn = new Map();
+nodes.forEach(n => { forwardOut.set(n.id, []); forwardIn.set(n.id, []); });
+const dfsVisit = (uId) => {
+color.set(uId, 1);
+const edgesFromU = adjOut.get(uId) || [];
+for (let i = 0; i < edgesFromU.length; i++) {
+const e = edgesFromU[i];
+if (!nodeById.has(e.to)) continue;
+const c = color.get(e.to) || 0;
+if (c === 1) {
+e.isBackEdge = true;
+} else {
+forwardOut.get(uId).push(e);
+forwardIn.get(e.to).push(e);
+if (c === 0) dfsVisit(e.to);
+}
+}
+color.set(uId, 2);
+};
+nodes.forEach(n => { if (!color.get(n.id)) dfsVisit(n.id); });
+const inDeg = new Map();
+const queue = [];
+nodes.forEach(n => {
+const deg = (forwardIn.get(n.id) || []).length;
+inDeg.set(n.id, deg);
+if (deg === 0) queue.push(n.id);
+});
+const topo = [];
+let qHead = 0;
+while (qHead < queue.length) {
+const uId = queue[qHead++];
+topo.push(uId);
+const uNode = nodeById.get(uId);
+(forwardOut.get(uId) || []).forEach(e => {
+const vNode = nodeById.get(e.to);
+if (vNode && vNode.rank < uNode.rank + 1) vNode.rank = uNode.rank + 1;
+const nextDeg = (inDeg.get(e.to) || 0) - 1;
+inDeg.set(e.to, nextDeg);
+if (nextDeg === 0) queue.push(e.to);
+});
+}
+nodes.forEach(n => {
+const outs = forwardOut.get(n.id) || [];
+const ins = forwardIn.get(n.id) || [];
+if (ins.length === 0 && outs.length > 0) {
+let minSuccRank = Infinity;
+outs.forEach(e => {
+const v = nodeById.get(e.to);
+if (v && v.rank < minSuccRank) minSuccRank = v.rank;
+});
+if (Number.isFinite(minSuccRank) && minSuccRank > 1) {
+n.rank = minSuccRank - 1;
+}
+}
+});
+let minRank = Infinity;
+let maxRank = 0;
+nodes.forEach(n => {
+if (n.rank < minRank) minRank = n.rank;
+if (n.rank > maxRank) maxRank = n.rank;
+});
+if (nodes.length > 0 && Number.isFinite(minRank) && minRank > 0) {
+nodes.forEach(n => { n.rank -= minRank; });
+maxRank -= minRank;
+}
+const rankBuckets = Array.from({ length: Math.max(1, maxRank + 1) }, () => []);
+nodes.forEach(n => { rankBuckets[n.rank].push(n); });
+rankBuckets.forEach(bucket => {
+bucket.sort((a, b) => a.rowNum - b.rowNum);
+bucket.forEach((n, idx) => { n.orderInRank = idx; });
+});
+for (let sweep = 0; sweep < 4; sweep++) {
+const forward = sweep % 2 === 0;
+const startR = forward ? 1 : maxRank - 1;
+const endR = forward ? maxRank + 1 : -1;
+const stepR = forward ? 1 : -1;
+for (let r = startR; r !== endR; r += stepR) {
+const bucket = rankBuckets[r];
+if (!bucket || bucket.length <= 1) continue;
+bucket.sort((a, b) => {
+const nbEdgesA = forward ? (forwardIn.get(a.id) || []) : (forwardOut.get(a.id) || []);
+const nbEdgesB = forward ? (forwardIn.get(b.id) || []) : (forwardOut.get(b.id) || []);
+const avgOrder = (node, es) => {
+if (!es || es.length === 0) return node.orderInRank;
+let sum = 0;
+let cnt = 0;
+es.forEach(e => {
+const nb = nodeById.get(forward ? e.from : e.to);
+if (nb) { sum += nb.orderInRank; cnt++; }
+});
+return cnt > 0 ? sum / cnt : node.orderInRank;
+};
+const oa = avgOrder(a, nbEdgesA);
+const ob = avgOrder(b, nbEdgesB);
+if (Math.abs(oa - ob) > 0.01) return oa - ob;
+return a.rowNum - b.rowNum;
+});
+bucket.forEach((n, idx) => { n.orderInRank = idx; });
+}
+}
+const isLR = opts.layoutDir === 'LR';
+const nodeW = isLR ? 196 : 192;
+const nodeH = opts.showDates ? (isLR ? 68 : 66) : 48;
+const gapX = isLR ? 64 : 26;
+const gapY = isLR ? 20 : 56;
+const padX = 24;
+const topBannerH = 92; 
+const contentTop = topBannerH + 16;
+nodes.forEach(n => { n.w = nodeW; n.h = nodeH; });
+isolatedNodes.forEach(n => { n.w = nodeW; n.h = nodeH; });
+const phases = [];
+let dagEndX = padX + nodeW;
+let dagEndY = contentTop;
+if (nodes.length > 0) {
+if (opts.groupByPhase) {
+const phaseMap = new Map();
+nodes.forEach(n => {
+if (!phaseMap.has(n.phaseId)) {
+phaseMap.set(n.phaseId, {
+id: n.phaseId,
+name: n.phaseName,
+wbs: n.phaseWbs,
+pct: n.phasePct,
+order: n.phaseOrder,
+nodes: [],
+x: 0, y: 0, w: 0, h: 0,
+});
+}
+phaseMap.get(n.phaseId).nodes.push(n);
+});
+const sortedPhases = Array.from(phaseMap.values()).sort((a, b) => a.order - b.order);
+if (isLR) {
+const laneHeaderW = 166;
+const lanePadY = 16;
+const laneGapY = 14;
+const rankBaseX = padX + laneHeaderW + 18;
+const laneWidth = laneHeaderW + 18 + (maxRank + 1) * nodeW + maxRank * gapX + 20;
+let curY = contentTop;
+sortedPhases.forEach((ph, phIdx) => {
+const perRank = Array.from({ length: maxRank + 1 }, () => []);
+ph.nodes.forEach(n => perRank[n.rank].push(n));
+let maxRows = 1;
+perRank.forEach(b => {
+b.sort((a, b2) => a.orderInRank - b2.orderInRank || a.rowNum - b2.rowNum);
+if (b.length > maxRows) maxRows = b.length;
+});
+const laneH = Math.max(nodeH + lanePadY * 2, lanePadY * 2 + maxRows * nodeH + Math.max(0, maxRows - 1) * gapY);
+ph.x = padX;
+ph.y = curY;
+ph.w = laneWidth;
+ph.h = laneH;
+ph.alt = phIdx % 2 === 1;
+ph.headerW = laneHeaderW;
+perRank.forEach((b, rIdx) => {
+const colX = rankBaseX + rIdx * (nodeW + gapX);
+const stackH = b.length * nodeH + Math.max(0, b.length - 1) * gapY;
+const startY = curY + (laneH - stackH) / 2;
+b.forEach((n, i) => {
+n.x = Math.round(colX);
+n.y = Math.round(startY + i * (nodeH + gapY));
+});
+});
+phases.push(ph);
+curY += laneH + laneGapY;
+});
+dagEndX = padX + laneWidth;
+dagEndY = curY - laneGapY;
+} else {
+const laneHdrH = 34;
+const lanePadX = 16;
+const laneGapX = 16;
+const rankBaseY = contentTop + laneHdrH + 14;
+const laneHeight = laneHdrH + 14 + (maxRank + 1) * nodeH + maxRank * gapY + 18;
+let curX = padX;
+sortedPhases.forEach((ph, phIdx) => {
+const perRank = Array.from({ length: maxRank + 1 }, () => []);
+ph.nodes.forEach(n => perRank[n.rank].push(n));
+let maxCols = 1;
+perRank.forEach(b => {
+b.sort((a, b2) => a.orderInRank - b2.orderInRank || a.rowNum - b2.rowNum);
+if (b.length > maxCols) maxCols = b.length;
+});
+const laneW = Math.max(nodeW + lanePadX * 2, lanePadX * 2 + maxCols * nodeW + Math.max(0, maxCols - 1) * gapX);
+ph.x = curX;
+ph.y = contentTop;
+ph.w = laneW;
+ph.h = laneHeight;
+ph.alt = phIdx % 2 === 1;
+ph.headerH = laneHdrH;
+perRank.forEach((b, rIdx) => {
+const rowY = rankBaseY + rIdx * (nodeH + gapY);
+const stackW = b.length * nodeW + Math.max(0, b.length - 1) * gapX;
+const startX = curX + (laneW - stackW) / 2;
+b.forEach((n, i) => {
+n.x = Math.round(startX + i * (nodeW + gapX));
+n.y = Math.round(rowY);
+});
+});
+phases.push(ph);
+curX += laneW + laneGapX;
+});
+dagEndX = curX - laneGapX;
+dagEndY = contentTop + laneHeight;
+}
+} else if (isLR) {
+const maxBucketLen = rankBuckets.reduce((m, b) => Math.max(m, b.length), 1);
+const totalSpanH = maxBucketLen * nodeH + Math.max(0, maxBucketLen - 1) * gapY;
+rankBuckets.forEach((b, rIdx) => {
+const colX = padX + rIdx * (nodeW + gapX);
+const stackH = b.length * nodeH + Math.max(0, b.length - 1) * gapY;
+const startY = contentTop + (totalSpanH - stackH) / 2;
+b.forEach((n, i) => {
+n.x = Math.round(colX);
+n.y = Math.round(startY + i * (nodeH + gapY));
+});
+});
+dagEndX = padX + (maxRank + 1) * nodeW + maxRank * gapX;
+dagEndY = contentTop + totalSpanH;
+} else {
+const maxBucketLen = rankBuckets.reduce((m, b) => Math.max(m, b.length), 1);
+const totalSpanW = maxBucketLen * nodeW + Math.max(0, maxBucketLen - 1) * gapX;
+rankBuckets.forEach((b, rIdx) => {
+const rowY = contentTop + rIdx * (nodeH + gapY);
+const stackW = b.length * nodeW + Math.max(0, b.length - 1) * gapX;
+const startX = padX + (totalSpanW - stackW) / 2;
+b.forEach((n, i) => {
+n.x = Math.round(startX + i * (nodeW + gapX));
+n.y = Math.round(rowY);
+});
+});
+dagEndX = padX + totalSpanW;
+dagEndY = contentTop + (maxRank + 1) * nodeH + maxRank * gapY;
+}
+}
+let isoBox = null;
+if (isolatedNodes.length > 0) {
+const isoStartY = nodes.length > 0 ? dagEndY + 28 : contentTop;
+const availW = Math.max(660, dagEndX - padX);
+const cols = Math.max(1, Math.min(isolatedNodes.length, Math.floor((availW - 24 + 16) / (nodeW + 16))));
+const rows = Math.ceil(isolatedNodes.length / cols);
+const boxW = Math.max(availW, cols * nodeW + Math.max(0, cols - 1) * 16 + 32);
+const boxH = 38 + rows * nodeH + Math.max(0, rows - 1) * 14 + 16;
+isolatedNodes.sort((a, b) => a.rowNum - b.rowNum);
+isolatedNodes.forEach((n, idx) => {
+const c = idx % cols;
+const r = Math.floor(idx / cols);
+n.x = Math.round(padX + 16 + c * (nodeW + 16));
+n.y = Math.round(isoStartY + 38 + r * (nodeH + 14));
+});
+isoBox = {
+x: padX,
+y: Math.round(isoStartY),
+w: Math.round(boxW),
+h: Math.round(boxH),
+count: isolatedNodes.length,
+};
+dagEndX = Math.max(dagEndX, padX + boxW);
+dagEndY = isoStartY + boxH;
+}
+const outGroups = new Map();
+const inGroups = new Map();
+filteredEdges.forEach(e => {
+if (!nodeById.has(e.from) || !nodeById.has(e.to)) return;
+if (!outGroups.has(e.from)) outGroups.set(e.from, []);
+if (!inGroups.has(e.to)) inGroups.set(e.to, []);
+outGroups.get(e.from).push(e);
+inGroups.get(e.to).push(e);
+});
+outGroups.forEach(list => list.sort((a, b) => {
+const na = nodeById.get(a.to);
+const nb = nodeById.get(b.to);
+return isLR ? (na.y - nb.y) : (na.x - nb.x);
+}));
+inGroups.forEach(list => list.sort((a, b) => {
+const na = nodeById.get(a.from);
+const nb = nodeById.get(b.from);
+return isLR ? (na.y - nb.y) : (na.x - nb.x);
+}));
+const outSlot = new Map();
+const inSlot = new Map();
+outGroups.forEach(list => list.forEach((e, idx) => outSlot.set(e.id, { idx, len: list.length })));
+inGroups.forEach(list => list.forEach((e, idx) => inSlot.set(e.id, { idx, len: list.length })));
+const routedEdges = [];
+let maxRightOverflow = 0;
+let maxBottomOverflow = 0;
+filteredEdges.forEach((e, edgeIdx) => {
+const u = nodeById.get(e.from);
+const v = nodeById.get(e.to);
+if (!u || !v) return;
+const os = outSlot.get(e.id) || { idx: 0, len: 1 };
+const is = inSlot.get(e.id) || { idx: 0, len: 1 };
+const spreadFrac = (slot) => (slot.len <= 1 ? 0 : (slot.idx - (slot.len - 1) / 2) / Math.max(1, slot.len));
+let x1, y1, x2, y2, pathD, lblX, lblY;
+if (isLR) {
+const dy1 = spreadFrac(os) * (nodeH * 0.56);
+const dy2 = spreadFrac(is) * (nodeH * 0.56);
+x1 = u.x + u.w;
+y1 = u.y + u.h / 2 + dy1;
+x2 = v.x;
+y2 = v.y + v.h / 2 + dy2;
+const rankDiff = v.rank - u.rank;
+if (e.isBackEdge || x2 <= x1 + 8) {
+const arcDir = (edgeIdx % 2 === 0 ? -1 : 1);
+const bypassY = arcDir < 0
+? Math.min(u.y, v.y) - 22 - (edgeIdx % 3) * 8
+: Math.max(u.y + u.h, v.y + v.h) + 22 + (edgeIdx % 3) * 8;
+pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + 36).toFixed(1)} ${bypassY.toFixed(1)}, ${(x2 - 36).toFixed(1)} ${bypassY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+lblX = (x1 + x2) / 2;
+lblY = bypassY + (arcDir < 0 ? 4 : -4);
+} else if (rankDiff > 1) {
+const sameLaneClose = Math.abs(y1 - y2) < nodeH * 0.65;
+const arcOffset = sameLaneClose ? ((edgeIdx % 2 === 0 ? -1 : 1) * (nodeH * 0.62 + (rankDiff - 1) * 8)) : 0;
+const midX = (x1 + x2) / 2;
+const midY = (y1 + y2) / 2 + arcOffset;
+pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+lblX = midX;
+lblY = (y1 + 2 * midY + y2) / 4;
+} else {
+const dx = Math.max(24, (x2 - x1) * 0.48);
+pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+lblX = (x1 + x2) / 2;
+lblY = (y1 + y2) / 2;
+}
+} else {
+const dx1 = spreadFrac(os) * (nodeW * 0.56);
+const dx2 = spreadFrac(is) * (nodeW * 0.56);
+x1 = u.x + u.w / 2 + dx1;
+y1 = u.y + u.h;
+x2 = v.x + v.w / 2 + dx2;
+y2 = v.y;
+const rankDiff = v.rank - u.rank;
+if (e.isBackEdge || y2 <= y1 + 8) {
+const arcDir = (edgeIdx % 2 === 0 ? -1 : 1);
+const bypassX = arcDir < 0
+? Math.min(u.x, v.x) - 24 - (edgeIdx % 3) * 8
+: Math.max(u.x + u.w, v.x + v.w) + 24 + (edgeIdx % 3) * 8;
+maxRightOverflow = Math.max(maxRightOverflow, bypassX + 20);
+pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${bypassX.toFixed(1)} ${(y1 + 32).toFixed(1)}, ${bypassX.toFixed(1)} ${(y2 - 32).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+lblX = bypassX;
+lblY = (y1 + y2) / 2;
+} else if (rankDiff > 1) {
+const sameColClose = Math.abs(x1 - x2) < nodeW * 0.55;
+const arcOffset = sameColClose ? ((edgeIdx % 2 === 0 ? -1 : 1) * (nodeW * 0.58 + (rankDiff - 1) * 8)) : 0;
+const midX = (x1 + x2) / 2 + arcOffset;
+const midY = (y1 + y2) / 2;
+maxRightOverflow = Math.max(maxRightOverflow, midX + 30);
+pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+lblX = (x1 + 2 * midX + x2) / 4;
+lblY = midY;
+} else {
+const dy = Math.max(22, (y2 - y1) * 0.48);
+pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${(y1 + dy).toFixed(1)}, ${x2.toFixed(1)} ${(y2 - dy).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+lblX = (x1 + x2) / 2;
+lblY = (y1 + y2) / 2;
+}
+}
+maxBottomOverflow = Math.max(maxBottomOverflow, lblY + 24);
+routedEdges.push({ ...e, pathD, lblX, lblY });
+});
+const totalNodeCount = nodes.length + isolatedNodes.length;
+const width = totalNodeCount === 0
+? 860
+: Math.max(880, Math.round(Math.max(dagEndX, maxRightOverflow) + padX));
+const height = totalNodeCount === 0
+? 360
+: Math.max(360, Math.round(Math.max(dagEndY, maxBottomOverflow) + 28));
+const critNodeCount = [...nodes, ...isolatedNodes].filter(n => n.isCritical).length;
+const msCount = [...nodes, ...isolatedNodes].filter(n => n.isMilestone).length;
+return {
+width,
+height,
+topBannerH,
+padX,
+nodes,
+isolatedNodes,
+edges: routedEdges,
+phases,
+isoBox,
+opts,
+drivingTargetLabel,
+project: {
+code: String(project && project.code ? project.code : 'PRJ'),
+name: String(project && project.name ? project.name : 'Gantt Schedule'),
+start: String(scheduled && scheduled.projectStart ? scheduled.projectStart : ''),
+finish: String(scheduled && scheduled.projectFinish ? scheduled.projectFinish : ''),
+totalWorkingDays: Number(scheduled && scheduled.totalWorkingDays) || 0,
+overallPercent: Math.round(Number(scheduled && scheduled.overallPercent) || 0),
+},
+stats: {
+totalNodes: totalNodeCount,
+connectedNodes: nodes.length,
+isolatedNodes: isolatedNodes.length,
+edges: routedEdges.length,
+criticalCount: critNodeCount,
+milestoneCount: msCount,
+},
+};
+}
+function renderNodeCard(n, opts) {
+const isCrit = n.isCritical;
+const isDone = n.isCompleted;
+const isDrive = !isCrit && !isDone && n.isDriving;
+const isMs = n.isMilestone;
+let fill = '#ffffff';
+let stroke = '#cbd5e1';
+let strokeW = '1.3';
+let hdrFill = '#f8fafc';
+let accent = '#4f46e5';
+if (isDone) {
+fill = '#ecfdf5';
+stroke = '#10b981';
+hdrFill = '#d1fae5';
+accent = '#059669';
+} else if (isCrit) {
+fill = '#fff1f2';
+stroke = '#e11d48';
+strokeW = '2';
+hdrFill = '#ffe4e6';
+accent = '#e11d48';
+} else if (isDrive) {
+fill = '#fffbeb';
+stroke = '#f59e0b';
+strokeW = '1.8';
+hdrFill = '#fef3c7';
+accent = '#d97706';
+} else if (isMs) {
+fill = '#fffbeb';
+stroke = '#d97706';
+strokeW = '1.6';
+hdrFill = '#fef3c7';
+accent = '#b45309';
+}
+if (opts.colorByDept && n.deptColor && !isDone && !isCrit) {
+hdrFill = hexToRgba(n.deptColor, 0.16);
+accent = n.deptColor;
+if (!isDrive) stroke = n.deptColor;
+}
+const headerBandH = 17;
+const lines = wrapLines(n.name, 26, 2);
+const tip = `#${n.rowNum} ${n.wbs} ${n.name} | ${n.durationDays}d | ${n.start} -> ${n.finish} | ${n.percentComplete}% | Float: ${n.totalFloat}d`;
+const metaRight = isCrit
+? 'CRIT'
+: (isDone ? 'DONE' : (n.totalFloat > 0 ? `+${n.totalFloat}d` : '0d'));
+const metaFill = isCrit ? '#ffe4e6' : (isDone ? '#d1fae5' : '#f1f5f9');
+const metaTxt = isCrit ? '#be123c' : (isDone ? '#047857' : '#475569');
+const progW = Math.max(0, Math.round((n.w - 2) * (n.percentComplete / 100)));
+const msDiamond = isMs
+? `<polygon points="${n.x + 11},${n.y + 4.5} ${n.x + 15},${n.y + 8.5} ${n.x + 11},${n.y + 12.5} ${n.x + 7},${n.y + 8.5}" fill="#d97706" stroke="#78350f" stroke-width="0.9"/>`
+: '';
+const leftIdX = isMs ? n.x + 19 : n.x + 7;
+const deptBadge = opts.colorByDept && n.deptCode
+? `<text x="${n.x + n.w - 42}" y="${n.y + 11.5}" font-size="8.5" font-weight="800" fill="${escXml(accent)}" text-anchor="end">${escXml(n.deptCode)}</text>`
+: '';
+const titleY0 = n.y + (lines.length === 1 ? (opts.showDates ? 33 : 35) : (opts.showDates ? 28.5 : 30));
+const titleSvg = lines.map((ln, idx) =>
+`<text x="${n.x + 8}" y="${(titleY0 + idx * 12).toFixed(1)}" font-size="10.5" font-weight="700" fill="#0f172a">${escXml(ln)}</text>`
+).join('');
+const footerSvg = opts.showDates
+? `<text x="${n.x + 8}" y="${n.y + n.h - 7.5}" font-size="9" font-weight="600" fill="#475569">${escXml(isMs ? shortIso(n.start) : `${shortIso(n.start)} → ${shortIso(n.finish)}`)}</text>` +
+`<text x="${n.x + n.w - 8}" y="${n.y + n.h - 7.5}" font-size="9" font-weight="700" fill="${escXml(accent)}" text-anchor="end">${isMs && n.durationDays === 0 ? 'Milestone' : `${n.durationDays}d`} · ${n.percentComplete}%</text>`
+: '';
+const rx = isMs ? 11 : 7;
+const dashAttr = isDrive ? ' stroke-dasharray="5 2"' : '';
+return `<g class="pp-fc-node" data-fc-node="1" data-task-id="${escXml(n.id)}">
+      <title>${escXml(tip)}</title>
+      <rect class="pp-fc-card-bg" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"${dashAttr}/>
+      <path d="M ${n.x + rx} ${n.y} L ${n.x + n.w - rx} ${n.y} Q ${n.x + n.w} ${n.y} ${n.x + n.w} ${n.y + rx} L ${n.x + n.w} ${n.y + headerBandH} L ${n.x} ${n.y + headerBandH} L ${n.x} ${n.y + rx} Q ${n.x} ${n.y} ${n.x + rx} ${n.y} Z" fill="${hdrFill}"/>
+      <line x1="${n.x}" y1="${n.y + headerBandH}" x2="${n.x + n.w}" y2="${n.y + headerBandH}" stroke="${stroke}" stroke-width="0.7" opacity="0.6"/>
+      ${msDiamond}
+      <text x="${leftIdX}" y="${n.y + 11.8}" font-size="9.5" font-weight="800" fill="#334155">#${n.rowNum}${n.wbs ? ` · ${escXml(n.wbs)}` : ''}</text>
+      ${deptBadge}
+      <rect x="${n.x + n.w - 37}" y="${n.y + 3}" width="32" height="11" rx="3.5" fill="${metaFill}"/>
+      <text x="${n.x + n.w - 21}" y="${n.y + 11}" font-size="8.2" font-weight="800" fill="${metaTxt}" text-anchor="middle">${escXml(metaRight)}</text>
+      ${titleSvg}
+      ${footerSvg}
+      ${progW > 0 ? `<rect x="${n.x + 1}" y="${n.y + n.h - 3}" width="${progW}" height="2.4" rx="1.2" fill="${isCrit ? '#e11d48' : (isDone ? '#059669' : '#10b981')}"/>` : ''}
+    </g>`;
+}
+function buildFlowchartSvg(model) {
+if (!model) return '';
+const W = model.width;
+const H = model.height;
+const p = model.project;
+const s = model.stats;
+const opts = model.opts;
+const scopeNames = {
+all: 'All Tasks',
+connected: 'Connected Only',
+critical: 'Critical Path',
+driving: model.drivingTargetLabel ? `Driving → ${model.drivingTargetLabel}` : 'Driving Path',
+};
+const parts = [];
+parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="pp-fc-svg" data-fc-width="${W}" data-fc-height="${H}">`);
+parts.push(`<style>
+      .pp-fc-svg text { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      .pp-fc-node { cursor: pointer; transition: opacity 120ms ease; }
+      .pp-fc-node:hover .pp-fc-card-bg { stroke-width: 2.3; filter: drop-shadow(0 3px 6px rgba(15,23,42,.18)); }
+      .pp-fc-edge { transition: opacity 120ms ease; }
+      .pp-fc-svg .is-dim { opacity: 0.16; }
+      .pp-fc-svg .pp-fc-node.is-focus .pp-fc-card-bg { stroke: #0d9488 !important; stroke-width: 2.8 !important; filter: drop-shadow(0 4px 10px rgba(13,148,136,.32)); }
+      .pp-fc-svg .pp-fc-edge.is-focus path { stroke-width: 2.5 !important; }
+    </style>`);
+parts.push(`<defs>
+      <marker id="ppFcArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#64748b"/>
+      </marker>
+      <marker id="ppFcArrCrit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#e11d48"/>
+      </marker>
+      <marker id="ppFcArrDrive" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#d97706"/>
+      </marker>
+    </defs>`);
+parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#f8fafc"/>`);
+parts.push(`<rect x="0" y="0" width="${W}" height="54" fill="#0f172a"/>`);
+parts.push(`<rect x="0" y="51" width="${W}" height="3" fill="#0d9488"/>`);
+parts.push(`<text x="20" y="24" font-size="16" font-weight="800" fill="#ffffff">${escXml(`[${p.code}] ${p.name} — Dependency Flowchart`)}</text>`);
+const metaSubtitle = `${scopeNames[opts.scope] || 'All Tasks'} · ${opts.layoutDir} · ${s.totalNodes} nodes · ${s.edges} links · ${s.criticalCount} critical · ${p.start} → ${p.finish} (${p.totalWorkingDays}d · ${p.overallPercent}%)`;
+parts.push(`<text x="20" y="42" font-size="11" font-weight="600" fill="#cbd5e1">${escXml(metaSubtitle)}</text>`);
+parts.push(`<rect x="0" y="54" width="${W}" height="30" fill="#f1f5f9"/>`);
+parts.push(`<line x1="0" y1="84" x2="${W}" y2="84" stroke="#cbd5e1" stroke-width="1"/>`);
+const legendItems = [
+{ kind: 'box', fill: '#ffffff', stroke: '#cbd5e1', label: 'Task' },
+{ kind: 'box', fill: '#fff1f2', stroke: '#e11d48', label: 'Critical Path' },
+{ kind: 'box', fill: '#fffbeb', stroke: '#f59e0b', dash: true, label: 'Driving Path' },
+{ kind: 'box', fill: '#ecfdf5', stroke: '#10b981', label: 'Completed' },
+{ kind: 'diamond', fill: '#d97706', stroke: '#78350f', label: 'Milestone' },
+{ kind: 'line', stroke: '#e11d48', label: 'Critical Link' },
+{ kind: 'line', stroke: '#64748b', label: 'Dependency / +Lag' },
+];
+let lx = 20;
+const ly = 69;
+legendItems.forEach(it => {
+if (it.kind === 'box') {
+parts.push(`<rect x="${lx}" y="${ly - 6}" width="16" height="12" rx="3" fill="${it.fill}" stroke="${it.stroke}" stroke-width="1.5"${it.dash ? ' stroke-dasharray="3 2"' : ''}/>`);
+parts.push(`<text x="${lx + 21}" y="${ly + 3.5}" font-size="10.5" font-weight="700" fill="#334155">${escXml(it.label)}</text>`);
+lx += 21 + it.label.length * 6.2 + 16;
+} else if (it.kind === 'diamond') {
+parts.push(`<polygon points="${lx + 7},${ly - 6} ${lx + 13},${ly} ${lx + 7},${ly + 6} ${lx + 1},${ly}" fill="${it.fill}" stroke="${it.stroke}" stroke-width="1.2"/>`);
+parts.push(`<text x="${lx + 19}" y="${ly + 3.5}" font-size="10.5" font-weight="700" fill="#334155">${escXml(it.label)}</text>`);
+lx += 19 + it.label.length * 6.2 + 16;
+} else {
+parts.push(`<line x1="${lx}" y1="${ly}" x2="${lx + 18}" y2="${ly}" stroke="${it.stroke}" stroke-width="2"/>`);
+parts.push(`<text x="${lx + 23}" y="${ly + 3.5}" font-size="10.5" font-weight="700" fill="#334155">${escXml(it.label)}</text>`);
+lx += 23 + it.label.length * 6.2 + 16;
+}
+});
+if (s.totalNodes === 0) {
+parts.push(`<rect x="160" y="140" width="${W - 320}" height="120" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4"/>`);
+parts.push(`<text x="${W / 2}" y="192" font-size="14" font-weight="800" fill="#334155" text-anchor="middle">No tasks match the current Flowchart filter</text>`);
+parts.push(`<text x="${W / 2}" y="216" font-size="11.5" fill="#64748b" text-anchor="middle">Try switching Scope to "All Tasks" or clearing Department / Hide Done filters.</text>`);
+parts.push(`</svg>`);
+return parts.join('\n');
+}
+model.phases.forEach(ph => {
+const bg = ph.alt ? '#f1f5f9' : '#ffffff';
+const titleLines = wrapLines(ph.wbs ? `${ph.wbs} · ${ph.name}` : ph.name, 20, 2);
+parts.push(`<g class="pp-fc-phase">`);
+parts.push(`<rect x="${ph.x}" y="${ph.y}" width="${ph.w}" height="${ph.h}" rx="10" fill="${bg}" stroke="#cbd5e1" stroke-width="1.2"/>`);
+if (opts.layoutDir === 'LR') {
+parts.push(`<rect x="${ph.x}" y="${ph.y}" width="${ph.headerW}" height="${ph.h}" rx="10" fill="#e2e8f0" opacity="0.72"/>`);
+parts.push(`<line x1="${ph.x + ph.headerW}" y1="${ph.y}" x2="${ph.x + ph.headerW}" y2="${ph.y + ph.h}" stroke="#cbd5e1" stroke-width="1"/>`);
+const midY = ph.y + ph.h / 2 - (titleLines.length > 1 ? 8 : 2);
+titleLines.forEach((ln, idx) => {
+parts.push(`<text x="${ph.x + 12}" y="${(midY + idx * 14).toFixed(1)}" font-size="11.5" font-weight="800" fill="#0f172a">${escXml(ln)}</text>`);
+});
+parts.push(`<text x="${ph.x + 12}" y="${(midY + titleLines.length * 14 + 4).toFixed(1)}" font-size="10" font-weight="700" fill="#475569">${ph.nodes.length} items · ${ph.pct}%</text>`);
+} else {
+parts.push(`<rect x="${ph.x}" y="${ph.y}" width="${ph.w}" height="${ph.headerH}" rx="10" fill="#e2e8f0" opacity="0.8"/>`);
+parts.push(`<line x1="${ph.x}" y1="${ph.y + ph.headerH}" x2="${ph.x + ph.w}" y2="${ph.y + ph.headerH}" stroke="#cbd5e1" stroke-width="1"/>`);
+parts.push(`<text x="${ph.x + 12}" y="${ph.y + 21}" font-size="11.5" font-weight="800" fill="#0f172a">${escXml(ph.wbs ? `${ph.wbs} · ${ph.name}` : ph.name)} (${ph.pct}%)</text>`);
+}
+parts.push(`</g>`);
+});
+if (model.isoBox) {
+const ib = model.isoBox;
+parts.push(`<g class="pp-fc-iso-box">`);
+parts.push(`<rect x="${ib.x}" y="${ib.y}" width="${ib.w}" height="${ib.h}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="6 4"/>`);
+parts.push(`<text x="${ib.x + 16}" y="${ib.y + 23}" font-size="11.5" font-weight="800" fill="#475569">Independent Tasks (${ib.count}) — no predecessor or successor links</text>`);
+parts.push(`</g>`);
+}
+parts.push(`<g class="pp-fc-edges">`);
+model.edges.forEach(e => {
+const isCrit = e.isCriticalEdge;
+const isDrive = !isCrit && e.isDrivingEdge;
+const stroke = isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#64748b');
+const sw = isCrit ? '1.8' : (isDrive ? '1.8' : '1.35');
+const marker = isCrit ? 'ppFcArrCrit' : (isDrive ? 'ppFcArrDrive' : 'ppFcArr');
+const dash = e.isBackEdge ? ' stroke-dasharray="4 3"' : (isDrive ? ' stroke-dasharray="6 3"' : '');
+parts.push(`<g class="pp-fc-edge" data-fc-from="${escXml(e.from)}" data-fc-to="${escXml(e.to)}">`);
+parts.push(`<path d="${e.pathD}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dash} marker-end="url(#${marker})" opacity="0.88"/>`);
+if (opts.showEdgeLabels && e.lagLabel) {
+const pillW = Math.max(24, e.lagLabel.length * 6.2 + 8);
+parts.push(`<rect x="${(e.lblX - pillW / 2).toFixed(1)}" y="${(e.lblY - 7.5).toFixed(1)}" width="${pillW.toFixed(1)}" height="15" rx="4" fill="#ffffff" stroke="${stroke}" stroke-width="0.9"/>`);
+parts.push(`<text x="${e.lblX.toFixed(1)}" y="${(e.lblY + 3).toFixed(1)}" font-size="8.8" font-weight="800" fill="${stroke}" text-anchor="middle">${escXml(e.lagLabel)}</text>`);
+}
+parts.push(`</g>`);
+});
+parts.push(`</g>`);
+parts.push(`<g class="pp-fc-nodes">`);
+model.nodes.forEach(n => parts.push(renderNodeCard(n, opts)));
+model.isolatedNodes.forEach(n => parts.push(renderNodeCard(n, opts)));
+parts.push(`</g>`);
+parts.push(`</svg>`);
+return parts.join('\n');
+}
+function buildFlowchartPrintHtml(model, svgStr) {
+const p = (model && model.project) || { code: 'PRJ', name: 'Gantt Flowchart' };
+return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Flowchart - ${escXml(p.code)}</title>
+      <style>
+        @page{size:landscape;margin:10mm}
+        *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        body{font-family:system-ui,-apple-system,sans-serif;margin:0;padding:12px;background:#e2e8f0;color:#0f172a}
+        .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;margin:0 auto 12px;max-width:1280px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:12px}
+        .btn{padding:6px 12px;border:0;border-radius:6px;background:#0d9488;color:#fff;font-weight:700;cursor:pointer}
+        .sheet{background:#fff;padding:6px;box-shadow:0 4px 16px rgba(15,23,42,.12);max-width:100%;overflow:auto}
+        .sheet svg{display:block;max-width:100%;height:auto}
+        @media print{.bar{display:none!important}body{padding:0;background:#fff}.sheet{box-shadow:none;padding:0;overflow:visible}}
+      </style></head><body>
+      <div class="bar">
+        <strong>[${escXml(p.code)}] ${escXml(p.name)} &mdash; Dependency Flowchart</strong>
+        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+      </div>
+      <div class="sheet">${svgStr}</div>
+      </body></html>`;
+}
+G.flowchart = {
+buildFlowchartModel,
+buildFlowchartSvg,
+buildFlowchartPrintHtml,
 };
 })();
 (function ppGanttCoreModule() {
@@ -55590,6 +56516,20 @@ style.textContent = `
       .pp-gt-date-input::-webkit-calendar-picker-indicator { width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); padding: 0; margin: 0; cursor: pointer; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
+      tr.pp-gt-row-compact td { padding-top: 0; padding-bottom: 0; line-height: 1; font-size: var(--gt-fit-font-sz, 9px); }
+      .pp-gt-fit-cell { display: flex; align-items: center; gap: 2px; min-width: 0; width: 100%; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
+      .pp-gt-fit-cell-c { justify-content: center; }
+      .pp-gt-fit-cell-r { justify-content: flex-end; }
+      .pp-gt-fit-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pp-gt-fit-chk { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 2px; background: #ffffff; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-fit-chk.is-on { background: #0d9488; border-color: #0d9488; }
+      .pp-gt-fit-done { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 999px; background: transparent; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-fit-done.is-on { background: #059669; border-color: #059669; }
+      .pp-gt-fit-done.is-dis { opacity: .35; cursor: default; }
+      .pp-gt-fit-caret { width: var(--gt-caret-sz, 12px); height: var(--gt-fit-box-sz, 10px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 9px); line-height: 1; }
+      html.dark .pp-gt-fit-chk, body.dark .pp-gt-fit-chk { background: #0f172a; border-color: #64748b; }
+      html.dark .pp-gt-fit-done, body.dark .pp-gt-fit-done { border-color: #64748b; }
+      html.dark .pp-gt-fit-caret, body.dark .pp-gt-fit-caret { color: #cbd5e1; }
       .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 11px); line-height: 1; }
       .pp-gt-caret:hover { background: #e2e8f0; color: #0f172a; }
       .pp-gt-zoom-group { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); }
@@ -55622,6 +56562,16 @@ style.textContent = `
       .pp-gt-resize-handle:hover { fill: rgba(15,23,42,.28); }
       .pp-gt-overlay { position: absolute; inset: 0; z-index: 30; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; padding: 1rem; }
       .pp-gt-modal-card { width: min(96vw, 38rem); max-height: 85vh; overflow-y: auto; border-radius: 1rem; background: var(--surface-card, #ffffff); border: 1px solid var(--border-subtle, #cbd5e1); box-shadow: 0 20px 40px rgba(15,23,42,.35); padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: .75rem; }
+      .pp-gt-fc-card { width: min(96vw, 88rem); height: min(90dvh, 56rem); max-height: 90dvh; border-radius: 1rem; background: var(--surface-card, #ffffff); border: 1px solid var(--border-subtle, #cbd5e1); box-shadow: 0 24px 48px rgba(15,23,42,.42); display: flex; flex-direction: column; overflow: hidden; }
+      .pp-gt-fc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; padding: .7rem 1rem; border-bottom: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-card, #ffffff); flex-shrink: 0; }
+      .pp-gt-fc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .48rem 1rem; background: var(--surface-subtle, #f8fafc); border-bottom: 1px solid var(--border-subtle, #e2e8f0); font-size: 11px; flex-shrink: 0; }
+      .pp-gt-fc-filters label { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; color: #334155; white-space: nowrap; cursor: pointer; }
+      .pp-gt-fc-filters select { padding: .22rem .42rem; border: 1px solid #cbd5e1; border-radius: .42rem; font-size: 11px; background: var(--surface-card, #ffffff); color: inherit; max-width: 14rem; }
+      .pp-gt-fc-viewport { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #e2e8f0; cursor: grab; user-select: none; }
+      .pp-gt-fc-viewport.is-panning { cursor: grabbing; }
+      .pp-gt-fc-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; box-shadow: 0 12px 32px rgba(15,23,42,.18); border-radius: 6px; overflow: hidden; background: #f8fafc; }
+      .pp-gt-fc-canvas svg { display: block; }
+      .pp-gt-fc-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .38rem 1rem; border-top: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-subtle, #f8fafc); font-size: 10.5px; color: #64748b; flex-shrink: 0; }
       .pp-gt-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
       .pp-gt-field label { display: block; font-size: 10.5px; font-weight: 700; color: #475569; margin-bottom: .2rem; }
       .pp-gt-field input, .pp-gt-field select, .pp-gt-field textarea { width: 100%; padding: .38rem .5rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: 12px; background: var(--surface-card, #ffffff); color: inherit; }
@@ -55636,7 +56586,14 @@ style.textContent = `
         .pp-gt-grid-pane { border-right: 0; border-bottom: 2px solid var(--border-subtle, #cbd5e1); }
       }
       html.dark dialog#ppGanttDialog, body.dark dialog#ppGanttDialog,
-      html.dark .pp-gt-modal-card, body.dark .pp-gt-modal-card { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+      html.dark .pp-gt-modal-card, body.dark .pp-gt-modal-card,
+      html.dark .pp-gt-fc-card, body.dark .pp-gt-fc-card,
+      html.dark .pp-gt-fc-head, body.dark .pp-gt-fc-head { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+      html.dark .pp-gt-fc-filters, body.dark .pp-gt-fc-filters,
+      html.dark .pp-gt-fc-footer, body.dark .pp-gt-fc-footer { background: #1e293b; color: #cbd5e1; border-color: #334155; }
+      html.dark .pp-gt-fc-filters label, body.dark .pp-gt-fc-filters label { color: #cbd5e1; }
+      html.dark .pp-gt-fc-filters select, body.dark .pp-gt-fc-filters select { background: #0f172a; color: #e2e8f0; border-color: #475569; }
+      html.dark .pp-gt-fc-viewport, body.dark .pp-gt-fc-viewport { background: #020617; }
       html.dark .pp-gt-header, body.dark .pp-gt-header,
       html.dark .pp-gt-split, body.dark .pp-gt-split,
       html.dark .pp-gt-tl-pane, body.dark .pp-gt-tl-pane { background: #0f172a; border-color: #334155; }
@@ -55734,7 +56691,7 @@ function resolveRowHeight(visibleRows, uiState, containerHeight) {
 if (uiState && uiState.fitAll) {
 const availH = Math.max(120, (Number(containerHeight) || 520) - HEADER_H - 6);
 const count = Array.isArray(visibleRows) ? visibleRows.length : 0;
-return count > 0 ? Math.max(16, Math.min(ROW_H, Math.floor(availH / count))) : ROW_H;
+return count > 0 ? Math.max(4, Math.min(ROW_H, Math.floor(availH / count))) : ROW_H;
 }
 const raw = Number(uiState && uiState.rowHeight);
 return Number.isFinite(raw) ? Math.max(16, Math.min(52, Math.round(raw))) : ROW_H;
@@ -55792,7 +56749,8 @@ const drivingIds = activeDrive.nodeIds;
 const drivingEdges = activeDrive.edgeKeys;
 const drivingTargetLabel = activeDrive.targetLabel;
 const { spanStartMs, spanEndMs, pxPerDay, totalWidth, todayMs } = scale;
-const rowH = Math.max(16, Math.min(52, Math.round(Number(uiState && (uiState._effectiveRowH || uiState.rowHeight)) || ROW_H)));
+const minRowH = (uiState && uiState.fitAll) ? 4 : 16;
+const rowH = Math.max(minRowH, Math.min(52, Math.round(Number(uiState && (uiState._effectiveRowH || uiState.rowHeight)) || ROW_H)));
 const minBodyRows = (uiState && uiState.fitAll) ? 1 : 6;
 const bodyH = Math.max(rowH * minBodyRows, visibleRows.length * rowH);
 const msToX = (ms) => ((ms - spanStartMs) / DAY_MS) * pxPerDay;
@@ -55805,7 +56763,7 @@ const hdrBg = dark ? '#1e293b' : '#e2e8f0';
 const hdrText = dark ? '#f1f5f9' : '#0f172a';
 const subText = dark ? '#cbd5e1' : '#334155';
 const lblText = dark ? '#f1f5f9' : '#0f172a';
-const lblHalo = `paint-order="stroke" stroke="${dark ? 'rgba(15,23,42,0.86)' : 'rgba(255,255,255,0.86)'}" stroke-width="2.4" stroke-linejoin="round"`;
+const lblHalo = `paint-order="stroke" stroke="${dark ? 'rgba(15,23,42,0.86)' : 'rgba(255,255,255,0.86)'}" stroke-width="${rowH <= 10 ? 1.3 : 2.4}" stroke-linejoin="round"`;
 const bgRects = [];
 const gridLines = [];
 const hdrParts = [];
@@ -55921,10 +56879,13 @@ rowY.set(r.id, y + rowH / 2);
 rowLines.push(`<rect class="${bandCls}" data-tl-row-id="${esc(r.id)}" x="0" y="${y}" width="${totalWidth}" height="${rowH}" pointer-events="all" />`);
 rowLines.push(`<line x1="0" y1="${y + rowH - 0.5}" x2="${totalWidth}" y2="${y + rowH - 0.5}" stroke="${gridCol}" stroke-width="1" style="pointer-events:none" />`);
 });
-const msR = Math.max(4.5, Math.min(8, Math.round(rowH * 0.24)));
+const msR = rowH < 16
+? Math.max(1.8, Math.min(4.2, Number((rowH * 0.34).toFixed(1))))
+: Math.max(4.5, Math.min(8, Math.round(rowH * 0.24)));
 const depPaths = [];
 if (uiState.showDeps) {
 const visById = new Map(visibleRows.map(r => [r.id, r]));
+const tipOff = Math.min(3, rowH * 0.32);
 visibleRows.forEach(succ => {
 const sy = rowY.get(succ.id);
 if (!Number.isFinite(sy)) return;
@@ -55947,15 +56908,17 @@ const dir = pr.type === 'SS' || pr.type === 'SF' ? -8 : 8;
 const midX = pX + dir;
 const elbowY = py < sy ? sy - rowH * 0.44 : sy + rowH * 0.44;
 const targetEdgeX = succ.isMilestone ? sX - (msR + 1) : sX;
-const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - 3 : sy + 3).toFixed(1)}`;
+const d = `M ${pX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${py.toFixed(1)} L ${midX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${elbowY.toFixed(1)} L ${targetEdgeX.toFixed(1)} ${(py < sy ? sy - tipOff : sy + tipOff).toFixed(1)}`;
 const edgeW = isCritEdge ? '1.15' : (isDriveEdge ? '1.2' : '0.85');
 const dashAttr = (!isCritEdge && isDriveEdge) ? ' stroke-dasharray="5 2"' : '';
 depPaths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${edgeW}"${dashAttr} marker-end="url(#${markerId})" opacity="0.82" />`);
 });
 });
 }
-const lblFont = rowH <= 20 ? 8.5 : (rowH <= 26 ? 9.5 : 10.5);
-const lblDy = rowH <= 20 ? 2.8 : 3.5;
+const lblFont = rowH <= 7 ? 5.8 : (rowH <= 9 ? 6.5 : (rowH <= 12 ? 7.2 : (rowH <= 15 ? 7.8 : (rowH <= 20 ? 8.5 : (rowH <= 26 ? 9.5 : 10.5)))));
+const lblDy = rowH <= 7 ? 1.8 : (rowH <= 10 ? 2.1 : (rowH <= 15 ? 2.4 : (rowH <= 20 ? 2.8 : 3.5)));
+const barRx = rowH < 10 ? 1 : (rowH < 16 ? 2 : 4);
+const pwRx = rowH < 10 ? 1 : (rowH < 16 ? 2 : 3.5);
 const bars = [];
 visibleRows.forEach((r, idx) => {
 const y = idx * rowH;
@@ -55977,15 +56940,17 @@ let baselineSvg = '';
 if (showBase && Number.isFinite(r.baselineStartMs) && Number.isFinite(r.baselineFinishMs)) {
 if (r.isMilestone) {
 const bCx = msToX(r.baselineStartMs + DAY_MS * 0.5);
-const bCy = y + rowH - 4.5;
-const bR = Math.max(2.5, Math.min(4, msR * 0.55));
+const bCy = rowH < 14 ? y + rowH - 1.8 : y + rowH - 4.5;
+const bR = rowH < 14 ? Math.max(1.4, msR * 0.5) : Math.max(2.5, Math.min(4, msR * 0.55));
 const bPts = `${bCx.toFixed(1)},${(bCy - bR).toFixed(1)} ${(bCx + bR).toFixed(1)},${bCy.toFixed(1)} ${bCx.toFixed(1)},${(bCy + bR).toFixed(1)} ${(bCx - bR).toFixed(1)},${bCy.toFixed(1)}`;
 baselineSvg = `<polygon points="${bPts}" fill="#e2e8f0" stroke="#64748b" stroke-width="1" />`;
 } else {
 const bx0 = msToX(r.baselineStartMs);
 const bx1 = msToX(r.baselineFinishMs + DAY_MS);
 const bbw = Math.max(4, bx1 - bx0);
-baselineSvg = `<rect x="${bx0.toFixed(1)}" y="${(y + rowH - 4.5).toFixed(1)}" width="${bbw.toFixed(1)}" height="3" rx="1.5" fill="#94a3b8" opacity="0.75" />`;
+const bY = rowH < 14 ? y + rowH - 2 : y + rowH - 4.5;
+const bH = rowH < 14 ? 1.6 : 3;
+baselineSvg = `<rect x="${bx0.toFixed(1)}" y="${bY.toFixed(1)}" width="${bbw.toFixed(1)}" height="${bH}" rx="${bH < 2 ? 0.8 : 1.5}" fill="#94a3b8" opacity="0.75" />`;
 }
 }
 const slipBadge = (showBase && typeof r.finishVarianceDays === 'number' && r.finishVarianceDays !== 0)
@@ -55995,7 +56960,7 @@ if (r.isMilestone) {
 const cx = msToX(r.startMs + DAY_MS * 0.5);
 const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#f59e0b' : '#d97706'));
 const stroke = isDone ? '#047857' : (isCrit ? '#9f1239' : (isDrive ? '#b45309' : '#92400e'));
-const strokeW = (isDrive && !isCrit && !isDone) ? '1.9' : '1.4';
+const strokeW = (isDrive && !isCrit && !isDone) ? '1.9' : (rowH < 12 ? '1.0' : '1.4');
 const pts = `${cx.toFixed(1)},${(cy - msR).toFixed(1)} ${(cx + msR).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + msR).toFixed(1)} ${(cx - msR).toFixed(1)},${cy.toFixed(1)}`;
 const rightRoom = totalWidth - (cx + msR + 8);
 const leftRoom = cx - msR - 8;
@@ -56007,16 +56972,20 @@ bars.push(`
             <title>${esc(tip)}</title>
             ${baselineSvg}
             <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
-            ${r.syncToRoadmap !== false ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
+            ${r.syncToRoadmap !== false && rowH >= 10 ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${slipBadge}</text>
           </g>`);
 } else if (r.isSummary) {
 const pw = Math.max(0, bw * (r.percentComplete / 100));
 const sumFill = dark ? '#64748b' : '#334155';
-const sumBarH = Math.max(4, Math.min(7, Math.round(rowH * 0.21)));
-const sumTop = Math.round(cy - sumBarH / 2) - 1;
-const sumTick = Math.max(3, Math.min(6, Math.round(rowH * 0.16)));
+const sumBarH = rowH < 16
+? Math.max(2, Math.min(4, Number((rowH * 0.32).toFixed(1))))
+: Math.max(4, Math.min(7, Math.round(rowH * 0.21)));
+const sumTop = Number((cy - sumBarH / 2 - (rowH < 16 ? 0.3 : 1)).toFixed(1));
+const sumTick = rowH < 16
+? Math.max(1.2, Math.min(2.6, Number((rowH * 0.20).toFixed(1))))
+: Math.max(3, Math.min(6, Math.round(rowH * 0.16)));
 const rightRoom = totalWidth - (x0 + bw + 8);
 const leftRoom = x0 - 8;
 const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
@@ -56026,10 +56995,10 @@ bars.push(`
           <g data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${sumTop}" width="${bw.toFixed(1)}" height="${sumBarH}" rx="2" fill="${sumFill}" />
-            <polygon points="${x0.toFixed(1)},${sumTop + sumBarH} ${(x0 + sumTick).toFixed(1)},${sumTop + sumBarH} ${x0.toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
-            <polygon points="${(x0 + bw).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw - sumTick).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw).toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
-            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${sumTop + 1.5}" width="${pw.toFixed(1)}" height="${Math.max(1.5, sumBarH - 3)}" rx="1" fill="#10b981" />` : ''}
+            <rect x="${x0.toFixed(1)}" y="${sumTop}" width="${bw.toFixed(1)}" height="${sumBarH}" rx="${rowH < 12 ? 1 : 2}" fill="${sumFill}" />
+            <polygon points="${x0.toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${(x0 + sumTick).toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${x0.toFixed(1)},${(sumTop + sumBarH + sumTick).toFixed(1)}" fill="${sumFill}" />
+            <polygon points="${(x0 + bw).toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${(x0 + bw - sumTick).toFixed(1)},${(sumTop + sumBarH).toFixed(1)} ${(x0 + bw).toFixed(1)},${(sumTop + sumBarH + sumTick).toFixed(1)}" fill="${sumFill}" />
+            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${(sumTop + (sumBarH <= 3 ? 0.6 : 1.5)).toFixed(1)}" width="${pw.toFixed(1)}" height="${Math.max(1, sumBarH - (sumBarH <= 3 ? 1.2 : 3)).toFixed(1)}" rx="1" fill="#10b981" />` : ''}
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
 } else {
@@ -56037,7 +57006,7 @@ const deptObj = uiState.colorByDept && r.deptId ? deptMap[r.deptId] : null;
 let bgCol = isDone ? '#a7f3d0' : (isCrit ? '#fecdd3' : (isDrive ? '#fef3c7' : '#c7d2fe'));
 let fgCol = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#4f46e5'));
 let brCol = isDone ? '#047857' : (isCrit ? '#be123c' : (isDrive ? '#d97706' : '#4338ca'));
-let brW = (isDrive && !isCrit && !isDone) ? '2' : '1.1';
+let brW = (isDrive && !isCrit && !isDone) ? '2' : (rowH < 12 ? '0.8' : '1.1');
 if (deptObj && deptObj.color && !isDone) {
 bgCol = hexToRgba(deptObj.color, 0.22);
 fgCol = deptObj.color;
@@ -56047,8 +57016,12 @@ if (isCrit || isDrive) brW = '2';
 const barDash = (isDrive && !isCrit && !isDone && r.totalFloat > 0) ? ' stroke-dasharray="5 2"' : '';
 const pw = Math.max(0, bw * (r.percentComplete / 100));
 const hasTaskBase = showBase && Number.isFinite(r.baselineStartMs);
-const barH = Math.max(8, Math.min(20, Math.round(rowH * (hasTaskBase ? 0.50 : 0.58))));
-const barTop = Math.round(cy - barH / 2) - (hasTaskBase ? 1 : 0);
+const barH = rowH < 16
+? Math.max(2.6, Math.min(9, Number((rowH * 0.66).toFixed(1))))
+: Math.max(8, Math.min(20, Math.round(rowH * (hasTaskBase ? 0.50 : 0.58))));
+const barTop = rowH < 16
+? Number((cy - barH / 2).toFixed(1))
+: Math.round(cy - barH / 2) - (hasTaskBase ? 1 : 0);
 const rightRoom = totalWidth - (x0 + bw + 10);
 const leftRoom = x0 - 8;
 const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
@@ -56058,8 +57031,8 @@ bars.push(`
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="4" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
-            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="3.5" fill="${fgCol}" />` : ''}
+            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="${barRx}" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
+            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="${pwRx}" fill="${fgCol}" />` : ''}
             <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
@@ -56368,6 +57341,84 @@ return `<div class="pp-gt-field" style="flex:1 1 11rem">
           </div>
         </div>`;
 }
+if (ov.type === 'flowchart' && G.flowchart) {
+const departments = Array.isArray(ctx.departments) ? ctx.departments : [];
+const deptMap = {};
+departments.forEach(d => { if (d && d.id) deptMap[d.id] = d; });
+const fcOpts = {
+...(ctx.flowchartOpts || {}),
+filterDept: (ctx.uiState && ctx.uiState.filterDept) || 'all',
+};
+const fcModel = G.flowchart.buildFlowchartModel(ctx.scheduled, ctx.project, fcOpts, deptMap);
+const fcSvg = G.flowchart.buildFlowchartSvg(fcModel);
+const leafChoices = (ctx.scheduled && Array.isArray(ctx.scheduled.tasks) ? ctx.scheduled.tasks : []).filter(t => !t.isSummary);
+const st = fcModel.stats;
+return `
+        <div class="pp-gt-overlay" data-gt-overlay-bg="1">
+          <div class="pp-gt-fc-card" role="dialog" aria-label="Gantt Dependency Flowchart Preview">
+            <div class="pp-gt-fc-head">
+              <div class="pp-gt-title-row">
+                <h3 style="margin:0;font-size:14px;font-weight:800">Dependency Flowchart &mdash; [${esc(ctx.project.code)}] ${esc(ctx.project.name)}</h3>
+                <span class="pp-gt-badge pp-gt-badge-info">${st.totalNodes} nodes &middot; ${st.edges} links</span>
+                ${st.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit">${st.criticalCount} Critical</span>` : ''}
+                ${st.isolatedNodes > 0 && fcModel.opts.scope === 'all' ? `<span class="pp-gt-badge">${st.isolatedNodes} Independent</span>` : ''}
+              </div>
+              <div class="pp-gt-group">
+                <div class="pp-gt-zoom-group" role="group" aria-label="Flowchart zoom">
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-out" title="Zoom out">&minus;</button>
+                  <span id="ppGtFcZoomLbl" class="pp-gt-zoom-val">Fit</span>
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-in" title="Zoom in">+</button>
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-100" title="Actual size (100%)">100%</button>
+                  <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-zoom-fit" title="Fit diagram to window">Fit</button>
+                </div>
+                <button type="button" id="ppGtFcClearFocusBtn" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-clear-focus" style="display:none" title="Show all nodes cleanly">Clear Trace</button>
+                <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="fc-print" title="Open printable diagram view">Print</button>
+                <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="fc-download-svg" title="Download standalone vector SVG file">Download .SVG</button>
+                <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="close-overlay" aria-label="Close flowchart preview">&times;</button>
+              </div>
+            </div>
+
+            <div id="ppGtFcFilters" class="pp-gt-fc-filters">
+              <label>Scope
+                <select id="gtFcScope">
+                  <option value="all" ${fcModel.opts.scope === 'all' ? 'selected' : ''}>All Tasks</option>
+                  <option value="connected" ${fcModel.opts.scope === 'connected' ? 'selected' : ''}>Connected Only</option>
+                  <option value="critical" ${fcModel.opts.scope === 'critical' ? 'selected' : ''}>Critical Path</option>
+                  <option value="driving" ${fcModel.opts.scope === 'driving' ? 'selected' : ''}>Driving Path</option>
+                </select>
+              </label>
+              <label title="Trace driving chain into a specific milestone or task (used by Driving Path scope)">Target
+                <select id="gtFcTarget">
+                  <option value="" ${!fcModel.opts.targetTaskId ? 'selected' : ''}>Project Finish</option>
+                  ${leafChoices.map(t => `<option value="${esc(t.id)}" ${fcModel.opts.targetTaskId === t.id ? 'selected' : ''}>#${t.rowNum} ${t.isMilestone ? '◆ ' : ''}${esc(t.wbs ? `${t.wbs} ` : '')}${esc(t.name)}</option>`).join('')}
+                </select>
+              </label>
+              <label>Layout
+                <select id="gtFcDir">
+                  <option value="LR" ${fcModel.opts.layoutDir === 'LR' ? 'selected' : ''}>Left &rarr; Right</option>
+                  <option value="TB" ${fcModel.opts.layoutDir === 'TB' ? 'selected' : ''}>Top &rarr; Bottom</option>
+                </select>
+              </label>
+              <label><input type="checkbox" id="gtFcGroupPhase" ${fcModel.opts.groupByPhase ? 'checked' : ''} /> Phase Swimlanes</label>
+              <label><input type="checkbox" id="gtFcShowDates" ${fcModel.opts.showDates ? 'checked' : ''} /> Dates &amp; Float</label>
+              <label><input type="checkbox" id="gtFcShowLags" ${fcModel.opts.showEdgeLabels ? 'checked' : ''} /> Link Lags</label>
+              <label><input type="checkbox" id="gtFcHideDone" ${fcModel.opts.hideCompleted ? 'checked' : ''} /> Hide Done</label>
+              ${departments.length > 0 ? `<label><input type="checkbox" id="gtFcColorDept" ${fcModel.opts.colorByDept ? 'checked' : ''} /> Color: Dept</label>` : ''}
+            </div>
+
+            <div id="ppGtFcViewport" class="pp-gt-fc-viewport">
+              <div id="ppGtFcCanvas" class="pp-gt-fc-canvas" style="width:${fcModel.width}px;height:${fcModel.height}px">
+                ${fcSvg}
+              </div>
+            </div>
+
+            <div class="pp-gt-fc-footer">
+              <span><strong>Tips:</strong> Drag background to pan &middot; Scroll wheel to zoom &middot; Click any card to trace upstream/downstream chain &middot; Double-click a card to edit task</span>
+              <span>${fcModel.width} &times; ${fcModel.height}px SVG</span>
+            </div>
+          </div>
+        </div>`;
+}
 return '';
 }
 function buildDialogHtml(ctx) {
@@ -56382,6 +57433,7 @@ const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(r => sele
 const hasSummaries = (scheduled.tasks || []).some(t => t.isSummary);
 const scale = resolveTimelineScale(scheduled, visibleRows, uiState, ctx.timelineWidth || 720);
 const effectiveRowH = resolveRowHeight(visibleRows, uiState, ctx.timelineHeight || 520);
+const isCompactFit = Boolean(uiState && uiState.fitAll && effectiveRowH <= 18);
 const driveTrace = resolveActiveDrivingTrace(scheduled, uiState, selectedId);
 const drivingIds = driveTrace.nodeIds;
 const drivingTargetLabel = driveTrace.targetLabel;
@@ -56404,12 +57456,38 @@ const rowsHtml = visibleRows.length === 0
 const isSel = r.id === selectedId || selectedIds.has(r.id);
 const isChecked = selectedIds.has(r.id);
 const cls = [
+isCompactFit ? 'pp-gt-row-compact' : '',
 isSel ? 'pp-gt-row-sel' : '',
 r.hasCycleWarning ? 'pp-gt-row-cycle' : '',
 r.isSummary ? 'pp-gt-row-sum' : '',
 r.isCompleted ? 'pp-gt-row-done' : '',
 ].filter(Boolean).join(' ');
-const pad = Math.min(54, (r.depth || 0) * 14);
+const pad = Math.min(isCompactFit ? 32 : 54, (r.depth || 0) * (isCompactFit ? 8 : 14));
+if (isCompactFit) {
+const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Double-click to edit)`;
+const showExtra = effectiveRowH > 9;
+return `
+            <tr class="${cls}" data-task-id="${esc(r.id)}" title="${esc(rowTip)}">
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-chk ${isChecked ? 'is-on' : ''}" data-gt-sel-row="${esc(r.id)}" role="checkbox" aria-checked="${isChecked ? 'true' : 'false'}" title="Select row ${r.rowNum}"></span></div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c" style="color:#64748b;font-weight:700">${r.rowNum}</div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-done ${r.isCompleted ? 'is-on' : ''} ${r.isSummary ? 'is-dis' : ''}" ${r.isSummary ? '' : `data-gt-act="toggle-done" data-task-id="${esc(r.id)}"`} title="${r.isSummary ? 'Summary' : (r.isCompleted ? 'Completed' : 'Mark 100% completed')}"></span></div></td>
+              <td>
+                <div class="pp-gt-fit-cell" style="padding-left:${pad}px">
+                  ${r.isSummary
+? `<button type="button" class="pp-gt-fit-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
+: `<span style="width:var(--gt-caret-sz,12px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
+                  ${showExtra && uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
+                  ${showExtra && uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
+                  ${showExtra && !r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}">${esc(deptMap[r.deptId].code)}</span>` : ''}
+                  <span class="pp-gt-fit-txt" style="${r.isSummary ? 'font-weight:800' : ''}">${esc(r.name)}</span>
+                </div>
+              </td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.durationDays}d</div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c" style="color:#475569">${esc(String(r.start || '').slice(2))}</div></td>
+              <td><div class="pp-gt-fit-cell">${esc(r.predecessorText || '-')}</div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.percentComplete}%</div></td>
+            </tr>`;
+}
 return `
             <tr class="${cls}" data-task-id="${esc(r.id)}">
               <td style="text-align:center">
@@ -56541,6 +57619,7 @@ return `
             <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml">Import XML</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="export-xml" title="Export full MS Project XML (.xml)">Export XML</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-pdf">PDF</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="export-json">JSON &darr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="import-json">JSON &uarr;</button>
@@ -56568,7 +57647,7 @@ return `
 
         ${cycleBannerHtml}
 
-        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(12, Math.min(26, effectiveRowH - 4))}px;--gt-caret-sz:${Math.max(12, Math.min(20, effectiveRowH - 4))}px;--gt-caret-font:${effectiveRowH <= 20 ? 10 : 12}px;--gt-cb-sz:${effectiveRowH <= 18 ? 11 : (effectiveRowH <= 22 ? 12 : 13)}px;--gt-font-sz:${effectiveRowH <= 18 ? 9.5 : (effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5))}px;--gt-date-sz:${effectiveRowH <= 18 ? 9 : (effectiveRowH <= 22 ? 9.5 : 10.5)}px">
+        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(12, Math.min(26, effectiveRowH - 4))}px;--gt-caret-sz:${Math.max(8, Math.min(20, effectiveRowH - 4))}px;--gt-caret-font:${effectiveRowH <= 10 ? 7 : (effectiveRowH <= 20 ? 10 : 12)}px;--gt-cb-sz:${effectiveRowH <= 18 ? 11 : (effectiveRowH <= 22 ? 12 : 13)}px;--gt-fit-box-sz:${Math.max(4, Math.min(11, effectiveRowH - 3))}px;--gt-font-sz:${effectiveRowH <= 18 ? 9.5 : (effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5))}px;--gt-fit-font-sz:${effectiveRowH <= 6 ? 5.5 : (effectiveRowH <= 9 ? 6.8 : (effectiveRowH <= 12 ? 8 : (effectiveRowH <= 15 ? 8.8 : 9.5)))}px;--gt-date-sz:${effectiveRowH <= 18 ? 9 : (effectiveRowH <= 22 ? 9.5 : 10.5)}px">
           <div id="ppGtGridPane" class="pp-gt-grid-pane">
             <table class="pp-gt-table">
               <thead>
@@ -56668,6 +57747,16 @@ lastSelectedId: '',
 overlay: null,
 holidayScope: 'workspace',
 holidaySkipWeekends: true,
+flowchartOpts: {
+scope: 'all',
+layoutDir: 'LR',
+groupByPhase: true,
+showDates: true,
+showEdgeLabels: true,
+hideCompleted: false,
+colorByDept: false,
+targetTaskId: '',
+},
 pdfOpts: {
 orientation: initPrintPrefs.orientation === 'portrait' ? 'portrait' : 'landscape',
 format: initPrintPrefs.format === 'a3' ? 'a3' : 'a4',
@@ -56683,6 +57772,9 @@ colorByDept: false,
 let dragSession = null;
 let splitterSession = null;
 let linkSession = null;
+let fcPanSession = null;
+let fcJustPanned = false;
+const fcView = { zoom: 1, panX: 12, panY: 12, focusTaskId: '', fitPending: true };
 let lastPointerShift = false;
 let dialogToastTimer = null;
 let docKeyBound = false;
@@ -56816,6 +57908,12 @@ splitterSession.splitterEl.classList.remove('is-dragging');
 }
 splitterSession = null;
 }
+if (fcPanSession) {
+if (fcPanSession.vpEl && fcPanSession.vpEl.classList) {
+fcPanSession.vpEl.classList.remove('is-panning');
+}
+fcPanSession = null;
+}
 }
 function close() {
 cancelActivePointerSessions();
@@ -56850,7 +57948,9 @@ const gridPanePrev = dlg.querySelector('#ppGtGridPane');
 const prevScrollTop = gridPanePrev ? gridPanePrev.scrollTop : 0;
 const prevScrollLeft = tlPanePrev ? tlPanePrev.scrollLeft : 0;
 const tlWidth = (tlPanePrev && tlPanePrev.clientWidth > 0) ? tlPanePrev.clientWidth : 720;
-const tlHeight = (tlPanePrev && tlPanePrev.clientHeight > 0) ? tlPanePrev.clientHeight : 520;
+const tlH = (tlPanePrev && tlPanePrev.clientHeight > 0) ? tlPanePrev.clientHeight : 0;
+const grH = (gridPanePrev && gridPanePrev.clientHeight > 0) ? gridPanePrev.clientHeight : 0;
+const tlHeight = (tlH > 0 && grH > 0) ? Math.min(tlH, grH) : (tlH || grH || 520);
 dlg.classList.toggle('pp-gt-expanded', Boolean(uiState.expanded));
 const tasks = S.activeDoc.tasks || [];
 const validIds = new Set(tasks.map(t => t.id));
@@ -56887,6 +57987,7 @@ hasPassphrase: Boolean(C.getSessionPassphrase()),
 timelineWidth: tlWidth,
 timelineHeight: tlHeight,
 overlay: uiState.overlay,
+flowchartOpts: uiState.flowchartOpts,
 pdfOpts: uiState.pdfOpts,
 companyHolidays: (C.getDb()?.settings?.companyHolidays) || [],
 departments: (C.getDb()?.departments) || [],
@@ -56917,6 +58018,24 @@ syncPaneScrollbarBottom(gridPane, tlPane);
 const visRowsRendered = V.getVisibleRows(S.activeScheduled, uiState);
 const effectiveRowH = V.resolveRowHeight(visRowsRendered, uiState, tlHeight);
 syncRowHeightIfExpanded(dlg, ctx, effectiveRowH);
+if (uiState.overlay && uiState.overlay.type === 'flowchart') {
+if (fcView.fitPending) {
+fitFlowchartToViewport(dlg);
+fcView.fitPending = false;
+if (typeof requestAnimationFrame === 'function') {
+requestAnimationFrame(() => {
+if (uiState.overlay && uiState.overlay.type === 'flowchart') fitFlowchartToViewport(dlg);
+});
+}
+} else {
+applyFlowchartTransform(dlg);
+}
+if (fcView.focusTaskId) {
+const focusedStillThere = dlg.querySelector && dlg.querySelector(`.pp-fc-node[data-task-id="${fcView.focusTaskId}"]`);
+if (focusedStillThere) applyFlowchartNodeFocus(dlg, fcView.focusTaskId, true);
+else fcView.focusTaskId = '';
+}
+}
 if (isDialogOpen() && (!document.activeElement || !dlg.contains(document.activeElement))) {
 try { dlg.focus({ preventScroll: true }); } catch (_e) {}
 }
@@ -57451,6 +58570,137 @@ C.toast((err && err.message) || 'Could not export Gantt JSON.', 'error');
 }
 }
  
+function getActiveFlowchartModelAndSvg() {
+const S = C.state;
+if (!S.activeDoc || !S.activeScheduled || !G.flowchart) return null;
+const project = C.getProject(S.activeProjectId) || { id: S.activeProjectId, code: 'PRJ', name: 'Gantt' };
+const deptMap = {};
+((C.getDb() && C.getDb().departments) || []).forEach(d => { if (d && d.id) deptMap[d.id] = d; });
+const opts = { ...(uiState.flowchartOpts || {}), filterDept: uiState.filterDept || 'all' };
+const model = G.flowchart.buildFlowchartModel(S.activeScheduled, project, opts, deptMap);
+const svg = G.flowchart.buildFlowchartSvg(model);
+return { model, svg, project };
+}
+function applyFlowchartTransform(dlg) {
+if (!dlg || typeof dlg.querySelector !== 'function') return;
+const canvas = dlg.querySelector('#ppGtFcCanvas');
+if (canvas && canvas.style) {
+canvas.style.transform = `translate(${fcView.panX.toFixed(1)}px, ${fcView.panY.toFixed(1)}px) scale(${fcView.zoom.toFixed(4)})`;
+}
+const lbl = dlg.querySelector('#ppGtFcZoomLbl');
+if (lbl) lbl.textContent = `${Math.round(fcView.zoom * 100)}%`;
+}
+function fitFlowchartToViewport(dlg) {
+if (!dlg || typeof dlg.querySelector !== 'function') return;
+const vp = dlg.querySelector('#ppGtFcViewport');
+const svgEl = dlg.querySelector('#ppGtFcCanvas svg');
+if (!vp || !svgEl) return;
+const vw = vp.clientWidth || 0;
+const vh = vp.clientHeight || 0;
+const sw = Number(svgEl.getAttribute('data-fc-width') || svgEl.getAttribute('width')) || 900;
+const sh = Number(svgEl.getAttribute('data-fc-height') || svgEl.getAttribute('height')) || 480;
+if (vw > 40 && vh > 40) {
+const z = Math.max(0.18, Math.min(1.25, Math.min((vw - 24) / sw, (vh - 24) / sh)));
+fcView.zoom = z;
+fcView.panX = Math.max(8, (vw - sw * z) / 2);
+fcView.panY = Math.max(8, (vh - sh * z) / 2);
+} else {
+fcView.zoom = 1;
+fcView.panX = 12;
+fcView.panY = 12;
+}
+applyFlowchartTransform(dlg);
+}
+function stepFlowchartZoom(dlg, factor, clientX, clientY) {
+if (!dlg || typeof dlg.querySelector !== 'function') return;
+const vp = dlg.querySelector('#ppGtFcViewport');
+const prevZoom = fcView.zoom || 1;
+const nextZoom = Math.max(0.18, Math.min(2.6, prevZoom * factor));
+if (vp && typeof vp.getBoundingClientRect === 'function') {
+const rect = vp.getBoundingClientRect();
+const px = Number.isFinite(clientX) ? (clientX - rect.left) : ((vp.clientWidth || 600) / 2);
+const py = Number.isFinite(clientY) ? (clientY - rect.top) : ((vp.clientHeight || 400) / 2);
+fcView.panX = px - (px - fcView.panX) * (nextZoom / prevZoom);
+fcView.panY = py - (py - fcView.panY) * (nextZoom / prevZoom);
+}
+fcView.zoom = nextZoom;
+applyFlowchartTransform(dlg);
+}
+function applyFlowchartNodeFocus(dlg, taskId, keepSame) {
+if (!dlg || typeof dlg.querySelectorAll !== 'function') return;
+const clearBtn = dlg.querySelector('#ppGtFcClearFocusBtn');
+const nextId = (!keepSame && taskId && taskId === fcView.focusTaskId) ? '' : String(taskId || '');
+const allNodes = Array.from(dlg.querySelectorAll('#ppGtFcCanvas .pp-fc-node'));
+const allEdges = Array.from(dlg.querySelectorAll('#ppGtFcCanvas .pp-fc-edge'));
+allNodes.forEach(n => n.classList.remove('is-focus', 'is-dim'));
+allEdges.forEach(e => e.classList.remove('is-focus', 'is-dim'));
+fcView.focusTaskId = nextId;
+if (!nextId) {
+if (clearBtn && clearBtn.style) clearBtn.style.display = 'none';
+return;
+}
+const outAdj = new Map();
+const inAdj = new Map();
+allEdges.forEach(edgeEl => {
+const f = edgeEl.getAttribute('data-fc-from');
+const t = edgeEl.getAttribute('data-fc-to');
+if (!f || !t) return;
+if (!outAdj.has(f)) outAdj.set(f, []);
+if (!inAdj.has(t)) inAdj.set(t, []);
+outAdj.get(f).push(t);
+inAdj.get(t).push(f);
+});
+const chainIds = new Set([nextId]);
+const walk = (adjMap) => {
+const q = [nextId];
+const seen = new Set([nextId]);
+while (q.length > 0) {
+const cur = q.shift();
+(adjMap.get(cur) || []).forEach(nb => {
+chainIds.add(nb);
+if (!seen.has(nb)) { seen.add(nb); q.push(nb); }
+});
+}
+};
+walk(inAdj);
+walk(outAdj);
+allNodes.forEach(nodeEl => {
+const nid = nodeEl.getAttribute('data-task-id');
+if (chainIds.has(nid)) nodeEl.classList.add('is-focus');
+else nodeEl.classList.add('is-dim');
+});
+allEdges.forEach(edgeEl => {
+const f = edgeEl.getAttribute('data-fc-from');
+const t = edgeEl.getAttribute('data-fc-to');
+if (chainIds.has(f) && chainIds.has(t)) edgeEl.classList.add('is-focus');
+else edgeEl.classList.add('is-dim');
+});
+if (clearBtn && clearBtn.style) clearBtn.style.display = 'inline-flex';
+}
+function exportActiveGanttFlowchartSvg() {
+const built = getActiveFlowchartModelAndSvg();
+if (!built || !built.svg) return;
+const code = String((built.project && built.project.code) || 'PRJ').replace(/[^A-Za-z0-9_-]+/g, '_');
+const fname = `gantt_flowchart_${code}_${M.getTodayIsoUtc()}.svg`;
+C.downloadText(fname, built.svg, 'image/svg+xml;charset=utf-8');
+if (typeof recordDumpEvent === 'function') {
+recordDumpEvent('SVG', fname, built.svg.length, `Gantt flowchart (${built.model.stats.totalNodes} nodes, ${built.model.stats.edges} links)`);
+}
+showDialogFeedback(`Downloaded ${fname}`, 'success');
+}
+function printActiveGanttFlowchart() {
+const built = getActiveFlowchartModelAndSvg();
+if (!built || !built.svg) return;
+if (typeof window !== 'undefined' && typeof window.open === 'function') {
+const html = G.flowchart.buildFlowchartPrintHtml(built.model, built.svg);
+const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+const w = window.open(url, '_blank');
+if (!w) { showDialogFeedback('Popup blocked — allow popups for flowchart print view.', 'warning'); return; }
+w.addEventListener('load', () => { try { w.focus(); } catch (_e) {} });
+setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 60000);
+}
+}
+ 
 function wireDialogEvents(dlg) {
 if (dlg.__ppGanttWired) return;
 dlg.__ppGanttWired = true;
@@ -57474,6 +58724,19 @@ setHoveredRow(dlg, '');
 });
 dlg.addEventListener('pointerdown', (ev) => {
 lastPointerShift = Boolean(ev.shiftKey);
+const fcVp = ev.target && ev.target.closest ? ev.target.closest('#ppGtFcViewport') : null;
+if (fcVp && (ev.button === undefined || ev.button === 0)) {
+fcJustPanned = false;
+fcPanSession = {
+startX: ev.clientX,
+startY: ev.clientY,
+origPanX: fcView.panX,
+origPanY: fcView.panY,
+moved: false,
+vpEl: fcVp,
+};
+return;
+}
 if (ev.target && ev.target.id === 'ppGtSplitter') {
 startSplitter(ev, ev.target);
 return;
@@ -57487,7 +58750,8 @@ const dragEl = ev.target && ev.target.closest ? ev.target.closest('[data-gantt-d
 if (dragEl) startDrag(ev, dragEl);
 });
 dlg.addEventListener('dblclick', (ev) => {
-const barGroup = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id]') : null;
+if (ev.target && ev.target.closest && ev.target.closest('button, input, select, [data-gt-sel-row]')) return;
+const barGroup = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id], tr[data-task-id]') : null;
 if (!barGroup || !C.state.activeDoc) return;
 const tid = barGroup.getAttribute('data-task-id');
 const t = C.state.activeDoc.tasks.find(x => x.id === tid);
@@ -57501,17 +58765,43 @@ render();
 });
 if (typeof window !== 'undefined') {
 window.addEventListener('pointermove', (ev) => {
-if (splitterSession) updateSplitter(ev);
+if (fcPanSession) {
+const dx = ev.clientX - fcPanSession.startX;
+const dy = ev.clientY - fcPanSession.startY;
+if (!fcPanSession.moved && Math.hypot(dx, dy) > 4) {
+fcPanSession.moved = true;
+if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.add('is-panning');
+}
+if (fcPanSession.moved) {
+fcView.panX = fcPanSession.origPanX + dx;
+fcView.panY = fcPanSession.origPanY + dy;
+applyFlowchartTransform(dlg);
+}
+}
+else if (splitterSession) updateSplitter(ev);
 else if (linkSession) updateLinkDrag(ev);
 else if (dragSession) updateDragVisual(ev);
 });
 window.addEventListener('pointerup', (ev) => {
-if (splitterSession) finishSplitter();
+if (fcPanSession) {
+fcJustPanned = fcPanSession.moved;
+if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.remove('is-panning');
+fcPanSession = null;
+}
+else if (splitterSession) finishSplitter();
 else if (linkSession) finishLinkDrag(ev);
 else if (dragSession) finishDrag();
 });
 window.addEventListener('pointercancel', () => {
 cancelActivePointerSessions();
+});
+let fitResizeTimer = 0;
+window.addEventListener('resize', () => {
+if (!isDialogOpen() || (!uiState.fitAll && uiState.zoom !== 'fit')) return;
+if (fitResizeTimer) clearTimeout(fitResizeTimer);
+fitResizeTimer = setTimeout(() => {
+if (isDialogOpen() && (uiState.fitAll || uiState.zoom === 'fit')) render();
+}, 80);
 });
 }
 const isTextEditable = (el) => Boolean(el && (
@@ -57563,8 +58853,43 @@ handleGanttKeydown(ev);
 });
 }
 dlg.addEventListener('click', async (ev) => {
+const fcNodeEl = ev.target && ev.target.closest ? ev.target.closest('.pp-fc-node[data-task-id]') : null;
+if (fcNodeEl) {
+if (!fcJustPanned) {
+applyFlowchartNodeFocus(dlg, fcNodeEl.getAttribute('data-task-id'));
+}
+fcJustPanned = false;
+return;
+}
+if (ev.target && ev.target.closest && ev.target.closest('#ppGtFcViewport') && !fcJustPanned && fcView.focusTaskId) {
+applyFlowchartNodeFocus(dlg, '');
+return;
+}
+fcJustPanned = false;
+const spanSelEl = ev.target && ev.target.closest ? ev.target.closest('[data-gt-sel-row]') : null;
+if (spanSelEl && spanSelEl.tagName !== 'INPUT') {
+const rid = spanSelEl.getAttribute('data-gt-sel-row');
+if (rid) {
+if ((ev.shiftKey || lastPointerShift) && uiState.lastSelectedId) {
+selectRangeBetween(uiState.lastSelectedId, rid);
+uiState.selectedId = rid;
+} else {
+if (uiState.selectedIds.has(rid)) {
+uiState.selectedIds.delete(rid);
+if (uiState.selectedId === rid) uiState.selectedId = [...uiState.selectedIds][0] || '';
+} else {
+uiState.selectedIds.add(rid);
+uiState.selectedId = rid;
+uiState.lastSelectedId = rid;
+}
+}
+lastPointerShift = false;
+render();
+return;
+}
+}
 const row = ev.target && ev.target.closest ? ev.target.closest('tr[data-task-id]') : null;
-if (row && !ev.target.closest('button, input, select')) {
+if (row && !ev.target.closest('button, input, select, [data-gt-act], [data-gt-sel-row]')) {
 const rid = row.getAttribute('data-task-id');
 if (rid) {
 if (ev.shiftKey && uiState.lastSelectedId) {
@@ -57718,6 +59043,14 @@ C.pushUndo('Toggle roadmap milestone sync');
 t.syncToRoadmap = t.syncToRoadmap === false;
 commitScheduleEdit();
 }
+} else if (act === 'toggle-done' && tid && S.activeDoc) {
+const t = S.activeDoc.tasks.find(x => x.id === tid);
+const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
+if (t && !(st && st.isSummary)) {
+C.pushUndo('Toggle task complete');
+t.percentComplete = t.percentComplete >= 100 ? 0 : 100;
+commitScheduleEdit();
+}
 } else if (act === 'edit-task' && tid && S.activeDoc) {
 const t = S.activeDoc.tasks.find(x => x.id === tid);
 if (t) {
@@ -57753,6 +59086,33 @@ uiState.pdfOpts.scaleMode = latestPrefs.scaleMode;
 }
 uiState.overlay = { type: 'pdf' };
 render();
+} else if (act === 'open-flowchart') {
+uiState.flowchartOpts = {
+...(uiState.flowchartOpts || {}),
+colorByDept: Boolean(uiState.colorByDept),
+hideCompleted: Boolean(uiState.hideCompleted),
+};
+fcView.focusTaskId = '';
+fcView.fitPending = true;
+uiState.overlay = { type: 'flowchart' };
+render();
+} else if (act === 'fc-download-svg') {
+exportActiveGanttFlowchartSvg();
+} else if (act === 'fc-print') {
+printActiveGanttFlowchart();
+} else if (act === 'fc-zoom-in') {
+stepFlowchartZoom(dlg, 1.18);
+} else if (act === 'fc-zoom-out') {
+stepFlowchartZoom(dlg, 1 / 1.18);
+} else if (act === 'fc-zoom-100') {
+fcView.zoom = 1;
+fcView.panX = 16;
+fcView.panY = 16;
+applyFlowchartTransform(dlg);
+} else if (act === 'fc-zoom-fit') {
+fitFlowchartToViewport(dlg);
+} else if (act === 'fc-clear-focus') {
+applyFlowchartNodeFocus(dlg, '');
 } else if (act === 'open-calendar') {
 uiState.overlay = { type: 'calendar' };
 render();
@@ -57849,8 +59209,13 @@ render();
 return;
 }
 if (el.id === 'ppGtZoomSel') {
-uiState.zoom = el.value || 'week';
-uiState.fitAll = uiState.zoom === 'fit';
+const nextZoom = el.value || 'week';
+if (nextZoom === 'fit') {
+fitAllGantt();
+return;
+}
+uiState.zoom = nextZoom;
+uiState.fitAll = false;
 if (uiState.zoom !== 'custom') uiState.customPxPerDay = 0;
 render();
 return;
@@ -57890,6 +59255,23 @@ if (curD > 1) durIn.value = '0';
 durIn.value = String(Math.max(1, Math.round(Number(durIn.value) || 5)));
 }
 }
+return;
+}
+const fcFilters = el.closest && el.closest('#ppGtFcFilters');
+if (fcFilters) {
+uiState.flowchartOpts = {
+scope: (dlg.querySelector('#gtFcScope') && dlg.querySelector('#gtFcScope').value) || 'all',
+targetTaskId: (dlg.querySelector('#gtFcTarget') && dlg.querySelector('#gtFcTarget').value) || '',
+layoutDir: (dlg.querySelector('#gtFcDir') && dlg.querySelector('#gtFcDir').value) === 'TB' ? 'TB' : 'LR',
+groupByPhase: Boolean(dlg.querySelector('#gtFcGroupPhase')?.checked),
+showDates: Boolean(dlg.querySelector('#gtFcShowDates')?.checked),
+showEdgeLabels: Boolean(dlg.querySelector('#gtFcShowLags')?.checked),
+hideCompleted: Boolean(dlg.querySelector('#gtFcHideDone')?.checked),
+colorByDept: dlg.querySelector('#gtFcColorDept') ? Boolean(dlg.querySelector('#gtFcColorDept').checked) : Boolean(uiState.flowchartOpts?.colorByDept),
+};
+fcView.focusTaskId = '';
+fcView.fitPending = true;
+render();
 return;
 }
 const pdfForm = el.closest && el.closest('#ppGtPdfForm');
@@ -58000,6 +59382,11 @@ applyParsedPredecessorsSafe(S.activeDoc.tasks, task, el.value);
 commitScheduleEdit();
 });
 dlg.addEventListener('wheel', (ev) => {
+if (ev.target && ev.target.closest && ev.target.closest('#ppGtFcViewport')) {
+ev.preventDefault();
+stepFlowchartZoom(dlg, ev.deltaY < 0 ? 1.12 : 0.89, ev.clientX, ev.clientY);
+return;
+}
 if (!(ev.ctrlKey || ev.metaKey)) return;
 const inTl = Boolean(ev.target && ev.target.closest && ev.target.closest('#ppGtTlPane'));
 const inGrid = Boolean(ev.target && ev.target.closest && ev.target.closest('#ppGtGridPane'));
@@ -58504,6 +59891,7 @@ cpm: M,
 data: D,
 xml: G.xml,
 pdf: G.pdf,
+flowchart: G.flowchart,
 core: C,
 view: V,
 collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),

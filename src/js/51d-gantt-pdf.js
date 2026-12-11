@@ -362,7 +362,6 @@
           doc.setDrawColor(226, 232, 240);
           doc.rect(margin, ly, contentW, legendH - 1, 'FD');
 
-          let lx = margin + 3;
           const items = [
             { type: 'bar', color: [79, 70, 229], label: 'Task' },
             { type: 'bar', color: [225, 29, 72], label: 'Critical Path' },
@@ -371,29 +370,64 @@
             { type: 'diamond', color: [217, 119, 6], label: 'Milestone' },
             ...(model.showBaseline && model.hasBaseline ? [{ type: 'baseline', color: [100, 116, 139], label: 'Baseline' }] : []),
             { type: 'today', color: [14, 165, 233], label: 'Today' },
+            { type: 'shade', fill: [254, 243, 199], stroke: [245, 158, 11], label: 'Holiday' },
+            { type: 'shade', fill: [254, 226, 226], stroke: [225, 29, 72], label: 'Shutdown' },
+            { type: 'partial', color: [139, 92, 246], label: 'Partial Holiday' },
           ];
-          doc.setFontSize(isPortrait ? 6.4 : 7);
           doc.setFont('helvetica', 'bold');
+          let fontSize = isPortrait ? 6.2 : 6.8;
+          let swatchW = isPortrait ? 4.2 : 5.0;
+          let labelPad = isPortrait ? 1.4 : 1.8;
+          let itemGap = isPortrait ? 3.2 : 5.0;
+          const measureLegendWidth = (fz, sw, pad, gap) => {
+            doc.setFontSize(fz);
+            return items.reduce((sum, it, idx) => {
+              const tw = typeof doc.getTextWidth === 'function' ? doc.getTextWidth(it.label) : it.label.length * fz * 0.24;
+              return sum + sw + pad + tw + (idx < items.length - 1 ? gap : 0);
+            }, 0);
+          };
+          let guard = 0;
+          while (
+            guard++ < 12
+            && measureLegendWidth(fontSize, swatchW, labelPad, itemGap) > contentW - 5
+            && (fontSize > 4.8 || swatchW > 2.8 || labelPad > 0.8 || itemGap > 1.0)
+          ) {
+            fontSize = Math.max(4.8, Number((fontSize - 0.3).toFixed(2)));
+            swatchW = Math.max(2.8, Number((swatchW - 0.2).toFixed(2)));
+            labelPad = Math.max(0.8, Number((labelPad - 0.1).toFixed(2)));
+            itemGap = Math.max(1.0, Number((itemGap - 0.4).toFixed(2)));
+          }
+          doc.setFontSize(fontSize);
+          let lx = margin + 2.5;
           items.forEach(it => {
             if (it.type === 'bar') {
               doc.setFillColor(...it.color);
-              doc.roundedRect(lx, ly + 1.7, 5, 2.6, 0.7, 0.7, 'F');
+              doc.roundedRect(lx, ly + 1.7, swatchW, 2.6, 0.7, 0.7, 'F');
             } else if (it.type === 'summary') {
               doc.setFillColor(...it.color);
-              doc.rect(lx, ly + 1.9, 5, 1.4, 'F');
+              doc.rect(lx, ly + 1.9, swatchW, 1.4, 'F');
             } else if (it.type === 'baseline') {
               doc.setFillColor(...it.color);
-              doc.rect(lx, ly + 2.6, 5, 1.1, 'F');
+              doc.rect(lx, ly + 2.6, swatchW, 1.1, 'F');
             } else if (it.type === 'diamond') {
-              drawDiamond(doc, lx + 2.5, ly + 3, 1.5, it.color, [120, 53, 15]);
+              drawDiamond(doc, lx + swatchW * 0.5, ly + 3, Math.min(1.5, swatchW * 0.34), it.color, [120, 53, 15]);
             } else if (it.type === 'today') {
               doc.setDrawColor(...it.color);
               doc.setLineWidth(0.4);
-              doc.line(lx + 2.5, ly + 1.1, lx + 2.5, ly + 4.9);
+              doc.line(lx + swatchW * 0.5, ly + 1.1, lx + swatchW * 0.5, ly + 4.9);
+            } else if (it.type === 'shade') {
+              doc.setFillColor(...it.fill);
+              doc.setDrawColor(...it.stroke);
+              doc.setLineWidth(0.22);
+              doc.rect(lx, ly + 1.5, swatchW, 3.0, 'FD');
+            } else if (it.type === 'partial') {
+              doc.setFillColor(...it.color);
+              doc.rect(lx, ly + 2.35, swatchW, 1.3, 'F');
             }
             doc.setTextColor(51, 65, 85);
-            doc.text(it.label, lx + 6.8, ly + 4);
-            lx += 6.8 + (typeof doc.getTextWidth === 'function' ? doc.getTextWidth(it.label) : it.label.length * 1.6) + (isPortrait ? 4 : 6);
+            doc.text(it.label, lx + swatchW + labelPad, ly + 4);
+            const tw = typeof doc.getTextWidth === 'function' ? doc.getTextWidth(it.label) : it.label.length * fontSize * 0.24;
+            lx += swatchW + labelPad + tw + itemGap;
           });
         } else {
           doc.setFillColor(241, 245, 249);
@@ -1651,7 +1685,11 @@
             <span><i style="background:#059669"></i>Completed</span>
             <span><i style="background:#334155;height:4px"></i>Summary</span>
             <span><i style="background:#d97706;transform:rotate(45deg);width:8px;height:8px;border-radius:1px"></i>Milestone</span>
+            ${model.showBaseline && model.hasBaseline ? '<span><i style="background:#64748b;height:3px"></i>Baseline</span>' : ''}
             <span><i style="background:#0ea5e9;width:2px;height:10px"></i>Today</span>
+            <span><i style="background:#fef3c7;border:1px solid #f59e0b"></i>Holiday</span>
+            <span><i style="background:#fee2e2;border:1px solid #e11d48"></i>Shutdown</span>
+            <span><i style="background:#8b5cf6;height:4px"></i>Partial Holiday</span>
           </div>`
         : `<div class="cont-hdr">
             <strong>[${escHtml(model.projectCode)}] ${escHtml(model.projectName)} &mdash; Part ${page.vIndex + 1}.${page.hIndex + 1}</strong>
@@ -1698,6 +1736,7 @@
       highlightCritical: model.highlightCritical,
       showToday: model.showToday,
       showBaseline: model.showBaseline,
+      hasBaseline: Boolean(model.hasBaseline),
       colorByDept: model.colorByDept,
       deptMap: model.deptMap,
       projectCode: model.projectCode,
@@ -1736,7 +1775,7 @@
         .hdr{background:#0f172a;color:#fff;padding:10px 14px;border-bottom:3px solid #0d9488}
         .hdr h2{margin:0;font-size:14px;line-height:1.25}
         .hdr p{margin:3px 0 0;font-size:10.5px;color:#cbd5e1}
-        .legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:5px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-top:0;font-size:10px;font-weight:700;color:#334155}
+        .legend{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;padding:5px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-top:0;font-size:10px;font-weight:700;color:#334155}
         .legend span{display:inline-flex;align-items:center;gap:5px}
         .legend i{display:inline-block;width:12px;height:7px;border-radius:2px}
         .cont-hdr{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:10.5px;color:#0f172a}

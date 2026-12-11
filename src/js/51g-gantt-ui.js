@@ -67,6 +67,16 @@
     overlay: null,
     holidayScope: 'workspace',
     holidaySkipWeekends: true,
+    flowchartOpts: {
+      scope: 'all',
+      layoutDir: 'LR',
+      groupByPhase: true,
+      showDates: true,
+      showEdgeLabels: true,
+      hideCompleted: false,
+      colorByDept: false,
+      targetTaskId: '',
+    },
     pdfOpts: {
       orientation: initPrintPrefs.orientation === 'portrait' ? 'portrait' : 'landscape',
       format: initPrintPrefs.format === 'a3' ? 'a3' : 'a4',
@@ -83,6 +93,9 @@
   let dragSession = null;
   let splitterSession = null;
   let linkSession = null;
+  let fcPanSession = null;
+  let fcJustPanned = false;
+  const fcView = { zoom: 1, panX: 12, panY: 12, focusTaskId: '', fitPending: true };
   let lastPointerShift = false;
   let dialogToastTimer = null;
   let docKeyBound = false;
@@ -223,6 +236,12 @@
       }
       splitterSession = null;
     }
+    if (fcPanSession) {
+      if (fcPanSession.vpEl && fcPanSession.vpEl.classList) {
+        fcPanSession.vpEl.classList.remove('is-panning');
+      }
+      fcPanSession = null;
+    }
   }
 
   function close() {
@@ -261,7 +280,9 @@
     const prevScrollTop = gridPanePrev ? gridPanePrev.scrollTop : 0;
     const prevScrollLeft = tlPanePrev ? tlPanePrev.scrollLeft : 0;
     const tlWidth = (tlPanePrev && tlPanePrev.clientWidth > 0) ? tlPanePrev.clientWidth : 720;
-    const tlHeight = (tlPanePrev && tlPanePrev.clientHeight > 0) ? tlPanePrev.clientHeight : 520;
+    const tlH = (tlPanePrev && tlPanePrev.clientHeight > 0) ? tlPanePrev.clientHeight : 0;
+    const grH = (gridPanePrev && gridPanePrev.clientHeight > 0) ? gridPanePrev.clientHeight : 0;
+    const tlHeight = (tlH > 0 && grH > 0) ? Math.min(tlH, grH) : (tlH || grH || 520);
 
     dlg.classList.toggle('pp-gt-expanded', Boolean(uiState.expanded));
     const tasks = S.activeDoc.tasks || [];
@@ -300,6 +321,7 @@
       timelineWidth: tlWidth,
       timelineHeight: tlHeight,
       overlay: uiState.overlay,
+      flowchartOpts: uiState.flowchartOpts,
       pdfOpts: uiState.pdfOpts,
       companyHolidays: (C.getDb()?.settings?.companyHolidays) || [],
       departments: (C.getDb()?.departments) || [],
@@ -332,6 +354,24 @@
     const visRowsRendered = V.getVisibleRows(S.activeScheduled, uiState);
     const effectiveRowH = V.resolveRowHeight(visRowsRendered, uiState, tlHeight);
     syncRowHeightIfExpanded(dlg, ctx, effectiveRowH);
+    if (uiState.overlay && uiState.overlay.type === 'flowchart') {
+      if (fcView.fitPending) {
+        fitFlowchartToViewport(dlg);
+        fcView.fitPending = false;
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            if (uiState.overlay && uiState.overlay.type === 'flowchart') fitFlowchartToViewport(dlg);
+          });
+        }
+      } else {
+        applyFlowchartTransform(dlg);
+      }
+      if (fcView.focusTaskId) {
+        const focusedStillThere = dlg.querySelector && dlg.querySelector(`.pp-fc-node[data-task-id="${fcView.focusTaskId}"]`);
+        if (focusedStillThere) applyFlowchartNodeFocus(dlg, fcView.focusTaskId, true);
+        else fcView.focusTaskId = '';
+      }
+    }
     if (isDialogOpen() && (!document.activeElement || !dlg.contains(document.activeElement))) {
       try { dlg.focus({ preventScroll: true }); } catch (_e) {}
     }
@@ -902,6 +942,147 @@
     }
   }
 
+  /* ---------- Interactive SVG Flowchart Preview Helpers ---------- */
+  function getActiveFlowchartModelAndSvg() {
+    const S = C.state;
+    if (!S.activeDoc || !S.activeScheduled || !G.flowchart) return null;
+    const project = C.getProject(S.activeProjectId) || { id: S.activeProjectId, code: 'PRJ', name: 'Gantt' };
+    const deptMap = {};
+    ((C.getDb() && C.getDb().departments) || []).forEach(d => { if (d && d.id) deptMap[d.id] = d; });
+    const opts = { ...(uiState.flowchartOpts || {}), filterDept: uiState.filterDept || 'all' };
+    const model = G.flowchart.buildFlowchartModel(S.activeScheduled, project, opts, deptMap);
+    const svg = G.flowchart.buildFlowchartSvg(model);
+    return { model, svg, project };
+  }
+
+  function applyFlowchartTransform(dlg) {
+    if (!dlg || typeof dlg.querySelector !== 'function') return;
+    const canvas = dlg.querySelector('#ppGtFcCanvas');
+    if (canvas && canvas.style) {
+      canvas.style.transform = `translate(${fcView.panX.toFixed(1)}px, ${fcView.panY.toFixed(1)}px) scale(${fcView.zoom.toFixed(4)})`;
+    }
+    const lbl = dlg.querySelector('#ppGtFcZoomLbl');
+    if (lbl) lbl.textContent = `${Math.round(fcView.zoom * 100)}%`;
+  }
+
+  function fitFlowchartToViewport(dlg) {
+    if (!dlg || typeof dlg.querySelector !== 'function') return;
+    const vp = dlg.querySelector('#ppGtFcViewport');
+    const svgEl = dlg.querySelector('#ppGtFcCanvas svg');
+    if (!vp || !svgEl) return;
+    const vw = vp.clientWidth || 0;
+    const vh = vp.clientHeight || 0;
+    const sw = Number(svgEl.getAttribute('data-fc-width') || svgEl.getAttribute('width')) || 900;
+    const sh = Number(svgEl.getAttribute('data-fc-height') || svgEl.getAttribute('height')) || 480;
+    if (vw > 40 && vh > 40) {
+      const z = Math.max(0.18, Math.min(1.25, Math.min((vw - 24) / sw, (vh - 24) / sh)));
+      fcView.zoom = z;
+      fcView.panX = Math.max(8, (vw - sw * z) / 2);
+      fcView.panY = Math.max(8, (vh - sh * z) / 2);
+    } else {
+      fcView.zoom = 1;
+      fcView.panX = 12;
+      fcView.panY = 12;
+    }
+    applyFlowchartTransform(dlg);
+  }
+
+  function stepFlowchartZoom(dlg, factor, clientX, clientY) {
+    if (!dlg || typeof dlg.querySelector !== 'function') return;
+    const vp = dlg.querySelector('#ppGtFcViewport');
+    const prevZoom = fcView.zoom || 1;
+    const nextZoom = Math.max(0.18, Math.min(2.6, prevZoom * factor));
+    if (vp && typeof vp.getBoundingClientRect === 'function') {
+      const rect = vp.getBoundingClientRect();
+      const px = Number.isFinite(clientX) ? (clientX - rect.left) : ((vp.clientWidth || 600) / 2);
+      const py = Number.isFinite(clientY) ? (clientY - rect.top) : ((vp.clientHeight || 400) / 2);
+      fcView.panX = px - (px - fcView.panX) * (nextZoom / prevZoom);
+      fcView.panY = py - (py - fcView.panY) * (nextZoom / prevZoom);
+    }
+    fcView.zoom = nextZoom;
+    applyFlowchartTransform(dlg);
+  }
+
+  function applyFlowchartNodeFocus(dlg, taskId, keepSame) {
+    if (!dlg || typeof dlg.querySelectorAll !== 'function') return;
+    const clearBtn = dlg.querySelector('#ppGtFcClearFocusBtn');
+    const nextId = (!keepSame && taskId && taskId === fcView.focusTaskId) ? '' : String(taskId || '');
+    const allNodes = Array.from(dlg.querySelectorAll('#ppGtFcCanvas .pp-fc-node'));
+    const allEdges = Array.from(dlg.querySelectorAll('#ppGtFcCanvas .pp-fc-edge'));
+    allNodes.forEach(n => n.classList.remove('is-focus', 'is-dim'));
+    allEdges.forEach(e => e.classList.remove('is-focus', 'is-dim'));
+    fcView.focusTaskId = nextId;
+    if (!nextId) {
+      if (clearBtn && clearBtn.style) clearBtn.style.display = 'none';
+      return;
+    }
+
+    const outAdj = new Map();
+    const inAdj = new Map();
+    allEdges.forEach(edgeEl => {
+      const f = edgeEl.getAttribute('data-fc-from');
+      const t = edgeEl.getAttribute('data-fc-to');
+      if (!f || !t) return;
+      if (!outAdj.has(f)) outAdj.set(f, []);
+      if (!inAdj.has(t)) inAdj.set(t, []);
+      outAdj.get(f).push(t);
+      inAdj.get(t).push(f);
+    });
+
+    const chainIds = new Set([nextId]);
+    const walk = (adjMap) => {
+      const q = [nextId];
+      const seen = new Set([nextId]);
+      while (q.length > 0) {
+        const cur = q.shift();
+        (adjMap.get(cur) || []).forEach(nb => {
+          chainIds.add(nb);
+          if (!seen.has(nb)) { seen.add(nb); q.push(nb); }
+        });
+      }
+    };
+    walk(inAdj);
+    walk(outAdj);
+
+    allNodes.forEach(nodeEl => {
+      const nid = nodeEl.getAttribute('data-task-id');
+      if (chainIds.has(nid)) nodeEl.classList.add('is-focus');
+      else nodeEl.classList.add('is-dim');
+    });
+    allEdges.forEach(edgeEl => {
+      const f = edgeEl.getAttribute('data-fc-from');
+      const t = edgeEl.getAttribute('data-fc-to');
+      if (chainIds.has(f) && chainIds.has(t)) edgeEl.classList.add('is-focus');
+      else edgeEl.classList.add('is-dim');
+    });
+    if (clearBtn && clearBtn.style) clearBtn.style.display = 'inline-flex';
+  }
+
+  function exportActiveGanttFlowchartSvg() {
+    const built = getActiveFlowchartModelAndSvg();
+    if (!built || !built.svg) return;
+    const code = String((built.project && built.project.code) || 'PRJ').replace(/[^A-Za-z0-9_-]+/g, '_');
+    const fname = `gantt_flowchart_${code}_${M.getTodayIsoUtc()}.svg`;
+    C.downloadText(fname, built.svg, 'image/svg+xml;charset=utf-8');
+    if (typeof recordDumpEvent === 'function') {
+      recordDumpEvent('SVG', fname, built.svg.length, `Gantt flowchart (${built.model.stats.totalNodes} nodes, ${built.model.stats.edges} links)`);
+    }
+    showDialogFeedback(`Downloaded ${fname}`, 'success');
+  }
+
+  function printActiveGanttFlowchart() {
+    const built = getActiveFlowchartModelAndSvg();
+    if (!built || !built.svg) return;
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      const html = G.flowchart.buildFlowchartPrintHtml(built.model, built.svg);
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const w = window.open(url, '_blank');
+      if (!w) { showDialogFeedback('Popup blocked — allow popups for flowchart print view.', 'warning'); return; }
+      w.addEventListener('load', () => { try { w.focus(); } catch (_e) {} });
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 60000);
+    }
+  }
+
   /* ---------- Dialog Event Delegation ---------- */
   function wireDialogEvents(dlg) {
     if (dlg.__ppGanttWired) return;
@@ -929,6 +1110,19 @@
 
     dlg.addEventListener('pointerdown', (ev) => {
       lastPointerShift = Boolean(ev.shiftKey);
+      const fcVp = ev.target && ev.target.closest ? ev.target.closest('#ppGtFcViewport') : null;
+      if (fcVp && (ev.button === undefined || ev.button === 0)) {
+        fcJustPanned = false;
+        fcPanSession = {
+          startX: ev.clientX,
+          startY: ev.clientY,
+          origPanX: fcView.panX,
+          origPanY: fcView.panY,
+          moved: false,
+          vpEl: fcVp,
+        };
+        return;
+      }
       if (ev.target && ev.target.id === 'ppGtSplitter') {
         startSplitter(ev, ev.target);
         return;
@@ -943,7 +1137,8 @@
     });
 
     dlg.addEventListener('dblclick', (ev) => {
-      const barGroup = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id]') : null;
+      if (ev.target && ev.target.closest && ev.target.closest('button, input, select, [data-gt-sel-row]')) return;
+      const barGroup = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id], tr[data-task-id]') : null;
       if (!barGroup || !C.state.activeDoc) return;
       const tid = barGroup.getAttribute('data-task-id');
       const t = C.state.activeDoc.tasks.find(x => x.id === tid);
@@ -958,17 +1153,43 @@
 
     if (typeof window !== 'undefined') {
       window.addEventListener('pointermove', (ev) => {
-        if (splitterSession) updateSplitter(ev);
+        if (fcPanSession) {
+          const dx = ev.clientX - fcPanSession.startX;
+          const dy = ev.clientY - fcPanSession.startY;
+          if (!fcPanSession.moved && Math.hypot(dx, dy) > 4) {
+            fcPanSession.moved = true;
+            if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.add('is-panning');
+          }
+          if (fcPanSession.moved) {
+            fcView.panX = fcPanSession.origPanX + dx;
+            fcView.panY = fcPanSession.origPanY + dy;
+            applyFlowchartTransform(dlg);
+          }
+        }
+        else if (splitterSession) updateSplitter(ev);
         else if (linkSession) updateLinkDrag(ev);
         else if (dragSession) updateDragVisual(ev);
       });
       window.addEventListener('pointerup', (ev) => {
-        if (splitterSession) finishSplitter();
+        if (fcPanSession) {
+          fcJustPanned = fcPanSession.moved;
+          if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.remove('is-panning');
+          fcPanSession = null;
+        }
+        else if (splitterSession) finishSplitter();
         else if (linkSession) finishLinkDrag(ev);
         else if (dragSession) finishDrag();
       });
       window.addEventListener('pointercancel', () => {
         cancelActivePointerSessions();
+      });
+      let fitResizeTimer = 0;
+      window.addEventListener('resize', () => {
+        if (!isDialogOpen() || (!uiState.fitAll && uiState.zoom !== 'fit')) return;
+        if (fitResizeTimer) clearTimeout(fitResizeTimer);
+        fitResizeTimer = setTimeout(() => {
+          if (isDialogOpen() && (uiState.fitAll || uiState.zoom === 'fit')) render();
+        }, 80);
       });
     }
 
@@ -1022,8 +1243,45 @@
     }
 
     dlg.addEventListener('click', async (ev) => {
+      const fcNodeEl = ev.target && ev.target.closest ? ev.target.closest('.pp-fc-node[data-task-id]') : null;
+      if (fcNodeEl) {
+        if (!fcJustPanned) {
+          applyFlowchartNodeFocus(dlg, fcNodeEl.getAttribute('data-task-id'));
+        }
+        fcJustPanned = false;
+        return;
+      }
+      if (ev.target && ev.target.closest && ev.target.closest('#ppGtFcViewport') && !fcJustPanned && fcView.focusTaskId) {
+        applyFlowchartNodeFocus(dlg, '');
+        return;
+      }
+      fcJustPanned = false;
+
+      const spanSelEl = ev.target && ev.target.closest ? ev.target.closest('[data-gt-sel-row]') : null;
+      if (spanSelEl && spanSelEl.tagName !== 'INPUT') {
+        const rid = spanSelEl.getAttribute('data-gt-sel-row');
+        if (rid) {
+          if ((ev.shiftKey || lastPointerShift) && uiState.lastSelectedId) {
+            selectRangeBetween(uiState.lastSelectedId, rid);
+            uiState.selectedId = rid;
+          } else {
+            if (uiState.selectedIds.has(rid)) {
+              uiState.selectedIds.delete(rid);
+              if (uiState.selectedId === rid) uiState.selectedId = [...uiState.selectedIds][0] || '';
+            } else {
+              uiState.selectedIds.add(rid);
+              uiState.selectedId = rid;
+              uiState.lastSelectedId = rid;
+            }
+          }
+          lastPointerShift = false;
+          render();
+          return;
+        }
+      }
+
       const row = ev.target && ev.target.closest ? ev.target.closest('tr[data-task-id]') : null;
-      if (row && !ev.target.closest('button, input, select')) {
+      if (row && !ev.target.closest('button, input, select, [data-gt-act], [data-gt-sel-row]')) {
         const rid = row.getAttribute('data-task-id');
         if (rid) {
           if (ev.shiftKey && uiState.lastSelectedId) {
@@ -1181,6 +1439,14 @@
           t.syncToRoadmap = t.syncToRoadmap === false;
           commitScheduleEdit();
         }
+      } else if (act === 'toggle-done' && tid && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === tid);
+        const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
+        if (t && !(st && st.isSummary)) {
+          C.pushUndo('Toggle task complete');
+          t.percentComplete = t.percentComplete >= 100 ? 0 : 100;
+          commitScheduleEdit();
+        }
       } else if (act === 'edit-task' && tid && S.activeDoc) {
         const t = S.activeDoc.tasks.find(x => x.id === tid);
         if (t) {
@@ -1216,6 +1482,33 @@
         }
         uiState.overlay = { type: 'pdf' };
         render();
+      } else if (act === 'open-flowchart') {
+        uiState.flowchartOpts = {
+          ...(uiState.flowchartOpts || {}),
+          colorByDept: Boolean(uiState.colorByDept),
+          hideCompleted: Boolean(uiState.hideCompleted),
+        };
+        fcView.focusTaskId = '';
+        fcView.fitPending = true;
+        uiState.overlay = { type: 'flowchart' };
+        render();
+      } else if (act === 'fc-download-svg') {
+        exportActiveGanttFlowchartSvg();
+      } else if (act === 'fc-print') {
+        printActiveGanttFlowchart();
+      } else if (act === 'fc-zoom-in') {
+        stepFlowchartZoom(dlg, 1.18);
+      } else if (act === 'fc-zoom-out') {
+        stepFlowchartZoom(dlg, 1 / 1.18);
+      } else if (act === 'fc-zoom-100') {
+        fcView.zoom = 1;
+        fcView.panX = 16;
+        fcView.panY = 16;
+        applyFlowchartTransform(dlg);
+      } else if (act === 'fc-zoom-fit') {
+        fitFlowchartToViewport(dlg);
+      } else if (act === 'fc-clear-focus') {
+        applyFlowchartNodeFocus(dlg, '');
       } else if (act === 'open-calendar') {
         uiState.overlay = { type: 'calendar' };
         render();
@@ -1314,8 +1607,13 @@
         return;
       }
       if (el.id === 'ppGtZoomSel') {
-        uiState.zoom = el.value || 'week';
-        uiState.fitAll = uiState.zoom === 'fit';
+        const nextZoom = el.value || 'week';
+        if (nextZoom === 'fit') {
+          fitAllGantt();
+          return;
+        }
+        uiState.zoom = nextZoom;
+        uiState.fitAll = false;
         if (uiState.zoom !== 'custom') uiState.customPxPerDay = 0;
         render();
         return;
@@ -1355,6 +1653,23 @@
             durIn.value = String(Math.max(1, Math.round(Number(durIn.value) || 5)));
           }
         }
+        return;
+      }
+      const fcFilters = el.closest && el.closest('#ppGtFcFilters');
+      if (fcFilters) {
+        uiState.flowchartOpts = {
+          scope: (dlg.querySelector('#gtFcScope') && dlg.querySelector('#gtFcScope').value) || 'all',
+          targetTaskId: (dlg.querySelector('#gtFcTarget') && dlg.querySelector('#gtFcTarget').value) || '',
+          layoutDir: (dlg.querySelector('#gtFcDir') && dlg.querySelector('#gtFcDir').value) === 'TB' ? 'TB' : 'LR',
+          groupByPhase: Boolean(dlg.querySelector('#gtFcGroupPhase')?.checked),
+          showDates: Boolean(dlg.querySelector('#gtFcShowDates')?.checked),
+          showEdgeLabels: Boolean(dlg.querySelector('#gtFcShowLags')?.checked),
+          hideCompleted: Boolean(dlg.querySelector('#gtFcHideDone')?.checked),
+          colorByDept: dlg.querySelector('#gtFcColorDept') ? Boolean(dlg.querySelector('#gtFcColorDept').checked) : Boolean(uiState.flowchartOpts?.colorByDept),
+        };
+        fcView.focusTaskId = '';
+        fcView.fitPending = true;
+        render();
         return;
       }
       const pdfForm = el.closest && el.closest('#ppGtPdfForm');
@@ -1468,6 +1783,11 @@
     });
 
     dlg.addEventListener('wheel', (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('#ppGtFcViewport')) {
+        ev.preventDefault();
+        stepFlowchartZoom(dlg, ev.deltaY < 0 ? 1.12 : 0.89, ev.clientX, ev.clientY);
+        return;
+      }
       if (!(ev.ctrlKey || ev.metaKey)) return;
       const inTl = Boolean(ev.target && ev.target.closest && ev.target.closest('#ppGtTlPane'));
       const inGrid = Boolean(ev.target && ev.target.closest && ev.target.closest('#ppGtGridPane'));
@@ -1992,6 +2312,7 @@
       data: D,
       xml: G.xml,
       pdf: G.pdf,
+      flowchart: G.flowchart,
       core: C,
       view: V,
       collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),
