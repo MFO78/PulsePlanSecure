@@ -75,21 +75,27 @@
       .pp-gt-tl-pane { overflow: auto; position: relative; background: var(--surface-card, #ffffff); user-select: none; min-width: 0; }
       table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--gt-font-sz, 11.5px); }
       table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; box-sizing: border-box; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #f1f5f9); border-bottom: 1px solid var(--border-subtle, #cbd5e1); border-right: 1px solid var(--border-subtle, #e2e8f0); font-size: 10.5px; font-weight: 700; color: var(--text-muted, #475569); text-align: left; white-space: nowrap; overflow: visible; }
-      table.pp-gt-table tbody tr { height: var(--gt-row-h, ${ROW_H}px); transition: background-color 80ms; }
-      table.pp-gt-table tbody tr:hover { background: rgba(99,102,241,.05); }
+      table.pp-gt-table tbody tr { height: var(--gt-row-h, ${ROW_H}px); max-height: var(--gt-row-h, ${ROW_H}px); transition: background-color 80ms; }
+      table.pp-gt-table tbody tr:hover,
+      table.pp-gt-table tbody tr.pp-gt-row-hover { background: rgba(99,102,241,.10); }
       table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(13,148,136,.12); }
+      table.pp-gt-table tbody tr.pp-gt-row-sel:hover,
+      table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover { background: rgba(13,148,136,.19); }
       table.pp-gt-table tbody tr.pp-gt-row-cycle { background: rgba(244,63,94,.08); }
       table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(241,245,249,.68); font-weight: 700; }
       table.pp-gt-table tbody tr.pp-gt-row-done td { color: #64748b; }
-      table.pp-gt-table td { box-sizing: border-box; height: var(--gt-row-h, ${ROW_H}px); padding: 0 4px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); border-right: 1px solid var(--border-subtle, #f1f5f9); vertical-align: middle; overflow: hidden; }
-      .pp-gt-cell-input { width: 100%; height: var(--gt-input-h, 24px); padding: 0 4px; border: 1px solid transparent; border-radius: .35rem; background: transparent; color: inherit; font: inherit; min-width: 0; }
+      table.pp-gt-table td { box-sizing: border-box; height: var(--gt-row-h, ${ROW_H}px); max-height: var(--gt-row-h, ${ROW_H}px); padding: 0 4px; line-height: 1; border-bottom: 1px solid var(--border-subtle, #e2e8f0); border-right: 1px solid var(--border-subtle, #f1f5f9); vertical-align: middle; overflow: hidden; }
+      table.pp-gt-table tbody td input[type="checkbox"] { display: block; margin: 0 auto; width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); }
+      .pp-gt-cell-input { box-sizing: border-box; display: block; margin: 0; width: 100%; height: var(--gt-input-h, 24px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 2px); min-height: 0; line-height: 1; padding: 0 3px; border: 1px solid transparent; border-radius: .35rem; background: transparent; color: inherit; font: inherit; min-width: 0; }
       .pp-gt-cell-input:hover { border-color: #cbd5e1; background: rgba(255,255,255,.7); }
       .pp-gt-cell-input:focus { outline: none; border-color: #0d9488; background: #ffffff; box-shadow: 0 0 0 2px rgba(13,148,136,.18); }
       .pp-gt-num-input { padding: 0 3px; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
-      .pp-gt-date-input { font-size: 10.5px; padding: 0 3px; text-align: center; font-variant-numeric: tabular-nums; }
+      .pp-gt-date-input { font-size: var(--gt-date-sz, 10.5px); padding: 0 2px; text-align: center; font-variant-numeric: tabular-nums; }
+      .pp-gt-date-input::-webkit-datetime-edit { padding: 0; line-height: 1; }
+      .pp-gt-date-input::-webkit-calendar-picker-indicator { width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); padding: 0; margin: 0; cursor: pointer; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-      .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; }
-      .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: 12px; line-height: 1; }
+      .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
+      .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 11px); line-height: 1; }
       .pp-gt-caret:hover { background: #e2e8f0; color: #0f172a; }
       .pp-gt-zoom-group { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); }
       .pp-gt-zoom-group .pp-gt-btn { border: 0; border-radius: .38rem; }
@@ -100,13 +106,18 @@
       .pp-gt-toast-err { background: #881337; border-color: #fb7185; color: #fff1f2; }
       .pp-gt-crit-dot { width: 6px; height: 6px; border-radius: 999px; background: #e11d48; flex-shrink: 0; }
       .pp-gt-drive-dot { width: 6px; height: 6px; border-radius: 999px; background: #d97706; flex-shrink: 0; }
-      .pp-gt-ms-icon { color: #d97706; font-size: 11px; flex-shrink: 0; }
-      .pp-gt-pin-btn { display: inline-flex; align-items: center; padding: 0 3px; height: 15px; border-radius: 3px; border: 1px solid #fcd34d; background: #fef3c7; color: #92400e; font-size: 8.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-ms-icon { color: #d97706; font-size: min(11px, calc(var(--gt-row-h, ${ROW_H}px) - 5px)); line-height: 1; flex-shrink: 0; }
+      .pp-gt-pin-btn { display: inline-flex; align-items: center; padding: 0 3px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 3px; border: 1px solid #fcd34d; background: #fef3c7; color: #92400e; font-size: 8.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
       .pp-gt-pin-btn:hover { background: #fde68a; }
-      .pp-gt-dept-chip { display: inline-flex; align-items: center; padding: 0 4px; height: 15px; border-radius: 999px; font-size: 8.5px; font-weight: 800; color: #ffffff; flex-shrink: 0; }
+      .pp-gt-dept-chip { display: inline-flex; align-items: center; padding: 0 4px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 999px; font-size: 8.5px; font-weight: 800; color: #ffffff; flex-shrink: 0; }
       .pp-gt-tl-inner { position: relative; min-height: 100%; }
       .pp-gt-tl-head { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; background: var(--surface-subtle, #f1f5f9); overflow: hidden; }
       .pp-gt-tl-body { position: relative; }
+      .pp-gt-tl-row-band { fill: transparent; transition: fill 80ms; }
+      .pp-gt-tl-row-band.pp-gt-tl-row-sum { fill: rgba(241,245,249,.5); }
+      .pp-gt-tl-row-band.pp-gt-tl-row-sel { fill: rgba(13,148,136,.12); }
+      .pp-gt-tl-row-band.pp-gt-tl-row-hover { fill: rgba(99,102,241,.10); }
+      .pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(13,148,136,.19); }
       .pp-gt-bar-group { cursor: grab; }
       .pp-gt-bar-group:active { cursor: grabbing; }
       .pp-gt-link-dot { opacity: 0; cursor: crosshair; transition: opacity 120ms; }
@@ -156,11 +167,19 @@
       html.dark .pp-gt-cycle-chip, body.dark .pp-gt-cycle-chip { background: rgba(15,23,42,.75); color: #fecdd3; border-color: rgba(251,113,133,.5); }
       html.dark .pp-gt-pin-btn, body.dark .pp-gt-pin-btn { background: rgba(217,119,6,.28); color: #fde68a; border-color: rgba(251,191,36,.45); }
       html.dark table.pp-gt-table tbody tr, body.dark table.pp-gt-table tbody tr { border-color: #1e293b; }
+      html.dark table.pp-gt-table tbody tr:hover, body.dark table.pp-gt-table tbody tr:hover,
+      html.dark table.pp-gt-table tbody tr.pp-gt-row-hover, body.dark table.pp-gt-table tbody tr.pp-gt-row-hover { background: rgba(129,140,248,.18); }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-sel, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(20,184,166,.18); }
+      html.dark table.pp-gt-table tbody tr.pp-gt-row-sel:hover, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel:hover,
+      html.dark table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover { background: rgba(20,184,166,.28); }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-cycle, body.dark table.pp-gt-table tbody tr.pp-gt-row-cycle { background: rgba(244,63,94,.16); }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-done td, body.dark table.pp-gt-table tbody tr.pp-gt-row-done td { color: #94a3b8; }
       html.dark table.pp-gt-table td, body.dark table.pp-gt-table td { border-color: #1e293b; }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-sum, body.dark table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(30,41,59,.82); }
+      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-sum, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-sum { fill: rgba(30,41,59,.45); }
+      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel { fill: rgba(20,184,166,.18); }
+      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-hover, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-hover { fill: rgba(129,140,248,.18); }
+      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(20,184,166,.28); }
       html.dark .pp-gt-caret, body.dark .pp-gt-caret { color: #cbd5e1; }
       html.dark .pp-gt-caret:hover, body.dark .pp-gt-caret:hover { background: #334155; color: #f8fafc; }
       html.dark .pp-gt-cell-input:hover, body.dark .pp-gt-cell-input:hover { background: rgba(30,41,59,.75); border-color: #475569; }
@@ -382,16 +401,18 @@
       }
     }
 
-    // Horizontal row stripes (body SVG coordinates start at y = 0 right under sticky header)
+    // Horizontal row bands & stripes (body SVG coordinates start at y = 0 right under sticky header)
+    const selectedId = uiState && uiState._selectedId ? uiState._selectedId : '';
+    const selectedIds = (uiState && uiState._selectedIds instanceof Set) ? uiState._selectedIds : new Set(selectedId ? [selectedId] : []);
     const rowY = new Map();
     const rowLines = [];
     visibleRows.forEach((r, idx) => {
       const y = idx * rowH;
+      const isSel = r.id === selectedId || selectedIds.has(r.id);
+      const bandCls = ['pp-gt-tl-row-band', r.isSummary ? 'pp-gt-tl-row-sum' : '', isSel ? 'pp-gt-tl-row-sel' : ''].filter(Boolean).join(' ');
       rowY.set(r.id, y + rowH / 2);
-      if (r.isSummary) {
-        rowLines.push(`<rect x="0" y="${y}" width="${totalWidth}" height="${rowH}" fill="${dark ? 'rgba(30,41,59,0.45)' : 'rgba(241,245,249,0.5)'}" />`);
-      }
-      rowLines.push(`<line x1="0" y1="${y + rowH - 0.5}" x2="${totalWidth}" y2="${y + rowH - 0.5}" stroke="${gridCol}" stroke-width="1" />`);
+      rowLines.push(`<rect class="${bandCls}" data-tl-row-id="${esc(r.id)}" x="0" y="${y}" width="${totalWidth}" height="${rowH}" pointer-events="all" />`);
+      rowLines.push(`<line x1="0" y1="${y + rowH - 0.5}" x2="${totalWidth}" y2="${y + rowH - 0.5}" stroke="${gridCol}" stroke-width="1" style="pointer-events:none" />`);
     });
 
     // Dependency Arrows
@@ -556,7 +577,7 @@
         <line x1="${tx.toFixed(1)}" y1="20" x2="${tx.toFixed(1)}" y2="${HEADER_H}" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="4 3" />
         <rect x="${(tx - 17).toFixed(1)}" y="21" width="34" height="14" rx="4" fill="#0ea5e9" />
         <text x="${tx.toFixed(1)}" y="31" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">TODAY</text>`;
-      todayBodySvg = `<line x1="${tx.toFixed(1)}" y1="0" x2="${tx.toFixed(1)}" y2="${bodyH}" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="4 3" />`;
+      todayBodySvg = `<line x1="${tx.toFixed(1)}" y1="0" x2="${tx.toFixed(1)}" y2="${bodyH}" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="4 3" style="pointer-events:none" />`;
     }
 
     const headerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${HEADER_H}" style="display:block">
@@ -577,10 +598,10 @@
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
         </marker>
       </defs>
-      ${bgRects.join('')}
+      <g style="pointer-events:none">${bgRects.join('')}</g>
       ${rowLines.join('')}
-      ${gridLines.join('')}
-      ${depPaths.join('')}
+      <g style="pointer-events:none">${gridLines.join('')}</g>
+      <g style="pointer-events:none">${depPaths.join('')}</g>
       ${bars.join('')}
       <line id="ppGtLinkPreview" x1="0" y1="0" x2="0" y2="0" stroke="#0d9488" stroke-width="2" stroke-dasharray="4 3" style="display:none;pointer-events:none" />
       ${todayBodySvg}
@@ -876,7 +897,7 @@
     const driveTrace = resolveActiveDrivingTrace(scheduled, uiState, selectedId);
     const drivingIds = driveTrace.nodeIds;
     const drivingTargetLabel = driveTrace.targetLabel;
-    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, { ...uiState, _effectiveRowH: effectiveRowH }, scheduled.calendar, deptMap, driveTrace);
+    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, { ...uiState, _effectiveRowH: effectiveRowH, _selectedId: selectedId, _selectedIds: selectedIds }, scheduled.calendar, deptMap, driveTrace);
 
     const statusBadgeCls = syncTone === 'ok' ? 'pp-gt-badge pp-gt-badge-ok'
       : (syncTone === 'warn' ? 'pp-gt-badge pp-gt-badge-warn'
@@ -916,7 +937,7 @@
                 <div class="pp-gt-name-wrap" style="padding-left:${pad}px">
                   ${r.isSummary
                     ? `<button type="button" class="pp-gt-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
-                    : `<span style="width:20px;flex-shrink:0;text-align:center">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
+                    : `<span style="width:var(--gt-caret-sz,20px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
                   ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
                   ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path${drivingTargetLabel ? ` to ${esc(drivingTargetLabel)}` : ''}"></span>` : ''}
                   ${r.hasCycleWarning ? `<span class="pp-gt-badge pp-gt-badge-crit" style="padding:0 4px;font-size:9px" title="Cyclic predecessor detected — click to inspect">&#9888;</span>` : ''}
@@ -1063,7 +1084,7 @@
 
         ${cycleBannerHtml}
 
-        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(14, effectiveRowH - 8)}px;--gt-caret-sz:${Math.max(14, Math.min(20, effectiveRowH - 6))}px;--gt-font-sz:${effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5)}px">
+        <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(12, Math.min(26, effectiveRowH - 4))}px;--gt-caret-sz:${Math.max(12, Math.min(20, effectiveRowH - 4))}px;--gt-caret-font:${effectiveRowH <= 20 ? 10 : 12}px;--gt-cb-sz:${effectiveRowH <= 18 ? 11 : (effectiveRowH <= 22 ? 12 : 13)}px;--gt-font-sz:${effectiveRowH <= 18 ? 9.5 : (effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5))}px;--gt-date-sz:${effectiveRowH <= 18 ? 9 : (effectiveRowH <= 22 ? 9.5 : 10.5)}px">
           <div id="ppGtGridPane" class="pp-gt-grid-pane">
             <table class="pp-gt-table">
               <thead>

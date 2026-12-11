@@ -85,6 +85,79 @@
   let lastPointerShift = false;
   let dialogToastTimer = null;
   let docKeyBound = false;
+  let hoveredTaskId = '';
+
+  function setHoveredRow(dlg, nextId) {
+    if (!dlg || typeof dlg.querySelectorAll !== 'function') return;
+    const id = nextId ? String(nextId) : '';
+    if (id === hoveredTaskId) return;
+    dlg.querySelectorAll('.pp-gt-row-hover').forEach(el => el.classList.remove('pp-gt-row-hover'));
+    dlg.querySelectorAll('.pp-gt-tl-row-hover').forEach(el => el.classList.remove('pp-gt-tl-row-hover'));
+    hoveredTaskId = id;
+    if (!id) return;
+    const safeSelVal = cssEsc(id).replace(/"/g, '\\"');
+    let tr = null;
+    let band = null;
+    try {
+      tr = dlg.querySelector(`table.pp-gt-table tbody tr[data-task-id="${safeSelVal}"]`);
+      band = dlg.querySelector(`.pp-gt-tl-row-band[data-tl-row-id="${safeSelVal}"]`);
+    } catch (_e) {
+      tr = Array.from(dlg.querySelectorAll('table.pp-gt-table tbody tr[data-task-id]')).find(el => el.getAttribute('data-task-id') === id) || null;
+      band = Array.from(dlg.querySelectorAll('.pp-gt-tl-row-band[data-tl-row-id]')).find(el => el.getAttribute('data-tl-row-id') === id) || null;
+    }
+    if (tr) tr.classList.add('pp-gt-row-hover');
+    if (band) band.classList.add('pp-gt-tl-row-hover');
+  }
+
+  function syncPaneScrollbarBottom(gridPane, tlPane) {
+    if (!gridPane || !tlPane || !gridPane.offsetHeight || !tlPane.offsetHeight) return;
+    const gh = Math.max(0, gridPane.offsetHeight - (gridPane.clientHeight || 0));
+    const th = Math.max(0, tlPane.offsetHeight - (tlPane.clientHeight || 0));
+    const tbl = gridPane.querySelector && gridPane.querySelector('table.pp-gt-table');
+    const tlBody = tlPane.querySelector && tlPane.querySelector('.pp-gt-tl-body');
+    if (tbl && tbl.style) tbl.style.marginBottom = `${Math.max(0, th - gh)}px`;
+    if (tlBody && tlBody.style) tlBody.style.paddingBottom = `${Math.max(0, gh - th)}px`;
+  }
+
+  function syncRowHeightIfExpanded(dlg, ctx, effectiveRowH) {
+    if (!dlg || typeof dlg.querySelectorAll !== 'function') return;
+    const trs = Array.from(dlg.querySelectorAll('table.pp-gt-table tbody tr[data-task-id]'));
+    if (trs.length === 0 || typeof trs[0].getBoundingClientRect !== 'function') return;
+    let maxH = 0;
+    trs.forEach(tr => {
+      const h = tr.getBoundingClientRect().height || 0;
+      if (h > maxH) maxH = h;
+    });
+    if (maxH <= 0 || Math.round(maxH) <= effectiveRowH + 0.5) return;
+    const actualH = Math.max(effectiveRowH, Math.ceil(maxH));
+    const split = dlg.querySelector('.pp-gt-split');
+    const tlInner = dlg.querySelector('.pp-gt-tl-inner');
+    const gridPane = dlg.querySelector('#ppGtGridPane');
+    const tlPane = dlg.querySelector('#ppGtTlPane');
+    if (split && split.style) split.style.setProperty('--gt-row-h', `${actualH}px`);
+    const badge = dlg.querySelector('#ppGtRowHBadge');
+    if (badge) badge.textContent = `${actualH}px`;
+    if (tlInner && ctx && ctx.scheduled) {
+      const visRows = V.getVisibleRows(ctx.scheduled, uiState);
+      const scale = V.resolveTimelineScale(
+        ctx.scheduled,
+        visRows,
+        uiState,
+        (tlPane && tlPane.clientWidth > 0) ? tlPane.clientWidth : (ctx.timelineWidth || 720),
+      );
+      const deptMap = {};
+      (Array.isArray(ctx.departments) ? ctx.departments : []).forEach(d => { if (d && d.id) deptMap[d.id] = d; });
+      tlInner.innerHTML = V.buildTimelineSvg(
+        ctx.scheduled,
+        visRows,
+        scale,
+        { ...uiState, selectedId: ctx.selectedId, _effectiveRowH: actualH, _selectedId: ctx.selectedId, _selectedIds: uiState.selectedIds },
+        ctx.scheduled.calendar,
+        deptMap,
+      );
+      syncPaneScrollbarBottom(gridPane, tlPane);
+    }
+  }
 
   function showDialogFeedback(msg, tone) {
     C.toast(msg, tone);
@@ -153,6 +226,7 @@
 
   function close() {
     cancelActivePointerSessions();
+    hoveredTaskId = '';
     if (typeof C.flushPendingTimerNow === 'function') C.flushPendingTimerNow();
     const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
     if (!dlg) return;
@@ -230,6 +304,7 @@
       departments: (C.getDb()?.departments) || [],
     };
 
+    hoveredTaskId = '';
     dlg.innerHTML = V.buildDialogHtml(ctx);
 
     const gridPane = dlg.querySelector('#ppGtGridPane');
@@ -251,7 +326,11 @@
         gridPane.scrollTop = tlPane.scrollTop;
         syncingScroll = false;
       }, { passive: true });
+      syncPaneScrollbarBottom(gridPane, tlPane);
     }
+    const visRowsRendered = V.getVisibleRows(S.activeScheduled, uiState);
+    const effectiveRowH = V.resolveRowHeight(visRowsRendered, uiState, tlHeight);
+    syncRowHeightIfExpanded(dlg, ctx, effectiveRowH);
     if (isDialogOpen() && (!document.activeElement || !dlg.contains(document.activeElement))) {
       try { dlg.focus({ preventScroll: true }); } catch (_e) {}
     }
@@ -557,7 +636,12 @@
     if (!splitterSession) return;
     splitterSession.splitterEl.classList.remove('is-dragging');
     splitterSession = null;
-    if (uiState.zoom === 'fit' || uiState.fitAll) render();
+    if (uiState.zoom === 'fit' || uiState.fitAll) {
+      render();
+    } else if (typeof document !== 'undefined') {
+      const dlg = document.getElementById('ppGanttDialog');
+      if (dlg) syncPaneScrollbarBottom(dlg.querySelector('#ppGtGridPane'), dlg.querySelector('#ppGtTlPane'));
+    }
   }
 
   function stepTimelineZoom(dir) {
@@ -819,6 +903,26 @@
   function wireDialogEvents(dlg) {
     if (dlg.__ppGanttWired) return;
     dlg.__ppGanttWired = true;
+
+    dlg.addEventListener('pointerover', (ev) => {
+      if (splitterSession) return;
+      const t = ev.target;
+      const tr = t && t.closest ? t.closest('tr[data-task-id]') : null;
+      if (tr) {
+        setHoveredRow(dlg, tr.getAttribute('data-task-id'));
+        return;
+      }
+      const tlRowEl = t && t.closest ? t.closest('[data-tl-row-id], g[data-task-id]') : null;
+      if (tlRowEl) {
+        setHoveredRow(dlg, tlRowEl.getAttribute('data-tl-row-id') || tlRowEl.getAttribute('data-task-id'));
+        return;
+      }
+      setHoveredRow(dlg, '');
+    });
+
+    dlg.addEventListener('pointerleave', () => {
+      setHoveredRow(dlg, '');
+    });
 
     dlg.addEventListener('pointerdown', (ev) => {
       lastPointerShift = Boolean(ev.shiftKey);

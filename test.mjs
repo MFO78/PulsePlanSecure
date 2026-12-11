@@ -12565,6 +12565,102 @@ test('Gantt sticky timeline months/weeks header, horizontal + vertical row-paddi
   assert.equal(/\.pp-gt-tl-head\s*\{\s*position:\s*sticky;\s*top:\s*0;\s*z-index:\s*6;/.test(html), true, 'Compiled CSS keeps .pp-gt-tl-head sticky at top:0');
 });
 
+test('Gantt low-padding row alignment clamping & full-line hover highlight across table and SVG', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const db = createSampleDemoDB();
+    const doc = gt.data.createEmptyGantt(db.projects[0], 'Tester', 'p_hover');
+    doc.projectStart = '2026-11-02';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 'sum_1', parentId: null, name: 'Phase 1', deptId: '', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 'task_a', parentId: 'sum_1', name: 'Design', deptId: 'd_eng', durationDays: 5, percentComplete: 20, isMilestone: false, predecessors: [] },
+      { id: 'ms_b', parentId: 'sum_1', name: 'Gate', deptId: 'd_eng', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 'task_a', type: 'FS', lagDays: 0 }] },
+    ];
+    const sched = gt.cpm.scheduleGantt(doc);
+    const visRows = gt.view.getVisibleRows(sched, { filterDept: 'all', hideCompleted: false });
+    const baseCtx = {
+      project: { id: 'p_hover', code: 'HV', name: 'Hover & Alignment' },
+      doc,
+      scheduled: sched,
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: 'task_a',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_HV.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 680,
+      timelineHeight: 460,
+      overlay: null,
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: [],
+    };
+    const ui16 = { zoom: 'week', customPxPerDay: 0, rowHeight: 16, fitAll: false, showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false, selectedIds: new Set(['task_a']) };
+    const ui20 = { ...ui16, rowHeight: 20 };
+    const ui34 = { ...ui16, rowHeight: 34 };
+    const dlg16 = gt.view.buildDialogHtml({ ...baseCtx, uiState: ui16 });
+    const dlg20 = gt.view.buildDialogHtml({ ...baseCtx, uiState: ui20 });
+    const scale = gt.view.resolveTimelineScale(sched, visRows, ui34, 680);
+    const svg34 = gt.view.buildTimelineSvg(sched, visRows, scale, { ...ui34, _effectiveRowH: 34, _selectedId: 'task_a', _selectedIds: ui34.selectedIds }, sched.calendar, {});
+    return { dlg16, dlg20, svg34, rowIds: visRows.map(r => r.id) };
+  })()`, sandbox);
+
+  assert.equal(
+    out.dlg16.includes('--gt-row-h:16px') &&
+    out.dlg16.includes('--gt-input-h:12px') &&
+    out.dlg16.includes('--gt-cb-sz:11px') &&
+    out.dlg16.includes('--gt-date-sz:9px'),
+    true,
+    '16px row padding scales inputs, checkboxes, and dates within the 16px budget'
+  );
+  assert.equal(
+    out.dlg20.includes('--gt-row-h:20px') &&
+    out.dlg20.includes('--gt-input-h:16px') &&
+    out.dlg20.includes('--gt-cb-sz:12px') &&
+    out.dlg20.includes('--gt-date-sz:9.5px'),
+    true,
+    '20px row padding scales inputs, checkboxes, and dates proportionally'
+  );
+  assert.equal(
+    /table\.pp-gt-table tbody td input\[type="checkbox"\]\s*\{[^}]*margin:\s*0 auto;/.test(html) &&
+    /\.pp-gt-cell-input\s*\{[^}]*box-sizing:\s*border-box;[^}]*max-height:\s*calc\(var\(--gt-row-h/.test(html) &&
+    /\.pp-gt-date-input::-webkit-calendar-picker-indicator\s*\{/.test(html),
+    true,
+    'Compiled CSS clamps checkboxes, inputs, and date pickers so table rows cannot expand past low --gt-row-h'
+  );
+  assert.equal(
+    out.dlg16.includes('class="pp-gt-tl-row-band pp-gt-tl-row-sum" data-tl-row-id="sum_1" x="0" y="0"') &&
+    out.dlg16.includes('height="16"') &&
+    out.dlg16.includes('class="pp-gt-tl-row-band pp-gt-tl-row-sel" data-tl-row-id="task_a" x="0" y="16"') &&
+    out.dlg16.includes('class="pp-gt-tl-row-band" data-tl-row-id="ms_b" x="0" y="32"'),
+    true,
+    '16px timeline renders full-width hover/selection row bands aligned at y = idx * 16'
+  );
+  assert.equal(
+    out.svg34.includes('data-tl-row-id="task_a" x="0" y="34"') &&
+    out.svg34.includes('height="34"') &&
+    out.svg34.includes('pointer-events:none'),
+    true,
+    '34px timeline aligns row bands cleanly and sets pointer-events:none on gridlines/arrows'
+  );
+  assert.equal(
+    html.includes('pp-gt-row-hover') &&
+    html.includes('pp-gt-tl-row-hover') &&
+    html.includes('syncPaneScrollbarBottom') &&
+    html.includes('syncRowHeightIfExpanded'),
+    true,
+    'Compiled HTML includes bidirectional full-line hover styles/sync and scrollbar/row-height alignment safeguards'
+  );
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
