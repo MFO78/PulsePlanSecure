@@ -12941,6 +12941,99 @@ test('Gantt PDF 1-Page-Tall fit_page mode, full-width zebra striping, and PDF/Ap
   assert.equal(/\.pp-gt-tl-rows\s+\.pp-gt-tl-row-band:nth-of-type\(even\)/.test(html), true, 'Compiled HTML includes synchronized app SVG zebra striping CSS');
 });
 
+test('Gantt PDF & App timeline headers avoid repeating months on line 2 and prevent date label collisions', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_hdr', code: 'HDR', name: 'Header Ticks' }, 'Tester', 'p_hdr');
+    doc.projectStart = '2026-09-28';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 't1', parentId: null, name: 'Long Multi-Month Stream', durationDays: 145, percentComplete: 25, isMilestone: false, predecessors: [] },
+    ];
+    const sched = gt.cpm.scheduleGantt(doc);
+
+    const checkPdfHeader = (orient) => {
+      const m = gt.pdf.buildPdfModel(doc, sched, { id: 'p_hdr', code: 'HDR', name: 'Header Ticks' }, 'Tester', '2026-12-11', {
+        format: 'a4', orientation: orient, scaleMode: 'fit', showDeps: false, showToday: false,
+      });
+      const tickLabels = [];
+      class MockHdrPdf {
+        constructor(opts) {
+          const isP = opts && opts.orientation === 'portrait';
+          this.internal = { pageSize: { getWidth: () => (isP ? 210 : 297), getHeight: () => (isP ? 297 : 210) } };
+        }
+        addPage() {}
+        setFillColor() {} setDrawColor() {} setTextColor() {} setLineWidth() {} setFont() {} setFontSize() {}
+        getTextWidth(str) { return String(str || '').length * 1.35; }
+        rect() {} roundedRect() {} line() {} lines() {} triangle() {}
+        text(str, x, y) {
+          // Capture bottom-tier timeline tick labels (gridTop=37 Landscape -> y=46.2; gridTop=35 Portrait -> y=44.2)
+          const targetY = orient === 'portrait' ? 44.2 : 46.2;
+          const minTlX = orient === 'portrait' ? 110 : 133;
+          if (Math.abs(y - targetY) < 0.25 && x >= minTlX) {
+            tickLabels.push({ txt: String(str || ''), x, w: String(str || '').length * 1.35 });
+          }
+        }
+      }
+      gt.pdf.renderPdf(MockHdrPdf, m);
+      let overlaps = 0;
+      for (let i = 1; i < tickLabels.length; i++) {
+        if (tickLabels[i - 1].x + tickLabels[i - 1].w >= tickLabels[i].x) overlaps++;
+      }
+      const hasSlashOrMonth = tickLabels.some(t => t.txt.includes('/') || /[A-Za-z]/.test(t.txt));
+      return { count: tickLabels.length, overlaps, hasSlashOrMonth, labels: tickLabels.map(t => t.txt) };
+    };
+
+    const pdfL = checkPdfHeader('landscape');
+    const pdfP = checkPdfHeader('portrait');
+
+    // Check Print Preview bottom-tier tick texts (y="33.5")
+    const mPrint = gt.pdf.buildPdfModel(doc, sched, { id: 'p_hdr', code: 'HDR', name: 'Header Ticks' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'portrait', scaleMode: 'fit', showDeps: false, showToday: false,
+    });
+    const printHtml = gt.pdf.buildPrintHtml(mPrint);
+    const printTickTexts = [...printHtml.matchAll(/<text x="([0-9.]+)" y="33\\.5"[^>]*>([^<]+)<\\/text>/g)]
+      .map(m => ({ x: Number(m[1]), txt: m[2], w: m[2].length * 5.2 }));
+    let printOverlaps = 0;
+    for (let i = 1; i < printTickTexts.length; i++) {
+      if (printTickTexts[i - 1].x + printTickTexts[i - 1].w >= printTickTexts[i].x) printOverlaps++;
+    }
+    const printHasMonthText = printTickTexts.some(t => /[A-Za-z/]/.test(t.txt));
+
+    // Check Interactive App SVG at both week (~7px/d) and month (~2.5px/d) scales
+    const visRows = gt.view.getVisibleRows(sched, { hideCompleted: false });
+    const appWeekSvg = gt.view.buildTimelineSvg(sched, visRows, gt.view.resolveTimelineScale(sched, visRows, { zoom: 'week' }, 720), { showDeps: false }, sched.calendar);
+    const appMonthSvg = gt.view.buildTimelineSvg(sched, visRows, gt.view.resolveTimelineScale(sched, visRows, { zoom: 'custom', customPxPerDay: 2.5 }, 720), { showDeps: false }, sched.calendar);
+    const extractAppBottomTicks = (svg) => {
+      const head = (svg.match(/<div class="pp-gt-tl-head"[\\s\\S]*?<\\/div>/) || [''])[0];
+      return [...head.matchAll(/<text x="([0-9.]+)" y="34"[^>]*>([^<]+)<\\/text>/g)].map(m => ({ x: Number(m[1]), txt: m[2], w: m[2].length * 5.6 }));
+    };
+    const appWeekTicks = extractAppBottomTicks(appWeekSvg);
+    const appMonthTicks = extractAppBottomTicks(appMonthSvg);
+    const hasOverlap = (arr) => arr.some((t, i) => i > 0 && arr[i - 1].x + arr[i - 1].w >= t.x);
+
+    return {
+      pdfL,
+      pdfP,
+      printCount: printTickTexts.length,
+      printOverlaps,
+      printHasMonthText,
+      appWeekCount: appWeekTicks.length,
+      appWeekHasMonth: appWeekTicks.some(t => /[A-Za-z]/.test(t.txt)),
+      appWeekOverlap: hasOverlap(appWeekTicks),
+      appMonthCount: appMonthTicks.length,
+      appMonthHasMonth: appMonthTicks.some(t => /[A-Za-z]/.test(t.txt)),
+      appMonthOverlap: hasOverlap(appMonthTicks),
+    };
+  })()`, sandbox);
+
+  assert.equal(out.pdfL.count > 0 && out.pdfL.overlaps === 0 && !out.pdfL.hasSlashOrMonth, true, 'Landscape PDF renders pure day numbers on line 2 with zero overlap');
+  assert.equal(out.pdfP.count > 0 && out.pdfP.overlaps === 0 && !out.pdfP.hasSlashOrMonth, true, 'Portrait PDF renders pure day numbers on line 2 with zero overlap');
+  assert.equal(out.printCount > 0 && out.printOverlaps === 0 && !out.printHasMonthText, true, 'Print Preview Portrait renders non-overlapping day numbers without repeating months');
+  assert.equal(out.appWeekCount > 0 && !out.appWeekHasMonth && !out.appWeekOverlap, true, 'Interactive App Week zoom renders day-of-month numbers without repeating month names');
+  assert.equal(out.appMonthCount > 0 && !out.appMonthHasMonth && !out.appMonthOverlap, true, 'Interactive App Month zoom avoids repeating month names on line 2');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

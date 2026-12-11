@@ -472,6 +472,7 @@
         const stepDays = pxPerDay >= 3.2 ? 1 : (pxPerDay >= 0.6 ? 7 : 14);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(isPortrait ? 5.4 : 6);
+        let lastTickLabelEndX = tlX - 1;
         for (let dMs = slice.startMs; dMs <= slice.endMs; dMs += DAY_MS) {
           const dt = new Date(dMs);
           const dow = dt.getUTCDay();
@@ -510,9 +511,14 @@
             doc.setDrawColor(226, 232, 240);
             doc.setLineWidth(0.15);
             doc.line(x, gridTop + 5.2, x, bodyTop + bodyH);
-            doc.setTextColor(71, 85, 105);
-            const lbl = stepDays === 1 ? String(dt.getUTCDate()) : `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}`;
-            doc.text(lbl, x + 0.8, gridTop + 9.2);
+            const lbl = String(dt.getUTCDate());
+            const lblX = x + 0.8;
+            const lblW = typeof doc.getTextWidth === 'function' ? doc.getTextWidth(lbl) : lbl.length * 1.35;
+            if (lblX >= tlX + 0.5 && lblX >= lastTickLabelEndX + 1.4 && lblX + lblW <= tlX + tlW - 0.5) {
+              doc.setTextColor(71, 85, 105);
+              doc.text(lbl, lblX, gridTop + 9.2);
+              lastTickLabelEndX = lblX + lblW;
+            }
           }
         }
 
@@ -1271,6 +1277,7 @@
       mCur = nextM;
     }
 
+    let lastTickLabelEndX = -10;
     for (let dMs = slice.startMs; dMs <= slice.endMs; dMs += DAY_MS) {
       const dt = new Date(dMs);
       const dow = dt.getUTCDay();
@@ -1296,8 +1303,13 @@
       if (isTick && x >= 0 && x <= svgW - 2) {
         const lx = snapLine(x);
         parts.push(`<line x1="${lx}" y1="20" x2="${lx}" y2="${totalH}" stroke="#e2e8f0" stroke-width="0.85"/>`);
-        const lbl = stepDays === 1 ? String(dt.getUTCDate()) : `${dt.getUTCDate()} ${MONTHS_SHORT[dt.getUTCMonth()]}`;
-        parts.push(`<text x="${(x + 2).toFixed(1)}" y="33.5" font-size="8.5" fill="#475569">${lbl}</text>`);
+        const lbl = String(dt.getUTCDate());
+        const lblX = x + 2;
+        const lblW = lbl.length * 5.2 + 2;
+        if (lblX >= 2 && lblX >= lastTickLabelEndX + 4 && lblX + lblW <= svgW - 1) {
+          parts.push(`<text x="${lblX.toFixed(1)}" y="33.5" font-size="8.5" fill="#475569">${lbl}</text>`);
+          lastTickLabelEndX = lblX + lblW;
+        }
       }
     }
     if (rowDividers.length > 0) parts.push(rowDividers.join(''));

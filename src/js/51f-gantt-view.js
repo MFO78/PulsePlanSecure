@@ -365,6 +365,7 @@
     const step = pxPerDay >= 20 ? 'day' : (pxPerDay >= 5 ? 'week' : (pxPerDay >= 1.2 ? 'month' : 'quarter'));
     let prevWasShutdown = false;
     let prevPartialWeek = '';
+    let lastTickLabelEndX = -10;
     for (let dMs = spanStartMs; dMs <= spanEndMs; dMs += DAY_MS) {
       const dt = new Date(dMs);
       const dow = dt.getUTCDay();
@@ -394,19 +395,43 @@
       if (step === 'day') {
         hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.7" />`);
         gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.7" />`);
-        hdrParts.push(`<text x="${(x + pxPerDay / 2).toFixed(1)}" y="34" text-anchor="middle" font-size="9.5" fill="${subText}">${dt.getUTCDate()}</text>`);
+        const lbl = String(dt.getUTCDate());
+        const cxLbl = x + pxPerDay / 2;
+        const lblW = lbl.length * 5.6 + 2;
+        if (cxLbl - lblW / 2 >= lastTickLabelEndX + 2 && cxLbl + lblW / 2 <= totalWidth - 1) {
+          hdrParts.push(`<text x="${cxLbl.toFixed(1)}" y="34" text-anchor="middle" font-size="9.5" fill="${subText}">${lbl}</text>`);
+          lastTickLabelEndX = cxLbl + lblW / 2;
+        }
       } else if (step === 'week' && dow === 1) {
         hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.85" />`);
         gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.85" />`);
-        hdrParts.push(`<text x="${(x + 3).toFixed(1)}" y="34" font-size="9.5" fill="${subText}">${dt.getUTCDate()} ${MONTHS_SHORT[dt.getUTCMonth()]}</text>`);
-      } else if (step === 'month' && dt.getUTCDate() === 1) {
-        hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.9" />`);
-        gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.9" />`);
-        hdrParts.push(`<text x="${(x + 3).toFixed(1)}" y="34" font-size="9.5" fill="${subText}">${MONTHS_SHORT[dt.getUTCMonth()]}</text>`);
+        const lbl = String(dt.getUTCDate());
+        const lblX = x + 3;
+        const lblW = lbl.length * 5.6 + 2;
+        if (lblX >= 2 && lblX >= lastTickLabelEndX + 5 && lblX + lblW <= totalWidth - 2) {
+          hdrParts.push(`<text x="${lblX.toFixed(1)}" y="34" font-size="9.5" fill="${subText}">${lbl}</text>`);
+          lastTickLabelEndX = lblX + lblW;
+        }
+      } else if (step === 'month' && dow === 1) {
+        hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.8" />`);
+        gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.8" />`);
+        const lbl = String(dt.getUTCDate());
+        const lblX = x + 2.5;
+        const lblW = lbl.length * 5.6 + 2;
+        if (lblX >= 2 && lblX >= lastTickLabelEndX + 7 && lblX + lblW <= totalWidth - 2) {
+          hdrParts.push(`<text x="${lblX.toFixed(1)}" y="34" font-size="9" fill="${subText}">${lbl}</text>`);
+          lastTickLabelEndX = lblX + lblW;
+        }
       } else if (step === 'quarter' && dt.getUTCDate() === 1 && dt.getUTCMonth() % 3 === 0) {
         hdrParts.push(`<line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${HEADER_H}" stroke="${gridCol}" stroke-width="0.9" />`);
         gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${bodyH}" stroke="${gridCol}" stroke-width="0.9" />`);
-        hdrParts.push(`<text x="${(x + 3).toFixed(1)}" y="34" font-size="9" fill="${subText}">Q${Math.floor(dt.getUTCMonth() / 3) + 1} '${String(dt.getUTCFullYear()).slice(2)}</text>`);
+        const lbl = `Q${Math.floor(dt.getUTCMonth() / 3) + 1} '${String(dt.getUTCFullYear()).slice(2)}`;
+        const lblX = x + 3;
+        const lblW = lbl.length * 5.2 + 2;
+        if (lblX >= 2 && lblX >= lastTickLabelEndX + 4 && lblX + lblW <= totalWidth - 2) {
+          hdrParts.push(`<text x="${lblX.toFixed(1)}" y="34" font-size="9" fill="${subText}">${lbl}</text>`);
+          lastTickLabelEndX = lblX + lblW;
+        }
       }
     }
 
