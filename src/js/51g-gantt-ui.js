@@ -34,10 +34,11 @@
   function savePrintPrefs(opts) {
     if (!opts || typeof opts !== 'object' || shouldSuppressPrintStorage()) return;
     try {
+      const scaleMode = (opts.scaleMode === 'tile' || opts.scaleMode === 'fit_page') ? opts.scaleMode : 'fit';
       const payload = JSON.stringify({
         orientation: opts.orientation === 'portrait' ? 'portrait' : 'landscape',
         format: opts.format === 'a3' ? 'a3' : 'a4',
-        scaleMode: opts.scaleMode === 'tile' ? 'tile' : 'fit',
+        scaleMode,
       });
       if (typeof safeSetStorage === 'function') safeSetStorage(PRINT_PREFS_KEY, payload);
       else if (typeof localStorage !== 'undefined') localStorage.setItem(PRINT_PREFS_KEY, payload);
@@ -69,7 +70,7 @@
     pdfOpts: {
       orientation: initPrintPrefs.orientation === 'portrait' ? 'portrait' : 'landscape',
       format: initPrintPrefs.format === 'a3' ? 'a3' : 'a4',
-      scaleMode: initPrintPrefs.scaleMode === 'tile' ? 'tile' : 'fit',
+      scaleMode: (initPrintPrefs.scaleMode === 'tile' || initPrintPrefs.scaleMode === 'fit_page') ? initPrintPrefs.scaleMode : 'fit',
       highlightCritical: true,
       showDeps: true,
       includeCompleted: true,
@@ -807,10 +808,12 @@
 
   /* ---------- Export / Import Handlers ---------- */
   function readPdfFormOpts(form) {
-    const opts = {
-      orientation: form.querySelector('select[name="orientation"]')?.value === 'portrait' ? 'portrait' : 'landscape',
-      format: form.querySelector('select[name="format"]')?.value === 'a3' ? 'a3' : 'a4',
-      scaleMode: form.querySelector('select[name="scaleMode"]')?.value === 'tile' ? 'tile' : 'fit',
+      const rawScale = form.querySelector('select[name="scaleMode"]')?.value;
+      const scaleMode = (rawScale === 'tile' || rawScale === 'fit_page') ? rawScale : 'fit';
+      const opts = {
+        orientation: form.querySelector('select[name="orientation"]')?.value === 'portrait' ? 'portrait' : 'landscape',
+        format: form.querySelector('select[name="format"]')?.value === 'a3' ? 'a3' : 'a4',
+        scaleMode,
       highlightCritical: Boolean(form.querySelector('input[name="highlightCritical"]')?.checked),
       showDeps: Boolean(form.querySelector('input[name="showDeps"]')?.checked),
       includeCompleted: Boolean(form.querySelector('input[name="includeCompleted"]')?.checked),
@@ -1208,7 +1211,7 @@
         if (latestPrefs.format === 'a3' || latestPrefs.format === 'a4') {
           uiState.pdfOpts.format = latestPrefs.format;
         }
-        if (latestPrefs.scaleMode === 'fit' || latestPrefs.scaleMode === 'tile') {
+        if (latestPrefs.scaleMode === 'fit' || latestPrefs.scaleMode === 'fit_page' || latestPrefs.scaleMode === 'tile') {
           uiState.pdfOpts.scaleMode = latestPrefs.scaleMode;
         }
         uiState.overlay = { type: 'pdf' };

@@ -87,7 +87,7 @@
   function buildPdfModel(ganttDoc, scheduled, project, userName, dateStr, opts = {}) {
     const format = opts.format === 'a3' ? 'a3' : 'a4';
     const orientation = opts.orientation === 'portrait' ? 'portrait' : 'landscape';
-    const scaleMode = opts.scaleMode === 'tile' ? 'tile' : 'fit';
+    const scaleMode = (opts.scaleMode === 'tile' || opts.scaleMode === 'fit_page') ? opts.scaleMode : 'fit';
     const showDeps = opts.showDeps !== false;
     const highlightCritical = opts.highlightCritical !== false;
     const includeCompleted = opts.includeCompleted !== false;
@@ -251,9 +251,11 @@
     const availContH = Math.max(30, pageH - margin - footerH - contPageGridTop - tlHeaderH);
 
     // Precompute authoritative row heights with up to 2 wrapped lines for long task names & multi-predecessor lists
+    const isFitPage = model.scaleMode === 'fit_page';
+    const baseFontSize = isPortrait ? 6.4 : 6.8;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(isPortrait ? 6.4 : 6.8);
-    const preparedRows = (model.rows || []).map((r, idx) => {
+    doc.setFontSize(baseFontSize);
+    let preparedRows = (model.rows || []).map((r, idx) => {
       const indentMm = Math.min(isPortrait ? 8.5 : 12, (r.depth || 0) * (isPortrait ? 2.0 : 2.5));
       const prefix = r.isMilestone ? '* ' : '';
       doc.setFont('helvetica', r.isSummary ? 'bold' : 'normal');
@@ -273,9 +275,30 @@
       };
     });
 
+    let pdfRowScale = 1;
+    let tableFontSize = baseFontSize;
     const vChunks = [];
     if (preparedRows.length === 0) {
       vChunks.push({ rows: [], startIdx: 0, isFirst: true, bodyH: singleRowH });
+    } else if (isFitPage) {
+      const naturalH = preparedRows.reduce((acc, r) => acc + r._rowH, 0);
+      if (naturalH > availFirstH) {
+        const singlePassH = preparedRows.length * singleRowH;
+        const targetRowH = singlePassH <= availFirstH ? singleRowH : (availFirstH / preparedRows.length);
+        pdfRowScale = Math.min(1, targetRowH / singleRowH);
+        tableFontSize = Math.max(4.1, baseFontSize * (0.45 + 0.55 * pdfRowScale));
+        doc.setFontSize(tableFontSize);
+        preparedRows = preparedRows.map(r => {
+          const prefix = r.isMilestone ? '* ' : '';
+          doc.setFont('helvetica', r.isSummary ? 'bold' : 'normal');
+          const nameLines = [fitText(doc, prefix + r.name, leftCols.name - 2.2 - r._indentMm)];
+          doc.setFont('helvetica', 'normal');
+          const predLines = [fitText(doc, r.predecessorText || '', leftCols.pred - 1.4)];
+          return { ...r, _nameLines: nameLines, _predLines: predLines, _rowH: targetRowH };
+        });
+      }
+      const totalBodyH = preparedRows.reduce((acc, r) => acc + r._rowH, 0);
+      vChunks.push({ rows: preparedRows, startIdx: 0, isFirst: true, bodyH: Math.max(2.5, totalBodyH) });
     } else {
       let idx = 0;
       let isFirst = true;
@@ -395,15 +418,15 @@
         const bodyH = vChunk.bodyH;
 
         // Table + Timeline Header Frame
-        doc.setFillColor(241, 245, 249);
-        doc.setDrawColor(203, 213, 225);
-        doc.setLineWidth(0.2);
+        doc.setFillColor(226, 232, 240);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.24);
         doc.rect(margin, gridTop, contentW, tlHeaderH, 'FD');
 
         // Left Table Column Headers
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(isPortrait ? 6.4 : 7);
-        doc.setTextColor(51, 65, 85);
+        doc.setTextColor(15, 23, 42);
         let cx = margin;
         const cols = [
           { w: leftCols.id, label: 'ID', align: 'right' },
@@ -415,42 +438,35 @@
           { w: leftCols.pred, label: 'Pred', align: 'left' },
           { w: leftCols.pct, label: '%', align: 'right' },
         ];
+        const colDividers = [];
         cols.forEach(c => {
-          doc.line(cx + c.w, gridTop, cx + c.w, gridTop + tlHeaderH + bodyH);
+          colDividers.push(cx + c.w);
           const tx = c.align === 'right' ? cx + c.w - 1.2 : (c.align === 'center' ? cx + c.w / 2 : cx + 1.2);
           doc.text(c.label, tx, gridTop + tlHeaderH - 3.2, { align: c.align });
           cx += c.w;
         });
 
-        // Timeline Calendar Header + Gridlines
+        // Precompute row Y coordinates and paint full-width zebra + summary shading across BOTH table & timeline
+        const rowSlots = [];
+        let preRy = bodyTop;
+        vChunk.rows.forEach((r, rIdx) => {
+          const rh = r._rowH;
+          const ry = preRy;
+          preRy += rh;
+          rowSlots.push({ r, rIdx, ry, rowH: rh });
+          if (r.isSummary) {
+            doc.setFillColor(228, 234, 242);
+            doc.rect(margin, ry, contentW, rh, 'F');
+          } else if (rIdx % 2 === 1) {
+            doc.setFillColor(241, 245, 249);
+            doc.rect(margin, ry, contentW, rh, 'F');
+          }
+        });
+
+        // Timeline Calendar Header + Gridlines + Vertical Shading (weekend shading preserves zebra bands)
         const sliceSpanMs = Math.max(DAY_MS, slice.endMs - slice.startMs + DAY_MS);
         const msToX = (ms) => tlX + ((ms - slice.startMs) / sliceSpanMs) * tlW;
 
-        // Top tier: Months
-        let mCur = Date.UTC(new Date(slice.startMs).getUTCFullYear(), new Date(slice.startMs).getUTCMonth(), 1);
-        doc.setFontSize(isPortrait ? 6.2 : 6.8);
-        doc.setFont('helvetica', 'bold');
-        while (mCur <= slice.endMs) {
-          const dt = new Date(mCur);
-          const nextM = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1);
-          const x0 = Math.max(tlX, msToX(mCur));
-          const x1 = Math.min(tlX + tlW, msToX(nextM));
-          if (x1 - x0 >= 4) {
-            const cellW = x1 - x0;
-            doc.setDrawColor(203, 213, 225);
-            doc.line(x0, gridTop, x0, gridTop + tlHeaderH / 2);
-            const fullLbl = `${MONTHS_SHORT[dt.getUTCMonth()]} ${String(dt.getUTCFullYear()).slice(2)}`;
-            const shortLbl = MONTHS_SHORT[dt.getUTCMonth()];
-            const wOf = (s) => (typeof doc.getTextWidth === 'function' ? doc.getTextWidth(s) : s.length * 1.6);
-            doc.setTextColor(30, 41, 59);
-            if (wOf(fullLbl) + 2.5 <= cellW) doc.text(fullLbl, x0 + 1.5, gridTop + 3.8);
-            else if (wOf(shortLbl) + 2.2 <= cellW) doc.text(shortLbl, x0 + 1.2, gridTop + 3.8);
-          }
-          mCur = nextM;
-        }
-        doc.line(tlX, gridTop + 5.2, tlX + tlW, gridTop + 5.2);
-
-        // Bottom tier: Weeks or Days + Weekend/Shutdown/Holiday Shading
         const cal = model.calendar;
         const pxPerDay = tlW / slice.calDays;
         const stepDays = pxPerDay >= 3.2 ? 1 : (pxPerDay >= 0.6 ? 7 : 14);
@@ -467,14 +483,22 @@
           const isPartial = Boolean(cal && cal.partialHolidayDates && cal.partialHolidayDates.has(iso));
           if (wDay > 0.2) {
             if (isShutdown) {
-              doc.setFillColor(255, 228, 230);
+              doc.setFillColor(254, 226, 226);
               doc.rect(x, bodyTop, wDay, bodyH, 'F');
             } else if (isHol) {
               doc.setFillColor(254, 243, 199);
               doc.rect(x, bodyTop, wDay, bodyH, 'F');
             } else if (pxPerDay >= 1.0 && (dow === 0 || dow === 6)) {
-              doc.setFillColor(248, 250, 252);
-              doc.rect(x, bodyTop, wDay, bodyH, 'F');
+              if (rowSlots.length > 0) {
+                rowSlots.forEach(sl => {
+                  const colBg = sl.r.isSummary ? [220, 227, 237] : (sl.rIdx % 2 === 1 ? [234, 239, 246] : [244, 247, 251]);
+                  doc.setFillColor(...colBg);
+                  doc.rect(x, sl.ry, wDay, sl.rowH, 'F');
+                });
+              } else {
+                doc.setFillColor(244, 247, 251);
+                doc.rect(x, bodyTop, wDay, bodyH, 'F');
+              }
             }
             if (isPartial) {
               doc.setFillColor(139, 92, 246);
@@ -484,45 +508,78 @@
           const isTick = stepDays === 1 || (stepDays === 7 && dow === 1) || (stepDays === 14 && dow === 1 && Math.round((dMs - slice.startMs) / DAY_MS) % 14 < 7);
           if (isTick && x >= tlX && x <= tlX + tlW - 2) {
             doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.15);
             doc.line(x, gridTop + 5.2, x, bodyTop + bodyH);
-            doc.setTextColor(100, 116, 139);
+            doc.setTextColor(71, 85, 105);
             const lbl = stepDays === 1 ? String(dt.getUTCDate()) : `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}`;
             doc.text(lbl, x + 0.8, gridTop + 9.2);
           }
         }
 
-        // Rows
+        // Top tier: Months + full-height month boundary guide lines
+        let mCur = Date.UTC(new Date(slice.startMs).getUTCFullYear(), new Date(slice.startMs).getUTCMonth(), 1);
+        doc.setFontSize(isPortrait ? 6.2 : 6.8);
+        doc.setFont('helvetica', 'bold');
+        while (mCur <= slice.endMs) {
+          const dt = new Date(mCur);
+          const nextM = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1);
+          const x0 = Math.max(tlX, msToX(mCur));
+          const x1 = Math.min(tlX + tlW, msToX(nextM));
+          if (x1 - x0 >= 4) {
+            const cellW = x1 - x0;
+            doc.setDrawColor(148, 163, 184);
+            doc.setLineWidth(0.22);
+            doc.line(x0, gridTop, x0, gridTop + tlHeaderH / 2);
+            if (x0 > tlX + 0.5 && x0 < tlX + tlW - 0.5) {
+              doc.setDrawColor(203, 213, 225);
+              doc.setLineWidth(0.22);
+              doc.line(x0, bodyTop, x0, bodyTop + bodyH);
+            }
+            const fullLbl = `${MONTHS_SHORT[dt.getUTCMonth()]} ${String(dt.getUTCFullYear()).slice(2)}`;
+            const shortLbl = MONTHS_SHORT[dt.getUTCMonth()];
+            const wOf = (s) => (typeof doc.getTextWidth === 'function' ? doc.getTextWidth(s) : s.length * 1.6);
+            doc.setTextColor(15, 23, 42);
+            if (wOf(fullLbl) + 2.5 <= cellW) doc.text(fullLbl, x0 + 1.5, gridTop + 3.8);
+            else if (wOf(shortLbl) + 2.2 <= cellW) doc.text(shortLbl, x0 + 1.2, gridTop + 3.8);
+          }
+          mCur = nextM;
+        }
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.2);
+        doc.line(tlX, gridTop + 5.2, tlX + tlW, gridTop + 5.2);
+        colDividers.forEach(dx => {
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.18);
+          doc.line(dx, gridTop, dx, gridTop + tlHeaderH + bodyH);
+        });
+
+        // Rows text & Timeline bars
         const rowGeomMap = new Map();
         const deferredBarLabels = [];
-        let curRy = bodyTop;
-        vChunk.rows.forEach((r, rIdx) => {
-          const rowH = r._rowH;
-          const ry = curRy;
-          curRy += rowH;
-          rowGeomMap.set(String(r.id), { cy: ry + rowH / 2, rowH, ry });
+        rowSlots.forEach(({ r, ry, rowH }) => {
+          const rScale = Math.min(1, rowH / singleRowH);
+          const rowFontSz = isFitPage ? tableFontSize : baseFontSize;
+          rowGeomMap.set(String(r.id), { cy: ry + rowH / 2, rowH, ry, rScale });
 
-          if (rIdx % 2 === 1) {
-            doc.setFillColor(248, 250, 252);
-            doc.rect(margin, ry, tableW, rowH, 'F');
-          }
-          doc.setDrawColor(226, 232, 240);
-          doc.line(margin, ry + rowH, margin + contentW, ry + rowH);
-
-          // Left columns text
           const isSum = Boolean(r.isSummary);
           const isCrit = model.highlightCritical && Boolean(r.isCritical);
           const isDone = Boolean(r.isCompleted);
-          const singleMidY = ry + rowH / 2 + 1.1;
+          doc.setDrawColor(isSum ? 186 : 218, isSum ? 198 : 226, isSum ? 214 : 236);
+          doc.setLineWidth(isSum ? 0.24 : 0.16);
+          doc.line(margin, ry + rowH, margin + contentW, ry + rowH);
 
-          doc.setFontSize(isPortrait ? 6.4 : 6.8);
+          // Left columns text
+          const singleMidY = ry + rowH / 2 + rowFontSz * 0.145;
+
+          doc.setFontSize(rowFontSz);
           let colX = margin;
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(100, 116, 139);
+          doc.setFont('helvetica', isSum ? 'bold' : 'normal');
+          doc.setTextColor(isSum ? 51 : 71, isSum ? 65 : 85, isSum ? 85 : 105);
           doc.text(fitText(doc, String(r.rowNum || (r._globalIdx + 1)), leftCols.id - 1.4), colX + leftCols.id - 1.1, singleMidY, { align: 'right' });
           colX += leftCols.id;
 
           doc.setFont('helvetica', isSum ? 'bold' : 'normal');
-          doc.setTextColor(isCrit ? 190 : (isDone ? 4 : 30), isCrit ? 18 : (isDone ? 120 : 41), isCrit ? 60 : (isDone ? 87 : 59));
+          doc.setTextColor(isCrit ? 185 : (isDone ? 4 : 15), isCrit ? 28 : (isDone ? 120 : 23), isCrit ? 28 : (isDone ? 87 : 42));
 
           doc.text(fitText(doc, r.wbs, leftCols.wbs - 1.8), colX + 1.1, singleMidY);
           colX += leftCols.wbs;
@@ -536,8 +593,8 @@
           }
           colX += leftCols.name;
 
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(71, 85, 105);
+          doc.setFont('helvetica', isSum ? 'bold' : 'normal');
+          doc.setTextColor(isSum ? 15 : 51, isSum ? 23 : 65, isSum ? 42 : 85);
           doc.text(`${r.durationDays}d`, colX + leftCols.dur - 1.2, singleMidY, { align: 'right' });
           colX += leftCols.dur;
 
@@ -569,11 +626,12 @@
           const cy = ry + rowH / 2;
 
           // Baseline bar / diamond underlay
+          const baseUnderOffset = Math.max(0.55, 1.5 * rScale);
           if (model.showBaseline && Number.isFinite(r.baselineStartMs) && Number.isFinite(r.baselineFinishMs)) {
             if (r.isMilestone) {
               const bCx = msToX(r.baselineStartMs + DAY_MS * 0.5);
               if (bCx >= tlX && bCx <= tlX + tlW) {
-                drawDiamond(doc, bCx, ry + rowH - 1.7, 1.15, [226, 232, 240], [100, 116, 139]);
+                drawDiamond(doc, bCx, ry + rowH - baseUnderOffset, Math.max(0.55, 1.15 * rScale), [226, 232, 240], [100, 116, 139]);
               }
             } else {
               const bx0 = Math.max(tlX, msToX(r.baselineStartMs));
@@ -582,7 +640,7 @@
                 const bbw = Math.min(tlX + tlW - bx0, Math.max(1.0, bx1 - bx0));
                 if (bbw > 0.2) {
                   doc.setFillColor(148, 163, 184);
-                  doc.rect(bx0, ry + rowH - 1.5, bbw, 1.0, 'F');
+                  doc.rect(bx0, ry + rowH - baseUnderOffset, bbw, Math.max(0.45, 1.0 * rScale), 'F');
                 }
               }
             }
@@ -591,16 +649,18 @@
           if (r.isMilestone) {
             const mCx = msToX(bStartMs + DAY_MS * 0.5);
             if (mCx >= tlX && mCx <= tlX + tlW) {
+              const msR = Math.max(0.85, 1.8 * rScale);
               const fill = isDone ? [5, 150, 105] : (isCrit ? [225, 29, 72] : [217, 119, 6]);
               const stroke = isDone ? [4, 120, 87] : (isCrit ? [159, 18, 57] : [146, 64, 14]);
-              drawDiamond(doc, mCx, cy, 1.8, fill, stroke);
+              drawDiamond(doc, mCx, cy, msR, fill, stroke);
               const rightSpace = tlX + tlW - (mCx + 3);
               const leftSpace = (mCx - 3) - tlX;
               const slipTxt = (model.showBaseline && typeof r.finishVarianceDays === 'number' && r.finishVarianceDays !== 0)
                 ? ` (${r.finishVarianceDays > 0 ? '+' : ''}${r.finishVarianceDays}d)`
                 : '';
               const msLabel = r.name + slipTxt;
-              const fontSizeMs = isPortrait ? 5.4 : 6.0;
+              const fontSizeMs = Math.max(3.8, (isPortrait ? 5.4 : 6.0) * (0.45 + 0.55 * rScale));
+              const msTextDy = fontSizeMs * 0.16;
               doc.setFontSize(fontSizeMs);
               doc.setFont('helvetica', 'bold');
               const maxLblW = isPortrait ? 38 : 55;
@@ -610,16 +670,16 @@
                 deferredBarLabels.push(() => {
                   doc.setFontSize(fontSizeMs);
                   doc.setFont('helvetica', 'bold');
-                  doc.setTextColor(51, 65, 85);
-                  doc.text(txtOut, mCx + 3, cy + 1.0);
+                  doc.setTextColor(15, 23, 42);
+                  doc.text(txtOut, mCx + msR + 1.2, cy + msTextDy);
                 });
               } else if (leftSpace >= 8) {
                 const txtOut = fitText(doc, msLabel, Math.min(maxLblW, leftSpace));
                 deferredBarLabels.push(() => {
                   doc.setFontSize(fontSizeMs);
                   doc.setFont('helvetica', 'bold');
-                  doc.setTextColor(51, 65, 85);
-                  doc.text(txtOut, mCx - 3, cy + 1.0, { align: 'right' });
+                  doc.setTextColor(15, 23, 42);
+                  doc.text(txtOut, mCx - msR - 1.2, cy + msTextDy, { align: 'right' });
                 });
               }
             }
@@ -633,34 +693,37 @@
             const estW = (typeof doc.getTextWidth === 'function' ? doc.getTextWidth(pdfSafe(lblTxt)) : pdfSafe(lblTxt).length * 1.4) + 1;
             const maxLblW = isPortrait ? 38 : 55;
             if (isSum) {
-              const syTop = cy - 1.3;
+              const sumH = Math.max(0.8, 1.6 * rScale);
+              const sumTick = Math.max(0.65, 1.4 * rScale);
+              const syTop = cy - sumH * 0.8;
               doc.setFillColor(51, 65, 85);
-              doc.rect(visX0, syTop, bw, 1.6, 'F');
-              if (rawX0 >= tlX && rawX0 + 1.5 <= tlX + tlW) doc.triangle(rawX0, syTop + 1.6, rawX0 + 1.5, syTop + 1.6, rawX0, syTop + 3.0, 'F');
-              if (rawX1 - 1.5 >= tlX && rawX1 <= tlX + tlW) doc.triangle(rawX1, syTop + 1.6, rawX1 - 1.5, syTop + 1.6, rawX1, syTop + 3.0, 'F');
+              doc.rect(visX0, syTop, bw, sumH, 'F');
+              if (rawX0 >= tlX && rawX0 + sumTick <= tlX + tlW) doc.triangle(rawX0, syTop + sumH, rawX0 + sumTick, syTop + sumH, rawX0, syTop + sumH + sumTick, 'F');
+              if (rawX1 - sumTick >= tlX && rawX1 <= tlX + tlW) doc.triangle(rawX1, syTop + sumH, rawX1 - sumTick, syTop + sumH, rawX1, syTop + sumH + sumTick, 'F');
               if (r.percentComplete > 0 && progVisX1 > visX0 + 0.2) {
                 const pw = Math.min(bw, Math.max(0.6, progVisX1 - visX0));
                 doc.setFillColor(16, 185, 129);
-                doc.rect(visX0, syTop + 0.3, pw, 0.9, 'F');
+                doc.rect(visX0, syTop + sumH * 0.2, pw, Math.max(0.45, sumH * 0.56), 'F');
               }
-              const fontSizeSum = isPortrait ? 5.3 : 5.8;
+              const fontSizeSum = Math.max(3.8, (isPortrait ? 5.3 : 5.8) * (0.45 + 0.55 * rScale));
+              const sumTextDy = fontSizeSum * 0.15;
               doc.setFontSize(fontSizeSum);
               doc.setFont('helvetica', 'bold');
               if (rightRoom >= Math.min(estW, maxLblW)) {
                 const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, rightRoom));
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 + bw + 1.8, cy + sumTextDy); });
               } else if (leftRoom >= Math.min(estW, maxLblW)) {
                 const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, leftRoom));
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 - 1.8, cy + sumTextDy, { align: 'right' }); });
               } else if (bw >= 16 && (bw - 4.4) >= Math.max(rightRoom, leftRoom)) {
                 const txtOut = fitText(doc, lblTxt, bw - 4.4);
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 + 2.2, syTop + 3.2); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 + 2.2, syTop + sumH + sumTextDy * 2); });
               } else if (rightRoom >= leftRoom && rightRoom >= 8) {
                 const txtOut = fitText(doc, lblTxt, rightRoom);
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 + bw + 1.8, cy + sumTextDy); });
               } else if (leftRoom >= 8) {
                 const txtOut = fitText(doc, lblTxt, leftRoom);
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 41, 59); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeSum); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 - 1.8, cy + sumTextDy, { align: 'right' }); });
               }
             } else {
               const deptObj = model.colorByDept && r.deptId ? model.deptMap[r.deptId] : null;
@@ -675,16 +738,19 @@
               }
               doc.setFillColor(...baseFill);
               doc.setDrawColor(...borderCol);
-              doc.setLineWidth(isCrit && deptObj ? 0.42 : 0.2);
-              const barH = (model.showBaseline && Number.isFinite(r.baselineStartMs)) ? 2.8 : 3.2;
-              const barY = cy - barH / 2 - ((model.showBaseline && Number.isFinite(r.baselineStartMs)) ? 0.4 : 0);
-              doc.roundedRect(visX0, barY, bw, barH, 0.8, 0.8, 'FD');
+              doc.setLineWidth(isCrit && deptObj ? 0.36 : 0.18);
+              const hasTaskBase = model.showBaseline && Number.isFinite(r.baselineStartMs);
+              const barH = Math.max(1.2, ((hasTaskBase ? 2.8 : 3.2) * rScale));
+              const barY = cy - barH / 2 - (hasTaskBase ? 0.4 * rScale : 0);
+              const rx = Math.min(0.8, barH * 0.25);
+              doc.roundedRect(visX0, barY, bw, barH, rx, rx, 'FD');
               if (r.percentComplete > 0 && progVisX1 > visX0 + 0.2) {
                 const pw = Math.min(bw, Math.max(0.6, progVisX1 - visX0));
                 doc.setFillColor(...progFill);
-                doc.roundedRect(visX0, barY, pw, barH, 0.7, 0.7, 'F');
+                doc.roundedRect(visX0, barY, pw, barH, rx * 0.85, rx * 0.85, 'F');
               }
-              const fontSizeTask = isPortrait ? 5.3 : 5.8;
+              const fontSizeTask = Math.max(3.8, (isPortrait ? 5.3 : 5.8) * (0.45 + 0.55 * rScale));
+              const taskTextDy = fontSizeTask * 0.15;
               doc.setFontSize(fontSizeTask);
               doc.setFont('helvetica', 'normal');
               const uniformInside = bw >= 20 && (r.percentComplete === 0 || r.percentComplete === 100)
@@ -692,28 +758,28 @@
               if (uniformInside) {
                 const tc = r.percentComplete === 100 ? [255, 255, 255] : [15, 23, 42];
                 const txtOut = fitText(doc, lblTxt, bw - 3.2);
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(...tc); doc.text(txtOut, visX0 + 1.6, cy + 0.9); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(...tc); doc.text(txtOut, visX0 + 1.6, cy + taskTextDy); });
               } else if (rightRoom >= Math.min(estW, maxLblW) || (rightRoom >= 12 && rightRoom >= leftRoom && (r.percentComplete > 0 && r.percentComplete < 100 ? rightRoom >= bw - 4 : true))) {
                 const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, rightRoom));
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 + bw + 1.8, cy + taskTextDy); });
               } else if (leftRoom >= Math.min(estW, maxLblW) || (leftRoom >= 12 && leftRoom >= rightRoom)) {
                 const txtOut = fitText(doc, lblTxt, Math.min(maxLblW, leftRoom));
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 - 1.8, cy + taskTextDy, { align: 'right' }); });
               } else if (bw >= 10) {
                 const innerW = bw - 2.4;
                 if (r.percentComplete > 0 && r.percentComplete < 100) {
                   doc.setFillColor(255, 255, 255);
-                  doc.roundedRect(visX0 + 0.8, barY + 0.35, Math.max(4, bw - 1.6), Math.max(2.2, barH - 0.7), 0.5, 0.5, 'F');
+                  doc.roundedRect(visX0 + 0.8, barY + barH * 0.1, Math.max(4, bw - 1.6), Math.max(0.8, barH * 0.78), 0.4, 0.4, 'F');
                 }
                 const txtOut = fitText(doc, lblTxt, innerW);
                 const tc = r.percentComplete === 100 ? [255, 255, 255] : [15, 23, 42];
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(...tc); doc.text(txtOut, visX0 + 1.4, cy + 0.9); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(...tc); doc.text(txtOut, visX0 + 1.4, cy + taskTextDy); });
               } else if (rightRoom >= leftRoom && rightRoom >= 6) {
                 const txtOut = fitText(doc, lblTxt, rightRoom);
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 + bw + 1.8, cy + 0.9); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 + bw + 1.8, cy + taskTextDy); });
               } else if (leftRoom >= 6) {
                 const txtOut = fitText(doc, lblTxt, leftRoom);
-                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(txtOut, visX0 - 1.8, cy + 0.9, { align: 'right' }); });
+                deferredBarLabels.push(() => { doc.setFontSize(fontSizeTask); doc.setFont('helvetica', 'normal'); doc.setTextColor(15, 23, 42); doc.text(txtOut, visX0 - 1.8, cy + taskTextDy, { align: 'right' }); });
               }
             }
           }
@@ -825,16 +891,18 @@
             let midY = 0;
             let endY = 0;
             let dirY = 1;
+            let succScale = 1;
             if (succOnPage) {
               const succ = e.succ;
+              succScale = succGeom.rScale || 1;
               const barHalfH = succ.isMilestone
-                ? 1.8
-                : (succ.isSummary ? 1.3 : ((model.showBaseline && Number.isFinite(succ.baselineStartMs)) ? 1.4 : 1.6));
+                ? Math.max(0.85, 1.8 * succScale)
+                : (succ.isSummary ? Math.max(0.75, 1.3 * succScale) : Math.max(0.6, ((model.showBaseline && Number.isFinite(succ.baselineStartMs)) ? 1.4 : 1.6) * succScale));
               const sy = succGeom.cy;
               endY = e.comingFromAbove ? (sy - barHalfH) : (sy + barHalfH);
               dirY = e.comingFromAbove ? 1 : -1;
-              const tLow = e.comingFromAbove ? (succGeom.ry + 0.25) : (succGeom.ry + succGeom.rowH - 0.25);
-              const tHigh = e.comingFromAbove ? Math.max(tLow + 0.15, endY - 0.65) : Math.min(tLow - 0.15, endY + 0.65);
+              const tLow = e.comingFromAbove ? (succGeom.ry + 0.25 * succScale) : (succGeom.ry + succGeom.rowH - 0.25 * succScale);
+              const tHigh = e.comingFromAbove ? Math.max(tLow + 0.12, endY - 0.65 * succScale) : Math.min(tLow - 0.12, endY + 0.65 * succScale);
               midY = e.inCount > 1
                 ? tLow + (tHigh - tLow) * (e.inIdx / (e.inCount - 1))
                 : tLow + (tHigh - tLow) * 0.5;
@@ -862,6 +930,8 @@
               }
             }
 
+            const arrHalfW = Math.max(0.35, 0.55 * succScale);
+            const arrLen = Math.max(0.55, 0.85 * succScale);
             if (predOnPage && succOnPage) {
               const py = predGeom.cy;
               doc.line(cpX, py, stub, py);
@@ -869,7 +939,7 @@
               doc.line(stub, midY, landX, midY);
               doc.line(landX, midY, landX, endY);
               if (e.sX >= tlX - 1 && e.sX <= tlX + tlW + 1) {
-                doc.triangle(landX, endY, landX - 0.55, endY - dirY * 0.85, landX + 0.55, endY - dirY * 0.85, 'F');
+                doc.triangle(landX, endY, landX - arrHalfW, endY - dirY * arrLen, landX + arrHalfW, endY - dirY * arrLen, 'F');
               }
             } else if (predOnPage && !succOnPage) {
               const py = predGeom.cy;
@@ -882,7 +952,7 @@
               doc.line(stub, midY, landX, midY);
               doc.line(landX, midY, landX, endY);
               if (e.sX >= tlX - 1 && e.sX <= tlX + tlW + 1) {
-                doc.triangle(landX, endY, landX - 0.55, endY - dirY * 0.85, landX + 0.55, endY - dirY * 0.85, 'F');
+                doc.triangle(landX, endY, landX - arrHalfW, endY - dirY * arrLen, landX + arrHalfW, endY - dirY * arrLen, 'F');
               }
             }
           });
@@ -1020,8 +1090,9 @@
     const cfg = getPrintSheetConfig(model.format, orient);
     const rows = Array.isArray(model.rows) ? model.rows : [];
     const hSlices = computePrintSlices(model, cfg);
+    const isFitPage = model.scaleMode === 'fit_page';
 
-    const prepared = rows.map((r, idx) => {
+    let prepared = rows.map((r, idx) => {
       const indentPx = Math.min(24, (r.depth || 0) * (orient === 'portrait' ? 6.5 : 8.5));
       const prefix = r.isMilestone ? '\u25C6 ' : '';
       const nameMaxPx = Math.max(24, cfg.cols.name - 10 - indentPx);
@@ -1045,9 +1116,42 @@
     const firstAvailBodyH = Math.max(120, cfg.contentH - 118 - cfg.headerH - 24);
     const contAvailBodyH = Math.max(120, cfg.contentH - 36 - cfg.headerH - 24);
 
+    let rowScale = 1;
+    let fontSizePx = 10;
     const vChunks = [];
     if (prepared.length === 0) {
       vChunks.push({ rows: [], bodyH: cfg.singleRowH, isFirst: true });
+    } else if (isFitPage) {
+      const naturalH = prepared.reduce((acc, r) => acc + r.height, 0);
+      if (naturalH > firstAvailBodyH) {
+        const singlePassH = prepared.length * cfg.singleRowH;
+        const fitRowH = singlePassH <= firstAvailBodyH
+          ? cfg.singleRowH
+          : Math.max(10, Math.floor(firstAvailBodyH / prepared.length));
+        rowScale = Math.min(1, fitRowH / cfg.singleRowH);
+        fontSizePx = Math.max(7.2, Math.round(10 * (0.45 + 0.55 * rowScale) * 10) / 10);
+        const charPxScaled = (orient === 'portrait' ? 5.2 : 5.3) * (fontSizePx / 10);
+        const predCharPxScaled = (orient === 'portrait' ? 5.0 : 5.2) * (fontSizePx / 10);
+        let curY = cfg.headerH;
+        prepared = prepared.map(r => {
+          const prefix = r.isMilestone ? '\u25C6 ' : '';
+          const nameMaxPx = Math.max(24, cfg.cols.name - 8 - r.indentPx);
+          const nameLines = wrapPrintText(prefix + r.name, nameMaxPx, charPxScaled, 1);
+          const predLines = wrapPrintText(r.predecessorText || '', Math.max(18, cfg.cols.pred - 6), predCharPxScaled, 1);
+          const item = { ...r, nameLines, predLines, height: fitRowH, y: curY };
+          curY += fitRowH;
+          return item;
+        });
+      } else {
+        let curY = cfg.headerH;
+        prepared = prepared.map(r => {
+          const item = { ...r, y: curY };
+          curY += r.height;
+          return item;
+        });
+      }
+      const totalBodyH = prepared.reduce((acc, r) => acc + r.height, 0);
+      vChunks.push({ rows: prepared, bodyH: Math.max(cfg.singleRowH, totalBodyH), isFirst: true });
     } else {
       let i = 0;
       let isFirst = true;
@@ -1097,6 +1201,8 @@
 
     return {
       ...cfg,
+      rowScale,
+      fontSizePx,
       preparedRows: prepared,
       rowVChunkMap,
       pages,
@@ -1109,6 +1215,7 @@
     const bodyH = page.bodyH;
     const totalH = page.totalH;
     const slice = page.slice;
+    const rowScale = layout.rowScale || 1;
     const msToX = (ms) => ((ms - slice.startMs) / page.spanMs) * svgW;
     const pxPerDay = page.pxPerDay;
     const stepDays = pxPerDay >= 14 ? 1 : (pxPerDay >= 3.2 ? 7 : 14);
@@ -1116,9 +1223,25 @@
     const cal = model.calendar;
 
     const parts = [];
-    parts.push(`<rect x="0" y="0" width="${svgW}" height="${headerH}" fill="#f1f5f9"/>`);
+    parts.push(`<rect x="0" y="0" width="${svgW}" height="${headerH}" fill="#e2e8f0"/>`);
     parts.push(`<line x1="0" y1="19.5" x2="${svgW}" y2="19.5" stroke="#cbd5e1" stroke-width="1"/>`);
-    parts.push(`<line x1="0" y1="${headerH - 0.5}" x2="${svgW}" y2="${headerH - 0.5}" stroke="#cbd5e1" stroke-width="1"/>`);
+    parts.push(`<line x1="0" y1="${headerH - 0.5}" x2="${svgW}" y2="${headerH - 0.5}" stroke="#94a3b8" stroke-width="1.2"/>`);
+
+    // Paint full-width zebra & summary shading first so weekend/month guides layer cleanly over them
+    const rowGeom = new Map();
+    const rowDividers = [];
+    page.rows.forEach((r, idx) => {
+      const y = r.y;
+      const h = r.height;
+      rowGeom.set(String(r.id), { y, h, cy: y + h / 2 });
+      if (r.isSummary) {
+        parts.push(`<rect x="0" y="${y}" width="${svgW}" height="${h}" fill="rgba(226,232,240,0.78)"/>`);
+      } else if (idx % 2 === 1) {
+        parts.push(`<rect x="0" y="${y}" width="${svgW}" height="${h}" fill="rgba(241,245,249,0.85)"/>`);
+      }
+      const lineCol = r.isSummary ? '#cbd5e1' : '#e2e8f0';
+      rowDividers.push(`<line x1="0" y1="${y + h - 0.5}" x2="${svgW}" y2="${y + h - 0.5}" stroke="${lineCol}" stroke-width="${r.isSummary ? '1.1' : '0.9'}"/>`);
+    });
 
     const clipDefs = [`<clipPath id="ppPrBodyClip_${page.pageNum}"><rect x="0" y="${headerH}" width="${svgW}" height="${bodyH}"/></clipPath>`];
     let mClipIdx = 0;
@@ -1130,7 +1253,11 @@
       const x1 = Math.min(svgW, msToX(nextM));
       const cellW = x1 - x0;
       if (cellW >= 6) {
-        parts.push(`<line x1="${snapLine(x0)}" y1="0" x2="${snapLine(x0)}" y2="20" stroke="#cbd5e1" stroke-width="1"/>`);
+        const lx = snapLine(x0);
+        parts.push(`<line x1="${lx}" y1="0" x2="${lx}" y2="20" stroke="#94a3b8" stroke-width="1"/>`);
+        if (x0 > 2 && x0 < svgW - 2) {
+          parts.push(`<line x1="${lx}" y1="${headerH}" x2="${lx}" y2="${totalH}" stroke="#cbd5e1" stroke-width="0.95"/>`);
+        }
         let mLbl = '';
         if (cellW >= 58) mLbl = `${MONTHS_SHORT[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
         else if (cellW >= 38) mLbl = `${MONTHS_SHORT[dt.getUTCMonth()]} '${String(dt.getUTCFullYear()).slice(2)}`;
@@ -1138,7 +1265,7 @@
         if (mLbl) {
           const cid = `ppGtPrClip_${page.pageNum}_${mClipIdx++}`;
           clipDefs.push(`<clipPath id="${cid}"><rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, cellW - 2).toFixed(1)}" height="19"/></clipPath>`);
-          parts.push(`<text x="${(x0 + 4).toFixed(1)}" y="13.5" font-size="9.5" font-weight="700" fill="#334155" clip-path="url(#${cid})">${mLbl}</text>`);
+          parts.push(`<text x="${(x0 + 4).toFixed(1)}" y="13.5" font-size="9.5" font-weight="700" fill="#0f172a" clip-path="url(#${cid})">${mLbl}</text>`);
         }
       }
       mCur = nextM;
@@ -1157,9 +1284,9 @@
         if (isShutdown) {
           parts.push(`<rect x="${x.toFixed(2)}" y="${headerH}" width="${colW.toFixed(2)}" height="${bodyH}" fill="rgba(244,63,94,0.16)"/>`);
         } else if (isHol) {
-          parts.push(`<rect x="${x.toFixed(2)}" y="${headerH}" width="${colW.toFixed(2)}" height="${bodyH}" fill="rgba(251,191,36,0.26)"/>`);
+          parts.push(`<rect x="${x.toFixed(2)}" y="${headerH}" width="${colW.toFixed(2)}" height="${bodyH}" fill="rgba(251,191,36,0.24)"/>`);
         } else if (pxPerDay >= 2.2 && (dow === 0 || dow === 6)) {
-          parts.push(`<rect x="${x.toFixed(2)}" y="${headerH}" width="${colW.toFixed(2)}" height="${bodyH}" fill="rgba(241,245,249,0.85)"/>`);
+          parts.push(`<rect x="${x.toFixed(2)}" y="${headerH}" width="${colW.toFixed(2)}" height="${bodyH}" fill="rgba(203,213,225,0.26)"/>`);
         }
         if (isPartial) {
           parts.push(`<rect x="${x.toFixed(2)}" y="${headerH - 3}" width="${colW.toFixed(2)}" height="3" fill="#8b5cf6"/>`);
@@ -1168,24 +1295,12 @@
       const isTick = stepDays === 1 || (stepDays === 7 && dow === 1) || (stepDays === 14 && dow === 1 && Math.round((dMs - slice.startMs) / DAY_MS) % 14 < 7);
       if (isTick && x >= 0 && x <= svgW - 2) {
         const lx = snapLine(x);
-        parts.push(`<line x1="${lx}" y1="20" x2="${lx}" y2="${totalH}" stroke="#e2e8f0" stroke-width="1"/>`);
+        parts.push(`<line x1="${lx}" y1="20" x2="${lx}" y2="${totalH}" stroke="#e2e8f0" stroke-width="0.85"/>`);
         const lbl = stepDays === 1 ? String(dt.getUTCDate()) : `${dt.getUTCDate()} ${MONTHS_SHORT[dt.getUTCMonth()]}`;
-        parts.push(`<text x="${(x + 2).toFixed(1)}" y="33.5" font-size="8.5" fill="#64748b">${lbl}</text>`);
+        parts.push(`<text x="${(x + 2).toFixed(1)}" y="33.5" font-size="8.5" fill="#475569">${lbl}</text>`);
       }
     }
-
-    const rowGeom = new Map();
-    page.rows.forEach((r, idx) => {
-      const y = r.y;
-      const h = r.height;
-      rowGeom.set(String(r.id), { y, h, cy: y + h / 2 });
-      if (r.isSummary) {
-        parts.push(`<rect x="0" y="${y}" width="${svgW}" height="${h}" fill="rgba(241,245,249,0.65)"/>`);
-      } else if (idx % 2 === 1) {
-        parts.push(`<rect x="0" y="${y}" width="${svgW}" height="${h}" fill="rgba(248,250,252,0.6)"/>`);
-      }
-      parts.push(`<line x1="0" y1="${y + h - 0.5}" x2="${svgW}" y2="${y + h - 0.5}" stroke="#e2e8f0" stroke-width="1"/>`);
-    });
+    if (rowDividers.length > 0) parts.push(rowDividers.join(''));
 
     const truncSvg = (str, maxPx, charPx = 5.0) => {
       const s = String(str ?? '').trim();
@@ -1195,6 +1310,12 @@
       return escHtml(cut);
     };
 
+    const lblFontSz = Math.max(6.8, rowScale < 1 ? 8.8 * (0.55 + 0.45 * rowScale) : 8.8);
+    const lblFontAttr = lblFontSz.toFixed(1);
+    const lblDy = (lblFontSz * 0.34).toFixed(1);
+    const charPxSvg = 4.9 * (lblFontSz / 8.8);
+    const haloAttr = 'paint-order="stroke" stroke="rgba(255,255,255,0.88)" stroke-width="2.4" stroke-linejoin="round"';
+    const msR = Math.max(3.0, 5.5 * rowScale);
     const barShapeParts = [];
     const barLabelParts = [];
     page.rows.forEach(r => {
@@ -1212,16 +1333,19 @@
       const lblTxt = `${r.name}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}`;
 
       if (model.showBaseline && Number.isFinite(r.baselineStartMs) && Number.isFinite(r.baselineFinishMs)) {
+        const baseYOff = Math.max(2.0, 4.5 * rowScale);
         if (r.isMilestone) {
           const bCx = msToX(r.baselineStartMs + DAY_MS * 0.5);
           if (bCx >= 0 && bCx <= svgW) {
-            barShapeParts.push(`<polygon points="${bCx.toFixed(1)},${(y + h - 7.5).toFixed(1)} ${(bCx + 3.2).toFixed(1)},${(y + h - 4.3).toFixed(1)} ${bCx.toFixed(1)},${(y + h - 1.1).toFixed(1)} ${(bCx - 3.2).toFixed(1)},${(y + h - 4.3).toFixed(1)}" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
+            const bR = Math.max(1.8, 3.2 * rowScale);
+            const bCy = y + h - baseYOff;
+            barShapeParts.push(`<polygon points="${bCx.toFixed(1)},${(bCy - bR).toFixed(1)} ${(bCx + bR).toFixed(1)},${bCy.toFixed(1)} ${bCx.toFixed(1)},${(bCy + bR).toFixed(1)} ${(bCx - bR).toFixed(1)},${bCy.toFixed(1)}" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
           }
         } else {
           const bx0 = Math.max(0, msToX(r.baselineStartMs));
           const bx1 = Math.min(svgW, msToX(r.baselineFinishMs + DAY_MS));
           if (bx1 > bx0 + 0.5) {
-            barShapeParts.push(`<rect x="${bx0.toFixed(1)}" y="${(y + h - 4.5).toFixed(1)}" width="${Math.max(2, bx1 - bx0).toFixed(1)}" height="2.4" rx="1.2" fill="#94a3b8" opacity="0.8"/>`);
+            barShapeParts.push(`<rect x="${bx0.toFixed(1)}" y="${(y + h - baseYOff).toFixed(1)}" width="${Math.max(2, bx1 - bx0).toFixed(1)}" height="${Math.max(1.4, 2.4 * rowScale).toFixed(1)}" rx="1.2" fill="#94a3b8" opacity="0.8"/>`);
           }
         }
       }
@@ -1230,15 +1354,16 @@
         const cx = msToX(r.startMs + DAY_MS * 0.5);
         if (cx >= -4 && cx <= svgW + 4) {
           const fill = isDone ? '#059669' : (isCrit ? '#e11d48' : '#d97706');
-          const pts = `${cx.toFixed(1)},${(cy - 5.5).toFixed(1)} ${(cx + 5.5).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + 5.5).toFixed(1)} ${(cx - 5.5).toFixed(1)},${cy.toFixed(1)}`;
+          const pts = `${cx.toFixed(1)},${(cy - msR).toFixed(1)} ${(cx + msR).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + msR).toFixed(1)} ${(cx - msR).toFixed(1)},${cy.toFixed(1)}`;
           barShapeParts.push(`<polygon points="${pts}" fill="${fill}" stroke="#334155" stroke-width="0.9"/>`);
-          const rSpace = svgW - (cx + 8);
-          const lSpace = cx - 8;
-          const needPx = r.name.length * 5.2 + 8;
+          const lblGap = msR + 2.5;
+          const rSpace = svgW - (cx + lblGap);
+          const lSpace = cx - lblGap;
+          const needPx = r.name.length * charPxSvg + 8;
           if (rSpace >= Math.min(needPx, 190) || (rSpace >= 30 && rSpace >= lSpace)) {
-            barLabelParts.push(`<text x="${(cx + 8).toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" font-size="9" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(r.name, Math.min(210, rSpace - 3), 5.0)}</text>`);
+            barLabelParts.push(`<text x="${(cx + lblGap).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr} text-anchor="start">${truncSvg(r.name, Math.min(210, rSpace - 3), charPxSvg)}</text>`);
           } else if (lSpace >= 26) {
-            barLabelParts.push(`<text x="${(cx - 8).toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" font-size="9" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(r.name, Math.min(210, lSpace - 3), 5.0)}</text>`);
+            barLabelParts.push(`<text x="${(cx - lblGap).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr} text-anchor="end">${truncSvg(r.name, Math.min(210, lSpace - 3), charPxSvg)}</text>`);
           }
         }
       } else if (x1 > x0 + 0.5) {
@@ -1246,21 +1371,22 @@
         const progW = Math.max(0, Math.min(x1, rawProgX) - x0);
         const rSpace = svgW - (x0 + bw + 5);
         const lSpace = x0 - 5;
-        const needPx = lblTxt.length * 5.0 + 8;
+        const needPx = lblTxt.length * charPxSvg + 8;
         if (r.isSummary) {
-          const syTop = cy - 4;
-          barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${syTop.toFixed(1)}" width="${bw.toFixed(1)}" height="5" rx="1.5" fill="#334155"/>`);
-          if (progW > 0.5) barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${(syTop + 1.4).toFixed(1)}" width="${progW.toFixed(1)}" height="2.2" fill="#10b981"/>`);
+          const sumH = Math.max(2.6, 5 * rowScale);
+          const syTop = cy - sumH * 0.8;
+          barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${syTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${sumH.toFixed(1)}" rx="1.5" fill="#334155"/>`);
+          if (progW > 0.5) barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${(syTop + sumH * 0.28).toFixed(1)}" width="${progW.toFixed(1)}" height="${Math.max(1.2, sumH * 0.44).toFixed(1)}" fill="#10b981"/>`);
           if (rSpace >= Math.min(needPx, 190)) {
-            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr} text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), charPxSvg)}</text>`);
           } else if (lSpace >= Math.min(needPx, 190)) {
-            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), 4.9)}</text>`);
-          } else if (bw >= 54 && (bw - 10) >= Math.max(rSpace, lSpace)) {
-            barLabelParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(syTop + 14.5).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b">${truncSvg(lblTxt, bw - 10, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr} text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), charPxSvg)}</text>`);
+          } else if (bw >= 54 && (bw - 10) >= Math.max(rSpace, lSpace) && rowScale >= 0.75) {
+            barLabelParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(syTop + sumH + 10).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr}>${truncSvg(lblTxt, bw - 10, charPxSvg)}</text>`);
           } else if (rSpace >= lSpace && rSpace >= 24) {
-            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="start">${truncSvg(lblTxt, rSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr} text-anchor="start">${truncSvg(lblTxt, rSpace - 3, charPxSvg)}</text>`);
           } else if (lSpace >= 24) {
-            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="700" fill="#1e293b" text-anchor="end">${truncSvg(lblTxt, lSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="700" fill="#0f172a" ${haloAttr} text-anchor="end">${truncSvg(lblTxt, lSpace - 3, charPxSvg)}</text>`);
           }
         } else {
           const deptObj = model.colorByDept && r.deptId ? model.deptMap[r.deptId] : null;
@@ -1274,23 +1400,24 @@
             fgCol = deptObj.color;
             brCol = isCrit ? '#e11d48' : deptObj.color;
           }
-          const barH = (model.showBaseline && Number.isFinite(r.baselineStartMs)) ? 10 : 12;
-          const barTop = cy - barH / 2 - ((model.showBaseline && Number.isFinite(r.baselineStartMs)) ? 1.2 : 0);
-          barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}" rx="3" fill="${bgCol}" stroke="${brCol}" stroke-width="0.9"/>`);
-          if (progW > 0.5) barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${Math.max(2.5, progW).toFixed(1)}" height="${barH}" rx="2.5" fill="${fgCol}"/>`);
+          const hasBase = model.showBaseline && Number.isFinite(r.baselineStartMs);
+          const barH = Math.max(5.5, (hasBase ? 10 : 12) * rowScale);
+          const barTop = cy - barH / 2 - (hasBase ? 1.2 * rowScale : 0);
+          barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH.toFixed(1)}" rx="${Math.min(3, barH * 0.25).toFixed(1)}" fill="${bgCol}" stroke="${brCol}" stroke-width="0.9"/>`);
+          if (progW > 0.5) barShapeParts.push(`<rect x="${x0.toFixed(1)}" y="${barTop.toFixed(1)}" width="${Math.max(2.5, progW).toFixed(1)}" height="${barH.toFixed(1)}" rx="${Math.min(2.5, barH * 0.22).toFixed(1)}" fill="${fgCol}"/>`);
           if (bw >= 75 && (r.percentComplete === 0 || r.percentComplete === 100) && ((bw - 10) >= Math.min(needPx, 180) || (bw - 10) >= Math.max(rSpace, lSpace))) {
             const tc = r.percentComplete === 100 ? '#ffffff' : '#0f172a';
-            barLabelParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="${tc}">${truncSvg(lblTxt, bw - 10, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="600" fill="${tc}">${truncSvg(lblTxt, bw - 10, charPxSvg)}</text>`);
           } else if (rSpace >= Math.min(needPx, 190)) {
-            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="600" fill="#0f172a" ${haloAttr} text-anchor="start">${truncSvg(lblTxt, Math.min(210, rSpace - 3), charPxSvg)}</text>`);
           } else if (lSpace >= Math.min(needPx, 190)) {
-            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="600" fill="#0f172a" ${haloAttr} text-anchor="end">${truncSvg(lblTxt, Math.min(210, lSpace - 3), charPxSvg)}</text>`);
           } else if (bw >= 44) {
-            barLabelParts.push(`<text x="${(x0 + 4).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="${r.percentComplete === 100 ? '#ffffff' : '#0f172a'}">${truncSvg(lblTxt, bw - 8, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + 4).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="600" fill="${r.percentComplete === 100 ? '#ffffff' : '#0f172a'}">${truncSvg(lblTxt, bw - 8, charPxSvg)}</text>`);
           } else if (rSpace >= lSpace && rSpace >= 22) {
-            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="start">${truncSvg(lblTxt, rSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 + bw + 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="600" fill="#0f172a" ${haloAttr} text-anchor="start">${truncSvg(lblTxt, rSpace - 3, charPxSvg)}</text>`);
           } else if (lSpace >= 22) {
-            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + 3.0).toFixed(1)}" font-size="8.8" font-weight="600" fill="#334155" text-anchor="end">${truncSvg(lblTxt, lSpace - 3, 4.9)}</text>`);
+            barLabelParts.push(`<text x="${(x0 - 5).toFixed(1)}" y="${(cy + Number(lblDy)).toFixed(1)}" font-size="${lblFontAttr}" font-weight="600" fill="#0f172a" ${haloAttr} text-anchor="end">${truncSvg(lblTxt, lSpace - 3, charPxSvg)}</text>`);
           }
         }
       }
@@ -1404,11 +1531,11 @@
           const succ = e.succ;
           const sy = succG.cy;
           const barHalfH = succ.isMilestone
-            ? 5.5
-            : (succ.isSummary ? 4.0 : ((model.showBaseline && Number.isFinite(succ.baselineStartMs)) ? 5.0 : 6.0));
+            ? msR
+            : (succ.isSummary ? Math.max(2.0, 4.0 * rowScale) : Math.max(2.75, ((model.showBaseline && Number.isFinite(succ.baselineStartMs)) ? 5.0 : 6.0) * rowScale));
           endY = e.comingFromAbove ? (sy - barHalfH) : (sy + barHalfH);
-          const gOuter = e.comingFromAbove ? (succG.y + 1.2) : (succG.y + succG.h - 1.2);
-          const gInner = e.comingFromAbove ? Math.max(gOuter + 0.8, endY - 2.2) : Math.min(gOuter - 0.8, endY + 2.2);
+          const gOuter = e.comingFromAbove ? (succG.y + 1.1 * rowScale) : (succG.y + succG.h - 1.1 * rowScale);
+          const gInner = e.comingFromAbove ? Math.max(gOuter + 0.6, endY - 2.0 * rowScale) : Math.min(gOuter - 0.6, endY + 2.0 * rowScale);
           elbowY = e.inCount > 1
             ? gOuter + (gInner - gOuter) * (e.inIdx / (e.inCount - 1))
             : gOuter + (gInner - gOuter) * 0.5;
@@ -1473,24 +1600,31 @@
 
   function renderPrintPagesHtml(model, layout, customSvgHtml) {
     const c = layout.cols;
+    const fz = layout.fontSizePx || 10;
+    const nameLh = Math.max(9, Math.round(fz * 1.2));
+    const compactStyle = (layout.rowScale && layout.rowScale < 1)
+      ? `font-size:${fz}px;line-height:${nameLh}px;max-height:${nameLh * 2}px`
+      : '';
     return layout.pages.map(page => {
       const chartSvg = (customSvgHtml && page.pageNum === 1) ? customSvgHtml : buildPrintPageChartSvg(model, layout, page);
       const rowsHtml = page.rows.map((r, idx) => {
         const isCrit = model.highlightCritical && r.isCritical;
-        const rowBg = r.isSummary ? '#f1f5f9' : (idx % 2 === 1 ? '#f8fafc' : '#ffffff');
-        const txtCol = isCrit ? '#be123c' : (r.isCompleted ? '#047857' : '#0f172a');
+        const rowBg = r.isSummary ? '#e2e8f0' : (idx % 2 === 1 ? '#f1f5f9' : '#ffffff');
+        const txtCol = isCrit ? '#b91c1c' : (r.isCompleted ? '#047857' : '#0f172a');
+        const numCol = r.isSummary ? '#0f172a' : '#334155';
+        const btmCol = r.isSummary ? '#cbd5e1' : '#e2e8f0';
         const linesHtml = (r.nameLines || [r.name]).map(ln => `<div>${escHtml(ln)}</div>`).join('');
         const predLinesHtml = (r.predLines || [r.predecessorText || '']).map(ln => `<div>${escHtml(ln)}</div>`).join('');
         return `
-        <tr data-row-id="${escHtml(r.id)}" data-row-y="${r.y}" data-row-h="${r.height}" style="height:${r.height}px;background:${rowBg};color:${txtCol}">
-          <td style="width:${c.id}px;height:${r.height}px;text-align:right;color:#64748b;font-weight:600">${escHtml(String(r.rowNum || (r._idx + 1)))}</td>
-          <td style="width:${c.wbs}px;height:${r.height}px">${escHtml(r.wbs)}</td>
-          <td style="width:${c.name}px;height:${r.height}px;font-weight:${r.isSummary ? 700 : 400}"><div class="pp-pr-name" style="padding-left:${r.indentPx}px">${linesHtml}</div></td>
-          <td style="width:${c.dur}px;height:${r.height}px;text-align:right">${r.durationDays}d</td>
-          <td style="width:${c.start}px;height:${r.height}px;text-align:center">${escHtml(String(r.start || '').slice(2))}</td>
-          <td style="width:${c.finish}px;height:${r.height}px;text-align:center">${escHtml(String(r.finish || '').slice(2))}</td>
-          <td style="width:${c.pred}px;height:${r.height}px"><div class="pp-pr-name">${predLinesHtml}</div></td>
-          <td style="width:${c.pct}px;height:${r.height}px;text-align:right">${r.percentComplete}%</td>
+        <tr data-row-id="${escHtml(r.id)}" data-row-y="${r.y}" data-row-h="${r.height}" style="height:${r.height}px;background:${rowBg};color:${txtCol};font-size:${fz}px">
+          <td style="width:${c.id}px;height:${r.height}px;text-align:right;color:#475569;font-weight:600;border-bottom-color:${btmCol}">${escHtml(String(r.rowNum || (r._idx + 1)))}</td>
+          <td style="width:${c.wbs}px;height:${r.height}px;font-weight:${r.isSummary ? 700 : 500};border-bottom-color:${btmCol}">${escHtml(r.wbs)}</td>
+          <td style="width:${c.name}px;height:${r.height}px;font-weight:${r.isSummary ? 700 : 500};border-bottom-color:${btmCol}"><div class="pp-pr-name" style="padding-left:${r.indentPx}px${compactStyle ? ';' + compactStyle : ''}">${linesHtml}</div></td>
+          <td style="width:${c.dur}px;height:${r.height}px;text-align:right;color:${numCol};font-weight:${r.isSummary ? 700 : 400};border-bottom-color:${btmCol}">${r.durationDays}d</td>
+          <td style="width:${c.start}px;height:${r.height}px;text-align:center;color:${numCol};font-weight:${r.isSummary ? 700 : 400};border-bottom-color:${btmCol}">${escHtml(String(r.start || '').slice(2))}</td>
+          <td style="width:${c.finish}px;height:${r.height}px;text-align:center;color:${numCol};font-weight:${r.isSummary ? 700 : 400};border-bottom-color:${btmCol}">${escHtml(String(r.finish || '').slice(2))}</td>
+          <td style="width:${c.pred}px;height:${r.height}px;color:${numCol};border-bottom-color:${btmCol}"><div class="pp-pr-name"${compactStyle ? ` style="${compactStyle}"` : ''}>${predLinesHtml}</div></td>
+          <td style="width:${c.pct}px;height:${r.height}px;text-align:right;color:${numCol};font-weight:${r.isSummary ? 700 : 400};border-bottom-color:${btmCol}">${r.percentComplete}%</td>
         </tr>`;
       }).join('');
 
@@ -1597,15 +1731,15 @@
         .wrap{display:flex;border:1px solid #cbd5e1;border-top:0;align-items:flex-start;background:#fff;overflow:hidden}
         .tbl-pane{border-right:1px solid #cbd5e1;overflow:hidden}
         .chart-pane{overflow:hidden}
-        table{border-collapse:separate;border-spacing:0;font-size:10px;table-layout:fixed;margin:0;padding:0}
-        thead tr{background:#f1f5f9}
+        table{border-collapse:separate;border-spacing:0;font-size:10px;table-layout:fixed;margin:0;padding:0;font-variant-numeric:tabular-nums}
+        thead tr{background:#e2e8f0}
         tbody tr{break-inside:avoid;page-break-inside:avoid}
-        th,td{box-sizing:border-box;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;padding:0 4px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
-        th{text-align:left;color:#334155;font-weight:700;border-bottom:1px solid #cbd5e1}
+        th,td{box-sizing:border-box;border-bottom:1px solid #e2e8f0;border-right:1px solid #cbd5e1;padding:0 4px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+        th{text-align:left;color:#0f172a;font-weight:700;border-bottom:1.5px solid #94a3b8}
         th:last-child,td:last-child{border-right:0}
         .pp-pr-name{font-size:10px;line-height:12px;max-height:24px;overflow:hidden;white-space:normal;word-break:break-word}
         .pp-pr-name div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .pg-foot{display:flex;justify-content:space-between;padding:4px 2px 0;font-size:9.5px;color:#64748b}
+        .pg-foot{display:flex;justify-content:space-between;padding:4px 2px 0;font-size:9.5px;color:#475569}
       </style>
       </head><body>
       <div class="no-print">
@@ -1614,6 +1748,11 @@
           <span id="ppPrDimLabel" style="color:#64748b">${layout.sheetWidthMm} &times; ${layout.sheetHeightMm} mm (${orientation})</span>
         </div>
         <div class="no-print-grp">
+          <span>Scale:</span>
+          <button type="button" id="ppPrBtnScaleFit" class="${model.scaleMode === 'fit' ? 'is-active' : ''}" onclick="ppSetPrintScaleMode('fit')">1 Page Wide</button>
+          <button type="button" id="ppPrBtnScaleFitPage" class="${model.scaleMode === 'fit_page' ? 'is-active' : ''}" onclick="ppSetPrintScaleMode('fit_page')">1 Page (All)</button>
+          <button type="button" id="ppPrBtnScaleTile" class="${model.scaleMode === 'tile' ? 'is-active' : ''}" onclick="ppSetPrintScaleMode('tile')">Tiled</button>
+          <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px"></span>
           <span>Orientation:</span>
           <button type="button" id="ppPrBtnLandscape" class="${orientation === 'landscape' ? 'is-active' : ''}" onclick="ppSetPrintOrientation('landscape')">Landscape</button>
           <button type="button" id="ppPrBtnPortrait" class="${orientation === 'portrait' ? 'is-active' : ''}" onclick="ppSetPrintOrientation('portrait')">Portrait</button>
@@ -1653,9 +1792,9 @@
           function computePrintLayout(m,o){return compLayout(m,o);}
           function buildPrintPageChartSvg(m,l,p){return buildSvg(m,l,p);}
           function renderPrintPagesHtml(m,l,s){return renderPages(m,l,s);}
-          window.ppSetPrintOrientation = function(orient){
-            var next = orient === 'portrait' ? 'portrait' : 'landscape';
-            model.orientation = next;
+          function rerenderPrintPreview(){
+            var next = model.orientation === 'portrait' ? 'portrait' : 'landscape';
+            var mode = (model.scaleMode === 'tile' || model.scaleMode === 'fit_page') ? model.scaleMode : 'fit';
             var layout = computePrintLayout(model, next);
             var fmtUpper = layout.format.toUpperCase();
             var stEl = document.getElementById('print-orientation-style');
@@ -1668,13 +1807,28 @@
             var bP = document.getElementById('ppPrBtnPortrait');
             if (bL) bL.className = next === 'landscape' ? 'is-active' : '';
             if (bP) bP.className = next === 'portrait' ? 'is-active' : '';
+            var bFit = document.getElementById('ppPrBtnScaleFit');
+            var bFitP = document.getElementById('ppPrBtnScaleFitPage');
+            var bTile = document.getElementById('ppPrBtnScaleTile');
+            if (bFit) bFit.className = mode === 'fit' ? 'is-active' : '';
+            if (bFitP) bFitP.className = mode === 'fit_page' ? 'is-active' : '';
+            if (bTile) bTile.className = mode === 'tile' ? 'is-active' : '';
             try {
               var k = 'pulseplan_gantt_print_prefs_v1';
               var cur = JSON.parse(localStorage.getItem(k) || '{}');
               cur.orientation = next;
               cur.format = layout.format;
+              cur.scaleMode = mode;
               localStorage.setItem(k, JSON.stringify(cur));
             } catch(_e) {}
+          }
+          window.ppSetPrintOrientation = function(orient){
+            model.orientation = orient === 'portrait' ? 'portrait' : 'landscape';
+            rerenderPrintPreview();
+          };
+          window.ppSetPrintScaleMode = function(scaleMode){
+            model.scaleMode = (scaleMode === 'tile' || scaleMode === 'fit_page') ? scaleMode : 'fit';
+            rerenderPrintPreview();
           };
         })();
       ${'</' + 'script>'}

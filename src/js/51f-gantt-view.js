@@ -73,16 +73,17 @@
       .pp-gt-splitter { cursor: col-resize; background: var(--border-subtle, #cbd5e1); transition: background-color 120ms; position: relative; }
       .pp-gt-splitter:hover, .pp-gt-splitter.is-dragging { background: #0d9488; }
       .pp-gt-tl-pane { overflow: auto; position: relative; background: var(--surface-card, #ffffff); user-select: none; min-width: 0; }
-      table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--gt-font-sz, 11.5px); }
-      table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; box-sizing: border-box; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #f1f5f9); border-bottom: 1px solid var(--border-subtle, #cbd5e1); border-right: 1px solid var(--border-subtle, #e2e8f0); font-size: 10.5px; font-weight: 700; color: var(--text-muted, #475569); text-align: left; white-space: nowrap; overflow: visible; }
+      table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--gt-font-sz, 11.5px); font-variant-numeric: tabular-nums; }
+      table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; box-sizing: border-box; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #e2e8f0); border-bottom: 1.5px solid var(--border-subtle, #94a3b8); border-right: 1px solid var(--border-subtle, #cbd5e1); font-size: 10.5px; font-weight: 700; color: #1e293b; text-align: left; white-space: nowrap; overflow: visible; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
       table.pp-gt-table tbody tr { height: var(--gt-row-h, ${ROW_H}px); max-height: var(--gt-row-h, ${ROW_H}px); transition: background-color 80ms; }
-      table.pp-gt-table tbody tr:hover,
-      table.pp-gt-table tbody tr.pp-gt-row-hover { background: rgba(99,102,241,.10); }
-      table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(13,148,136,.12); }
-      table.pp-gt-table tbody tr.pp-gt-row-sel:hover,
-      table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover { background: rgba(13,148,136,.19); }
+      table.pp-gt-table tbody tr:nth-child(even) { background: rgba(241,245,249,.68); }
+      table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(226,232,240,.78); font-weight: 700; }
       table.pp-gt-table tbody tr.pp-gt-row-cycle { background: rgba(244,63,94,.08); }
-      table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(241,245,249,.68); font-weight: 700; }
+      table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(13,148,136,.14); }
+      table.pp-gt-table tbody tr:hover,
+      table.pp-gt-table tbody tr.pp-gt-row-hover { background: rgba(99,102,241,.11); }
+      table.pp-gt-table tbody tr.pp-gt-row-sel:hover,
+      table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover { background: rgba(13,148,136,.20); }
       table.pp-gt-table tbody tr.pp-gt-row-done td { color: #64748b; }
       table.pp-gt-table td { box-sizing: border-box; height: var(--gt-row-h, ${ROW_H}px); max-height: var(--gt-row-h, ${ROW_H}px); padding: 0 4px; line-height: 1; border-bottom: 1px solid var(--border-subtle, #e2e8f0); border-right: 1px solid var(--border-subtle, #f1f5f9); vertical-align: middle; overflow: hidden; }
       table.pp-gt-table tbody td input[type="checkbox"] { display: block; margin: 0 auto; width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); }
@@ -111,13 +112,14 @@
       .pp-gt-pin-btn:hover { background: #fde68a; }
       .pp-gt-dept-chip { display: inline-flex; align-items: center; padding: 0 4px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 999px; font-size: 8.5px; font-weight: 800; color: #ffffff; flex-shrink: 0; }
       .pp-gt-tl-inner { position: relative; min-height: 100%; }
-      .pp-gt-tl-head { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; background: var(--surface-subtle, #f1f5f9); overflow: hidden; }
+      .pp-gt-tl-head { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; background: var(--surface-subtle, #e2e8f0); overflow: hidden; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
       .pp-gt-tl-body { position: relative; }
       .pp-gt-tl-row-band { fill: transparent; transition: fill 80ms; }
-      .pp-gt-tl-row-band.pp-gt-tl-row-sum { fill: rgba(241,245,249,.5); }
-      .pp-gt-tl-row-band.pp-gt-tl-row-sel { fill: rgba(13,148,136,.12); }
-      .pp-gt-tl-row-band.pp-gt-tl-row-hover { fill: rgba(99,102,241,.10); }
-      .pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(13,148,136,.19); }
+      .pp-gt-tl-rows .pp-gt-tl-row-band:nth-of-type(even) { fill: rgba(241,245,249,.68); }
+      .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sum { fill: rgba(226,232,240,.65); }
+      .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel { fill: rgba(13,148,136,.14); }
+      .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-hover { fill: rgba(99,102,241,.11); }
+      .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(13,148,136,.20); }
       .pp-gt-bar-group { cursor: grab; }
       .pp-gt-bar-group:active { cursor: grabbing; }
       .pp-gt-link-dot { opacity: 0; cursor: crosshair; transition: opacity 120ms; }
@@ -167,19 +169,21 @@
       html.dark .pp-gt-cycle-chip, body.dark .pp-gt-cycle-chip { background: rgba(15,23,42,.75); color: #fecdd3; border-color: rgba(251,113,133,.5); }
       html.dark .pp-gt-pin-btn, body.dark .pp-gt-pin-btn { background: rgba(217,119,6,.28); color: #fde68a; border-color: rgba(251,191,36,.45); }
       html.dark table.pp-gt-table tbody tr, body.dark table.pp-gt-table tbody tr { border-color: #1e293b; }
+      html.dark table.pp-gt-table tbody tr:nth-child(even), body.dark table.pp-gt-table tbody tr:nth-child(even) { background: rgba(30,41,59,.42); }
+      html.dark table.pp-gt-table tbody tr.pp-gt-row-sum, body.dark table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(51,65,85,.56); }
+      html.dark table.pp-gt-table tbody tr.pp-gt-row-cycle, body.dark table.pp-gt-table tbody tr.pp-gt-row-cycle { background: rgba(244,63,94,.16); }
+      html.dark table.pp-gt-table tbody tr.pp-gt-row-sel, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(20,184,166,.20); }
       html.dark table.pp-gt-table tbody tr:hover, body.dark table.pp-gt-table tbody tr:hover,
       html.dark table.pp-gt-table tbody tr.pp-gt-row-hover, body.dark table.pp-gt-table tbody tr.pp-gt-row-hover { background: rgba(129,140,248,.18); }
-      html.dark table.pp-gt-table tbody tr.pp-gt-row-sel, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel { background: rgba(20,184,166,.18); }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-sel:hover, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel:hover,
       html.dark table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover, body.dark table.pp-gt-table tbody tr.pp-gt-row-sel.pp-gt-row-hover { background: rgba(20,184,166,.28); }
-      html.dark table.pp-gt-table tbody tr.pp-gt-row-cycle, body.dark table.pp-gt-table tbody tr.pp-gt-row-cycle { background: rgba(244,63,94,.16); }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-done td, body.dark table.pp-gt-table tbody tr.pp-gt-row-done td { color: #94a3b8; }
       html.dark table.pp-gt-table td, body.dark table.pp-gt-table td { border-color: #1e293b; }
-      html.dark table.pp-gt-table tbody tr.pp-gt-row-sum, body.dark table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(30,41,59,.82); }
-      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-sum, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-sum { fill: rgba(30,41,59,.45); }
-      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel { fill: rgba(20,184,166,.18); }
-      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-hover, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-hover { fill: rgba(129,140,248,.18); }
-      html.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover, body.dark .pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(20,184,166,.28); }
+      html.dark .pp-gt-tl-rows .pp-gt-tl-row-band:nth-of-type(even), body.dark .pp-gt-tl-rows .pp-gt-tl-row-band:nth-of-type(even) { fill: rgba(30,41,59,.42); }
+      html.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sum, body.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sum { fill: rgba(51,65,85,.42); }
+      html.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel, body.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel { fill: rgba(20,184,166,.20); }
+      html.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-hover, body.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-hover { fill: rgba(129,140,248,.18); }
+      html.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover, body.dark .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(20,184,166,.28); }
       html.dark .pp-gt-caret, body.dark .pp-gt-caret { color: #cbd5e1; }
       html.dark .pp-gt-caret:hover, body.dark .pp-gt-caret:hover { background: #334155; color: #f8fafc; }
       html.dark .pp-gt-cell-input:hover, body.dark .pp-gt-cell-input:hover { background: rgba(30,41,59,.75); border-color: #475569; }
@@ -311,12 +315,14 @@
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
 
     const gridCol = dark ? '#1e293b' : '#e2e8f0';
-    const hdrBorder = dark ? '#334155' : '#cbd5e1';
-    const weekendBg = dark ? 'rgba(30,41,59,0.55)' : 'rgba(241,245,249,0.75)';
-    const hdrBg = dark ? '#1e293b' : '#f1f5f9';
-    const hdrText = dark ? '#cbd5e1' : '#334155';
-    const subText = dark ? '#94a3b8' : '#64748b';
-    const lblText = dark ? '#e2e8f0' : '#0f172a';
+    const monthGuideCol = dark ? '#334155' : '#cbd5e1';
+    const hdrBorder = dark ? '#334155' : '#94a3b8';
+    const weekendBg = dark ? 'rgba(30,41,59,0.55)' : 'rgba(203,213,225,0.26)';
+    const hdrBg = dark ? '#1e293b' : '#e2e8f0';
+    const hdrText = dark ? '#f1f5f9' : '#0f172a';
+    const subText = dark ? '#cbd5e1' : '#334155';
+    const lblText = dark ? '#f1f5f9' : '#0f172a';
+    const lblHalo = `paint-order="stroke" stroke="${dark ? 'rgba(15,23,42,0.86)' : 'rgba(255,255,255,0.86)'}" stroke-width="2.4" stroke-linejoin="round"`;
 
     const bgRects = [];
     const gridLines = [];
@@ -339,6 +345,9 @@
       const cellW = x1 - x0;
       if (cellW >= 4) {
         hdrParts.push(`<line x1="${x0.toFixed(1)}" y1="0" x2="${x0.toFixed(1)}" y2="20" stroke="${hdrBorder}" stroke-width="1" />`);
+        if (x0 > 2 && x0 < totalWidth - 2) {
+          gridLines.push(`<line x1="${x0.toFixed(1)}" y1="0" x2="${x0.toFixed(1)}" y2="${bodyH}" stroke="${monthGuideCol}" stroke-width="0.95" />`);
+        }
         let mLabel = '';
         if (cellW >= 64) mLabel = `${MONTHS_SHORT[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
         else if (cellW >= 44) mLabel = `${MONTHS_SHORT[dt.getUTCMonth()]} '${String(dt.getUTCFullYear()).slice(2)}`;
@@ -510,7 +519,7 @@
             <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
             ${r.syncToRoadmap !== false ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
-            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}"${anchorAttr}>${esc(r.name)}${slipBadge}</text>
+            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${slipBadge}</text>
           </g>`);
       } else if (r.isSummary) {
         const pw = Math.max(0, bw * (r.percentComplete / 100));
@@ -531,7 +540,7 @@
             <polygon points="${x0.toFixed(1)},${sumTop + sumBarH} ${(x0 + sumTick).toFixed(1)},${sumTop + sumBarH} ${x0.toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
             <polygon points="${(x0 + bw).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw - sumTick).toFixed(1)},${sumTop + sumBarH} ${(x0 + bw).toFixed(1)},${sumTop + sumBarH + sumTick}" fill="${sumFill}" />
             ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${sumTop + 1.5}" width="${pw.toFixed(1)}" height="${Math.max(1.5, sumBarH - 3)}" rx="1" fill="#10b981" />` : ''}
-            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}"${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
+            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       } else {
         const deptObj = uiState.colorByDept && r.deptId ? deptMap[r.deptId] : null;
@@ -563,7 +572,7 @@
             ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="3.5" fill="${fgCol}" />` : ''}
             <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
-            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}"${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
+            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       }
     });
@@ -599,7 +608,7 @@
         </marker>
       </defs>
       <g style="pointer-events:none">${bgRects.join('')}</g>
-      ${rowLines.join('')}
+      <g class="pp-gt-tl-rows">${rowLines.join('')}</g>
       <g style="pointer-events:none">${gridLines.join('')}</g>
       <g style="pointer-events:none">${depPaths.join('')}</g>
       ${bars.join('')}
@@ -762,7 +771,8 @@
               <div class="pp-gt-field" style="grid-column:1 / -1">
                 <label for="gtPdfScale">Timeline Pagination</label>
                 <select id="gtPdfScale" name="scaleMode">
-                  <option value="fit" ${po.scaleMode === 'fit' ? 'selected' : ''}>Fit Entire Timeline to 1 Page Wide</option>
+                  <option value="fit" ${po.scaleMode === 'fit' ? 'selected' : ''}>Fit Timeline to 1 Page Wide (multi-page tall)</option>
+                  <option value="fit_page" ${po.scaleMode === 'fit_page' ? 'selected' : ''}>Fit Entire Chart to 1 Single Page (1 Wide &times; 1 Tall)</option>
                   <option value="tile" ${po.scaleMode === 'tile' ? 'selected' : ''}>Multi-Page Tiled (repeats task columns)</option>
                 </select>
               </div>

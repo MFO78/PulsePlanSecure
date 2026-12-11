@@ -12814,6 +12814,133 @@ test('PDF & Print Preview restore ID column alongside Pred and render distinct m
   assert.equal(res.htmlPPage2HasBridge, true, 'Print Preview Page 2 SVG renders vertical bridge path for cross-page dependencies');
 });
 
+test('Gantt PDF 1-Page-Tall fit_page mode, full-width zebra striping, and PDF/App readability polish', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const doc = gt.data.createEmptyGantt({ id: 'p_fp', code: 'FP', name: 'Fit Page & Zebra' }, 'Tester', 'p_fp');
+    doc.projectStart = '2026-10-05';
+    doc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    doc.tasks = [
+      { id: 's1', parentId: null, name: 'Phase 1 Engineering', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+    ];
+    for (let i = 1; i <= 42; i++) {
+      doc.tasks.push({
+        id: 't_' + i,
+        parentId: 's1',
+        name: 'Deliverable Stream ' + i + ' Long Descriptive Title',
+        durationDays: (i % 5) + 3,
+        percentComplete: i % 4 === 0 ? 100 : (i % 2 === 0 ? 50 : 0),
+        isMilestone: i === 42,
+        predecessors: i > 1 ? [{ taskId: 't_' + (i - 1), type: 'FS', lagDays: 0 }] : [],
+      });
+    }
+    const sched = gt.cpm.scheduleGantt(doc);
+
+    const mL = gt.pdf.buildPdfModel(doc, sched, { id: 'p_fp', code: 'FP', name: 'Fit Page & Zebra' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'landscape', scaleMode: 'fit_page', showDeps: true, highlightCritical: true, showToday: true,
+    });
+    const mP = gt.pdf.buildPdfModel(doc, sched, { id: 'p_fp', code: 'FP', name: 'Fit Page & Zebra' }, 'Tester', '2026-12-11', {
+      format: 'a4', orientation: 'portrait', scaleMode: 'fit_page', showDeps: true, highlightCritical: true, showToday: true,
+    });
+
+    const layoutL = gt.pdf.computePrintLayout(mL, 'landscape');
+    const layoutP = gt.pdf.computePrintLayout(mP, 'portrait');
+    const htmlL = gt.pdf.buildPrintHtml(mL);
+    const htmlP = gt.pdf.buildPrintHtml(mP);
+
+    const runPdfCheck = (model) => {
+      const log = { addPageCount: 0, fullWidthZebraRects: 0, summaryBandRects: 0, pageCount: 1 };
+      class MockFitPagePdf {
+        constructor(opts) {
+          const isP = opts && opts.orientation === 'portrait';
+          this._w = isP ? 210 : 297;
+          this._h = isP ? 297 : 210;
+          this._margin = isP ? 8 : 10;
+          this.internal = { pageSize: { getWidth: () => this._w, getHeight: () => this._h } };
+          this._fill = [255, 255, 255];
+        }
+        addPage() { log.addPageCount++; log.pageCount++; }
+        setFillColor(r, g, b) { this._fill = [r, g, b]; }
+        setDrawColor() {}
+        setTextColor() {}
+        setLineWidth() {}
+        setFont() {}
+        setFontSize() {}
+        getTextWidth(str) { return String(str || '').length * 1.45; }
+        rect(x, y, w, h, style) {
+          const contentW = this._w - this._margin * 2;
+          if (style === 'F' && Math.abs(w - contentW) < 0.05) {
+            if (this._fill[0] === 241 && this._fill[1] === 245 && this._fill[2] === 249) log.fullWidthZebraRects++;
+            if (this._fill[0] === 228 && this._fill[1] === 234 && this._fill[2] === 242) log.summaryBandRects++;
+          }
+        }
+        roundedRect() {}
+        line() {}
+        lines() {}
+        triangle() {}
+        text() {}
+      }
+      gt.pdf.renderPdf(MockFitPagePdf, model);
+      return log;
+    };
+    const pdfLogL = runPdfCheck(mL);
+    const pdfLogP = runPdfCheck(mP);
+
+    const visRows = gt.view.getVisibleRows(sched, { hideCompleted: false });
+    const tlScale = gt.view.resolveTimelineScale(sched, visRows, { zoom: 'week' }, 800);
+    const appSvg = gt.view.buildTimelineSvg(sched, visRows, tlScale, { showCritical: true, showDeps: true }, sched.calendar);
+    const pdfOverlay = gt.view.buildDialogHtml({
+      project: { id: 'p_fp', code: 'FP', name: 'Fit Page & Zebra' },
+      doc,
+      scheduled: sched,
+      uiState: { zoom: 'week', showCritical: true, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false },
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: '',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      fileName: 'gantt_FP.json',
+      mspLinkedFile: '',
+      canDirSync: false,
+      dirConnected: false,
+      hasPassphrase: false,
+      timelineWidth: 720,
+      overlay: { type: 'pdf' },
+      pdfOpts: { orientation: 'landscape', format: 'a4', scaleMode: 'fit_page', highlightCritical: true, showDeps: true, includeCompleted: true, showToday: true, showBaseline: true, colorByDept: false },
+      companyHolidays: [],
+      departments: [],
+    });
+
+    return {
+      layoutLPages: layoutL.pages.length,
+      layoutLRowsOnP1: layoutL.pages[0]?.rows?.length,
+      layoutPRowsOnP1: layoutP.pages[0]?.rows?.length,
+      layoutPPages: layoutP.pages.length,
+      layoutLAligned: layoutL.pages[0].rows.every(r => htmlL.includes('y1="' + (r.y + r.height - 0.5) + '"')),
+      layoutPAligned: layoutP.pages[0].rows.every(r => htmlP.includes('y1="' + (r.y + r.height - 0.5) + '"')),
+      pdfLogL,
+      pdfLogP,
+      htmlLHasZebraAndHalo: htmlL.includes('background:#f1f5f9') && htmlL.includes('rgba(241,245,249,0.85)') && htmlL.includes('rgba(226,232,240,0.78)') && htmlL.includes('paint-order="stroke"') && htmlL.includes("ppSetPrintScaleMode('fit_page')"),
+      appSvgHasZebraGroupAndHalo: appSvg.includes('class="pp-gt-tl-rows"') && appSvg.includes('paint-order="stroke"'),
+      modalHasFitPageOption: pdfOverlay.includes('value="fit_page" selected'),
+    };
+  })()`, sandbox);
+
+  assert.equal(out.layoutLPages, 1, 'Print Preview Landscape fit_page packs 43 rows onto 1 single page');
+  assert.equal(out.layoutPPages, 1, 'Print Preview Portrait fit_page packs 43 rows onto 1 single page');
+  assert.equal(out.layoutLRowsOnP1 === 43 && out.layoutPRowsOnP1 === 43, true, 'All 43 rows remain present without dropping any row in fit_page mode');
+  assert.equal(out.layoutLAligned && out.layoutPAligned, true, 'Compact fit_page table rows and SVG grid dividers stay aligned');
+  assert.equal(out.pdfLogL.addPageCount === 0 && out.pdfLogP.addPageCount === 0, true, 'Vector PDF fit_page renders 43 rows on 1 single page in both Landscape and Portrait');
+  assert.ok(out.pdfLogL.fullWidthZebraRects >= 18 && out.pdfLogL.summaryBandRects >= 1, 'Vector PDF draws full-width zebra stripes and summary shading across both table and timeline');
+  assert.ok(out.pdfLogP.fullWidthZebraRects >= 18 && out.pdfLogP.summaryBandRects >= 1, 'Vector PDF Portrait also draws full-width zebra stripes and summary shading');
+  assert.equal(out.htmlLHasZebraAndHalo, true, 'Print Preview renders full-width zebra stripes, crisp SVG text halos, and live 1 Page (All) switcher');
+  assert.equal(out.appSvgHasZebraGroupAndHalo && out.modalHasFitPageOption, true, 'App Gantt includes synchronized zebra group, SVG text halos, and fit_page modal option');
+  assert.equal(/\.pp-gt-tl-rows\s+\.pp-gt-tl-row-band:nth-of-type\(even\)/.test(html), true, 'Compiled HTML includes synchronized app SVG zebra striping CSS');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
