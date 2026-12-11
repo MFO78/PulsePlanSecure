@@ -81,16 +81,74 @@
     const allTasks = Array.isArray(scheduled && scheduled.tasks) ? scheduled.tasks : [];
     const byId = new Map(allTasks.map(t => [t.id, t]));
 
-    // Determine active driving path (supports targetTaskId if CPM helper exists)
+    // Collect descendant leaves for any summary row (so summary predecessors map to their latest-finishing leaf)
+    const leafDescendantsBySum = new Map();
+    const collectLeaves = (sumId) => {
+      if (leafDescendantsBySum.has(sumId)) return leafDescendantsBySum.get(sumId);
+      const out = [];
+      allTasks.forEach(t => {
+        if (t.isSummary) return;
+        let p = t.parentId;
+        const guard = new Set();
+        while (p && !guard.has(p)) {
+          if (p === sumId) { out.push(t); break; }
+          guard.add(p);
+          p = byId.get(p) ? byId.get(p).parentId : null;
+        }
+      });
+      leafDescendantsBySum.set(sumId, out);
+      return out;
+    };
+
+    // Track cycle edges already dropped by CPM so they don't re-introduce loops
+    const droppedCycleKeys = new Set();
+    if (Array.isArray(scheduled && scheduled.cycleDetails)) {
+      scheduled.cycleDetails.forEach(cd => {
+        (cd.droppedPreds || []).forEach(dp => {
+          droppedCycleKeys.add(`${dp.predId}->${cd.taskId}`);
+        });
+      });
+    }
+
+    // Determine active driving path (supports explicit targetTaskId even if completed or overlapping critical path)
+    const hasExplicitTarget = Boolean(opts.targetTaskId && byId.has(opts.targetTaskId));
     let drivingNodeIds = scheduled && scheduled.drivingPathIds instanceof Set ? scheduled.drivingPathIds : new Set();
     let drivingEdgeKeys = scheduled && scheduled.drivingEdgeKeys instanceof Set ? scheduled.drivingEdgeKeys : new Set();
     let drivingTargetLabel = '';
-    if (opts.targetTaskId && G.cpm && typeof G.cpm.computeDrivingPathToTarget === 'function') {
-      const targetTrace = G.cpm.computeDrivingPathToTarget(scheduled, opts.targetTaskId);
+    if (hasExplicitTarget) {
+      const targetTask = byId.get(opts.targetTaskId);
+      drivingTargetLabel = `#${targetTask.rowNum || ''} ${targetTask.wbs ? `${targetTask.wbs} ` : ''}${targetTask.name || ''}`.trim();
+      const targetTrace = (G.cpm && typeof G.cpm.computeDrivingPathToTarget === 'function')
+        ? G.cpm.computeDrivingPathToTarget(scheduled, opts.targetTaskId)
+        : null;
       if (targetTrace && targetTrace.nodeIds && targetTrace.nodeIds.size > 0) {
         drivingNodeIds = targetTrace.nodeIds;
         drivingEdgeKeys = targetTrace.edgeKeys || new Set();
-        drivingTargetLabel = targetTrace.targetLabel || '';
+        if (targetTrace.targetLabel) drivingTargetLabel = targetTrace.targetLabel;
+      } else {
+        // Fallback upstream predecessor trace (e.g. when target task/milestone is 100% completed)
+        drivingNodeIds = new Set([opts.targetTaskId]);
+        drivingEdgeKeys = new Set();
+        const q = [opts.targetTaskId];
+        while (q.length > 0) {
+          const curId = q.shift();
+          const curTask = byId.get(curId);
+          if (!curTask) continue;
+          (curTask.predecessors || []).forEach(pr => {
+            if (!pr || !pr.taskId || droppedCycleKeys.has(`${pr.taskId}->${curId}`)) return;
+            const rawPred = byId.get(pr.taskId);
+            if (!rawPred) return;
+            const predLeaves = rawPred.isSummary ? collectLeaves(rawPred.id) : [rawPred];
+            predLeaves.forEach(p => {
+              if (!p || p.id === curId) return;
+              drivingEdgeKeys.add(`${p.id}->${curId}`);
+              if (!drivingNodeIds.has(p.id)) {
+                drivingNodeIds.add(p.id);
+                q.push(p.id);
+              }
+            });
+          });
+        }
       }
     }
 
@@ -120,35 +178,6 @@
         order: 999999,
       };
     };
-
-    // Collect descendant leaves for any summary row (so summary predecessors map to their latest-finishing leaf)
-    const leafDescendantsBySum = new Map();
-    const collectLeaves = (sumId) => {
-      if (leafDescendantsBySum.has(sumId)) return leafDescendantsBySum.get(sumId);
-      const out = [];
-      allTasks.forEach(t => {
-        if (t.isSummary) return;
-        let p = t.parentId;
-        const guard = new Set();
-        while (p && !guard.has(p)) {
-          if (p === sumId) { out.push(t); break; }
-          guard.add(p);
-          p = byId.get(p) ? byId.get(p).parentId : null;
-        }
-      });
-      leafDescendantsBySum.set(sumId, out);
-      return out;
-    };
-
-    // Track cycle edges already dropped by CPM so they don't re-introduce loops
-    const droppedCycleKeys = new Set();
-    if (Array.isArray(scheduled && scheduled.cycleDetails)) {
-      scheduled.cycleDetails.forEach(cd => {
-        (cd.droppedPreds || []).forEach(dp => {
-          droppedCycleKeys.add(`${dp.predId}->${cd.taskId}`);
-        });
-      });
-    }
 
     // Step 1: Leaf tasks + base filters (hideCompleted, dept)
     const leafPool = allTasks.filter(t => {
@@ -259,6 +288,7 @@
         isCritical: Boolean(t.isCritical),
         isCompleted: Boolean(t.isCompleted),
         isDriving: drivingNodeIds.has(t.id),
+        isTarget: hasExplicitTarget && t.id === opts.targetTaskId,
         totalFloat: Number.isFinite(Number(t.totalFloat)) ? Math.round(Number(t.totalFloat)) : 0,
         start: String(t.start || ''),
         finish: String(t.finish || ''),
@@ -687,6 +717,8 @@
       phases,
       isoBox,
       opts,
+      hasExplicitTarget,
+      targetTaskId: hasExplicitTarget ? opts.targetTaskId : '',
       drivingTargetLabel,
       project: {
         code: String(project && project.code ? project.code : 'PRJ'),
@@ -707,11 +739,14 @@
     };
   }
 
-  function renderNodeCard(n, opts) {
+  function renderNodeCard(n, opts, model) {
     const isCrit = n.isCritical;
     const isDone = n.isCompleted;
-    const isDrive = !isCrit && !isDone && n.isDriving;
+    const targetMode = Boolean(model && model.hasExplicitTarget);
+    const inTargetChain = targetMode && (n.isDriving || n.isTarget);
+    const isDrive = inTargetChain || (!isCrit && !isDone && n.isDriving);
     const isMs = n.isMilestone;
+    const targetDimCls = (targetMode && opts.scope !== 'driving' && !inTargetChain) ? ' pp-fc-target-dim' : '';
 
     let fill = '#ffffff';
     let stroke = '#cbd5e1';
@@ -765,8 +800,11 @@
       ? `<polygon points="${n.x + 11},${n.y + 4.5} ${n.x + 15},${n.y + 8.5} ${n.x + 11},${n.y + 12.5} ${n.x + 7},${n.y + 8.5}" fill="#d97706" stroke="#78350f" stroke-width="0.9"/>`
       : '';
     const leftIdX = isMs ? n.x + 19 : n.x + 7;
+    const targetBadge = n.isTarget
+      ? `<rect x="${n.x + n.w - 80}" y="${n.y + 3}" width="40" height="11" rx="3.5" fill="#0d9488"/><text x="${n.x + n.w - 60}" y="${n.y + 11}" font-size="7.8" font-weight="800" fill="#ffffff" text-anchor="middle">TARGET</text>`
+      : '';
     const deptBadge = opts.colorByDept && n.deptCode
-      ? `<text x="${n.x + n.w - 42}" y="${n.y + 11.5}" font-size="8.5" font-weight="800" fill="${escXml(accent)}" text-anchor="end">${escXml(n.deptCode)}</text>`
+      ? `<text x="${n.x + n.w - (n.isTarget ? 84 : 42)}" y="${n.y + 11.5}" font-size="8.5" font-weight="800" fill="${escXml(accent)}" text-anchor="end">${escXml(n.deptCode)}</text>`
       : '';
 
     const titleY0 = n.y + (lines.length === 1 ? (opts.showDates ? 33 : 35) : (opts.showDates ? 28.5 : 30));
@@ -780,16 +818,21 @@
       : '';
 
     const rx = isMs ? 11 : 7;
-    const dashAttr = isDrive ? ' stroke-dasharray="5 2"' : '';
+    const dashAttr = (!isCrit && !isDone && n.isDriving) ? ' stroke-dasharray="5 2"' : '';
+    const targetRing = inTargetChain
+      ? `<rect class="pp-fc-target-ring" x="${n.x - 3}" y="${n.y - 3}" width="${n.w + 6}" height="${n.h + 6}" rx="${rx + 2}" fill="none" stroke="${n.isTarget ? '#0d9488' : '#f59e0b'}" stroke-width="2.4"${n.isTarget ? '' : ' stroke-dasharray="6 2"'}/>`
+      : '';
 
-    return `<g class="pp-fc-node" data-fc-node="1" data-task-id="${escXml(n.id)}">
+    return `<g class="pp-fc-node${targetDimCls}" data-fc-node="1" data-task-id="${escXml(n.id)}">
       <title>${escXml(tip)}</title>
+      ${targetRing}
       <rect class="pp-fc-card-bg" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"${dashAttr}/>
       <path d="M ${n.x + rx} ${n.y} L ${n.x + n.w - rx} ${n.y} Q ${n.x + n.w} ${n.y} ${n.x + n.w} ${n.y + rx} L ${n.x + n.w} ${n.y + headerBandH} L ${n.x} ${n.y + headerBandH} L ${n.x} ${n.y + rx} Q ${n.x} ${n.y} ${n.x + rx} ${n.y} Z" fill="${hdrFill}"/>
       <line x1="${n.x}" y1="${n.y + headerBandH}" x2="${n.x + n.w}" y2="${n.y + headerBandH}" stroke="${stroke}" stroke-width="0.7" opacity="0.6"/>
       ${msDiamond}
       <text x="${leftIdX}" y="${n.y + 11.8}" font-size="9.5" font-weight="800" fill="#334155">#${n.rowNum}${n.wbs ? ` · ${escXml(n.wbs)}` : ''}</text>
       ${deptBadge}
+      ${targetBadge}
       <rect x="${n.x + n.w - 37}" y="${n.y + 3}" width="32" height="11" rx="3.5" fill="${metaFill}"/>
       <text x="${n.x + n.w - 21}" y="${n.y + 11}" font-size="8.2" font-weight="800" fill="${metaTxt}" text-anchor="middle">${escXml(metaRight)}</text>
       ${titleSvg}
@@ -821,7 +864,9 @@
       .pp-fc-node { cursor: pointer; transition: opacity 120ms ease; }
       .pp-fc-node:hover .pp-fc-card-bg { stroke-width: 2.3; filter: drop-shadow(0 3px 6px rgba(15,23,42,.18)); }
       .pp-fc-edge { transition: opacity 120ms ease; }
+      .pp-fc-svg .pp-fc-target-dim { opacity: 0.28; }
       .pp-fc-svg .is-dim { opacity: 0.16; }
+      .pp-fc-svg .is-focus { opacity: 1 !important; }
       .pp-fc-svg .pp-fc-node.is-focus .pp-fc-card-bg { stroke: #0d9488 !important; stroke-width: 2.8 !important; filter: drop-shadow(0 4px 10px rgba(13,148,136,.32)); }
       .pp-fc-svg .pp-fc-edge.is-focus path { stroke-width: 2.5 !important; }
     </style>`);
@@ -844,7 +889,10 @@
     parts.push(`<rect x="0" y="0" width="${W}" height="54" fill="#0f172a"/>`);
     parts.push(`<rect x="0" y="51" width="${W}" height="3" fill="#0d9488"/>`);
     parts.push(`<text x="20" y="24" font-size="16" font-weight="800" fill="#ffffff">${escXml(`[${p.code}] ${p.name} — Dependency Flowchart`)}</text>`);
-    const metaSubtitle = `${scopeNames[opts.scope] || 'All Tasks'} · ${opts.layoutDir} · ${s.totalNodes} nodes · ${s.edges} links · ${s.criticalCount} critical · ${p.start} → ${p.finish} (${p.totalWorkingDays}d · ${p.overallPercent}%)`;
+    const targetSubtitle = model.hasExplicitTarget && model.drivingTargetLabel && opts.scope !== 'driving'
+      ? ` · Target: ${model.drivingTargetLabel}`
+      : '';
+    const metaSubtitle = `${scopeNames[opts.scope] || 'All Tasks'}${targetSubtitle} · ${opts.layoutDir} · ${s.totalNodes} nodes · ${s.edges} links · ${s.criticalCount} critical · ${p.start} → ${p.finish} (${p.totalWorkingDays}d · ${p.overallPercent}%)`;
     parts.push(`<text x="20" y="42" font-size="11" font-weight="600" fill="#cbd5e1">${escXml(metaSubtitle)}</text>`);
 
     // Legend strip
@@ -919,13 +967,16 @@
     // Dependency Edges (behind node cards!)
     parts.push(`<g class="pp-fc-edges">`);
     model.edges.forEach(e => {
+      const targetMode = Boolean(model.hasExplicitTarget);
       const isCrit = e.isCriticalEdge;
-      const isDrive = !isCrit && e.isDrivingEdge;
-      const stroke = isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#64748b');
-      const sw = isCrit ? '1.8' : (isDrive ? '1.8' : '1.35');
-      const marker = isCrit ? 'ppFcArrCrit' : (isDrive ? 'ppFcArrDrive' : 'ppFcArr');
+      const isTargetEdge = targetMode && e.isDrivingEdge;
+      const isDrive = isTargetEdge || (!isCrit && e.isDrivingEdge);
+      const targetDimCls = (targetMode && opts.scope !== 'driving' && !e.isDrivingEdge) ? ' pp-fc-target-dim' : '';
+      const stroke = isTargetEdge ? '#d97706' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#64748b'));
+      const sw = isTargetEdge ? '2.3' : (isCrit ? '1.8' : (isDrive ? '1.8' : '1.35'));
+      const marker = isTargetEdge ? 'ppFcArrDrive' : (isCrit ? 'ppFcArrCrit' : (isDrive ? 'ppFcArrDrive' : 'ppFcArr'));
       const dash = e.isBackEdge ? ' stroke-dasharray="4 3"' : (isDrive ? ' stroke-dasharray="6 3"' : '');
-      parts.push(`<g class="pp-fc-edge" data-fc-from="${escXml(e.from)}" data-fc-to="${escXml(e.to)}">`);
+      parts.push(`<g class="pp-fc-edge${targetDimCls}" data-fc-from="${escXml(e.from)}" data-fc-to="${escXml(e.to)}">`);
       parts.push(`<path d="${e.pathD}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dash} marker-end="url(#${marker})" opacity="0.88"/>`);
       if (opts.showEdgeLabels && e.lagLabel) {
         const pillW = Math.max(24, e.lagLabel.length * 6.2 + 8);
@@ -938,8 +989,8 @@
 
     // Task & Milestone Cards
     parts.push(`<g class="pp-fc-nodes">`);
-    model.nodes.forEach(n => parts.push(renderNodeCard(n, opts)));
-    model.isolatedNodes.forEach(n => parts.push(renderNodeCard(n, opts)));
+    model.nodes.forEach(n => parts.push(renderNodeCard(n, opts, model)));
+    model.isolatedNodes.forEach(n => parts.push(renderNodeCard(n, opts, model)));
     parts.push(`</g>`);
 
     parts.push(`</svg>`);

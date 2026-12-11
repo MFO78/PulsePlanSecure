@@ -13230,6 +13230,9 @@ test('Gantt Flowchart modal & SVG generator builds layered DAG, phase swimlanes,
     const mConn = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'connected' }, deptMap);
     const mCrit = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'critical' }, deptMap);
     const mDrive = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'driving', targetTaskId: 'ms1' }, deptMap);
+    const mTargetAll = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', targetTaskId: 'ms1' }, deptMap);
+    const svgTargetAll = gt.flowchart.buildFlowchartSvg(mTargetAll);
+    const mDoneTarget = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', targetTaskId: 't1' }, deptMap);
     const mTB = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', layoutDir: 'TB', groupByPhase: false, showDates: false }, deptMap);
     const svgTB = gt.flowchart.buildFlowchartSvg(mTB);
     const mEmpty = gt.flowchart.buildFlowchartModel(sched, proj, { scope: 'all', filterDept: 'd_missing' }, deptMap);
@@ -13266,6 +13269,9 @@ test('Gantt Flowchart modal & SVG generator builds layered DAG, phase swimlanes,
       svgTB,
       svgEmpty,
       svgCyc,
+      svgTargetAll,
+      mDoneTargetNodes: [...mDoneTarget.nodes, ...mDoneTarget.isolatedNodes].filter(n => n.isDriving).map(n => n.id),
+      mDoneTargetIsTarget: mDoneTarget.nodes.find(n => n.id === 't1')?.isTarget,
       mConnIso: mConn.isolatedNodes.length,
       mCritHasMs: mCrit.nodes.some(n => n.id === 'ms1') || mCrit.isolatedNodes.some(n => n.id === 'ms1'),
       mDriveCount: mDrive.nodes.length,
@@ -13297,6 +13303,20 @@ test('Gantt Flowchart modal & SVG generator builds layered DAG, phase swimlanes,
   assert.equal(out.svgTB.includes('pp-fc-node') && out.svgEmpty.includes('No tasks match'), true, 'Supports TB flat layout and graceful empty-filter SVG state');
   assert.equal(out.hasNaN, false, 'All SVG geometries across LR, TB, cyclic, and empty views contain zero NaN coordinates');
   assert.equal(out.printHasSvg && out.dlgHasToolbarBtn && out.dlgHasFiltersAndActions, true, 'Gantt UI renders Flowchart button, filter controls, zoom actions, print view, and SVG download');
+  assert.equal(
+    out.svgTargetAll.includes('Target: ') &&
+    out.svgTargetAll.includes('>TARGET<') &&
+    out.svgTargetAll.includes('stroke="#d97706"') &&
+    out.svgTargetAll.includes('marker-end="url(#ppFcArrDrive)"') &&
+    out.svgTargetAll.includes('pp-fc-target-dim'),
+    true,
+    'Explicit Target highlights driving chain in amber, marks TARGET badge, and dims unrelated nodes/edges in All Tasks scope'
+  );
+  assert.equal(
+    out.mDoneTargetIsTarget === true && out.mDoneTargetNodes.length === 1 && out.mDoneTargetNodes[0] === 't1',
+    true,
+    'Explicit completed Target traces itself rather than silently falling back to Project Finish'
+  );
 });
 
 let passed = 0;

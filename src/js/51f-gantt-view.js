@@ -1007,7 +1007,7 @@
                   <option value="driving" ${fcModel.opts.scope === 'driving' ? 'selected' : ''}>Driving Path</option>
                 </select>
               </label>
-              <label title="Trace driving chain into a specific milestone or task (used by Driving Path scope)">Target
+              <label title="Highlight the driving chain into a specific milestone or task (filters to only that chain in Driving Path scope)">Target
                 <select id="gtFcTarget">
                   <option value="" ${!fcModel.opts.targetTaskId ? 'selected' : ''}>Project Finish</option>
                   ${leafChoices.map(t => `<option value="${esc(t.id)}" ${fcModel.opts.targetTaskId === t.id ? 'selected' : ''}>#${t.rowNum} ${t.isMilestone ? '◆ ' : ''}${esc(t.wbs ? `${t.wbs} ` : '')}${esc(t.name)}</option>`).join('')}
