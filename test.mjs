@@ -15088,6 +15088,144 @@ test('Portfolio filter alignment, unique #departmentsFilterBar, queued PBS/Gantt
   assert.equal(out.ganttQueuedOk, true, 'Gantt scanFolderForBadges queues a follow-up force scan instead of dropping concurrent load calls');
 });
 
+test('Regression pack: Fit All editability, multi-workstream CPM critical path, MS Project XML resource round-trip, and zero-shift bulk bar', () => {
+  assert.equal(/\.pp-bulk-bar\s*\{[^}]*position:\s*fixed/.test(html), true, '.pp-bulk-bar uses position:fixed so selecting rows never shifts tables vertically');
+  assert.equal(html.includes('.pp-gt-fit-edit'), true, 'Compact Fit All row edit button style compiled into bundle');
+
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const prevDoc = gt.core.state.activeDoc;
+    const prevPid = gt.core.state.activeProjectId;
+
+    // 1) Fit All editability + Fit All toggle + compact row critical dot at <=9px + Pinned driving pill + MS Project XML labels
+    const depts = [{ id: 'd_eng', code: 'ENG', name: 'Engineering', color: '#4f46e5' }];
+    const fitDoc = gt.data.createEmptyGantt({ id: 'p_109', code: 'P109', name: 'Fit & CPM' }, 'Tester', 'p_109');
+    fitDoc.projectStart = '2026-10-05';
+    fitDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    fitDoc.tasks = [];
+    for (let i = 1; i <= 52; i++) {
+      fitDoc.tasks.push({
+        id: 't_' + i,
+        parentId: null,
+        name: 'Task ' + i,
+        deptId: i === 52 ? 'd_eng' : '',
+        durationDays: 3,
+        percentComplete: 0,
+        isMilestone: false,
+        predecessors: i === 52 ? [{ taskId: 't_1', type: 'FS', lagDays: 0 }] : [],
+        constraintType: i === 52 ? 'SNET' : 'ASAP',
+        constraintDate: i === 52 ? '2027-01-04' : '',
+      });
+    }
+    const fitSched = gt.cpm.scheduleGantt(fitDoc);
+    const visFit = gt.view.getVisibleRows(fitSched, { filterDept: 'all', hideCompleted: false });
+    const fitUi = { zoom: 'fit', customPxPerDay: 0, rowHeight: 34, fitAll: true, showCritical: true, showDriving: false, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false };
+    const fitRowH = gt.view.resolveRowHeight(visFit, fitUi, 480);
+    const fitHtml = gt.view.buildDialogHtml({
+      project: { id: 'p_109', code: 'P109', name: 'Fit & CPM' },
+      doc: fitDoc,
+      scheduled: fitSched,
+      uiState: fitUi,
+      syncText: 'Saved',
+      syncTone: 'ok',
+      canUndo: false,
+      canRedo: false,
+      selectedId: 't_52',
+      canIndent: false,
+      canOutdent: false,
+      hasConflict: false,
+      mspLinkedFile: '',
+      hasPassphrase: false,
+      timelineWidth: 680,
+      timelineHeight: 480,
+      overlay: null,
+      pdfOpts: {},
+      companyHolidays: [],
+      departments: depts,
+    });
+    const tbodyMatch = fitHtml.match(/<tbody>([\\s\\S]*?)<\\/tbody>/);
+    const tbodyHtml = tbodyMatch ? tbodyMatch[1] : '';
+
+    // Test fitAllGantt toggle ON/OFF and openTaskEditorById
+    gt.uiState.fitAll = false;
+    gt.uiState.zoom = 'month';
+    gt.uiState.rowHeight = 28;
+    gt.fitAllGantt();
+    const afterOn = { fitAll: gt.uiState.fitAll, zoom: gt.uiState.zoom };
+    gt.fitAllGantt();
+    const afterOff = { fitAll: gt.uiState.fitAll, zoom: gt.uiState.zoom, rowHeight: gt.uiState.rowHeight };
+    gt.core.state.activeDoc = fitDoc;
+    gt.core.state.activeProjectId = 'p_109';
+    gt.openTaskEditorById('t_52');
+    const openedOverlayType = gt.uiState.overlay && gt.uiState.overlay.type;
+    const openedTaskId = gt.uiState.overlay && gt.uiState.overlay.task && gt.uiState.overlay.task.id;
+    gt.uiState.overlay = null;
+    gt.core.state.activeDoc = prevDoc;
+    gt.core.state.activeProjectId = prevPid;
+
+    // 2) Multi-workstream CPM bug check: incomplete X depends on late completed C (15d, 100%) AND early incomplete B (2d, 0%)
+    const cpmDoc = gt.data.createEmptyGantt({ id: 'p_cpm', code: 'CPM', name: 'Multi Branch' }, 'Tester', 'p_cpm');
+    cpmDoc.projectStart = '2026-10-05';
+    cpmDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    cpmDoc.tasks = [
+      { id: 'C', parentId: null, name: 'Done Late Predecessor', durationDays: 15, percentComplete: 100, isMilestone: false, predecessors: [] },
+      { id: 'B', parentId: null, name: 'Open Short Predecessor', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 'X', parentId: null, name: 'Joined Incomplete Task', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [{ taskId: 'C', type: 'FS', lagDays: 0 }, { taskId: 'B', type: 'FS', lagDays: 0 }] },
+      { id: 'P', parentId: null, name: 'Parallel Open Stream', durationDays: 10, percentComplete: 0, isMilestone: false, predecessors: [] },
+    ];
+    const cpmSched = gt.cpm.scheduleGantt(cpmDoc);
+
+    // 3) MS Project XML export -> import round-trip with departments + Manual task start preservation
+    const xmlStr = gt.xml.exportGanttToMspXml(fitDoc, fitSched, { id: 'p_109', code: 'P109', name: 'Fit & CPM' }, { departments: depts });
+    const parsedBack = gt.xml.parseMspXmlToGantt(xmlStr, { id: 'p_109', code: 'P109', name: 'Fit & CPM' }, { departments: depts });
+    const manualXml = '<?xml version="1.0" encoding="UTF-8"?><Project xmlns="http://schemas.microsoft.com/project"><StartDate>2026-10-05T08:00:00</StartDate><Tasks>'
+      + '<Task><UID>0</UID><ID>0</ID><Name>Root</Name><OutlineLevel>0</OutlineLevel><Summary>1</Summary></Task>'
+      + '<Task><UID>1</UID><ID>1</ID><Name>Manual Bar</Name><OutlineLevel>1</OutlineLevel><Manual>1</Manual><Duration>PT24H0M0S</Duration><Start>2026-10-19T08:00:00</Start><ManualStart>2026-10-19T08:00:00</ManualStart><ConstraintType>0</ConstraintType></Task>'
+      + '</Tasks></Project>';
+    const parsedManual = gt.xml.parseMspXmlToGantt(manualXml, { id: 'p_man', code: 'MAN', name: 'Manual MSP' }, { departments: depts });
+
+    return {
+      fitRowH,
+      compactHasEditBtn: tbodyHtml.includes('data-gt-act="edit-task"'),
+      compactHasZeroInputs: !/<input/i.test(tbodyHtml),
+      compactHasCritDotAt8px: tbodyHtml.includes('pp-gt-crit-dot'),
+      hasEditSelectedToolbarBtn: fitHtml.includes('data-gt-act="edit-selected"'),
+      hasImportMspLabel: fitHtml.includes('Import MS Project') && fitHtml.includes('data-gt-act="open-xml"'),
+      hasExportMspLabel: fitHtml.includes('Export MS Project') && fitHtml.includes('data-gt-act="export-xml"'),
+      hasPinCutsPathPill: fitHtml.includes('Pin cuts path') && fitHtml.includes('data-gt-act="toggle-driving"'),
+      afterOn,
+      afterOff,
+      openedOverlayType,
+      openedTaskId,
+      xIsCritical: Boolean(cpmSched.byId.get('X') && cpmSched.byId.get('X').isCritical),
+      cpmCriticalCount: cpmSched.criticalCount,
+      xmlHasResources: xmlStr.includes('<Resources>') && xmlStr.includes('<Assignments>') && xmlStr.includes('<Initials>ENG</Initials>'),
+      xmlHasManual0AndFormat: xmlStr.includes('<Manual>0</Manual>') && xmlStr.includes('<DurationFormat>7</DurationFormat>') && xmlStr.includes('<ScheduleFromStart>1</ScheduleFromStart>'),
+      parsedDeptMatchedCount: parsedBack.stats.deptMatchedCount,
+      parsedTask52Dept: parsedBack.doc.tasks.find(t => t.name === 'Task 52')?.deptId || '',
+      manualTaskConstraint: parsedManual.doc.tasks[0]?.constraintType || '',
+      manualTaskCDate: parsedManual.doc.tasks[0]?.constraintDate || '',
+    };
+  })()`, ctx);
+
+  assert.ok(out.fitRowH <= 9, '52 tasks inside 480px pane uses compact <=9px Fit All row height');
+  assert.equal(out.compactHasZeroInputs, true, 'Compact Fit All rows keep zero <input> elements');
+  assert.equal(out.compactHasEditBtn, true, 'Compact Fit All rows provide click-to-edit button');
+  assert.equal(out.hasEditSelectedToolbarBtn, true, 'Toolbar includes Edit Selected button');
+  assert.equal(out.afterOn.fitAll === true && out.afterOn.zoom === 'fit', true, 'fitAllGantt toggles Fit All ON');
+  assert.equal(out.afterOff.fitAll === false && out.afterOff.zoom === 'month' && out.afterOff.rowHeight === 28, true, 'fitAllGantt second click toggles Fit All OFF and restores prior zoom/rowHeight');
+  assert.equal(out.openedOverlayType === 'task' && out.openedTaskId === 't_52', true, 'openTaskEditorById opens task editor modal for compact Fit All row');
+  assert.equal(out.xIsCritical, true, 'Incomplete task X driven by completed late predecessor retains isCritical=true');
+  assert.ok(out.cpmCriticalCount >= 1, 'Schedule with incomplete tasks always has >=1 critical task');
+  assert.equal(out.compactHasCritDotAt8px, true, 'Compact Fit All rows keep critical dot even at <=9px row height');
+  assert.equal(out.hasPinCutsPathPill, true, 'Pinned SNET/MSO schedule renders Pin cuts path -> Show Driving badge');
+  assert.equal(out.hasImportMspLabel && out.hasExportMspLabel, true, 'Gantt toolbar renders Import/Export MS Project buttons');
+  assert.equal(out.xmlHasResources && out.xmlHasManual0AndFormat, true, 'MS Project XML export includes Resources, Assignments, Manual=0, DurationFormat=7, ScheduleFromStart=1');
+  assert.equal(out.parsedDeptMatchedCount === 1 && out.parsedTask52Dept === 'd_eng', true, 'MS Project XML import restores department assignment from Resources/Assignments');
+  assert.equal(out.manualTaskConstraint === 'SNET' && out.manualTaskCDate === '2026-10-19', true, 'MS Project XML import preserves Manual=1 task start date as SNET constraint');
+  assert.equal(html.includes('data-pp-bulk-clear="people"') && html.includes('data-pp-bulk-clear="${listKey}"'), true, 'Bulk selection floating bars include Clear selection control');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

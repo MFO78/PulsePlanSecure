@@ -1021,7 +1021,7 @@
       const pct = Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0)));
       const isCompleted = pct >= 100;
       const tf = (!isCompleted && remTotalFloat.has(e.id))
-        ? (remTotalFloat.get(e.id) || 0)
+        ? Math.min(totalFloat.get(e.id) || 0, remTotalFloat.get(e.id) || 0)
         : (totalFloat.get(e.id) || 0);
       const ff = freeFloat.get(e.id) || 0;
       const isCritical = !isCompleted && tf <= 0;

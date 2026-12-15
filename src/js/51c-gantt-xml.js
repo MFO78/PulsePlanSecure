@@ -203,6 +203,39 @@
     const calUid = childText(projectNode, 'CalendarUID');
     const calendar = extractCalendar(projectNode, calUid);
 
+    const departments = Array.isArray(opts.departments) ? opts.departments : [];
+    const deptByKey = new Map();
+    departments.forEach(d => {
+      if (!d || !d.id) return;
+      if (d.code) deptByKey.set(String(d.code).trim().toLowerCase(), d.id);
+      if (d.name) deptByKey.set(String(d.name).trim().toLowerCase(), d.id);
+    });
+
+    const resourcesNode = firstChild(projectNode, 'Resources');
+    const resByUid = new Map();
+    childElements(resourcesNode, 'Resource').forEach(rn => {
+      const rUid = childText(rn, 'UID');
+      if (!rUid || rUid === '0') return;
+      resByUid.set(rUid, {
+        name: childText(rn, 'Name'),
+        initials: childText(rn, 'Initials'),
+      });
+    });
+
+    const assignsNode = firstChild(projectNode, 'Assignments');
+    const taskUidToDeptId = new Map();
+    childElements(assignsNode, 'Assignment').forEach(an => {
+      const tUid = childText(an, 'TaskUID');
+      const rUid = childText(an, 'ResourceUID');
+      if (!tUid || !rUid || taskUidToDeptId.has(tUid)) return;
+      const res = resByUid.get(rUid);
+      if (!res) return;
+      const matchId = deptByKey.get(String(res.initials || '').trim().toLowerCase())
+        || deptByKey.get(String(res.name || '').trim().toLowerCase())
+        || '';
+      if (matchId) taskUidToDeptId.set(tUid, matchId);
+    });
+
     const tasksNode = firstChild(projectNode, 'Tasks');
     const taskNodes = childElements(tasksNode, 'Task');
 
@@ -226,7 +259,8 @@
       uidToTaskId.set(uid, id);
       outlineStack.push({ level, id });
 
-      const start = normalizeDate(childText(node, 'Start'));
+      const manualStart = normalizeDate(childText(node, 'ManualStart'));
+      const start = normalizeDate(childText(node, 'Start')) || manualStart;
       const finish = normalizeDate(childText(node, 'Finish'));
       if (start && (!earliestTaskStart || start < earliestTaskStart)) earliestTaskStart = start;
 
@@ -247,6 +281,8 @@
 
       const mspCType = childText(node, 'ConstraintType');
       const cDate = normalizeDate(childText(node, 'ConstraintDate'));
+      const isManualXml = childText(node, 'Manual') === '1';
+      const predNodes = childElements(node, 'PredecessorLink');
       let constraintType = 'ASAP';
       let constraintDate = '';
       if (mspCType === '2' && (cDate || start)) {
@@ -258,9 +294,10 @@
       } else if ((mspCType === '3' || mspCType === '5' || mspCType === '6' || mspCType === '7') && cDate) {
         constraintType = 'SNET';
         constraintDate = cDate;
+      } else if (isManualXml && predNodes.length === 0 && !isSummaryXml && start && (!projectStartRaw || start > projectStartRaw)) {
+        constraintType = 'SNET';
+        constraintDate = start;
       }
-
-      const predNodes = childElements(node, 'PredecessorLink');
       const rawPreds = predNodes.map(pn => ({
         predecessorUid: childText(pn, 'PredecessorUID'),
         type: MSP_LINK_TYPE[childText(pn, 'Type')] || 'FS',
@@ -271,6 +308,7 @@
       const baseNode = baseNodes.find(b => childText(b, 'Number') === '0') || baseNodes[0] || null;
       const baselineStart = baseNode ? normalizeDate(childText(baseNode, 'Start')) : '';
       const baselineFinish = baseNode ? normalizeDate(childText(baseNode, 'Finish')) : '';
+      const deptId = isSummaryXml ? '' : (taskUidToDeptId.get(uid) || '');
 
       rawItems.push({
         id,
@@ -278,6 +316,7 @@
         parentId,
         wbs: rawWbs,
         name,
+        deptId,
         durationDays,
         start,
         finish,
@@ -296,6 +335,7 @@
     const tenthsPerDay = 10 * minutesPerDay;
     let linkCount = 0;
     let milestoneCount = 0;
+    let deptMatchedCount = 0;
     const parentIds = new Set(rawItems.map(r => r.parentId).filter(Boolean));
     let summaryCount = 0;
 
@@ -303,6 +343,7 @@
       const isSummary = parentIds.has(r.id);
       if (isSummary) summaryCount++;
       if (!isSummary && r.isMilestone) milestoneCount++;
+      if (!isSummary && r.deptId) deptMatchedCount++;
       const predecessors = [];
       r.rawPreds.forEach(rp => {
         const targetId = uidToTaskId.get(rp.predecessorUid);
@@ -315,6 +356,7 @@
         id: r.id,
         parentId: r.parentId,
         name: r.name,
+        deptId: isSummary ? '' : (r.deptId || ''),
         durationDays: isSummary ? Math.max(1, r.durationDays || 1) : r.durationDays,
         start: r.start,
         finish: r.finish,
@@ -367,6 +409,7 @@
         milestoneCount,
         linkCount,
         holidayCount: calendar.holidays.length,
+        deptMatchedCount,
         projectStart,
       },
     };
@@ -402,6 +445,37 @@
     const uidMap = new Map();
     tasks.forEach((t, idx) => uidMap.set(t.id, idx + 1));
     const docById = new Map((doc && Array.isArray(doc.tasks) ? doc.tasks : []).map(t => [t.id, t]));
+    const deptsById = new Map();
+    (Array.isArray(opts.departments) ? opts.departments : []).forEach(d => {
+      if (d && d.id) deptsById.set(d.id, d);
+    });
+    const resUidByDeptId = new Map();
+    const usedResources = [];
+    const assignRows = [];
+    tasks.forEach(t => {
+      if (!t || t.isSummary || !t.deptId) return;
+      if (!resUidByDeptId.has(t.deptId)) {
+        const dObj = deptsById.get(t.deptId);
+        const rUid = usedResources.length + 1;
+        resUidByDeptId.set(t.deptId, rUid);
+        usedResources.push({
+          uid: rUid,
+          name: (dObj && dObj.name) || t.deptId,
+          code: (dObj && dObj.code) || t.deptId,
+        });
+      }
+      assignRows.push({
+        uid: assignRows.length + 1,
+        taskUid: uidMap.get(t.id),
+        resourceUid: resUidByDeptId.get(t.deptId),
+      });
+    });
+    const resourcesXml = usedResources.length > 0
+      ? `\n  <Resources>\n${usedResources.map(r => `    <Resource><UID>${r.uid}</UID><ID>${r.uid}</ID><Name>${xmlEsc(r.name)}</Name><Initials>${xmlEsc(r.code)}</Initials><Type>1</Type></Resource>`).join('\n')}\n  </Resources>`
+      : '';
+    const assignmentsXml = assignRows.length > 0
+      ? `\n  <Assignments>\n${assignRows.map(a => `    <Assignment><UID>${a.uid}</UID><TaskUID>${a.taskUid}</TaskUID><ResourceUID>${a.resourceUid}</ResourceUID><Units>1</Units></Assignment>`).join('\n')}\n  </Assignments>`
+      : '';
 
     const weekDayXml = [1, 2, 3, 4, 5, 6, 7].map(dayType => {
       const jsDay = dayType - 1;
@@ -451,22 +525,28 @@
           return `\n      <PredecessorLink><PredecessorUID>${pUid}</PredecessorUID><Type>${pType}</Type><CrossProject>0</CrossProject><LinkLag>${lag}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`;
         }).join('');
         const notesXml = t.notes ? `\n      <Notes>${xmlEsc(t.notes)}</Notes>` : '';
+        const pct = Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0)));
+        const remH = t.isSummary ? 0 : Math.max(0, Math.round(durH * (100 - pct) / 100));
+        const actualStartXml = (!t.isSummary && pct > 0) ? `\n      <ActualStart>${t.start || pStart}T08:00:00</ActualStart>` : '';
 
         return `    <Task>
       <UID>${tUid}</UID>
       <ID>${tUid}</ID>
       <Name>${xmlEsc(t.name)}</Name>
       <IsNull>0</IsNull>
+      <Manual>0</Manual>
       <WBS>${xmlEsc(t.wbs || String(tUid))}</WBS>
       <OutlineNumber>${xmlEsc(t.wbs || String(tUid))}</OutlineNumber>
       <OutlineLevel>${(Number(t.depth) || 0) + 1}</OutlineLevel>
       <Duration>PT${durH}H0M0S</Duration>
+      <DurationFormat>7</DurationFormat>
+      <RemainingDuration>PT${remH}H0M0S</RemainingDuration>
       <Start>${t.start || pStart}T08:00:00</Start>
       <Finish>${t.finish || pFinish}T17:00:00</Finish>
       <Milestone>${t.isMilestone ? '1' : '0'}</Milestone>
       <Summary>${t.isSummary ? '1' : '0'}</Summary>
       <Critical>${t.isCritical ? '1' : '0'}</Critical>
-      <PercentComplete>${Math.round(Number(t.percentComplete) || 0)}</PercentComplete>
+      <PercentComplete>${pct}</PercentComplete>${actualStartXml}
       <ConstraintType>${cType}</ConstraintType>${cDateXml}${notesXml}${baseXml}${predsXml}
     </Task>`;
       }),
@@ -476,6 +556,7 @@
 <Project xmlns="http://schemas.microsoft.com/project">
   <SaveVersion>14</SaveVersion>
   <Name>${xmlEsc(pTitle)}</Name>
+  <ScheduleFromStart>1</ScheduleFromStart>
   <StartDate>${pStart}T08:00:00</StartDate>
   <FinishDate>${pFinish}T17:00:00</FinishDate>
   <CalendarUID>1</CalendarUID>
@@ -494,7 +575,7 @@ ${weekDayXml}
   </Calendars>
   <Tasks>
 ${tasksXml}
-  </Tasks>
+  </Tasks>${resourcesXml}${assignmentsXml}
 </Project>
 `;
   }

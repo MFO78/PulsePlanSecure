@@ -113,11 +113,13 @@
       .pp-gt-date-input::-webkit-calendar-picker-indicator { width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); padding: 0; margin: 0; cursor: pointer; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
-      tr.pp-gt-row-compact td { padding-top: 0; padding-bottom: 0; line-height: 1; font-size: var(--gt-fit-font-sz, 9px); }
+      tr.pp-gt-row-compact td { padding-top: 0; padding-bottom: 0; line-height: 1; font-size: var(--gt-fit-font-sz, 9px); cursor: pointer; }
       .pp-gt-fit-cell { display: flex; align-items: center; gap: 2px; min-width: 0; width: 100%; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
       .pp-gt-fit-cell-c { justify-content: center; }
       .pp-gt-fit-cell-r { justify-content: flex-end; }
       .pp-gt-fit-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pp-gt-fit-edit { display: inline-flex; align-items: center; justify-content: center; width: max(12px, var(--gt-caret-sz, 14px)); height: max(8px, calc(var(--gt-row-h, 16px) - 3px)); padding: 0; border: 0; border-radius: 3px; background: transparent; color: #475569; font-size: var(--gt-fit-font-sz, 8.5px); line-height: 1; cursor: pointer; flex-shrink: 0; opacity: .72; }
+      .pp-gt-fit-edit:hover, tr.pp-gt-row-sel .pp-gt-fit-edit { opacity: 1; background: rgba(13,148,136,.16); color: #0f766e; }
       .pp-gt-fit-chk { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 2px; background: #ffffff; cursor: pointer; flex-shrink: 0; }
       .pp-gt-fit-chk.is-on { background: #0d9488; border-color: #0d9488; }
       .pp-gt-fit-done { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 999px; background: transparent; cursor: pointer; flex-shrink: 0; }
@@ -126,7 +128,8 @@
       .pp-gt-fit-caret { width: var(--gt-caret-sz, 12px); height: var(--gt-fit-box-sz, 10px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 9px); line-height: 1; }
       html.dark .pp-gt-fit-chk, body.dark .pp-gt-fit-chk { background: #0f172a; border-color: #64748b; }
       html.dark .pp-gt-fit-done, body.dark .pp-gt-fit-done { border-color: #64748b; }
-      html.dark .pp-gt-fit-caret, body.dark .pp-gt-fit-caret { color: #cbd5e1; }
+      html.dark .pp-gt-fit-caret, body.dark .pp-gt-fit-caret, html.dark .pp-gt-fit-edit, body.dark .pp-gt-fit-edit { color: #cbd5e1; }
+      html.dark .pp-gt-fit-edit:hover, html.dark tr.pp-gt-row-sel .pp-gt-fit-edit, body.dark .pp-gt-fit-edit:hover, body.dark tr.pp-gt-row-sel .pp-gt-fit-edit { background: rgba(45,212,191,.22); color: #5eead4; }
       .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 11px); line-height: 1; }
       .pp-gt-caret:hover { background: #e2e8f0; color: #0f172a; }
       .pp-gt-zoom-group { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); }
@@ -136,8 +139,8 @@
       .pp-gt-toast-warn { background: #78350f; border-color: #f59e0b; color: #fef3c7; }
       .pp-gt-toast-ok { background: #064e3b; border-color: #10b981; color: #ecfdf5; }
       .pp-gt-toast-err { background: #881337; border-color: #fb7185; color: #fff1f2; }
-      .pp-gt-crit-dot { width: 6px; height: 6px; border-radius: 999px; background: #e11d48; flex-shrink: 0; }
-      .pp-gt-drive-dot { width: 6px; height: 6px; border-radius: 999px; background: #d97706; flex-shrink: 0; }
+      .pp-gt-crit-dot { width: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); height: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); border-radius: 999px; background: #e11d48; flex-shrink: 0; }
+      .pp-gt-drive-dot { width: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); height: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); border-radius: 999px; background: #d97706; flex-shrink: 0; }
       .pp-gt-ms-icon { color: #d97706; font-size: min(11px, calc(var(--gt-row-h, ${ROW_H}px) - 5px)); line-height: 1; flex-shrink: 0; }
       .pp-gt-pin-btn { display: inline-flex; align-items: center; padding: 0 3px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 3px; border: 1px solid #fcd34d; background: #fef3c7; color: #92400e; font-size: 8.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
       .pp-gt-pin-btn:hover { background: #fde68a; }
@@ -672,7 +675,8 @@
           bgCol = hexToRgba(deptObj.color, 0.22);
           fgCol = deptObj.color;
           brCol = isCrit ? '#e11d48' : (isDrive ? '#d97706' : deptObj.color);
-          if (isCrit || isDrive) brW = '2';
+          if (isCrit) brW = rowH < 12 ? '1.6' : '2.4';
+          else if (isDrive) brW = '2';
         }
         const barDash = (isDrive && !isCrit && !isDone && r.totalFloat > 0) ? ' stroke-dasharray="5 2"' : '';
         const pw = Math.max(0, bw * (r.percentComplete / 100));
@@ -835,7 +839,7 @@
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="close-overlay">&times;</button>
             </div>
             <p style="margin:0;font-size:11.5px;color:#64748b">
-              Export from Microsoft Project via <strong>File &rarr; Save As &rarr; XML Format (.xml)</strong>. Imports WBS hierarchy, durations, working-day calendars/holidays, predecessors (FS/SS/FF/SF + lag), % complete, and milestones.
+              Export from Microsoft Project via <strong>File &rarr; Save As &rarr; XML Format (.xml)</strong>. Imports WBS hierarchy, durations, working-day calendars/holidays, predecessors (FS/SS/FF/SF + lag), constraints, resource/department assignments, baselines, % complete, and milestones. Use <strong>Export MS Project</strong> in the toolbar to save back to Microsoft Project.
             </p>
             <div style="display:flex;gap:.5rem;align-items:center">
               <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="pick-xml">Choose MS Project XML File</button>
@@ -846,7 +850,7 @@
                 <div><strong>${p.stats.taskCount}</strong> total tasks (${p.stats.summaryCount} summaries)</div>
                 <div><strong>${p.stats.milestoneCount}</strong> milestones</div>
                 <div><strong>${p.stats.linkCount}</strong> dependency links</div>
-                <div>Start: <strong>${esc(p.stats.projectStart)}</strong> (${p.stats.holidayCount} holidays)</div>
+                <div>Start: <strong>${esc(p.stats.projectStart)}</strong> (${p.stats.holidayCount} holidays${p.stats.deptMatchedCount ? `, ${p.stats.deptMatchedCount} depts` : ''})</div>
               </div>
               <div style="display:flex;flex-direction:column;gap:.4rem">
                 <label style="display:inline-flex;align-items:center;gap:.4rem;font-weight:600">
@@ -1140,7 +1144,7 @@
           ].filter(Boolean).join(' ');
           const pad = Math.min(isCompactFit ? 32 : 54, (r.depth || 0) * (isCompactFit ? 8 : 14));
           if (isCompactFit) {
-            const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Double-click to edit)`;
+            const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Click Edit or double-click row to modify task & dates)`;
             const showExtra = effectiveRowH > 9;
             return `
             <tr class="${cls}" data-task-id="${esc(r.id)}" title="${esc(rowTip)}">
@@ -1152,10 +1156,11 @@
                   ${r.isSummary
                     ? `<button type="button" class="pp-gt-fit-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
                     : `<span style="width:var(--gt-caret-sz,12px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
-                  ${showExtra && uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
-                  ${showExtra && uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
+                  ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
+                  ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
                   ${showExtra && !r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}">${esc(deptMap[r.deptId].code)}</span>` : ''}
                   <span class="pp-gt-fit-txt" style="${r.isSummary ? 'font-weight:800' : ''}">${esc(r.name)}</span>
+                  <button type="button" class="pp-gt-fit-edit" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task, duration, dates &amp; predecessors">&#9998;</button>
                 </div>
               </td>
               <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.durationDays}d</div></td>
@@ -1226,6 +1231,7 @@
             <span class="pp-gt-badge pp-gt-badge-info" title="Calculated start to finish">${esc(scheduled.projectStart)} &rarr; ${esc(scheduled.projectFinish)} (${scheduled.totalWorkingDays}d)</span>
             <span class="pp-gt-badge pp-gt-badge-ok">${scheduled.overallPercent}% Done</span>
             ${scheduled.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit" title="${(scheduled.byId ? Array.from(scheduled.byId.values()) : []).some(r => !r.isSummary && (r.constraintType === 'SNET' || r.constraintType === 'MSO') && r.isCritical) ? 'Tasks with 0d total float. A pinned (SNET/MSO) date later than predecessors adds slack to upstream tasks — click PIN to reset to ASAP.' : 'Tasks on the zero-float critical path'}">${scheduled.criticalCount} Critical</span>` : ''}
+            ${uiState.showCritical && !uiState.showDriving && scheduled.drivingCount > scheduled.criticalCount ? `<button type="button" class="pp-gt-badge pp-gt-badge-warn" data-gt-act="toggle-driving" style="cursor:pointer" title="A pinned Start Date (SNET/MSO) gave upstream tasks positive float. Click to also highlight the full Driving Path (${scheduled.drivingCount} tasks).">Pin cuts path &middot; Show Driving (${scheduled.drivingCount})</button>` : ''}
             ${uiState.showDriving && drivingIds.size > 0 ? `<span class="pp-gt-badge pp-gt-badge-warn" title="Longest driving predecessor chain${drivingTargetLabel ? ` into ${esc(drivingTargetLabel)}` : ' to project finish'}">${drivingTargetLabel ? `Driving &rarr; ${esc(drivingTargetLabel)} (${drivingIds.size})` : `${drivingIds.size} Driving`}</span>` : ''}
             ${scheduled.hasBaseline && typeof scheduled.baselineSlipDays === 'number' && scheduled.baselineSlipDays !== 0
               ? `<span class="pp-gt-badge ${scheduled.baselineSlipDays > 0 ? 'pp-gt-badge-crit' : 'pp-gt-badge-ok'}" title="Project finish variance vs baseline">${scheduled.baselineSlipDays > 0 ? `+${scheduled.baselineSlipDays}d slip` : `${scheduled.baselineSlipDays}d ahead`}</span>`
@@ -1244,6 +1250,7 @@
             <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="add-task">+ Task</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-amber-soft" data-gt-act="add-ms">+ Milestone</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-teal-soft" data-gt-act="add-sub" ${selectedId ? '' : 'disabled'}>+ Subtask</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="edit-selected" ${selectedId ? '' : 'disabled'} title="Edit selected task details, dates &amp; predecessors (Enter / Double-click)">&#9998; Edit</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="indent" ${ctx.canIndent ? '' : 'disabled'} title="Indent (make child)">&rarr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="outdent" ${ctx.canOutdent ? '' : 'disabled'} title="Outdent (promote)">&larr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="move-up" ${selectedId ? '' : 'disabled'} title="Move up">&uarr;</button>
@@ -1277,7 +1284,7 @@
               <span id="ppGtRowHBadge" class="pp-gt-zoom-val" title="Row height / vertical task padding">${effectiveRowH}px</span>
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="row-grow" ${effectiveRowH >= 52 ? 'disabled' : ''} title="Increase vertical spacing between tasks">+</button>
             </div>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.fitAll ? 'pp-gt-btn-active' : ''}" data-gt-act="fit-all" title="Fit entire timeline width and all visible rows into view">Fit All</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.fitAll ? 'pp-gt-btn-active' : ''}" data-gt-act="fit-all" aria-pressed="${uiState.fitAll ? 'true' : 'false'}" title="${uiState.fitAll ? 'Exit Fit All and restore inline editing' : 'Fit entire timeline width and all visible rows into view'}">Fit All</button>
             <select id="ppGtDeptFilter" class="pp-gt-btn pp-gt-btn-xs" aria-label="Filter by department">
               <option value="all" ${!uiState.filterDept || uiState.filterDept === 'all' ? 'selected' : ''}>All Depts</option>
               <option value="__none__" ${uiState.filterDept === '__none__' ? 'selected' : ''}>Unassigned</option>
@@ -1294,8 +1301,8 @@
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.hideCompleted ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-hide-done">Hide Done</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet-soft" data-gt-act="open-calendar" title="Manage Setup shutdown sync &amp; public holidays">Holidays${calBadgeCount > 0 ? ` (${calBadgeCount})` : ''}</button>
             <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px"></span>
-            <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml">Import XML</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export full MS Project XML (.xml)">Export XML</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml" title="Import Microsoft Project XML (.xml) — WBS, durations, dependencies, calendars, baselines &amp; departments">Import MS Project</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export Microsoft Project XML (.xml) compatible with MS Project Desktop">Export MS Project</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-amber" data-gt-act="loading-check" title="Compare Gantt schedule weeks against Roadmap FTE allocations">Loading Check</button>

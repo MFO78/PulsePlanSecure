@@ -160,7 +160,7 @@
     const style = document.createElement('style');
     style.id = 'ppSetupEnhStyles';
     style.textContent = `
-      .pp-bulk-bar { display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .45rem .75rem; margin-bottom: .5rem; border-radius: .75rem; border: 1px solid #c7d2fe; background: #eef2ff; color: #312e81; font-size: 11.5px; font-weight: 600; }
+      .pp-bulk-bar { display: none; position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 48; max-width: min(94vw, 56rem); align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: .5rem .85rem; margin: 0; border-radius: .85rem; border: 1px solid #a5b4fc; background: rgba(238,242,255,.97); backdrop-filter: blur(8px); color: #312e81; font-size: 12px; font-weight: 600; box-shadow: 0 12px 30px rgba(15,23,42,.22); }
       .pp-bulk-bar.pp-bulk-active { display: flex; }
       .pp-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
       .pp-bulk-btn { padding: .28rem .6rem; border-radius: .5rem; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -190,7 +190,7 @@
         .pp-people-form { width: 100%; }
         .pp-people-form .pp-people-input { flex: 1 1 140px; min-width: 0; }
       }
-      html.dark .pp-bulk-bar, body.dark .pp-bulk-bar { background: rgba(79,70,229,.22); border-color: rgba(129,140,248,.4); color: #e0e7ff; }
+      html.dark .pp-bulk-bar, body.dark .pp-bulk-bar { background: rgba(30,27,75,.95); border-color: rgba(129,140,248,.55); color: #e0e7ff; box-shadow: 0 14px 32px rgba(0,0,0,.5); }
     `;
     document.head.appendChild(style);
   }
@@ -295,6 +295,7 @@
         <span data-pp-bulk-count="people">0 selected</span>
         <div class="pp-bulk-actions">
           <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-bulk-del="people">Delete Selected</button>
+          <button type="button" class="pp-bulk-btn" data-pp-bulk-clear="people" title="Clear selection">Clear</button>
         </div>
       </div>
       <div style="overflow-x:auto">
@@ -558,6 +559,16 @@
       cb.addEventListener('change', updateBar);
     });
 
+    const clearBtn = container.querySelector(`[data-pp-bulk-clear="${listKey}"]`);
+    if (clearBtn && !clearBtn.__ppWired) {
+      clearBtn.__ppWired = true;
+      clearBtn.addEventListener('click', () => {
+        container.querySelectorAll(`input[data-pp-row-cb="${listKey}"]`).forEach(cb => { cb.checked = false; });
+        if (selAll) selAll.checked = false;
+        updateBar();
+      });
+    }
+
     const delBtn = container.querySelector(`[data-pp-bulk-del="${listKey}"]`);
     if (delBtn && !delBtn.__ppWired) {
       delBtn.__ppWired = true;
@@ -651,6 +662,7 @@
           ${allowArchive ? `<button type="button" class="pp-bulk-btn" data-pp-bulk-unarchive="${listKey}">Unarchive Selected</button>` : ''}
           ${msBulkControls}
           <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-bulk-del="${listKey}">Delete Selected</button>
+          <button type="button" class="pp-bulk-btn" data-pp-bulk-clear="${listKey}" title="Clear selection">Clear</button>
         </div>`;
       wrapper.insertBefore(bar, table);
     }

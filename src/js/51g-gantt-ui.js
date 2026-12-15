@@ -52,6 +52,9 @@
     customPxPerDay: 0,
     rowHeight: 34,
     fitAll: false,
+    prevZoom: 'week',
+    prevRowHeight: 34,
+    prevCustomPxPerDay: 0,
     showCritical: true,
     showDriving: false,
     showDeps: true,
@@ -97,6 +100,8 @@
   let fcJustPanned = false;
   const fcView = { zoom: 1, panX: 12, panY: 12, focusTaskId: '', fitPending: true };
   let lastPointerShift = false;
+  let lastRowClick = { id: '', ts: 0 };
+  let lastBarMoved = false;
   let dialogToastTimer = null;
   let docKeyBound = false;
   let hoveredTaskId = '';
@@ -804,10 +809,24 @@
     tipEl.style.top = `${ev.clientY - 26}px`;
   }
 
+  function openTaskEditorById(tid) {
+    const S = C.state;
+    if (!tid || !S.activeDoc || !Array.isArray(S.activeDoc.tasks)) return false;
+    const t = S.activeDoc.tasks.find(x => x.id === tid);
+    if (!t) return false;
+    uiState.selectedId = tid;
+    uiState.selectedIds = new Set([tid]);
+    uiState.lastSelectedId = tid;
+    uiState.overlay = { type: 'task', task: t };
+    render();
+    return true;
+  }
+
   function finishDrag() {
     if (!dragSession) return;
     const ds = dragSession;
     dragSession = null;
+    lastBarMoved = Boolean(ds.changed);
     cleanupDragVisual(ds, !ds.changed);
 
     const S = C.state;
@@ -914,6 +933,17 @@
   }
 
   function fitAllGantt() {
+    if (uiState.fitAll) {
+      uiState.fitAll = false;
+      uiState.zoom = (uiState.prevZoom && uiState.prevZoom !== 'fit') ? uiState.prevZoom : 'week';
+      uiState.rowHeight = Number(uiState.prevRowHeight) >= 16 ? uiState.prevRowHeight : 34;
+      uiState.customPxPerDay = Number(uiState.prevCustomPxPerDay) || 0;
+      render();
+      return;
+    }
+    if (uiState.zoom !== 'fit') uiState.prevZoom = uiState.zoom || 'week';
+    if (uiState.rowHeight >= 16) uiState.prevRowHeight = uiState.rowHeight;
+    uiState.prevCustomPxPerDay = uiState.customPxPerDay || 0;
     uiState.zoom = 'fit';
     uiState.fitAll = true;
     uiState.customPxPerDay = 0;
@@ -1027,7 +1057,10 @@
     if (!S.activeProjectId || !S.activeDoc) return;
     if (!S.activeScheduled) C.recomputeSchedule({ syncMilestones: false });
     const project = C.getProject(S.activeProjectId);
-    const xmlStr = G.xml.exportGanttToMspXml(S.activeDoc, S.activeScheduled, project);
+    const db = typeof C.getDb === 'function' ? C.getDb() : null;
+    const xmlStr = G.xml.exportGanttToMspXml(S.activeDoc, S.activeScheduled, project, {
+      departments: db && Array.isArray(db.departments) ? db.departments : [],
+    });
     const fname = G.xml.xmlFilename(project, S.activeProjectId);
     C.downloadText(fname, xmlStr, 'application/xml');
     showDialogFeedback(`Exported ${fname}`, 'success');
@@ -1395,6 +1428,12 @@
         ev.preventDefault();
         ev.stopPropagation();
         if (C.redo()) showDialogFeedback('Redid Gantt change.', 'info');
+      } else if (ev.key === 'Enter' && !uiState.overlay && uiState.selectedId) {
+        const tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        openTaskEditorById(uiState.selectedId);
       } else if (ev.key === 'Escape' && uiState.overlay) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1471,6 +1510,17 @@
       if (row && !ev.target.closest('button, input, select, [data-gt-act], [data-gt-sel-row]')) {
         const rid = row.getAttribute('data-task-id');
         if (rid) {
+          const now = Date.now();
+          const isSynthDbl = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && lastRowClick.id === rid && (now - lastRowClick.ts) <= 450;
+          const isCompactRetap = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey
+            && row.classList && row.classList.contains('pp-gt-row-compact')
+            && rid === uiState.selectedId && uiState.selectedIds.size <= 1;
+          if (isSynthDbl || isCompactRetap) {
+            lastRowClick = { id: '', ts: 0 };
+            openTaskEditorById(rid);
+            return;
+          }
+          lastRowClick = { id: rid, ts: now };
           if (ev.shiftKey && uiState.lastSelectedId) {
             selectRangeBetween(uiState.lastSelectedId, rid);
             uiState.selectedId = rid;
@@ -1485,6 +1535,31 @@
             uiState.lastSelectedId = rid;
           }
           render();
+          return;
+        }
+      }
+
+      const svgBar = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id]') : null;
+      if (svgBar && !ev.target.closest('[data-gantt-link-from]')) {
+        if (lastBarMoved) {
+          lastBarMoved = false;
+          return;
+        }
+        const bid = svgBar.getAttribute('data-task-id');
+        if (bid) {
+          const now = Date.now();
+          if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && lastRowClick.id === bid && (now - lastRowClick.ts) <= 450) {
+            lastRowClick = { id: '', ts: 0 };
+            openTaskEditorById(bid);
+            return;
+          }
+          lastRowClick = { id: bid, ts: now };
+          if (bid !== uiState.selectedId || uiState.selectedIds.size > 1) {
+            uiState.selectedId = bid;
+            uiState.selectedIds = new Set([bid]);
+            uiState.lastSelectedId = bid;
+            render();
+          }
           return;
         }
       }
@@ -1522,6 +1597,7 @@
       else if (act === 'add-task') addTask({ isMilestone: false, asChild: false });
       else if (act === 'add-ms') addTask({ isMilestone: true, asChild: false });
       else if (act === 'add-sub') addTask({ isMilestone: false, asChild: true });
+      else if (act === 'edit-selected' && uiState.selectedId) openTaskEditorById(uiState.selectedId);
       else if (act === 'del-task') deleteSelectedTasks();
       else if (act === 'clear-selection') {
         uiState.selectedIds.clear();
@@ -1899,7 +1975,11 @@
         try {
           const text = await f.text();
           const project = C.getProject(S.activeProjectId);
-          const parsed = G.xml.parseMspXmlToGantt(text, project, { userName: C.getUserName() });
+          const db = typeof C.getDb === 'function' ? C.getDb() : null;
+          const parsed = G.xml.parseMspXmlToGantt(text, project, {
+            userName: C.getUserName(),
+            departments: db && Array.isArray(db.departments) ? db.departments : [],
+          });
           uiState.overlay = { type: 'xml', preview: parsed, fileName: f.name };
           render();
         } catch (err) {
@@ -2549,6 +2629,9 @@
       flowchart: G.flowchart,
       core: C,
       view: V,
+      uiState,
+      fitAllGantt,
+      openTaskEditorById,
       collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),
       encFormat,
       isGanttModuleEnabled: () => C.isGanttModuleEnabled(),

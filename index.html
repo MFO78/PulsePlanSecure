@@ -30112,7 +30112,7 @@ if (document.getElementById('ppSetupEnhStyles')) return;
 const style = document.createElement('style');
 style.id = 'ppSetupEnhStyles';
 style.textContent = `
-      .pp-bulk-bar { display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .45rem .75rem; margin-bottom: .5rem; border-radius: .75rem; border: 1px solid #c7d2fe; background: #eef2ff; color: #312e81; font-size: 11.5px; font-weight: 600; }
+      .pp-bulk-bar { display: none; position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 48; max-width: min(94vw, 56rem); align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: .5rem .85rem; margin: 0; border-radius: .85rem; border: 1px solid #a5b4fc; background: rgba(238,242,255,.97); backdrop-filter: blur(8px); color: #312e81; font-size: 12px; font-weight: 600; box-shadow: 0 12px 30px rgba(15,23,42,.22); }
       .pp-bulk-bar.pp-bulk-active { display: flex; }
       .pp-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
       .pp-bulk-btn { padding: .28rem .6rem; border-radius: .5rem; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -30142,7 +30142,7 @@ style.textContent = `
         .pp-people-form { width: 100%; }
         .pp-people-form .pp-people-input { flex: 1 1 140px; min-width: 0; }
       }
-      html.dark .pp-bulk-bar, body.dark .pp-bulk-bar { background: rgba(79,70,229,.22); border-color: rgba(129,140,248,.4); color: #e0e7ff; }
+      html.dark .pp-bulk-bar, body.dark .pp-bulk-bar { background: rgba(30,27,75,.95); border-color: rgba(129,140,248,.55); color: #e0e7ff; box-shadow: 0 14px 32px rgba(0,0,0,.5); }
     `;
 document.head.appendChild(style);
 }
@@ -30242,6 +30242,7 @@ return `<button type="button" data-ppl-role="${esc(r)}" aria-pressed="${on ? 'tr
         <span data-pp-bulk-count="people">0 selected</span>
         <div class="pp-bulk-actions">
           <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-bulk-del="people">Delete Selected</button>
+          <button type="button" class="pp-bulk-btn" data-pp-bulk-clear="people" title="Clear selection">Clear</button>
         </div>
       </div>
       <div style="overflow-x:auto">
@@ -30489,6 +30490,15 @@ if (cb.__ppWired) return;
 cb.__ppWired = true;
 cb.addEventListener('change', updateBar);
 });
+const clearBtn = container.querySelector(`[data-pp-bulk-clear="${listKey}"]`);
+if (clearBtn && !clearBtn.__ppWired) {
+clearBtn.__ppWired = true;
+clearBtn.addEventListener('click', () => {
+container.querySelectorAll(`input[data-pp-row-cb="${listKey}"]`).forEach(cb => { cb.checked = false; });
+if (selAll) selAll.checked = false;
+updateBar();
+});
+}
 const delBtn = container.querySelector(`[data-pp-bulk-del="${listKey}"]`);
 if (delBtn && !delBtn.__ppWired) {
 delBtn.__ppWired = true;
@@ -30576,6 +30586,7 @@ bar.innerHTML = `
           ${allowArchive ? `<button type="button" class="pp-bulk-btn" data-pp-bulk-unarchive="${listKey}">Unarchive Selected</button>` : ''}
           ${msBulkControls}
           <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-bulk-del="${listKey}">Delete Selected</button>
+          <button type="button" class="pp-bulk-btn" data-pp-bulk-clear="${listKey}" title="Clear selection">Clear</button>
         </div>`;
 wrapper.insertBefore(bar, table);
 }
@@ -52529,7 +52540,7 @@ const dur = leafDur.get(e.id);
 const pct = Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0)));
 const isCompleted = pct >= 100;
 const tf = (!isCompleted && remTotalFloat.has(e.id))
-? (remTotalFloat.get(e.id) || 0)
+? Math.min(totalFloat.get(e.id) || 0, remTotalFloat.get(e.id) || 0)
 : (totalFloat.get(e.id) || 0);
 const ff = freeFloat.get(e.id) || 0;
 const isCritical = !isCompleted && tf <= 0;
@@ -53619,6 +53630,36 @@ const minutesPerDay = Math.max(60, Number(childText(projectNode, 'MinutesPerDay'
 const projectStartRaw = normalizeDate(childText(projectNode, 'StartDate'));
 const calUid = childText(projectNode, 'CalendarUID');
 const calendar = extractCalendar(projectNode, calUid);
+const departments = Array.isArray(opts.departments) ? opts.departments : [];
+const deptByKey = new Map();
+departments.forEach(d => {
+if (!d || !d.id) return;
+if (d.code) deptByKey.set(String(d.code).trim().toLowerCase(), d.id);
+if (d.name) deptByKey.set(String(d.name).trim().toLowerCase(), d.id);
+});
+const resourcesNode = firstChild(projectNode, 'Resources');
+const resByUid = new Map();
+childElements(resourcesNode, 'Resource').forEach(rn => {
+const rUid = childText(rn, 'UID');
+if (!rUid || rUid === '0') return;
+resByUid.set(rUid, {
+name: childText(rn, 'Name'),
+initials: childText(rn, 'Initials'),
+});
+});
+const assignsNode = firstChild(projectNode, 'Assignments');
+const taskUidToDeptId = new Map();
+childElements(assignsNode, 'Assignment').forEach(an => {
+const tUid = childText(an, 'TaskUID');
+const rUid = childText(an, 'ResourceUID');
+if (!tUid || !rUid || taskUidToDeptId.has(tUid)) return;
+const res = resByUid.get(rUid);
+if (!res) return;
+const matchId = deptByKey.get(String(res.initials || '').trim().toLowerCase())
+|| deptByKey.get(String(res.name || '').trim().toLowerCase())
+|| '';
+if (matchId) taskUidToDeptId.set(tUid, matchId);
+});
 const tasksNode = firstChild(projectNode, 'Tasks');
 const taskNodes = childElements(tasksNode, 'Task');
 const uidToTaskId = new Map();
@@ -53638,7 +53679,8 @@ const parentId = outlineStack.length > 0 ? outlineStack[outlineStack.length - 1]
 const id = `gt_msp_${uid}`;
 uidToTaskId.set(uid, id);
 outlineStack.push({ level, id });
-const start = normalizeDate(childText(node, 'Start'));
+const manualStart = normalizeDate(childText(node, 'ManualStart'));
+const start = normalizeDate(childText(node, 'Start')) || manualStart;
 const finish = normalizeDate(childText(node, 'Finish'));
 if (start && (!earliestTaskStart || start < earliestTaskStart)) earliestTaskStart = start;
 const isSummaryXml = childText(node, 'Summary') === '1';
@@ -53656,6 +53698,8 @@ const pctRaw = Number(childText(node, 'PercentComplete') || '0');
 const percentComplete = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, Math.round(pctRaw))) : 0;
 const mspCType = childText(node, 'ConstraintType');
 const cDate = normalizeDate(childText(node, 'ConstraintDate'));
+const isManualXml = childText(node, 'Manual') === '1';
+const predNodes = childElements(node, 'PredecessorLink');
 let constraintType = 'ASAP';
 let constraintDate = '';
 if (mspCType === '2' && (cDate || start)) {
@@ -53667,8 +53711,10 @@ constraintDate = cDate || start;
 } else if ((mspCType === '3' || mspCType === '5' || mspCType === '6' || mspCType === '7') && cDate) {
 constraintType = 'SNET';
 constraintDate = cDate;
+} else if (isManualXml && predNodes.length === 0 && !isSummaryXml && start && (!projectStartRaw || start > projectStartRaw)) {
+constraintType = 'SNET';
+constraintDate = start;
 }
-const predNodes = childElements(node, 'PredecessorLink');
 const rawPreds = predNodes.map(pn => ({
 predecessorUid: childText(pn, 'PredecessorUID'),
 type: MSP_LINK_TYPE[childText(pn, 'Type')] || 'FS',
@@ -53678,12 +53724,14 @@ const baseNodes = childElements(node, 'Baseline');
 const baseNode = baseNodes.find(b => childText(b, 'Number') === '0') || baseNodes[0] || null;
 const baselineStart = baseNode ? normalizeDate(childText(baseNode, 'Start')) : '';
 const baselineFinish = baseNode ? normalizeDate(childText(baseNode, 'Finish')) : '';
+const deptId = isSummaryXml ? '' : (taskUidToDeptId.get(uid) || '');
 rawItems.push({
 id,
 uid,
 parentId,
 wbs: rawWbs,
 name,
+deptId,
 durationDays,
 start,
 finish,
@@ -53700,12 +53748,14 @@ rawPreds,
 const tenthsPerDay = 10 * minutesPerDay;
 let linkCount = 0;
 let milestoneCount = 0;
+let deptMatchedCount = 0;
 const parentIds = new Set(rawItems.map(r => r.parentId).filter(Boolean));
 let summaryCount = 0;
 const tasks = rawItems.map(r => {
 const isSummary = parentIds.has(r.id);
 if (isSummary) summaryCount++;
 if (!isSummary && r.isMilestone) milestoneCount++;
+if (!isSummary && r.deptId) deptMatchedCount++;
 const predecessors = [];
 r.rawPreds.forEach(rp => {
 const targetId = uidToTaskId.get(rp.predecessorUid);
@@ -53718,6 +53768,7 @@ const taskObj = {
 id: r.id,
 parentId: r.parentId,
 name: r.name,
+deptId: isSummary ? '' : (r.deptId || ''),
 durationDays: isSummary ? Math.max(1, r.durationDays || 1) : r.durationDays,
 start: r.start,
 finish: r.finish,
@@ -53767,6 +53818,7 @@ summaryCount,
 milestoneCount,
 linkCount,
 holidayCount: calendar.holidays.length,
+deptMatchedCount,
 projectStart,
 },
 };
@@ -53797,6 +53849,37 @@ const pFinish = sched.projectFinish || pStart;
 const uidMap = new Map();
 tasks.forEach((t, idx) => uidMap.set(t.id, idx + 1));
 const docById = new Map((doc && Array.isArray(doc.tasks) ? doc.tasks : []).map(t => [t.id, t]));
+const deptsById = new Map();
+(Array.isArray(opts.departments) ? opts.departments : []).forEach(d => {
+if (d && d.id) deptsById.set(d.id, d);
+});
+const resUidByDeptId = new Map();
+const usedResources = [];
+const assignRows = [];
+tasks.forEach(t => {
+if (!t || t.isSummary || !t.deptId) return;
+if (!resUidByDeptId.has(t.deptId)) {
+const dObj = deptsById.get(t.deptId);
+const rUid = usedResources.length + 1;
+resUidByDeptId.set(t.deptId, rUid);
+usedResources.push({
+uid: rUid,
+name: (dObj && dObj.name) || t.deptId,
+code: (dObj && dObj.code) || t.deptId,
+});
+}
+assignRows.push({
+uid: assignRows.length + 1,
+taskUid: uidMap.get(t.id),
+resourceUid: resUidByDeptId.get(t.deptId),
+});
+});
+const resourcesXml = usedResources.length > 0
+? `\n  <Resources>\n${usedResources.map(r => `    <Resource><UID>${r.uid}</UID><ID>${r.uid}</ID><Name>${xmlEsc(r.name)}</Name><Initials>${xmlEsc(r.code)}</Initials><Type>1</Type></Resource>`).join('\n')}\n  </Resources>`
+: '';
+const assignmentsXml = assignRows.length > 0
+? `\n  <Assignments>\n${assignRows.map(a => `    <Assignment><UID>${a.uid}</UID><TaskUID>${a.taskUid}</TaskUID><ResourceUID>${a.resourceUid}</ResourceUID><Units>1</Units></Assignment>`).join('\n')}\n  </Assignments>`
+: '';
 const weekDayXml = [1, 2, 3, 4, 5, 6, 7].map(dayType => {
 const jsDay = dayType - 1;
 const working = workDaySet.has(jsDay) ? '1' : '0';
@@ -53842,21 +53925,27 @@ const lag = Math.trunc((Number(pr.lagDays) || 0) * 4800);
 return `\n      <PredecessorLink><PredecessorUID>${pUid}</PredecessorUID><Type>${pType}</Type><CrossProject>0</CrossProject><LinkLag>${lag}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`;
 }).join('');
 const notesXml = t.notes ? `\n      <Notes>${xmlEsc(t.notes)}</Notes>` : '';
+const pct = Math.max(0, Math.min(100, Math.round(Number(t.percentComplete) || 0)));
+const remH = t.isSummary ? 0 : Math.max(0, Math.round(durH * (100 - pct) / 100));
+const actualStartXml = (!t.isSummary && pct > 0) ? `\n      <ActualStart>${t.start || pStart}T08:00:00</ActualStart>` : '';
 return `    <Task>
       <UID>${tUid}</UID>
       <ID>${tUid}</ID>
       <Name>${xmlEsc(t.name)}</Name>
       <IsNull>0</IsNull>
+      <Manual>0</Manual>
       <WBS>${xmlEsc(t.wbs || String(tUid))}</WBS>
       <OutlineNumber>${xmlEsc(t.wbs || String(tUid))}</OutlineNumber>
       <OutlineLevel>${(Number(t.depth) || 0) + 1}</OutlineLevel>
       <Duration>PT${durH}H0M0S</Duration>
+      <DurationFormat>7</DurationFormat>
+      <RemainingDuration>PT${remH}H0M0S</RemainingDuration>
       <Start>${t.start || pStart}T08:00:00</Start>
       <Finish>${t.finish || pFinish}T17:00:00</Finish>
       <Milestone>${t.isMilestone ? '1' : '0'}</Milestone>
       <Summary>${t.isSummary ? '1' : '0'}</Summary>
       <Critical>${t.isCritical ? '1' : '0'}</Critical>
-      <PercentComplete>${Math.round(Number(t.percentComplete) || 0)}</PercentComplete>
+      <PercentComplete>${pct}</PercentComplete>${actualStartXml}
       <ConstraintType>${cType}</ConstraintType>${cDateXml}${notesXml}${baseXml}${predsXml}
     </Task>`;
 }),
@@ -53865,6 +53954,7 @@ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <SaveVersion>14</SaveVersion>
   <Name>${xmlEsc(pTitle)}</Name>
+  <ScheduleFromStart>1</ScheduleFromStart>
   <StartDate>${pStart}T08:00:00</StartDate>
   <FinishDate>${pFinish}T17:00:00</FinishDate>
   <CalendarUID>1</CalendarUID>
@@ -53883,7 +53973,7 @@ ${weekDayXml}
   </Calendars>
   <Tasks>
 ${tasksXml}
-  </Tasks>
+  </Tasks>${resourcesXml}${assignmentsXml}
 </Project>
 `;
 }
@@ -57883,11 +57973,13 @@ style.textContent = `
       .pp-gt-date-input::-webkit-calendar-picker-indicator { width: var(--gt-cb-sz, 13px); height: var(--gt-cb-sz, 13px); padding: 0; margin: 0; cursor: pointer; }
       .pp-gt-num-input::-webkit-inner-spin-button, .pp-gt-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .pp-gt-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
-      tr.pp-gt-row-compact td { padding-top: 0; padding-bottom: 0; line-height: 1; font-size: var(--gt-fit-font-sz, 9px); }
+      tr.pp-gt-row-compact td { padding-top: 0; padding-bottom: 0; line-height: 1; font-size: var(--gt-fit-font-sz, 9px); cursor: pointer; }
       .pp-gt-fit-cell { display: flex; align-items: center; gap: 2px; min-width: 0; width: 100%; height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); max-height: calc(var(--gt-row-h, ${ROW_H}px) - 1px); overflow: hidden; line-height: 1; }
       .pp-gt-fit-cell-c { justify-content: center; }
       .pp-gt-fit-cell-r { justify-content: flex-end; }
       .pp-gt-fit-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pp-gt-fit-edit { display: inline-flex; align-items: center; justify-content: center; width: max(12px, var(--gt-caret-sz, 14px)); height: max(8px, calc(var(--gt-row-h, 16px) - 3px)); padding: 0; border: 0; border-radius: 3px; background: transparent; color: #475569; font-size: var(--gt-fit-font-sz, 8.5px); line-height: 1; cursor: pointer; flex-shrink: 0; opacity: .72; }
+      .pp-gt-fit-edit:hover, tr.pp-gt-row-sel .pp-gt-fit-edit { opacity: 1; background: rgba(13,148,136,.16); color: #0f766e; }
       .pp-gt-fit-chk { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 2px; background: #ffffff; cursor: pointer; flex-shrink: 0; }
       .pp-gt-fit-chk.is-on { background: #0d9488; border-color: #0d9488; }
       .pp-gt-fit-done { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 999px; background: transparent; cursor: pointer; flex-shrink: 0; }
@@ -57896,7 +57988,8 @@ style.textContent = `
       .pp-gt-fit-caret { width: var(--gt-caret-sz, 12px); height: var(--gt-fit-box-sz, 10px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 9px); line-height: 1; }
       html.dark .pp-gt-fit-chk, body.dark .pp-gt-fit-chk { background: #0f172a; border-color: #64748b; }
       html.dark .pp-gt-fit-done, body.dark .pp-gt-fit-done { border-color: #64748b; }
-      html.dark .pp-gt-fit-caret, body.dark .pp-gt-fit-caret { color: #cbd5e1; }
+      html.dark .pp-gt-fit-caret, body.dark .pp-gt-fit-caret, html.dark .pp-gt-fit-edit, body.dark .pp-gt-fit-edit { color: #cbd5e1; }
+      html.dark .pp-gt-fit-edit:hover, html.dark tr.pp-gt-row-sel .pp-gt-fit-edit, body.dark .pp-gt-fit-edit:hover, body.dark tr.pp-gt-row-sel .pp-gt-fit-edit { background: rgba(45,212,191,.22); color: #5eead4; }
       .pp-gt-caret { width: var(--gt-caret-sz, 20px); height: var(--gt-caret-sz, 20px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 11px); line-height: 1; }
       .pp-gt-caret:hover { background: #e2e8f0; color: #0f172a; }
       .pp-gt-zoom-group { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); }
@@ -57906,8 +57999,8 @@ style.textContent = `
       .pp-gt-toast-warn { background: #78350f; border-color: #f59e0b; color: #fef3c7; }
       .pp-gt-toast-ok { background: #064e3b; border-color: #10b981; color: #ecfdf5; }
       .pp-gt-toast-err { background: #881337; border-color: #fb7185; color: #fff1f2; }
-      .pp-gt-crit-dot { width: 6px; height: 6px; border-radius: 999px; background: #e11d48; flex-shrink: 0; }
-      .pp-gt-drive-dot { width: 6px; height: 6px; border-radius: 999px; background: #d97706; flex-shrink: 0; }
+      .pp-gt-crit-dot { width: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); height: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); border-radius: 999px; background: #e11d48; flex-shrink: 0; }
+      .pp-gt-drive-dot { width: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); height: min(6px, max(4px, calc(var(--gt-row-h, ${ROW_H}px) - 3px))); border-radius: 999px; background: #d97706; flex-shrink: 0; }
       .pp-gt-ms-icon { color: #d97706; font-size: min(11px, calc(var(--gt-row-h, ${ROW_H}px) - 5px)); line-height: 1; flex-shrink: 0; }
       .pp-gt-pin-btn { display: inline-flex; align-items: center; padding: 0 3px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 3px; border: 1px solid #fcd34d; background: #fef3c7; color: #92400e; font-size: 8.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
       .pp-gt-pin-btn:hover { background: #fde68a; }
@@ -58413,7 +58506,8 @@ if (deptObj && deptObj.color && !isDone) {
 bgCol = hexToRgba(deptObj.color, 0.22);
 fgCol = deptObj.color;
 brCol = isCrit ? '#e11d48' : (isDrive ? '#d97706' : deptObj.color);
-if (isCrit || isDrive) brW = '2';
+if (isCrit) brW = rowH < 12 ? '1.6' : '2.4';
+else if (isDrive) brW = '2';
 }
 const barDash = (isDrive && !isCrit && !isDone && r.totalFloat > 0) ? ' stroke-dasharray="5 2"' : '';
 const pw = Math.max(0, bw * (r.percentComplete / 100));
@@ -58568,7 +58662,7 @@ return `
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="close-overlay">&times;</button>
             </div>
             <p style="margin:0;font-size:11.5px;color:#64748b">
-              Export from Microsoft Project via <strong>File &rarr; Save As &rarr; XML Format (.xml)</strong>. Imports WBS hierarchy, durations, working-day calendars/holidays, predecessors (FS/SS/FF/SF + lag), % complete, and milestones.
+              Export from Microsoft Project via <strong>File &rarr; Save As &rarr; XML Format (.xml)</strong>. Imports WBS hierarchy, durations, working-day calendars/holidays, predecessors (FS/SS/FF/SF + lag), constraints, resource/department assignments, baselines, % complete, and milestones. Use <strong>Export MS Project</strong> in the toolbar to save back to Microsoft Project.
             </p>
             <div style="display:flex;gap:.5rem;align-items:center">
               <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="pick-xml">Choose MS Project XML File</button>
@@ -58579,7 +58673,7 @@ return `
                 <div><strong>${p.stats.taskCount}</strong> total tasks (${p.stats.summaryCount} summaries)</div>
                 <div><strong>${p.stats.milestoneCount}</strong> milestones</div>
                 <div><strong>${p.stats.linkCount}</strong> dependency links</div>
-                <div>Start: <strong>${esc(p.stats.projectStart)}</strong> (${p.stats.holidayCount} holidays)</div>
+                <div>Start: <strong>${esc(p.stats.projectStart)}</strong> (${p.stats.holidayCount} holidays${p.stats.deptMatchedCount ? `, ${p.stats.deptMatchedCount} depts` : ''})</div>
               </div>
               <div style="display:flex;flex-direction:column;gap:.4rem">
                 <label style="display:inline-flex;align-items:center;gap:.4rem;font-weight:600">
@@ -58866,7 +58960,7 @@ r.isCompleted ? 'pp-gt-row-done' : '',
 ].filter(Boolean).join(' ');
 const pad = Math.min(isCompactFit ? 32 : 54, (r.depth || 0) * (isCompactFit ? 8 : 14));
 if (isCompactFit) {
-const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Double-click to edit)`;
+const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Click Edit or double-click row to modify task & dates)`;
 const showExtra = effectiveRowH > 9;
 return `
             <tr class="${cls}" data-task-id="${esc(r.id)}" title="${esc(rowTip)}">
@@ -58878,10 +58972,11 @@ return `
                   ${r.isSummary
 ? `<button type="button" class="pp-gt-fit-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
 : `<span style="width:var(--gt-caret-sz,12px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
-                  ${showExtra && uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
-                  ${showExtra && uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
+                  ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
+                  ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
                   ${showExtra && !r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}">${esc(deptMap[r.deptId].code)}</span>` : ''}
                   <span class="pp-gt-fit-txt" style="${r.isSummary ? 'font-weight:800' : ''}">${esc(r.name)}</span>
+                  <button type="button" class="pp-gt-fit-edit" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task, duration, dates &amp; predecessors">&#9998;</button>
                 </div>
               </td>
               <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.durationDays}d</div></td>
@@ -58950,6 +59045,7 @@ return `
             <span class="pp-gt-badge pp-gt-badge-info" title="Calculated start to finish">${esc(scheduled.projectStart)} &rarr; ${esc(scheduled.projectFinish)} (${scheduled.totalWorkingDays}d)</span>
             <span class="pp-gt-badge pp-gt-badge-ok">${scheduled.overallPercent}% Done</span>
             ${scheduled.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit" title="${(scheduled.byId ? Array.from(scheduled.byId.values()) : []).some(r => !r.isSummary && (r.constraintType === 'SNET' || r.constraintType === 'MSO') && r.isCritical) ? 'Tasks with 0d total float. A pinned (SNET/MSO) date later than predecessors adds slack to upstream tasks — click PIN to reset to ASAP.' : 'Tasks on the zero-float critical path'}">${scheduled.criticalCount} Critical</span>` : ''}
+            ${uiState.showCritical && !uiState.showDriving && scheduled.drivingCount > scheduled.criticalCount ? `<button type="button" class="pp-gt-badge pp-gt-badge-warn" data-gt-act="toggle-driving" style="cursor:pointer" title="A pinned Start Date (SNET/MSO) gave upstream tasks positive float. Click to also highlight the full Driving Path (${scheduled.drivingCount} tasks).">Pin cuts path &middot; Show Driving (${scheduled.drivingCount})</button>` : ''}
             ${uiState.showDriving && drivingIds.size > 0 ? `<span class="pp-gt-badge pp-gt-badge-warn" title="Longest driving predecessor chain${drivingTargetLabel ? ` into ${esc(drivingTargetLabel)}` : ' to project finish'}">${drivingTargetLabel ? `Driving &rarr; ${esc(drivingTargetLabel)} (${drivingIds.size})` : `${drivingIds.size} Driving`}</span>` : ''}
             ${scheduled.hasBaseline && typeof scheduled.baselineSlipDays === 'number' && scheduled.baselineSlipDays !== 0
 ? `<span class="pp-gt-badge ${scheduled.baselineSlipDays > 0 ? 'pp-gt-badge-crit' : 'pp-gt-badge-ok'}" title="Project finish variance vs baseline">${scheduled.baselineSlipDays > 0 ? `+${scheduled.baselineSlipDays}d slip` : `${scheduled.baselineSlipDays}d ahead`}</span>`
@@ -58968,6 +59064,7 @@ return `
             <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="add-task">+ Task</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-amber-soft" data-gt-act="add-ms">+ Milestone</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-teal-soft" data-gt-act="add-sub" ${selectedId ? '' : 'disabled'}>+ Subtask</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="edit-selected" ${selectedId ? '' : 'disabled'} title="Edit selected task details, dates &amp; predecessors (Enter / Double-click)">&#9998; Edit</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="indent" ${ctx.canIndent ? '' : 'disabled'} title="Indent (make child)">&rarr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="outdent" ${ctx.canOutdent ? '' : 'disabled'} title="Outdent (promote)">&larr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="move-up" ${selectedId ? '' : 'disabled'} title="Move up">&uarr;</button>
@@ -59001,7 +59098,7 @@ return `
               <span id="ppGtRowHBadge" class="pp-gt-zoom-val" title="Row height / vertical task padding">${effectiveRowH}px</span>
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="row-grow" ${effectiveRowH >= 52 ? 'disabled' : ''} title="Increase vertical spacing between tasks">+</button>
             </div>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.fitAll ? 'pp-gt-btn-active' : ''}" data-gt-act="fit-all" title="Fit entire timeline width and all visible rows into view">Fit All</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.fitAll ? 'pp-gt-btn-active' : ''}" data-gt-act="fit-all" aria-pressed="${uiState.fitAll ? 'true' : 'false'}" title="${uiState.fitAll ? 'Exit Fit All and restore inline editing' : 'Fit entire timeline width and all visible rows into view'}">Fit All</button>
             <select id="ppGtDeptFilter" class="pp-gt-btn pp-gt-btn-xs" aria-label="Filter by department">
               <option value="all" ${!uiState.filterDept || uiState.filterDept === 'all' ? 'selected' : ''}>All Depts</option>
               <option value="__none__" ${uiState.filterDept === '__none__' ? 'selected' : ''}>Unassigned</option>
@@ -59018,8 +59115,8 @@ return `
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.hideCompleted ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-hide-done">Hide Done</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet-soft" data-gt-act="open-calendar" title="Manage Setup shutdown sync &amp; public holidays">Holidays${calBadgeCount > 0 ? ` (${calBadgeCount})` : ''}</button>
             <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px"></span>
-            <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml">Import XML</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export full MS Project XML (.xml)">Export XML</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml" title="Import Microsoft Project XML (.xml) — WBS, durations, dependencies, calendars, baselines &amp; departments">Import MS Project</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export Microsoft Project XML (.xml) compatible with MS Project Desktop">Export MS Project</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-amber" data-gt-act="loading-check" title="Compare Gantt schedule weeks against Roadmap FTE allocations">Loading Check</button>
@@ -59140,6 +59237,9 @@ zoom: 'week',
 customPxPerDay: 0,
 rowHeight: 34,
 fitAll: false,
+prevZoom: 'week',
+prevRowHeight: 34,
+prevCustomPxPerDay: 0,
 showCritical: true,
 showDriving: false,
 showDeps: true,
@@ -59184,6 +59284,8 @@ let fcPanSession = null;
 let fcJustPanned = false;
 const fcView = { zoom: 1, panX: 12, panY: 12, focusTaskId: '', fitPending: true };
 let lastPointerShift = false;
+let lastRowClick = { id: '', ts: 0 };
+let lastBarMoved = false;
 let dialogToastTimer = null;
 let docKeyBound = false;
 let hoveredTaskId = '';
@@ -59846,10 +59948,23 @@ tipEl.textContent = `Duration: ${res.targetDur}d${durTag} · Finish ${M.formatIs
 tipEl.style.left = `${ev.clientX + 12}px`;
 tipEl.style.top = `${ev.clientY - 26}px`;
 }
+function openTaskEditorById(tid) {
+const S = C.state;
+if (!tid || !S.activeDoc || !Array.isArray(S.activeDoc.tasks)) return false;
+const t = S.activeDoc.tasks.find(x => x.id === tid);
+if (!t) return false;
+uiState.selectedId = tid;
+uiState.selectedIds = new Set([tid]);
+uiState.lastSelectedId = tid;
+uiState.overlay = { type: 'task', task: t };
+render();
+return true;
+}
 function finishDrag() {
 if (!dragSession) return;
 const ds = dragSession;
 dragSession = null;
+lastBarMoved = Boolean(ds.changed);
 cleanupDragVisual(ds, !ds.changed);
 const S = C.state;
 const task = S.activeDoc && S.activeDoc.tasks.find(t => t.id === ds.taskId);
@@ -59948,6 +60063,17 @@ uiState.fitAll = false;
 render();
 }
 function fitAllGantt() {
+if (uiState.fitAll) {
+uiState.fitAll = false;
+uiState.zoom = (uiState.prevZoom && uiState.prevZoom !== 'fit') ? uiState.prevZoom : 'week';
+uiState.rowHeight = Number(uiState.prevRowHeight) >= 16 ? uiState.prevRowHeight : 34;
+uiState.customPxPerDay = Number(uiState.prevCustomPxPerDay) || 0;
+render();
+return;
+}
+if (uiState.zoom !== 'fit') uiState.prevZoom = uiState.zoom || 'week';
+if (uiState.rowHeight >= 16) uiState.prevRowHeight = uiState.rowHeight;
+uiState.prevCustomPxPerDay = uiState.customPxPerDay || 0;
 uiState.zoom = 'fit';
 uiState.fitAll = true;
 uiState.customPxPerDay = 0;
@@ -60054,7 +60180,10 @@ const S = C.state;
 if (!S.activeProjectId || !S.activeDoc) return;
 if (!S.activeScheduled) C.recomputeSchedule({ syncMilestones: false });
 const project = C.getProject(S.activeProjectId);
-const xmlStr = G.xml.exportGanttToMspXml(S.activeDoc, S.activeScheduled, project);
+const db = typeof C.getDb === 'function' ? C.getDb() : null;
+const xmlStr = G.xml.exportGanttToMspXml(S.activeDoc, S.activeScheduled, project, {
+departments: db && Array.isArray(db.departments) ? db.departments : [],
+});
 const fname = G.xml.xmlFilename(project, S.activeProjectId);
 C.downloadText(fname, xmlStr, 'application/xml');
 showDialogFeedback(`Exported ${fname}`, 'success');
@@ -60402,6 +60531,12 @@ if (isTextEditable(ev.target)) return;
 ev.preventDefault();
 ev.stopPropagation();
 if (C.redo()) showDialogFeedback('Redid Gantt change.', 'info');
+} else if (ev.key === 'Enter' && !uiState.overlay && uiState.selectedId) {
+const tag = ev.target && ev.target.tagName;
+if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+ev.preventDefault();
+ev.stopPropagation();
+openTaskEditorById(uiState.selectedId);
 } else if (ev.key === 'Escape' && uiState.overlay) {
 ev.preventDefault();
 ev.stopPropagation();
@@ -60475,6 +60610,17 @@ const row = ev.target && ev.target.closest ? ev.target.closest('tr[data-task-id]
 if (row && !ev.target.closest('button, input, select, [data-gt-act], [data-gt-sel-row]')) {
 const rid = row.getAttribute('data-task-id');
 if (rid) {
+const now = Date.now();
+const isSynthDbl = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && lastRowClick.id === rid && (now - lastRowClick.ts) <= 450;
+const isCompactRetap = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey
+&& row.classList && row.classList.contains('pp-gt-row-compact')
+&& rid === uiState.selectedId && uiState.selectedIds.size <= 1;
+if (isSynthDbl || isCompactRetap) {
+lastRowClick = { id: '', ts: 0 };
+openTaskEditorById(rid);
+return;
+}
+lastRowClick = { id: rid, ts: now };
 if (ev.shiftKey && uiState.lastSelectedId) {
 selectRangeBetween(uiState.lastSelectedId, rid);
 uiState.selectedId = rid;
@@ -60489,6 +60635,30 @@ uiState.selectedIds = new Set([rid]);
 uiState.lastSelectedId = rid;
 }
 render();
+return;
+}
+}
+const svgBar = ev.target && ev.target.closest ? ev.target.closest('g[data-task-id]') : null;
+if (svgBar && !ev.target.closest('[data-gantt-link-from]')) {
+if (lastBarMoved) {
+lastBarMoved = false;
+return;
+}
+const bid = svgBar.getAttribute('data-task-id');
+if (bid) {
+const now = Date.now();
+if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && lastRowClick.id === bid && (now - lastRowClick.ts) <= 450) {
+lastRowClick = { id: '', ts: 0 };
+openTaskEditorById(bid);
+return;
+}
+lastRowClick = { id: bid, ts: now };
+if (bid !== uiState.selectedId || uiState.selectedIds.size > 1) {
+uiState.selectedId = bid;
+uiState.selectedIds = new Set([bid]);
+uiState.lastSelectedId = bid;
+render();
+}
 return;
 }
 }
@@ -60522,6 +60692,7 @@ else if (act === 'close-overlay') { uiState.overlay = null; render(); }
 else if (act === 'add-task') addTask({ isMilestone: false, asChild: false });
 else if (act === 'add-ms') addTask({ isMilestone: true, asChild: false });
 else if (act === 'add-sub') addTask({ isMilestone: false, asChild: true });
+else if (act === 'edit-selected' && uiState.selectedId) openTaskEditorById(uiState.selectedId);
 else if (act === 'del-task') deleteSelectedTasks();
 else if (act === 'clear-selection') {
 uiState.selectedIds.clear();
@@ -60897,7 +61068,11 @@ if (!f) return;
 try {
 const text = await f.text();
 const project = C.getProject(S.activeProjectId);
-const parsed = G.xml.parseMspXmlToGantt(text, project, { userName: C.getUserName() });
+const db = typeof C.getDb === 'function' ? C.getDb() : null;
+const parsed = G.xml.parseMspXmlToGantt(text, project, {
+userName: C.getUserName(),
+departments: db && Array.isArray(db.departments) ? db.departments : [],
+});
 uiState.overlay = { type: 'xml', preview: parsed, fileName: f.name };
 render();
 } catch (err) {
@@ -61524,6 +61699,9 @@ pdf: G.pdf,
 flowchart: G.flowchart,
 core: C,
 view: V,
+uiState,
+fitAllGantt,
+openTaskEditorById,
 collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),
 encFormat,
 isGanttModuleEnabled: () => C.isGanttModuleEnabled(),
