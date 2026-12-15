@@ -766,6 +766,27 @@
   }
 
   /* ---------- Non-Destructive Injection into Setup & Data -> Projects ---------- */
+  function getMspMilestoneCount(projectId) {
+    if (!projectId) return 0;
+    const db = getDb();
+    const msList = Array.isArray(db?.milestones) ? db.milestones : [];
+    const uidMap = (mspMeta[projectId] && mspMeta[projectId].uidMap && typeof mspMeta[projectId].uidMap === 'object')
+      ? mspMeta[projectId].uidMap
+      : null;
+    const trackedIds = uidMap ? new Set(Object.values(uidMap).map(String)) : null;
+    let count = 0;
+    msList.forEach(m => {
+      if (!m || m.projectId !== projectId) return;
+      const src = String(m.externalSource || '').toLowerCase();
+      const extUid = String(m.externalUid || '').toLowerCase();
+      if (src === 'gantt' || extUid.startsWith('gantt:')) return;
+      if (src === 'msproject' || extUid.startsWith('msp:') || (trackedIds && trackedIds.has(String(m.id)))) {
+        count++;
+      }
+    });
+    return count;
+  }
+
   function refreshProjectsTableButtons() {
     const tbody = document.getElementById('dataProjectsBody');
     if (!tbody || typeof tbody.querySelectorAll !== 'function') return;
@@ -780,6 +801,8 @@
       const ganttDrives = hasLocalGanttDriver(projId);
       const hasPending = pendingDiffs.has(projId);
       const isLinked = activeHandles.has(projId) || Boolean((mspMeta[projId] && mspMeta[projId].fileName));
+      const mspCount = getMspMilestoneCount(projId);
+      const countPart = mspCount > 0 ? ` (${mspCount})` : '';
       let wrap = cell.querySelector(`span[data-pp-msp-wrap="${cssEsc(projId)}"]`);
       let btn = cell.querySelector(`button[data-pp-msp-btn="${cssEsc(projId)}"]`);
       if (!btn || !wrap) {
@@ -806,7 +829,7 @@
         btn.disabled = true;
         btn.setAttribute('aria-disabled', 'true');
         btn.className = 'pp-msp-trigger pp-msp-trigger-disabled';
-        btn.textContent = 'MSP';
+        btn.textContent = `MSP${countPart}`;
         btn.title = GANTT_DRIVER_TOOLTIP;
         wrap.title = GANTT_DRIVER_TOOLTIP;
         wrap.className = 'pp-msp-trigger-wrap pp-msp-wrap-disabled';
@@ -814,17 +837,20 @@
         btn.disabled = false;
         btn.removeAttribute('aria-disabled');
         btn.className = hasPending ? 'pp-msp-trigger pp-msp-trigger-warn' : 'pp-msp-trigger';
-        btn.textContent = hasPending ? 'MSP • Update' : (isLinked ? 'MSP ✓' : 'MSP');
+        btn.textContent = hasPending ? `MSP${countPart} • Update` : (isLinked ? `MSP${countPart} ✓` : `MSP${countPart}`);
         btn.title = DEFAULT_MSP_TOOLTIP;
         wrap.title = DEFAULT_MSP_TOOLTIP;
         wrap.className = 'pp-msp-trigger-wrap';
       }
+      const projObj = getProject(projId);
+      btn.setAttribute('aria-label', `MS Project milestones for ${projObj ? projObj.name : projId}${mspCount > 0 ? `, ${mspCount} imported milestone${mspCount === 1 ? '' : 's'}` : ''}`);
     });
   }
 
   if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
     globalThis.ppHooks.on('data:rendered', refreshProjectsTableButtons);
     globalThis.ppHooks.on('projects:rendered', refreshProjectsTableButtons);
+    globalThis.ppHooks.on('file:loaded', refreshProjectsTableButtons);
   } else {
     if (typeof renderDataTab === 'function') {
       const nativeRenderDataTab = renderDataTab;
@@ -885,6 +911,7 @@
       getProjectMeta,
       clearMspMemoryAndStopSync,
       hasLocalGanttDriver,
+      getMspMilestoneCount,
       refreshProjectsTableButtons,
       GANTT_DRIVER_TOOLTIP,
     };

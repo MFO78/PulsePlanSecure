@@ -14774,6 +14774,320 @@ test('PBS Order Date: schema, CSV/PDF/UI, ETA vs Milestone risk math, Health inl
   assert.equal(out.pushSnetOk && out.pushClearedOk, true, 'ppPushPbsItemToGantt pins SNET constraint to PBS Order Date and clears to ASAP when removed');
 });
 
+test('Portfolio filter alignment, unique #departmentsFilterBar, queued PBS/Gantt load scans, and MSP entry counts', async () => {
+  const htmlDoc = fs.readFileSync('index.html', 'utf8');
+  const deptBarMatches = htmlDoc.match(/id="departmentsFilterBar"/g) || [];
+  assert.equal(deptBarMatches.length, 1, 'Compiled HTML has exactly one #departmentsFilterBar (in Setup -> Departments only)');
+  const subtabProjStart = htmlDoc.indexOf('id="subtab-projects"');
+  const subtabMsStart = htmlDoc.indexOf('id="subtab-milestones"');
+  const subtabDeptStart = htmlDoc.indexOf('id="subtab-departments"');
+  const deptBarPos = htmlDoc.indexOf('id="departmentsFilterBar"');
+  assert.ok(subtabProjStart > 0 && subtabMsStart > subtabProjStart && subtabDeptStart > subtabMsStart, 'Section ordering is valid');
+  assert.ok(deptBarPos > subtabDeptStart, '#departmentsFilterBar sits inside #subtab-departments, not inside #subtab-projects or #subtab-milestones');
+
+  assert.ok(htmlDoc.includes('white-space: nowrap') && htmlDoc.includes('th.pp-sortable-th.px-4 > .pp-sort-btn'), 'Sortable table headers keep single-line labels and px-4/py-3 padding parity');
+  assert.ok(htmlDoc.includes('pp-sel-col { width: 2.5rem; min-width: 2.5rem; padding: 0.75rem 0.25rem 0.75rem 0.75rem;'), 'Bulk checkbox column has consistent alignment padding');
+
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevGetById = document.getElementById;
+    const prevCreateEl = document.createElement;
+    const prevLiveDb = liveDB;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevDemoMode = ui.demoMode;
+    const prevSubTab = ui.projectsSubTab;
+    const prevPass = ppSyncPassphrase;
+
+    function mkEl(tag) {
+      const attrs = {};
+      const children = [];
+      let _innerHTML = '';
+      let _text = '';
+      const clsSet = new Set();
+      const el = {
+        tagName: String(tag || 'DIV').toUpperCase(),
+        id: '',
+        value: '',
+        checked: false,
+        disabled: false,
+        colSpan: 1,
+        children,
+        parentElement: null,
+        classList: {
+          add: (...c) => c.forEach(x => clsSet.add(x)),
+          remove: (...c) => c.forEach(x => clsSet.delete(x)),
+          toggle: (c, f) => (f === undefined ? (clsSet.has(c) ? clsSet.delete(c) : clsSet.add(c)) : (f ? clsSet.add(c) : clsSet.delete(c))),
+          contains: (c) => clsSet.has(c),
+        },
+        set className(v) { clsSet.clear(); String(v || '').split(/\\s+/).filter(Boolean).forEach(x => clsSet.add(x)); },
+        get className() { return Array.from(clsSet).join(' '); },
+        setAttribute: (k, v) => { attrs[k] = String(v); if (k === 'id') el.id = String(v); },
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        hasAttribute: (k) => (k in attrs),
+        removeAttribute: (k) => { delete attrs[k]; },
+        addEventListener: () => {},
+        focus: () => {},
+        appendChild: (c) => {
+          if (c.parentElement && c.parentElement !== el) {
+            const pi = c.parentElement.children.indexOf(c);
+            if (pi >= 0) c.parentElement.children.splice(pi, 1);
+          }
+          c.parentElement = el;
+          children.push(c);
+          return c;
+        },
+        insertBefore: (c, ref) => {
+          const idx = ref ? children.indexOf(ref) : -1;
+          c.parentElement = el;
+          if (idx >= 0) children.splice(idx, 0, c);
+          else children.push(c);
+          return c;
+        },
+        get firstChild() { return children[0] || null; },
+        get nextSibling() {
+          if (!el.parentElement) return null;
+          const idx = el.parentElement.children.indexOf(el);
+          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        },
+        set textContent(v) { _text = String(v ?? ''); },
+        get textContent() { return _text || children.map(c => c.textContent).join(''); },
+        closest(sel) {
+          let cur = el;
+          while (cur) {
+            if (sel === 'td' && cur.tagName === 'TD') return cur;
+            if (sel === 'table' && cur.tagName === 'TABLE') return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        querySelectorAll(sel) {
+          const res = [];
+          const walk = (n) => {
+            for (const c of n.children) {
+              let hit = false;
+              if (sel === 'tr' && c.tagName === 'TR') hit = true;
+              else if (sel === 'button[data-pp-msp-btn]' && c.tagName === 'BUTTON' && c.hasAttribute('data-pp-msp-btn')) hit = true;
+              else if (sel === 'button[onclick]' && c.tagName === 'BUTTON' && c.hasAttribute('onclick')) hit = true;
+              else if (sel === 'button[data-proj-status]' && c.tagName === 'BUTTON' && c.hasAttribute('data-proj-status')) hit = true;
+              else if (sel.startsWith('[') && sel.includes('=')) {
+                const mB = sel.match(/^\\[([a-z0-9_-]+)="([^"]*)"\\]$/i);
+                if (mB && c.getAttribute(mB[1]) === mB[2]) hit = true;
+              } else if (/^[a-z]+\\[[a-z0-9_-]+="[^"]*"\\]$/i.test(sel)) {
+                const mA = sel.match(/^([a-z]+)\\[([a-z0-9_-]+)="([^"]*)"\\]$/i);
+                if (mA && c.tagName === mA[1].toUpperCase() && c.getAttribute(mA[2]) === mA[3]) hit = true;
+              }
+              if (hit) res.push(c);
+              walk(c);
+            }
+          };
+          walk(el);
+          return res;
+        },
+        querySelector(sel) {
+          if (sel === 'thead tr') {
+            const thd = children.find(c => c.tagName === 'THEAD');
+            return thd ? (thd.children.find(c => c.tagName === 'TR') || null) : null;
+          }
+          if (sel === 'button[onclick*="openProjectModal("]') {
+            return el.querySelectorAll('button[onclick]').find(b => (b.getAttribute('onclick') || '').includes('openProjectModal(')) || null;
+          }
+          const mId = sel.match(/^#([a-z0-9_-]+)$/i);
+          if (mId) {
+            const walkId = (n) => {
+              for (const c of n.children) {
+                if (c.id === mId[1]) return c;
+                const f = walkId(c);
+                if (f) return f;
+              }
+              return null;
+            };
+            return walkId(el);
+          }
+          return el.querySelectorAll(sel)[0] || null;
+        },
+      };
+      Object.defineProperty(el, 'innerHTML', {
+        get: () => _innerHTML,
+        set: (val) => {
+          _innerHTML = String(val || '');
+          children.length = 0;
+          if (el.tagName === 'TBODY') {
+            const rows = _innerHTML.match(/<tr[\\s\\S]*?<\\/tr>/gi) || [];
+            rows.forEach(rHtml => {
+              const tr = mkEl('tr');
+              const mId = rHtml.match(/data-id="([^"]+)"/);
+              if (mId) tr.setAttribute('data-id', mId[1]);
+              const mSpan = rHtml.match(/colspan="(\\d+)"/);
+              if (mSpan) {
+                const td = mkEl('td');
+                td.setAttribute('colspan', mSpan[1]);
+                td.colSpan = Number(mSpan[1]);
+                tr.appendChild(td);
+              } else {
+                for (let ci = 0; ci < 8; ci++) {
+                  const cell = mkEl(ci === 0 ? 'th' : 'td');
+                  if (ci === 7) {
+                    const pm = rHtml.match(/openProjectModal\\('([^']+)'\\)/);
+                    if (pm) {
+                      const b = mkEl('button');
+                      b.setAttribute('onclick', "openProjectModal('" + pm[1] + "')");
+                      cell.appendChild(b);
+                    }
+                  }
+                  tr.appendChild(cell);
+                }
+              }
+              el.appendChild(tr);
+            });
+          } else if ((el.tagName === 'TH' || el.tagName === 'TR') && _innerHTML.includes('data-pp-sel-all')) {
+            const mAll = _innerHTML.match(/data-pp-sel-all="([^"]+)"/);
+            const inp = mkEl('input');
+            if (mAll) inp.setAttribute('data-pp-sel-all', mAll[1]);
+            el.appendChild(inp);
+          } else if (el.tagName === 'TD' && _innerHTML.includes('data-pp-row-cb')) {
+            const mCb = _innerHTML.match(/data-pp-row-cb="([^"]+)"\\s+value="([^"]+)"/);
+            const inp = mkEl('input');
+            if (mCb) { inp.setAttribute('data-pp-row-cb', mCb[1]); inp.value = mCb[2]; }
+            el.appendChild(inp);
+          }
+        },
+      });
+      return el;
+    }
+
+    const pWrap = mkEl('div');
+    const pTbl = mkEl('table');
+    const pHead = mkEl('thead');
+    const pHeadTr = mkEl('tr');
+    for (let i = 0; i < 8; i++) pHeadTr.appendChild(mkEl('th'));
+    pHead.appendChild(pHeadTr);
+    const pBody = mkEl('tbody');
+    pBody.id = 'dataProjectsBody';
+    pTbl.appendChild(pHead);
+    pTbl.appendChild(pBody);
+    pWrap.appendChild(pTbl);
+
+    const domMap = {
+      dataProjectsBody: pBody,
+      projectsSearchInput: mkEl('input'),
+      btnClearProjectsSearch: mkEl('button'),
+      projectsFilteredCount: mkEl('span'),
+      projectsStatusFilterPills: mkEl('div'),
+    };
+    document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+    document.createElement = (tag) => mkEl(tag);
+
+    try {
+      const db = createSampleDemoDB();
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.projectsSubTab = 'portfolio';
+      ppSyncPassphrase = 'AdminPass!2026';
+      globalThis.__ppAuthRbacTestApi.ppApplyAuthenticatedSession('admin');
+
+      const targetProj = db.projects[0];
+      const gt = globalThis.__ppGantt;
+      const gCache = gt.core.getCache();
+      delete gCache[targetProj.id];
+      const mspApi = globalThis.__ppMspTestApi;
+      db.milestones = [
+        { id: 'ms_m1', title: 'MSP Gate 1', projectId: targetProj.id, date: '2026-07-01', status: 'Pending', externalUid: 'msp:1', externalSource: 'msproject' },
+        { id: 'ms_m2', title: 'MSP Gate 2', projectId: targetProj.id, date: '2026-08-01', status: 'Completed', externalUid: 'msp:2', externalSource: 'msproject' },
+      ];
+
+      renderProjectsTab();
+      const headerCount = pHeadTr.children.length;
+      const row0CellsInit = pBody.children[0] ? pBody.children[0].children.length : 0;
+      const row0HasDataId = Boolean(pBody.children[0] && pBody.children[0].getAttribute('data-id') === targetProj.id);
+
+      // Filter -> no matches -> dynamic colspan === headerCount (9)
+      setProjectsSearch('__no_project_match__');
+      const emptyColspan = pBody.children[0] && pBody.children[0].children[0] ? pBody.children[0].children[0].colSpan : 0;
+
+      // Clear filter -> cell counts remain exact match with headerCount
+      clearProjectsSearch();
+      const row0CellsAfterClear = pBody.children[0] ? pBody.children[0].children.length : 0;
+
+      // MSP button count labels (unlinked -> linked -> pending -> disabled by Gantt -> 0 count)
+      const mspUnlinkedLabel = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]')?.textContent || '';
+      mspApi.getProjectMeta(targetProj.id).fileName = 'schedule.xml';
+      mspApi.refreshProjectsTableButtons();
+      const mspLinkedLabel = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]')?.textContent || '';
+
+      const gDoc = gt.data.createEmptyGantt(targetProj, 'Tester', targetProj.id);
+      gDoc.tasks = [{ id: 'gt_x1', parentId: null, name: 'Gantt Task', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] }];
+      gCache[targetProj.id] = gDoc;
+      mspApi.refreshProjectsTableButtons();
+      const mspGanttDisabledBtn = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]');
+      const mspGanttDisabledLabel = mspGanttDisabledBtn ? mspGanttDisabledBtn.textContent : '';
+      const mspGanttIsDisabled = Boolean(mspGanttDisabledBtn && mspGanttDisabledBtn.disabled);
+      delete gCache[targetProj.id];
+      mspApi.clearMspMemoryAndStopSync();
+      db.milestones = [];
+      mspApi.refreshProjectsTableButtons();
+      const mspZeroLabel = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]')?.textContent || '';
+
+      // Queued concurrent scan check on PBS and Gantt cores
+      const pbsCore = globalThis.__ppPbsV2.core;
+      pbsCore.state.isBackgroundScanning = true;
+      pbsCore.state.dirHandle = { name: 'dummy-dir' };
+      const pbsRet = await pbsCore.scanFolderForBadges({ force: true });
+      const pbsQueuedOk = pbsRet === 0 && pbsCore.state.rescanQueued === true && pbsCore.state.rescanQueuedForce === true;
+      pbsCore.state.isBackgroundScanning = false;
+      pbsCore.state.rescanQueued = false;
+      pbsCore.state.rescanQueuedForce = false;
+      pbsCore.state.dirHandle = null;
+
+      gt.core.state.isBackgroundScanning = true;
+      gt.core.state.dirHandle = { name: 'dummy-gantt-dir' };
+      const ganttRet = await gt.core.scanFolderForBadges({ force: true });
+      const ganttQueuedOk = ganttRet === 0 && gt.core.state.rescanQueued === true && gt.core.state.rescanQueuedForce === true;
+      gt.core.state.isBackgroundScanning = false;
+      gt.core.state.rescanQueued = false;
+      gt.core.state.rescanQueuedForce = false;
+      gt.core.state.dirHandle = null;
+
+      return {
+        headerCount,
+        row0CellsInit,
+        row0HasDataId,
+        emptyColspan,
+        row0CellsAfterClear,
+        mspUnlinkedLabel,
+        mspLinkedLabel,
+        mspGanttDisabledLabel,
+        mspGanttIsDisabled,
+        mspZeroLabel,
+        pbsQueuedOk,
+        ganttQueuedOk,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      document.createElement = prevCreateEl;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.demoMode = prevDemoMode;
+      ui.projectsSubTab = prevSubTab;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, ctx);
+
+  assert.equal(out.headerCount, 9, 'Portfolio table has 9 columns after bulk checkbox injection');
+  assert.equal(out.row0CellsInit, 9, 'Initial row cell count matches 9 header columns');
+  assert.equal(out.row0CellsAfterClear, 9, 'Cleared filter row cell count matches 9 header columns');
+  assert.equal(out.emptyColspan, 9, 'Empty filter row uses dynamic colspan matching 9 columns');
+  assert.equal(out.row0HasDataId, true, 'Portfolio project rows carry data-id attribute');
+  assert.equal(out.mspUnlinkedLabel, 'MSP (2)', 'Unlinked project with 2 MSP milestones shows "MSP (2)"');
+  assert.equal(out.mspLinkedLabel, 'MSP (2) ✓', 'Linked project with 2 MSP milestones shows "MSP (2) ✓"');
+  assert.equal(out.mspGanttDisabledLabel, 'MSP (2)', 'Disabled MSP button retains entry count when local Gantt drives');
+  assert.equal(out.mspGanttIsDisabled, true, 'MSP button stays disabled when local Gantt has tasks');
+  assert.equal(out.mspZeroLabel, 'MSP', 'Project with 0 MSP milestones shows "MSP" without count');
+  assert.equal(out.pbsQueuedOk, true, 'PBS scanFolderForBadges queues a follow-up force scan instead of dropping concurrent load calls');
+  assert.equal(out.ganttQueuedOk, true, 'Gantt scanFolderForBadges queues a follow-up force scan instead of dropping concurrent load calls');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

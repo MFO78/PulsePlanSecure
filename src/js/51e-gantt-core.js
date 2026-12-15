@@ -29,6 +29,8 @@
     editVersions: new Map(),
     folderFileMtimes: new Map(),
     isBackgroundScanning: false,
+    rescanQueued: false,
+    rescanQueuedForce: false,
     lastBackgroundPollAt: 0,
     conflictRemoteText: null,
     conflictRemoteDoc: null,
@@ -543,7 +545,11 @@
 
   async function scanFolderForBadges(opts = {}) {
     if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || isSessionLocked()) return 0;
-    if (S.isBackgroundScanning) return 0;
+    if (S.isBackgroundScanning) {
+      S.rescanQueued = true;
+      if (opts && opts.force) S.rescanQueuedForce = true;
+      return 0;
+    }
     S.isBackgroundScanning = true;
     S.lastBackgroundPollAt = Date.now();
     const force = Boolean(opts && opts.force);
@@ -595,6 +601,17 @@
       return updated;
     } finally {
       S.isBackgroundScanning = false;
+      if (S.rescanQueued && isGanttModuleEnabled() && !isSessionLocked() && S.dirHandle && !isSandboxMode()) {
+        const queuedForce = S.rescanQueuedForce;
+        S.rescanQueued = false;
+        S.rescanQueuedForce = false;
+        setTimeout(() => {
+          scanFolderForBadges({ force: queuedForce }).then(() => S.hooks.onBadges()).catch(() => {});
+        }, 0);
+      } else {
+        S.rescanQueued = false;
+        S.rescanQueuedForce = false;
+      }
     }
   }
 
@@ -974,12 +991,14 @@
     if (force) {
       if (S.hooks.isDialogOpen() && S.activeProjectId) await pollOnce();
       const updated = await scanFolderForBadges({ force: true, skipActive: Boolean(S.hooks.isDialogOpen() && S.activeProjectId) });
+      S.hooks.onBadges();
       if (opts && opts.notify) {
         toast(updated > 0 ? `Synced ${updated} Gantt file${updated === 1 ? '' : 's'} from "${S.dirHandle.name}".` : `All Gantt files in "${S.dirHandle.name}" are up to date.`, 'success');
       }
       return true;
     }
     await pollOnce();
+    S.hooks.onBadges();
     return true;
   }
 
@@ -1033,6 +1052,8 @@
     clearUndo();
     S.dirtyProjectIds.clear();
     S.editVersions.clear();
+    S.rescanQueued = false;
+    S.rescanQueuedForce = false;
     S.folderFileMtimes.clear();
     S.lastBackgroundPollAt = 0;
     try {

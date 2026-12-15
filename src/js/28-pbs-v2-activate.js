@@ -191,6 +191,14 @@
   if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
     globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
     globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
+    globalThis.ppHooks.on('file:loaded', () => {
+      refreshProjectsTableBadges();
+      const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+      const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+      if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+        C.pollFolderBackground({ force: true }).catch(() => {});
+      }
+    });
   }
   if (typeof renderDataTab === 'function') {
     const nativeRenderDataTab = renderDataTab;
@@ -219,13 +227,25 @@
     };
   }
 
+  let lastPassphraseSeen = C.getSessionPassphrase();
   if (typeof updateSyncEncryptionBadges === 'function') {
     const nativeUpdateEncBadges = updateSyncEncryptionBadges;
     updateSyncEncryptionBadges = function (...args) {
       const res = nativeUpdateEncBadges.apply(this, args);
       if (typeof P.ui.refreshStatus === 'function') P.ui.refreshStatus();
       else P.ui.render();
-      refreshProjectsSyncBar();
+      refreshProjectsTableBadges();
+      const curPass = C.getSessionPassphrase();
+      if (curPass && curPass !== lastPassphraseSeen) {
+        lastPassphraseSeen = curPass;
+        const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+        const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+        if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+          C.pollFolderBackground({ force: true }).catch(() => {});
+        }
+      } else if (!curPass) {
+        lastPassphraseSeen = '';
+      }
       return res;
     };
   }

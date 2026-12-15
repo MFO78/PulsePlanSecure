@@ -185,14 +185,25 @@
           }
           touchDBAndSave();
           renderAll();
+          if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+            ppHooks.emit('file:loaded', { db: migrated, fileName: file.name, isAutoReconnect: false, isSilentAutoReload: false });
+          }
           if (typeof ppCheckForcedPasswordChange === 'function') {
             setTimeout(() => ppCheckForcedPasswordChange(), 120);
           }
           if (typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') {
             ppMaybeOpenPendingShowcaseAfterUnlock();
           }
-          if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppTryAutoOpenFinanceVault === 'function') {
-            window.ppTryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: false }).catch(() => {});
+          if (!ui.demoMode && typeof window !== 'undefined') {
+            if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
+              window.ppTryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: false }).catch(() => {});
+            }
+            if (typeof window.ppTryAutoReconnectPbsFolder === 'function') {
+              window.ppTryAutoReconnectPbsFolder({ allowPrompt: false, force: true }).catch(() => {});
+            }
+            if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
+              window.ppTryAutoReconnectGanttFolder({ allowPrompt: false, force: true }).catch(() => {});
+            }
           }
           const allocCount = Object.keys(migrated.allocations).length;
           ppDebug('INFO', 'JSON import completed & rendered', { name: file.name, shifted, elapsedMs: Date.now() - t0 });

@@ -37,18 +37,18 @@ fs.writeFileSync(htmlPath, optimised, 'utf8');
 const swPath = path.join(process.cwd(), 'sw.js');
 const swHash = createHash('sha256').update(optimised).digest('hex').slice(0, 8);
 let swStamped = false;
+const swRe = /const CACHE_NAME = '(pulseplan-v\d+\.\d+\.\d+-secure-icons)(?:-[a-f0-9]{8})?';/;
 if (fs.existsSync(swPath)) {
   const swSrc = fs.readFileSync(swPath, 'utf8');
-  const nextSw = swSrc.replace(
-    /const CACHE_NAME = 'pulseplan-v10\.0\.0-secure-icons(?:-[a-f0-9]{8})?';/,
-    `const CACHE_NAME = 'pulseplan-v10.0.0-secure-icons-${swHash}';`
-  );
+  if (!swRe.test(swSrc)) {
+    console.error('Could not locate CACHE_NAME pattern in sw.js to stamp hash.');
+    process.exit(1);
+  }
+  const nextSw = swSrc.replace(swRe, `const CACHE_NAME = '$1-${swHash}';`);
   if (nextSw !== swSrc) {
     fs.writeFileSync(swPath, nextSw, 'utf8');
-    swStamped = true;
-  } else if (swSrc.includes(`pulseplan-v10.0.0-secure-icons-${swHash}`)) {
-    swStamped = true;
   }
+  swStamped = true;
 }
 const savedKb = ((original.length - optimised.length) / 1024).toFixed(1);
 console.log(`Optimised index.html: ${(original.length / 1024).toFixed(1)} KB -> ${(optimised.length / 1024).toFixed(1)} KB (saved ${savedKb} KB)${swStamped ? ` [SW #${swHash}]` : ''}.`);

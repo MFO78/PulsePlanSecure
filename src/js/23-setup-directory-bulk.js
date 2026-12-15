@@ -169,7 +169,7 @@
       .pp-bulk-btn-danger:hover { background: #ffe4e6; }
       .pp-bulk-btn-amber { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
       .pp-bulk-btn-amber:hover { background: #fef3c7; }
-      .pp-sel-col { width: 2rem; text-align: center; }
+      .pp-sel-col { width: 2.5rem; min-width: 2.5rem; padding: 0.75rem 0.25rem 0.75rem 0.75rem; text-align: center; vertical-align: middle; }
       .pp-sel-cb { width: 14px; height: 14px; cursor: pointer; accent-color: #4f46e5; }
       .pp-people-card { margin-top: 1.25rem; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 1rem; background: var(--surface-card, #ffffff); padding: 1rem; }
       .pp-people-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }

@@ -364,6 +364,10 @@
       }
       persistUIPrefs();
       renderAll();
+      if (!ui.demoMode && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && typeof window !== 'undefined') {
+        if (typeof window.ppPollPbsFolderNow === 'function') window.ppPollPbsFolderNow({ force: false }).catch(() => {});
+        if (typeof window.ppPollGanttFolderNow === 'function') window.ppPollGanttFolderNow({ force: false }).catch(() => {});
+      }
       showToast(
         ui.demoMode
           ? 'Demo Mode enabled — explore freely without touching your Live DB'

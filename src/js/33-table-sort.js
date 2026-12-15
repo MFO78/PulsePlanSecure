@@ -109,10 +109,15 @@
         text-transform: inherit;
         letter-spacing: inherit;
         text-align: inherit;
+        white-space: nowrap;
         cursor: pointer;
         user-select: none;
         transition: color .12s ease, background-color .12s ease;
       }
+      th.pp-sortable-th.px-4 > .pp-sort-btn { padding-left: 1rem; padding-right: 1rem; }
+      th.pp-sortable-th.py-3 > .pp-sort-btn { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+      th.pp-sortable-th.px-3 > .pp-sort-btn { padding-left: 0.75rem; padding-right: 0.75rem; }
+      th.pp-sortable-th.py-2 > .pp-sort-btn { padding-top: 0.5rem; padding-bottom: 0.5rem; }
       th.text-right .pp-sort-btn, .pp-sort-btn.pp-sort-right { justify-content: flex-end; }
       th.text-center .pp-sort-btn, .pp-sort-btn.pp-sort-center { justify-content: center; }
       .pp-sort-btn:hover { background: rgba(79, 70, 229, .06); color: #4338ca; }

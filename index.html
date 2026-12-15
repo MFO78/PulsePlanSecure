@@ -6198,17 +6198,6 @@ max-width: 190px;
             <span id="projectsFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
           </div>
         </div>
-        <div id="departmentsFilterBar" class="bg-white rounded-2xl border border-slate-200 p-2.5 sm:px-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="relative flex-1 min-w-0 sm:max-w-xs">
-            <label for="departmentsSearchInput" class="sr-only">Search departments by name, code, or manager</label>
-            <input id="departmentsSearchInput" type="text" placeholder="Search departments, code, manager..." oninput="setDepartmentsSearch(this.value)"
-              onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();clearDepartmentsSearch();}"
-              class="w-full px-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
-            <button id="btnClearDepartmentsSearch" type="button" aria-label="Clear department search" onclick="clearDepartmentsSearch()"
-              class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
-          </div>
-          <span id="departmentsFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
-        </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div class="overflow-x-auto">
@@ -6272,17 +6261,6 @@ max-width: 190px;
             </div>
             <span id="milestonesFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
           </div>
-        </div>
-        <div id="departmentsFilterBar" class="bg-white rounded-2xl border border-slate-200 p-2.5 sm:px-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="relative flex-1 min-w-0 sm:max-w-xs">
-            <label for="departmentsSearchInput" class="sr-only">Search departments by name, code, or manager</label>
-            <input id="departmentsSearchInput" type="text" placeholder="Search departments, code, manager..." oninput="setDepartmentsSearch(this.value)"
-              onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();clearDepartmentsSearch();}"
-              class="w-full px-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
-            <button id="btnClearDepartmentsSearch" type="button" aria-label="Clear department search" onclick="clearDepartmentsSearch()"
-              class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
-          </div>
-          <span id="departmentsFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -14827,13 +14805,14 @@ countEl.textContent = (searchQ || statusFilter !== 'all')
 : `${displayedProjects.length} project${displayedProjects.length === 1 ? '' : 's'}`;
 }
 const hasRates = hasAnyDayRates(db);
+const pColSpan = Math.max(8, (typeof pBody.closest === 'function' && pBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 8);
 if (displayedProjects.length === 0) {
 if (searchQ || statusFilter !== 'all') {
-pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="resetProjectsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+pBody.innerHTML = `<tr><td colspan="${pColSpan}" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="resetProjectsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
 } else if (db.projects.length > 0) {
-pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">All projects are archived. <button type="button" onclick="toggleShowArchivedProjects()" class="ml-1.5 font-bold text-indigo-600 hover:underline">Show Archived</button></td></tr>`;
+pBody.innerHTML = `<tr><td colspan="${pColSpan}" class="px-4 py-8 text-center text-slate-400">All projects are archived. <button type="button" onclick="toggleShowArchivedProjects()" class="ml-1.5 font-bold text-indigo-600 hover:underline">Show Archived</button></td></tr>`;
 } else {
-pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500"><div class="max-w-md mx-auto space-y-2"><div class="font-bold text-slate-700">No projects yet</div><p class="text-[11px] text-slate-400">Create your first project manually, import a CSV/MSP schedule, or explore the sample Demo workspace.</p><div class="flex flex-wrap items-center justify-center gap-2 pt-1"><button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">+ Add First Project</button><button type="button" onclick="openCsvImportModal()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">Import CSV / Excel</button>${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Explore Demo Data</button>' : ''}</div></div></td></tr>`;
+pBody.innerHTML = `<tr><td colspan="${pColSpan}" class="px-4 py-8 text-center text-slate-500"><div class="max-w-md mx-auto space-y-2"><div class="font-bold text-slate-700">No projects yet</div><p class="text-[11px] text-slate-400">Create your first project manually, import a CSV/MSP schedule, or explore the sample Demo workspace.</p><div class="flex flex-wrap items-center justify-center gap-2 pt-1"><button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">+ Add First Project</button><button type="button" onclick="openCsvImportModal()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">Import CSV / Excel</button>${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Explore Demo Data</button>' : ''}</div></div></td></tr>`;
 }
 } else {
 pBody.innerHTML = displayedProjects.map((p, pIdx) => {
@@ -14863,7 +14842,7 @@ const costPart = (!isAdminProj && hasRates && (plannedCost > 0 || budgetCost > 0
 ? `<div class="text-[10px] font-bold tabular-nums mt-1 ${budgetCost > 0 && costPct > 100 ? 'text-rose-600' : 'text-emerald-700'}">${formatCurrency(plannedCost, db)}${budgetCost > 0 ? ` / ${formatCurrency(budgetCost, db)} (${costPct}%)` : ' est.'}</div>`
 : '';
 return `
-              <tr class="hover:bg-slate-50/70 ${p.archived ? 'opacity-65' : ''} ${isFirstAdminSetupRow ? 'admin-row-divider' : ''}">
+              <tr data-id="${escapeHtml(p.id)}" class="hover:bg-slate-50/70 ${p.archived ? 'opacity-65' : ''} ${isFirstAdminSetupRow ? 'admin-row-divider' : ''}">
                 <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left">
                   <div class="flex flex-wrap items-center gap-1.5">
                     ${swatchHtml}
@@ -14972,10 +14951,11 @@ countEl.textContent = hasActiveMsFilter
 ? `${displayedMilestones.length} of ${allMilestones.length}`
 : `${displayedMilestones.length} milestone${displayedMilestones.length === 1 ? '' : 's'}`;
 }
+const mColSpan = Math.max(8, (typeof mBody.closest === 'function' && mBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 8);
 if (allMilestones.length === 0) {
-mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
+mBody.innerHTML = `<tr><td colspan="${mColSpan}" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
 } else if (displayedMilestones.length === 0) {
-mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No milestones match the current search or filters. <button type="button" onclick="resetMilestonesFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+mBody.innerHTML = `<tr><td colspan="${mColSpan}" class="px-4 py-8 text-center text-slate-500">No milestones match the current search or filters. <button type="button" onclick="resetMilestonesFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
 } else {
 const ganttUiAvailable = typeof openProjectGanttModal === 'function' && (!globalThis.__ppGantt?.core?.isGanttModuleEnabled || globalThis.__ppGantt.core.isGanttModuleEnabled());
 mBody.innerHTML = displayedMilestones.map(m => {
@@ -14997,7 +14977,7 @@ const driftHtml = drift === 0
 ? `<span class="text-rose-600 font-bold">▲ +${drift}d Slip</span>`
 : `<span class="text-emerald-600 font-bold">▼ ${drift}d Early</span>`;
 return `
-              <tr class="hover:bg-slate-50/70">
+              <tr data-id="${escapeHtml(m.id)}" class="hover:bg-slate-50/70">
                 <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left"><span class="text-violet-600 mr-1" aria-hidden="true">◆</span>${escapeHtml(m.title)}${srcBadgeHtml}</th>
                 <td class="px-4 py-3 text-slate-700">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
                 <td class="px-4 py-3 text-slate-600">${d ? escapeHtml(d.name) : 'Auto'}</td>
@@ -15106,10 +15086,11 @@ deptCountEl.textContent = deptSearchQ
 : `${displayedDepts.length} department${displayedDepts.length === 1 ? '' : 's'}`;
 }
 if (dBody) {
+const dColSpan = Math.max(7, (typeof dBody.closest === 'function' && dBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 7);
 if ((db.departments || []).length === 0) {
-dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
+dBody.innerHTML = `<tr><td colspan="${dColSpan}" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
 } else if (displayedDepts.length === 0) {
-dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No departments match the current search. <button type="button" onclick="resetDepartmentsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+dBody.innerHTML = `<tr><td colspan="${dColSpan}" class="px-4 py-8 text-center text-slate-500">No departments match the current search. <button type="button" onclick="resetDepartmentsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
 } else {
 dBody.innerHTML = displayedDepts.map((d) => {
 const idx = db.departments.indexOf(d);
@@ -15123,7 +15104,7 @@ const ovSummary = overrideCount > 0
 ? `${deptSpans.length} span${deptSpans.length === 1 ? '' : 's'} (${overrideCount} wk${overrideCount === 1 ? '' : 's'}) &bull; + / Edit`
 : '+ Add Override';
 return `
-            <tr class="hover:bg-slate-50/70">
+            <tr data-id="${escapeHtml(d.id)}" class="hover:bg-slate-50/70">
               <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left">
                 <div class="flex items-center gap-2">
                   <div class="inline-flex flex-col text-[10px] leading-none text-slate-400">
@@ -16433,6 +16414,7 @@ saveRememberedHandle(handle);
 }
 if (!isSilentAutoReload && typeof window !== 'undefined') {
 (async () => {
+const finTask = async () => {
 if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
 try {
 await window.ppTryAutoOpenFinanceVault({
@@ -16441,6 +16423,8 @@ silent: isSilentAutoReload,
 });
 } catch (_e) {}
 }
+};
+const pbsTask = async () => {
 if (typeof window.ppTryAutoReconnectPbsFolder === 'function') {
 try {
 await window.ppTryAutoReconnectPbsFolder({
@@ -16449,6 +16433,8 @@ force: true,
 });
 } catch (_e) {}
 }
+};
+const ganttTask = async () => {
 if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
 try {
 await window.ppTryAutoReconnectGanttFolder({
@@ -16457,13 +16443,21 @@ force: true,
 });
 } catch (_e) {}
 }
+};
+if (isAutoReconnect) {
+await Promise.allSettled([finTask(), pbsTask(), ganttTask()]);
+} else {
+await finTask();
+await pbsTask();
+await ganttTask();
+}
 })();
 } else if (isSilentAutoReload && typeof window !== 'undefined') {
 if (typeof window.ppPollPbsFolderNow === 'function') {
-window.ppPollPbsFolderNow({ force: false }).catch(() => {});
+window.ppPollPbsFolderNow({ force: true }).catch(() => {});
 }
 if (typeof window.ppPollGanttFolderNow === 'function') {
-window.ppPollGanttFolderNow({ force: false }).catch(() => {});
+window.ppPollGanttFolderNow({ force: true }).catch(() => {});
 }
 }
 } catch (postErr) {
@@ -17874,14 +17868,25 @@ ppMarkSecureSessionFlag(file.name, true);
 }
 touchDBAndSave();
 renderAll();
+if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+ppHooks.emit('file:loaded', { db: migrated, fileName: file.name, isAutoReconnect: false, isSilentAutoReload: false });
+}
 if (typeof ppCheckForcedPasswordChange === 'function') {
 setTimeout(() => ppCheckForcedPasswordChange(), 120);
 }
 if (typeof ppMaybeOpenPendingShowcaseAfterUnlock === 'function') {
 ppMaybeOpenPendingShowcaseAfterUnlock();
 }
-if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppTryAutoOpenFinanceVault === 'function') {
+if (!ui.demoMode && typeof window !== 'undefined') {
+if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
 window.ppTryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: false }).catch(() => {});
+}
+if (typeof window.ppTryAutoReconnectPbsFolder === 'function') {
+window.ppTryAutoReconnectPbsFolder({ allowPrompt: false, force: true }).catch(() => {});
+}
+if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
+window.ppTryAutoReconnectGanttFolder({ allowPrompt: false, force: true }).catch(() => {});
+}
 }
 const allocCount = Object.keys(migrated.allocations).length;
 ppDebug('INFO', 'JSON import completed & rendered', { name: file.name, shifted, elapsedMs: Date.now() - t0 });
@@ -23529,6 +23534,10 @@ syncWarningState = rememberedFileHandle
 }
 persistUIPrefs();
 renderAll();
+if (!ui.demoMode && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) && typeof window !== 'undefined') {
+if (typeof window.ppPollPbsFolderNow === 'function') window.ppPollPbsFolderNow({ force: false }).catch(() => {});
+if (typeof window.ppPollGanttFolderNow === 'function') window.ppPollGanttFolderNow({ force: false }).catch(() => {});
+}
 showToast(
 ui.demoMode
 ? 'Demo Mode enabled — explore freely without touching your Live DB'
@@ -29807,6 +29816,26 @@ dlg.setAttribute('open', 'open');
 }
 }
  
+function getMspMilestoneCount(projectId) {
+if (!projectId) return 0;
+const db = getDb();
+const msList = Array.isArray(db?.milestones) ? db.milestones : [];
+const uidMap = (mspMeta[projectId] && mspMeta[projectId].uidMap && typeof mspMeta[projectId].uidMap === 'object')
+? mspMeta[projectId].uidMap
+: null;
+const trackedIds = uidMap ? new Set(Object.values(uidMap).map(String)) : null;
+let count = 0;
+msList.forEach(m => {
+if (!m || m.projectId !== projectId) return;
+const src = String(m.externalSource || '').toLowerCase();
+const extUid = String(m.externalUid || '').toLowerCase();
+if (src === 'gantt' || extUid.startsWith('gantt:')) return;
+if (src === 'msproject' || extUid.startsWith('msp:') || (trackedIds && trackedIds.has(String(m.id)))) {
+count++;
+}
+});
+return count;
+}
 function refreshProjectsTableButtons() {
 const tbody = document.getElementById('dataProjectsBody');
 if (!tbody || typeof tbody.querySelectorAll !== 'function') return;
@@ -29821,6 +29850,8 @@ if (!cell) return;
 const ganttDrives = hasLocalGanttDriver(projId);
 const hasPending = pendingDiffs.has(projId);
 const isLinked = activeHandles.has(projId) || Boolean((mspMeta[projId] && mspMeta[projId].fileName));
+const mspCount = getMspMilestoneCount(projId);
+const countPart = mspCount > 0 ? ` (${mspCount})` : '';
 let wrap = cell.querySelector(`span[data-pp-msp-wrap="${cssEsc(projId)}"]`);
 let btn = cell.querySelector(`button[data-pp-msp-btn="${cssEsc(projId)}"]`);
 if (!btn || !wrap) {
@@ -29847,7 +29878,7 @@ if (ganttDrives) {
 btn.disabled = true;
 btn.setAttribute('aria-disabled', 'true');
 btn.className = 'pp-msp-trigger pp-msp-trigger-disabled';
-btn.textContent = 'MSP';
+btn.textContent = `MSP${countPart}`;
 btn.title = GANTT_DRIVER_TOOLTIP;
 wrap.title = GANTT_DRIVER_TOOLTIP;
 wrap.className = 'pp-msp-trigger-wrap pp-msp-wrap-disabled';
@@ -29855,16 +29886,19 @@ wrap.className = 'pp-msp-trigger-wrap pp-msp-wrap-disabled';
 btn.disabled = false;
 btn.removeAttribute('aria-disabled');
 btn.className = hasPending ? 'pp-msp-trigger pp-msp-trigger-warn' : 'pp-msp-trigger';
-btn.textContent = hasPending ? 'MSP • Update' : (isLinked ? 'MSP ✓' : 'MSP');
+btn.textContent = hasPending ? `MSP${countPart} • Update` : (isLinked ? `MSP${countPart} ✓` : `MSP${countPart}`);
 btn.title = DEFAULT_MSP_TOOLTIP;
 wrap.title = DEFAULT_MSP_TOOLTIP;
 wrap.className = 'pp-msp-trigger-wrap';
 }
+const projObj = getProject(projId);
+btn.setAttribute('aria-label', `MS Project milestones for ${projObj ? projObj.name : projId}${mspCount > 0 ? `, ${mspCount} imported milestone${mspCount === 1 ? '' : 's'}` : ''}`);
 });
 }
 if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
 globalThis.ppHooks.on('data:rendered', refreshProjectsTableButtons);
 globalThis.ppHooks.on('projects:rendered', refreshProjectsTableButtons);
+globalThis.ppHooks.on('file:loaded', refreshProjectsTableButtons);
 } else {
 if (typeof renderDataTab === 'function') {
 const nativeRenderDataTab = renderDataTab;
@@ -29921,6 +29955,7 @@ applyMspDiff,
 getProjectMeta,
 clearMspMemoryAndStopSync,
 hasLocalGanttDriver,
+getMspMilestoneCount,
 refreshProjectsTableButtons,
 GANTT_DRIVER_TOOLTIP,
 };
@@ -30086,7 +30121,7 @@ style.textContent = `
       .pp-bulk-btn-danger:hover { background: #ffe4e6; }
       .pp-bulk-btn-amber { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
       .pp-bulk-btn-amber:hover { background: #fef3c7; }
-      .pp-sel-col { width: 2rem; text-align: center; }
+      .pp-sel-col { width: 2.5rem; min-width: 2.5rem; padding: 0.75rem 0.25rem 0.75rem 0.75rem; text-align: center; vertical-align: middle; }
       .pp-sel-cb { width: 14px; height: 14px; cursor: pointer; accent-color: #4f46e5; }
       .pp-people-card { margin-top: 1.25rem; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 1rem; background: var(--surface-card, #ffffff); padding: 1rem; }
       .pp-people-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
@@ -35463,7 +35498,7 @@ dirHandle: null, rememberedDirHandle: null,
 activeProjectId: '', activeDoc: null, activeFileModified: 0, activeWasEncrypted: false,
 lastWrittenId: '', saveTimer: null, pollTimer: null, isSaving: false, saveQueued: false,
 isFlushingForLock: false, dirtyProjectIds: new Set(), editVersions: new Map(),
-folderFileMtimes: new Map(), isBackgroundScanning: false, lastBackgroundPollAt: 0,
+folderFileMtimes: new Map(), isBackgroundScanning: false, rescanQueued: false, rescanQueuedForce: false, lastBackgroundPollAt: 0,
 conflictRemoteText: null, conflictRemoteDoc: null, conflictRemoteModified: 0,
 cache: null, whatIfCache: null, syncStatusText: 'Saved locally in browser', syncStatusTone: 'idle',
 hooks: { rerender() {}, onBadges() {}, onStatus() {}, isDialogOpen() { return false; } },
@@ -35868,7 +35903,11 @@ return false;
 }
 async function scanFolderForBadges(opts = {}) {
 if (isSandboxMode() || !S.dirHandle || isSessionLocked()) return 0;
-if (S.isBackgroundScanning) return 0;
+if (S.isBackgroundScanning) {
+S.rescanQueued = true;
+if (opts && opts.force) S.rescanQueuedForce = true;
+return 0;
+}
 S.isBackgroundScanning = true;
 S.lastBackgroundPollAt = Date.now();
 const force = Boolean(opts && opts.force);
@@ -35924,6 +35963,17 @@ S.hooks.onBadges();
 return updated;
 } finally {
 S.isBackgroundScanning = false;
+if (S.rescanQueued && !isSessionLocked() && S.dirHandle && !isSandboxMode()) {
+const queuedForce = S.rescanQueuedForce;
+S.rescanQueued = false;
+S.rescanQueuedForce = false;
+setTimeout(() => {
+scanFolderForBadges({ force: queuedForce }).then(() => S.hooks.onBadges()).catch(() => {});
+}, 0);
+} else {
+S.rescanQueued = false;
+S.rescanQueuedForce = false;
+}
 }
 }
 function replaceDoc(doc, wasEncrypted) {
@@ -36279,12 +36329,14 @@ if (S.hooks.isDialogOpen() && S.activeProjectId) {
 await pollOnce();
 }
 const updated = await scanFolderForBadges({ force: true, skipActive: Boolean(S.hooks.isDialogOpen() && S.activeProjectId) });
+S.hooks.onBadges();
 if (opts && opts.notify) {
 toast(updated > 0 ? `Synced ${updated} PBS file${updated === 1 ? '' : 's'} from "${S.dirHandle.name}".` : `All PBS files in "${S.dirHandle.name}" are up to date.`, 'success');
 }
 return true;
 }
 await pollOnce();
+S.hooks.onBadges();
 return true;
 }
 function startPolling() { stopPolling(); if (S.dirHandle && !isSessionLocked()) S.pollTimer = setInterval(pollOnce, POLL_MS); }
@@ -36327,6 +36379,8 @@ S.whatIfCache = null;
 S.dirtyProjectIds.clear();
 S.editVersions.clear();
 S.folderFileMtimes.clear();
+S.rescanQueued = false;
+S.rescanQueuedForce = false;
 S.lastBackgroundPollAt = 0;
 try {
 const k = D().CACHE_KEY;
@@ -39131,6 +39185,14 @@ openPrintView(model);
 if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
 globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
 globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
+globalThis.ppHooks.on('file:loaded', () => {
+refreshProjectsTableBadges();
+const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+C.pollFolderBackground({ force: true }).catch(() => {});
+}
+});
 }
 if (typeof renderDataTab === 'function') {
 const nativeRenderDataTab = renderDataTab;
@@ -39158,13 +39220,25 @@ C.pollFolderBackground({ force: false, minIntervalMs: 3000 }).catch(() => {});
 return res;
 };
 }
+let lastPassphraseSeen = C.getSessionPassphrase();
 if (typeof updateSyncEncryptionBadges === 'function') {
 const nativeUpdateEncBadges = updateSyncEncryptionBadges;
 updateSyncEncryptionBadges = function (...args) {
 const res = nativeUpdateEncBadges.apply(this, args);
 if (typeof P.ui.refreshStatus === 'function') P.ui.refreshStatus();
 else P.ui.render();
-refreshProjectsSyncBar();
+refreshProjectsTableBadges();
+const curPass = C.getSessionPassphrase();
+if (curPass && curPass !== lastPassphraseSeen) {
+lastPassphraseSeen = curPass;
+const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+C.pollFolderBackground({ force: true }).catch(() => {});
+}
+} else if (!curPass) {
+lastPassphraseSeen = '';
+}
 return res;
 };
 }
@@ -45501,10 +45575,15 @@ style.textContent = `
         text-transform: inherit;
         letter-spacing: inherit;
         text-align: inherit;
+        white-space: nowrap;
         cursor: pointer;
         user-select: none;
         transition: color .12s ease, background-color .12s ease;
       }
+      th.pp-sortable-th.px-4 > .pp-sort-btn { padding-left: 1rem; padding-right: 1rem; }
+      th.pp-sortable-th.py-3 > .pp-sort-btn { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+      th.pp-sortable-th.px-3 > .pp-sort-btn { padding-left: 0.75rem; padding-right: 0.75rem; }
+      th.pp-sortable-th.py-2 > .pp-sort-btn { padding-top: 0.5rem; padding-bottom: 0.5rem; }
       th.text-right .pp-sort-btn, .pp-sort-btn.pp-sort-right { justify-content: flex-end; }
       th.text-center .pp-sort-btn, .pp-sort-btn.pp-sort-center { justify-content: center; }
       .pp-sort-btn:hover { background: rgba(79, 70, 229, .06); color: #4338ca; }
@@ -56545,6 +56624,8 @@ dirtyProjectIds: new Set(),
 editVersions: new Map(),
 folderFileMtimes: new Map(),
 isBackgroundScanning: false,
+rescanQueued: false,
+rescanQueuedForce: false,
 lastBackgroundPollAt: 0,
 conflictRemoteText: null,
 conflictRemoteDoc: null,
@@ -57013,7 +57094,11 @@ return false;
 }
 async function scanFolderForBadges(opts = {}) {
 if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || isSessionLocked()) return 0;
-if (S.isBackgroundScanning) return 0;
+if (S.isBackgroundScanning) {
+S.rescanQueued = true;
+if (opts && opts.force) S.rescanQueuedForce = true;
+return 0;
+}
 S.isBackgroundScanning = true;
 S.lastBackgroundPollAt = Date.now();
 const force = Boolean(opts && opts.force);
@@ -57065,6 +57150,17 @@ S.hooks.onBadges();
 return updated;
 } finally {
 S.isBackgroundScanning = false;
+if (S.rescanQueued && isGanttModuleEnabled() && !isSessionLocked() && S.dirHandle && !isSandboxMode()) {
+const queuedForce = S.rescanQueuedForce;
+S.rescanQueued = false;
+S.rescanQueuedForce = false;
+setTimeout(() => {
+scanFolderForBadges({ force: queuedForce }).then(() => S.hooks.onBadges()).catch(() => {});
+}, 0);
+} else {
+S.rescanQueued = false;
+S.rescanQueuedForce = false;
+}
 }
 }
 function replaceDoc(doc, wasEncrypted, opts = {}) {
@@ -57424,12 +57520,14 @@ if (!S.pollTimer) startPolling();
 if (force) {
 if (S.hooks.isDialogOpen() && S.activeProjectId) await pollOnce();
 const updated = await scanFolderForBadges({ force: true, skipActive: Boolean(S.hooks.isDialogOpen() && S.activeProjectId) });
+S.hooks.onBadges();
 if (opts && opts.notify) {
 toast(updated > 0 ? `Synced ${updated} Gantt file${updated === 1 ? '' : 's'} from "${S.dirHandle.name}".` : `All Gantt files in "${S.dirHandle.name}" are up to date.`, 'success');
 }
 return true;
 }
 await pollOnce();
+S.hooks.onBadges();
 return true;
 }
 function startPolling() {
@@ -57480,6 +57578,8 @@ S.whatIfCache = null;
 clearUndo();
 S.dirtyProjectIds.clear();
 S.editVersions.clear();
+S.rescanQueued = false;
+S.rescanQueuedForce = false;
 S.folderFileMtimes.clear();
 S.lastBackgroundPollAt = 0;
 try {
@@ -61318,6 +61418,14 @@ C.state.hooks.onBadges = refreshProjectsTableBadges;
 if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
 globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
 globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
+globalThis.ppHooks.on('file:loaded', () => {
+refreshProjectsTableBadges();
+const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+if (!locked && !inDemo && C.isGanttModuleEnabled()) {
+C.pollFolderBackground({ force: true }).catch(() => {});
+}
+});
 }
 if (typeof renderDataTab === 'function') {
 const nativeRenderDataTab = renderDataTab;
@@ -61346,12 +61454,28 @@ C.pollFolderBackground({ force: false, minIntervalMs: 3000 }).catch(() => {});
 return res;
 };
 }
+let lastPassphraseSeen = (typeof C.getSessionPassphrase === 'function')
+? C.getSessionPassphrase()
+: ((typeof ppSyncPassphrase === 'string' && ppSyncPassphrase) ? ppSyncPassphrase : '');
 if (typeof updateSyncEncryptionBadges === 'function') {
 const nativeUpdateEncBadges = updateSyncEncryptionBadges;
 updateSyncEncryptionBadges = function (...args) {
 const res = nativeUpdateEncBadges.apply(this, args);
 if (isDialogOpen()) render();
-refreshProjectsSyncBar();
+refreshProjectsTableBadges();
+const curPass = (typeof C.getSessionPassphrase === 'function')
+? C.getSessionPassphrase()
+: ((typeof ppSyncPassphrase === 'string' && ppSyncPassphrase) ? ppSyncPassphrase : '');
+if (curPass && curPass !== lastPassphraseSeen) {
+lastPassphraseSeen = curPass;
+const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
+if (!locked && !inDemo && C.isGanttModuleEnabled()) {
+C.pollFolderBackground({ force: true }).catch(() => {});
+}
+} else if (!curPass) {
+lastPassphraseSeen = '';
+}
 return res;
 };
 }

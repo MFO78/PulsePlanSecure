@@ -216,13 +216,14 @@
         }
 
         const hasRates = hasAnyDayRates(db);
+        const pColSpan = Math.max(8, (typeof pBody.closest === 'function' && pBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 8);
         if (displayedProjects.length === 0) {
           if (searchQ || statusFilter !== 'all') {
-            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="resetProjectsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+            pBody.innerHTML = `<tr><td colspan="${pColSpan}" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="resetProjectsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
           } else if (db.projects.length > 0) {
-            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">All projects are archived. <button type="button" onclick="toggleShowArchivedProjects()" class="ml-1.5 font-bold text-indigo-600 hover:underline">Show Archived</button></td></tr>`;
+            pBody.innerHTML = `<tr><td colspan="${pColSpan}" class="px-4 py-8 text-center text-slate-400">All projects are archived. <button type="button" onclick="toggleShowArchivedProjects()" class="ml-1.5 font-bold text-indigo-600 hover:underline">Show Archived</button></td></tr>`;
           } else {
-            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500"><div class="max-w-md mx-auto space-y-2"><div class="font-bold text-slate-700">No projects yet</div><p class="text-[11px] text-slate-400">Create your first project manually, import a CSV/MSP schedule, or explore the sample Demo workspace.</p><div class="flex flex-wrap items-center justify-center gap-2 pt-1"><button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">+ Add First Project</button><button type="button" onclick="openCsvImportModal()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">Import CSV / Excel</button>${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Explore Demo Data</button>' : ''}</div></div></td></tr>`;
+            pBody.innerHTML = `<tr><td colspan="${pColSpan}" class="px-4 py-8 text-center text-slate-500"><div class="max-w-md mx-auto space-y-2"><div class="font-bold text-slate-700">No projects yet</div><p class="text-[11px] text-slate-400">Create your first project manually, import a CSV/MSP schedule, or explore the sample Demo workspace.</p><div class="flex flex-wrap items-center justify-center gap-2 pt-1"><button type="button" onclick="openProjectModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">+ Add First Project</button><button type="button" onclick="openCsvImportModal()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">Import CSV / Excel</button>${!ui.demoMode ? '<button type="button" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Explore Demo Data</button>' : ''}</div></div></td></tr>`;
           }
         } else {
           pBody.innerHTML = displayedProjects.map((p, pIdx) => {
@@ -252,7 +253,7 @@
               ? `<div class="text-[10px] font-bold tabular-nums mt-1 ${budgetCost > 0 && costPct > 100 ? 'text-rose-600' : 'text-emerald-700'}">${formatCurrency(plannedCost, db)}${budgetCost > 0 ? ` / ${formatCurrency(budgetCost, db)} (${costPct}%)` : ' est.'}</div>`
               : '';
             return `
-              <tr class="hover:bg-slate-50/70 ${p.archived ? 'opacity-65' : ''} ${isFirstAdminSetupRow ? 'admin-row-divider' : ''}">
+              <tr data-id="${escapeHtml(p.id)}" class="hover:bg-slate-50/70 ${p.archived ? 'opacity-65' : ''} ${isFirstAdminSetupRow ? 'admin-row-divider' : ''}">
                 <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left">
                   <div class="flex flex-wrap items-center gap-1.5">
                     ${swatchHtml}
@@ -371,10 +372,11 @@
             : `${displayedMilestones.length} milestone${displayedMilestones.length === 1 ? '' : 's'}`;
         }
 
+        const mColSpan = Math.max(8, (typeof mBody.closest === 'function' && mBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 8);
         if (allMilestones.length === 0) {
-          mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
+          mBody.innerHTML = `<tr><td colspan="${mColSpan}" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
         } else if (displayedMilestones.length === 0) {
-          mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No milestones match the current search or filters. <button type="button" onclick="resetMilestonesFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+          mBody.innerHTML = `<tr><td colspan="${mColSpan}" class="px-4 py-8 text-center text-slate-500">No milestones match the current search or filters. <button type="button" onclick="resetMilestonesFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
         } else {
           const ganttUiAvailable = typeof openProjectGanttModal === 'function' && (!globalThis.__ppGantt?.core?.isGanttModuleEnabled || globalThis.__ppGantt.core.isGanttModuleEnabled());
           mBody.innerHTML = displayedMilestones.map(m => {
@@ -396,7 +398,7 @@
                 ? `<span class="text-rose-600 font-bold">▲ +${drift}d Slip</span>`
                 : `<span class="text-emerald-600 font-bold">▼ ${drift}d Early</span>`;
             return `
-              <tr class="hover:bg-slate-50/70">
+              <tr data-id="${escapeHtml(m.id)}" class="hover:bg-slate-50/70">
                 <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left"><span class="text-violet-600 mr-1" aria-hidden="true">◆</span>${escapeHtml(m.title)}${srcBadgeHtml}</th>
                 <td class="px-4 py-3 text-slate-700">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
                 <td class="px-4 py-3 text-slate-600">${d ? escapeHtml(d.name) : 'Auto'}</td>
@@ -511,10 +513,11 @@
           : `${displayedDepts.length} department${displayedDepts.length === 1 ? '' : 's'}`;
       }
       if (dBody) {
+        const dColSpan = Math.max(7, (typeof dBody.closest === 'function' && dBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 7);
         if ((db.departments || []).length === 0) {
-          dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
+          dBody.innerHTML = `<tr><td colspan="${dColSpan}" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
         } else if (displayedDepts.length === 0) {
-          dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No departments match the current search. <button type="button" onclick="resetDepartmentsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+          dBody.innerHTML = `<tr><td colspan="${dColSpan}" class="px-4 py-8 text-center text-slate-500">No departments match the current search. <button type="button" onclick="resetDepartmentsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
         } else {
           dBody.innerHTML = displayedDepts.map((d) => {
             const idx = db.departments.indexOf(d);
@@ -528,7 +531,7 @@
             ? `${deptSpans.length} span${deptSpans.length === 1 ? '' : 's'} (${overrideCount} wk${overrideCount === 1 ? '' : 's'}) &bull; + / Edit`
             : '+ Add Override';
           return `
-            <tr class="hover:bg-slate-50/70">
+            <tr data-id="${escapeHtml(d.id)}" class="hover:bg-slate-50/70">
               <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left">
                 <div class="flex items-center gap-2">
                   <div class="inline-flex flex-col text-[10px] leading-none text-slate-400">
@@ -1942,40 +1945,53 @@
             saveRememberedHandle(handle);
           }
 
-          // Automatically open the linked Finance Vault & reconnect PBS folder if remembered and authorized
+          // Automatically open the linked Finance Vault & reconnect PBS/Gantt folders if remembered and authorized
           if (!isSilentAutoReload && typeof window !== 'undefined') {
             (async () => {
-              if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
-                try {
-                  await window.ppTryAutoOpenFinanceVault({
-                    allowPermissionPrompt: !isAutoReconnect,
-                    silent: isSilentAutoReload,
-                  });
-                } catch (_e) {}
-              }
-              if (typeof window.ppTryAutoReconnectPbsFolder === 'function') {
-                try {
-                  await window.ppTryAutoReconnectPbsFolder({
-                    allowPrompt: !isAutoReconnect,
-                    force: true,
-                  });
-                } catch (_e) {}
-              }
-              if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
-                try {
-                  await window.ppTryAutoReconnectGanttFolder({
-                    allowPrompt: !isAutoReconnect,
-                    force: true,
-                  });
-                } catch (_e) {}
+              const finTask = async () => {
+                if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
+                  try {
+                    await window.ppTryAutoOpenFinanceVault({
+                      allowPermissionPrompt: !isAutoReconnect,
+                      silent: isSilentAutoReload,
+                    });
+                  } catch (_e) {}
+                }
+              };
+              const pbsTask = async () => {
+                if (typeof window.ppTryAutoReconnectPbsFolder === 'function') {
+                  try {
+                    await window.ppTryAutoReconnectPbsFolder({
+                      allowPrompt: !isAutoReconnect,
+                      force: true,
+                    });
+                  } catch (_e) {}
+                }
+              };
+              const ganttTask = async () => {
+                if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
+                  try {
+                    await window.ppTryAutoReconnectGanttFolder({
+                      allowPrompt: !isAutoReconnect,
+                      force: true,
+                    });
+                  } catch (_e) {}
+                }
+              };
+              if (isAutoReconnect) {
+                await Promise.allSettled([finTask(), pbsTask(), ganttTask()]);
+              } else {
+                await finTask();
+                await pbsTask();
+                await ganttTask();
               }
             })();
           } else if (isSilentAutoReload && typeof window !== 'undefined') {
             if (typeof window.ppPollPbsFolderNow === 'function') {
-              window.ppPollPbsFolderNow({ force: false }).catch(() => {});
+              window.ppPollPbsFolderNow({ force: true }).catch(() => {});
             }
             if (typeof window.ppPollGanttFolderNow === 'function') {
-              window.ppPollGanttFolderNow({ force: false }).catch(() => {});
+              window.ppPollGanttFolderNow({ force: true }).catch(() => {});
             }
           }
         } catch (postErr) {
