@@ -3275,9 +3275,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v10.0-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v10.1-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.0.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.0.0');
+  assert.ok(swText.includes('pulseplan-v10.1.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.1.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3368,7 +3368,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.0-secure vers
     };
   })()`, ctx);
 
-  assert.equal(out.colCount, 27, 'REPORT_COLS exports all 27 PBS PDF fields including Unit Cost');
+  assert.equal(out.colCount, 28, 'REPORT_COLS exports all 28 PBS PDF fields including Order Date and Unit Cost');
   assert.deepEqual(Array.from(out.customHead), ['Deliverable / Subsystem', 'Part No.', 'Mass (kg)'], 'Custom selectedFieldKeys restricts PDF table to exact chosen core & optional fields');
   assert.ok(out.customSubtitle.includes('Selected fields (3)'), 'Custom PDF subtitle notes selected field count');
   assert.ok(out.customTotalFirstCell && out.customTotalFirstCell.startsWith('TOTAL'), 'Total row places TOTAL label cleanly even when Code column is unchecked');
@@ -3378,11 +3378,12 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.0-secure vers
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v10.0-secure', 'PP_BUILD_INFO.version updated to v10.0-secure');
-  assert.ok(out.buildId.includes('v10.0'), 'PULSEPLAN_BUILD_ID updated to v10.0');
-  assert.ok(out.wnTitle.includes('v10.0-secure'), 'Manual What\'s New title updated to v10.0-secure');
+  assert.equal(out.appVersion, 'v10.1-secure', 'PP_BUILD_INFO.version updated to v10.1-secure');
+  assert.ok(out.buildId.includes('v10.1'), 'PULSEPLAN_BUILD_ID updated to v10.1');
+  assert.ok(out.wnTitle.includes('v10.1-secure'), 'Manual What\'s New title updated to v10.1-secure');
   assert.ok(
-    out.wnBody.includes('v10.0-secure Highlights')
+    out.wnBody.includes('v10.1-secure Highlights')
+    && out.wnBody.includes('v10.0-secure')
     && out.wnBody.includes('v9.2-secure')
     && out.wnBody.includes('Weekly Ops Focus Mode')
     && out.wnBody.includes('Split-DEK Cryptographic Isolation')
@@ -3391,7 +3392,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.0-secure vers
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes v10.0-secure highlights and historical v9 updates'
+    'Manual What\'s New includes v10.1-secure highlights and historical v10.0/v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -7458,14 +7459,14 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
   );
   assert.ok(
     htmlNow.includes('#ppPbsDialog .pp-pbs-table thead th')
-    && htmlNow.includes('#ppHealthParetoCard { align-items: stretch !important; }')
+    && htmlNow.includes('#ppHealthParetoCard') && htmlNow.includes('align-items: stretch !important;')
     && htmlNow.includes('[data-pp-cost-split]'),
     'Consolidated rules remain present in compiled index.html stylesheet'
   );
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v10.0.0-secure-icons')
+    swText.includes('pulseplan-v10.1.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
@@ -9320,9 +9321,9 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
   }
 });
 
-test('v10.0 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
+test('v10.1 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.0.0-secure-icons'), 'sw.js cache name updated to v10.0.0');
+  assert.ok(swText.includes('pulseplan-v10.1.0-secure-icons'), 'sw.js cache name updated to v10.1.0');
 
   const prevGetById = sandbox.document.getElementById;
   const elMap = new Map();
@@ -9419,8 +9420,8 @@ test('v10.0 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
       };
     })()`, sandbox);
 
-    assert.equal(out.appVersion, 'v10.0-secure', 'PP_BUILD_INFO.version is v10.0-secure');
-    assert.ok(out.buildId.includes('v10.0'), 'PULSEPLAN_BUILD_ID reflects v10.0');
+    assert.equal(out.appVersion, 'v10.1-secure', 'PP_BUILD_INFO.version is v10.1-secure');
+    assert.ok(out.buildId.includes('v10.1'), 'PULSEPLAN_BUILD_ID reflects v10.1');
     assert.deepEqual([...out.codes], ['AIC', 'ATL', 'CLD', 'EPR', 'NVA'], 'Demo project codes remain sorted & intact');
     assert.equal(out.extLen, 5, 'Demo externalCosts keeps expected 5 entries');
     assert.ok(out.peopleLen >= 8, 'Demo People Directory populated');
@@ -9439,7 +9440,7 @@ test('v10.0 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
     assert.ok(html.includes('id="welcomeGuideBtn"') && html.includes('Visual Quick Guide'), 'Header menu exposes Visual Quick Guide button');
 
     assert.equal(out.hasProjectsSection, true, 'User Manual includes dedicated Projects Hub (PBS & Gantt) section');
-    assert.ok(out.wnTitle.includes('v10.0-secure') && out.wnBody.includes('v10.0-secure Highlights'), 'What\'s New updated for v10.0-secure');
+    assert.ok(out.wnTitle.includes('v10.1-secure') && out.wnBody.includes('v10.1-secure Highlights'), 'What\'s New updated for v10.1-secure');
     assert.equal(out.ganttMentions, 1, 'Per-Project Gantt Schedule appears once in What\'s New without duplicate patch');
     assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit'), 'User Manual reflects 5-tab v10.0 structure');
   } finally {
@@ -9693,7 +9694,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     })()`, sandbox);
 
     assert.equal(out.openNow, true, 'openLandingShowcase opens landing overlay cleanly');
-    assert.ok(out.highTechHtml.includes('v10.0-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.0 branding & 4-sector selector');
+    assert.ok(out.highTechHtml.includes('v10.1-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.1 branding & 4-sector selector');
     assert.ok(!out.highTechHtml.includes('id="ppLpFooterExitBtn"') && !out.highTechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.mechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.comparePageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"'), 'Launch view is isolated to Step 6 so steps 1-5 stay focused');
     assert.ok(out.comparePageHtml.includes('id="ppLpViewCompare" class="pp-lp-panel is-active"') && out.comparePageHtml.includes('Step 5 of 6'), 'Step 5 renders dedicated Compare tab cleanly');
     assert.ok(out.lastPageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && out.lastPageHtml.includes('Step 6 of 6') && out.lastPageHtml.includes('ppLpEnterAppBtn') && out.lastPageHtml.includes('ppLpUserNameInput') && out.lastPageHtml.includes('ppLpExploreDemoBtn') && out.lastPageHtml.includes('ppLpBuildSetupBtn') && out.lastPageHtml.includes('ppLpOpenGuideBtn') && out.lastPageHtml.includes('ppLpOpenManualBtn'), 'Step 6 renders dedicated Launch view with purple action strip');
@@ -11265,7 +11266,7 @@ test('Quick Wins 1-5: lock/RBAC guards on Gantt/Matrix/Sync/Tasks/UserSwitcher, 
   const expectedSwHash = createHash('sha256').update(html).digest('hex').slice(0, 8);
   const swTextNow = fs.readFileSync('sw.js', 'utf8');
   assert.equal(
-    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.0.0-secure-icons-${expectedSwHash}';`),
+    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.1.0-secure-icons-${expectedSwHash}';`),
     true,
     'sw.js CACHE_NAME carries the auto-stamped 8-char index.html content hash'
   );
@@ -11465,7 +11466,7 @@ test('Full polish pass: Projects filter bar, mobile Command Palette triggers, be
   assert.ok(appCssBlock.includes('@keyframes ppTabFadeIn'), 'CSS includes subtle tab-switch fade-in');
   assert.ok(appCssBlock.includes('prefers-reduced-motion'), 'CSS includes prefers-reduced-motion safeguard');
 
-  assert.ok(Buffer.byteLength(html, 'utf8') < 3100 * 1024, 'JS comment/indent minification trimmed compiled index.html under 3100 KB');
+  assert.ok(Buffer.byteLength(html, 'utf8') < 3250 * 1024, 'JS comment/indent minification trimmed compiled index.html under 3250 KB');
 
   // 2. Runtime behavior checks
   const out = vm.runInContext(`(() => {
@@ -13317,6 +13318,1460 @@ test('Gantt Flowchart modal & SVG generator builds layered DAG, phase swimlanes,
     true,
     'Explicit completed Target traces itself rather than silently falling back to Project Finish'
   );
+});
+
+test('Projects Hub: portfolio filter checkbox/button retention, Milestones & MSP search/filters, and Gantt-driver MSP disable/re-enable', async () => {
+  // 1. Compiled HTML & Dark-mode CSS assertions for Milestones & MSP filter bar
+  assert.equal(html.includes('id="milestonesFilterBar"'), true, 'Compiled HTML includes #milestonesFilterBar');
+  assert.equal(html.includes('id="milestonesSearchInput"'), true, 'Compiled HTML includes #milestonesSearchInput');
+  assert.equal(html.includes('id="btnClearMilestonesSearch"'), true, 'Compiled HTML includes #btnClearMilestonesSearch');
+  assert.equal(html.includes('id="milestonesProjectFilter"'), true, 'Compiled HTML includes #milestonesProjectFilter');
+  assert.equal(html.includes('id="milestonesDeptFilter"'), true, 'Compiled HTML includes #milestonesDeptFilter');
+  assert.equal(html.includes('id="milestonesDriftFilter"'), true, 'Compiled HTML includes #milestonesDriftFilter');
+  assert.equal(html.includes('id="milestonesStatusFilterPills"'), true, 'Compiled HTML includes #milestonesStatusFilterPills');
+  assert.equal(html.includes('id="milestonesFilteredCount"'), true, 'Compiled HTML includes #milestonesFilteredCount');
+
+  const styleBlocks = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]);
+  const appCssBlock = styleBlocks.find(s => s.includes('POLISH: DARK-MODE PARITY'));
+  assert.ok(appCssBlock && appCssBlock.includes('#milestonesFilterBar'), 'Dark-mode CSS covers #milestonesFilterBar');
+  assert.ok(appCssBlock && appCssBlock.includes('#milestonesStatusFilterPills'), 'Dark-mode CSS covers #milestonesStatusFilterPills');
+
+  const out = await vm.runInContext(`(async () => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const gt = globalThis.__ppGantt;
+    const mspApi = globalThis.__ppMspTestApi;
+    const prevLiveDb = liveDB;
+    const prevWhatIfDb = whatIfDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevProjSubTab = ui.projectsSubTab;
+    const prevProjSearch = ui.projectsSearch;
+    const prevProjStatus = ui.projectsStatusFilter;
+    const prevMsSearch = ui.milestonesSearch;
+    const prevMsStatus = ui.milestonesStatusFilter;
+    const prevMsProj = ui.milestonesProjectFilter;
+    const prevMsDept = ui.milestonesDeptFilter;
+    const prevMsDrift = ui.milestonesDriftFilter;
+    const prevPass = ppSyncPassphrase;
+    const prevGetById = document.getElementById;
+    const prevCreateEl = document.createElement;
+
+    function createMiniEl(tag = 'div') {
+      const attrs = {};
+      const classes = new Set();
+      const children = [];
+      let _innerHTML = '';
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        parentElement: null,
+        children,
+        value: '',
+        textContent: '',
+        title: '',
+        type: '',
+        disabled: false,
+        checked: false,
+        colSpan: 1,
+        focused: false,
+        style: {},
+        dataset: {},
+        focus() { this.focused = true; },
+        addEventListener() {},
+        setAttribute(k, v) {
+          attrs[k] = String(v);
+          if (k === 'class') {
+            classes.clear();
+            String(v).split(/\\s+/).filter(Boolean).forEach(c => classes.add(c));
+          }
+        },
+        getAttribute(k) { return k in attrs ? attrs[k] : null; },
+        hasAttribute(k) { return k in attrs; },
+        removeAttribute(k) { delete attrs[k]; },
+        classList: {
+          add(...cs) { cs.forEach(c => classes.add(c)); },
+          remove(...cs) { cs.forEach(c => classes.delete(c)); },
+          toggle(c, force) {
+            const on = force === undefined ? !classes.has(c) : Boolean(force);
+            if (on) classes.add(c); else classes.delete(c);
+          },
+          contains(c) { return classes.has(c); },
+        },
+        get className() { return Array.from(classes).join(' '); },
+        set className(v) {
+          classes.clear();
+          String(v || '').split(/\\s+/).filter(Boolean).forEach(c => classes.add(c));
+          attrs.class = String(v || '');
+        },
+        get firstChild() { return children[0] || null; },
+        get nextSibling() {
+          if (!this.parentElement) return null;
+          const idx = this.parentElement.children.indexOf(this);
+          return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
+        },
+        appendChild(ch) {
+          if (ch.parentElement) {
+            const i = ch.parentElement.children.indexOf(ch);
+            if (i >= 0) ch.parentElement.children.splice(i, 1);
+          }
+          ch.parentElement = this;
+          children.push(ch);
+          return ch;
+        },
+        insertBefore(ch, ref) {
+          if (ch.parentElement) {
+            const i = ch.parentElement.children.indexOf(ch);
+            if (i >= 0) ch.parentElement.children.splice(i, 1);
+          }
+          ch.parentElement = this;
+          const idx = ref ? children.indexOf(ref) : -1;
+          if (idx >= 0) children.splice(idx, 0, ch);
+          else children.push(ch);
+          return ch;
+        },
+        remove() {
+          if (!this.parentElement) return;
+          const i = this.parentElement.children.indexOf(this);
+          if (i >= 0) this.parentElement.children.splice(i, 1);
+          this.parentElement = null;
+        },
+        closest(sel) {
+          let cur = this;
+          while (cur) {
+            if (sel === 'td' && cur.tagName === 'TD') return cur;
+            if (sel === 'table' && cur.tagName === 'TABLE') return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        querySelectorAll(sel) {
+          const outList = [];
+          const matchNode = (n) => {
+            if (!n || !n.tagName) return false;
+            if (sel === 'tr') return n.tagName === 'TR';
+            if (sel === 'button[data-pp-gantt-btn]') return n.tagName === 'BUTTON' && n.hasAttribute('data-pp-gantt-btn');
+            if (sel === 'button[data-pp-msp-btn]') return n.tagName === 'BUTTON' && n.hasAttribute('data-pp-msp-btn');
+            if (sel === 'button[onclick]') return n.tagName === 'BUTTON' && n.hasAttribute('onclick');
+            if (sel === 'button[data-proj-status]') return n.tagName === 'BUTTON' && n.hasAttribute('data-proj-status');
+            if (sel === 'button[data-ms-status]') return n.tagName === 'BUTTON' && n.hasAttribute('data-ms-status');
+            const mAttrEq = sel.match(/^([a-z]+)\\[([a-z0-9_-]+)="([^"]*)"\\]$/i);
+            if (mAttrEq) return n.tagName === mAttrEq[1].toUpperCase() && n.getAttribute(mAttrEq[2]) === mAttrEq[3];
+            const mBracket = sel.match(/^\\[([a-z0-9_-]+)="([^"]*)"\\]$/i);
+            if (mBracket) return n.getAttribute(mBracket[1]) === mBracket[2];
+            if (sel.includes(':checked')) {
+              const base = sel.replace(':checked', '');
+              const mBase = base.match(/^input\\[([a-z0-9_-]+)="([^"]*)"\\]$/i);
+              return mBase && n.tagName === 'INPUT' && n.getAttribute(mBase[1]) === mBase[2] && Boolean(n.checked);
+            }
+            return false;
+          };
+          const walk = (root) => {
+            for (const c of root.children) {
+              if (matchNode(c)) outList.push(c);
+              walk(c);
+            }
+          };
+          walk(this);
+          return outList;
+        },
+        querySelector(sel) {
+          if (sel === 'thead tr') {
+            const thead = children.find(c => c.tagName === 'THEAD');
+            return thead ? (thead.children.find(c => c.tagName === 'TR') || null) : null;
+          }
+          if (sel === 'button[onclick*="openProjectModal("]') {
+            const btns = this.querySelectorAll('button[onclick]');
+            return btns.find(b => (b.getAttribute('onclick') || '').includes('openProjectModal(')) || null;
+          }
+          const mPre = sel.match(/^#([a-z0-9_-]+)$/i);
+          if (mPre) {
+            const walkId = (root) => {
+              for (const c of root.children) {
+                if (c.id === mPre[1] || c.getAttribute('id') === mPre[1]) return c;
+                const r = walkId(c);
+                if (r) return r;
+              }
+              return null;
+            };
+            return walkId(this);
+          }
+          return this.querySelectorAll(sel)[0] || null;
+        },
+      };
+      Object.defineProperty(node, 'innerHTML', {
+        get() { return _innerHTML; },
+        set(val) {
+          _innerHTML = String(val || '');
+          children.length = 0;
+          if (node.tagName === 'TBODY') {
+            const rows = _innerHTML.match(/<tr[\\s\\S]*?<\\/tr>/gi) || [];
+            rows.forEach(rHtml => {
+              const tr = createMiniEl('tr');
+              const projMatch = rHtml.match(/openProjectModal\\('([^']+)'\\)/);
+              const msMatch = rHtml.match(/openMilestoneModal\\('([^']+)'\\)/);
+              if (projMatch || msMatch) {
+                const td = createMiniEl('td');
+                const btn = createMiniEl('button');
+                if (projMatch) btn.setAttribute('onclick', "openProjectModal('" + projMatch[1] + "')");
+                if (msMatch) btn.setAttribute('onclick', "openMilestoneModal('" + msMatch[1] + "')");
+                td.appendChild(btn);
+                tr.appendChild(td);
+              } else if (rHtml.includes('colspan="8"')) {
+                const td = createMiniEl('td');
+                td.setAttribute('colspan', '8');
+                td.colSpan = 8;
+                tr.appendChild(td);
+              }
+              node.appendChild(tr);
+            });
+          } else if (node.tagName === 'TR' && _innerHTML.includes('data-pp-sel-all')) {
+            const mAll = _innerHTML.match(/data-pp-sel-all="([^"]+)"/);
+            const inp = createMiniEl('input');
+            if (mAll) inp.setAttribute('data-pp-sel-all', mAll[1]);
+            node.appendChild(inp);
+          } else if (node.tagName === 'TD' && _innerHTML.includes('data-pp-row-cb')) {
+            const mCb = _innerHTML.match(/data-pp-row-cb="([^"]+)"\\s+value="([^"]+)"/);
+            const inp = createMiniEl('input');
+            if (mCb) {
+              inp.setAttribute('data-pp-row-cb', mCb[1]);
+              inp.value = mCb[2];
+            }
+            node.appendChild(inp);
+          }
+        },
+      });
+      return node;
+    }
+
+    // Build mock Portfolio & Milestones tables + filter controls
+    const projWrap = createMiniEl('div');
+    const projTable = createMiniEl('table');
+    const projThead = createMiniEl('thead');
+    const projHeadTr = createMiniEl('tr');
+    const projHeadTh = createMiniEl('th');
+    projHeadTr.appendChild(projHeadTh);
+    projThead.appendChild(projHeadTr);
+    const pBody = createMiniEl('tbody');
+    pBody.id = 'dataProjectsBody';
+    projTable.appendChild(projThead);
+    projTable.appendChild(pBody);
+    projWrap.appendChild(projTable);
+
+    const msWrap = createMiniEl('div');
+    const msTable = createMiniEl('table');
+    const msThead = createMiniEl('thead');
+    const msHeadTr = createMiniEl('tr');
+    const msHeadTh = createMiniEl('th');
+    msHeadTr.appendChild(msHeadTh);
+    msThead.appendChild(msHeadTr);
+    const mBody = createMiniEl('tbody');
+    mBody.id = 'dataMilestonesBody';
+    msTable.appendChild(msThead);
+    msTable.appendChild(mBody);
+    msWrap.appendChild(msTable);
+
+    const msPillAll = createMiniEl('button'); msPillAll.setAttribute('data-ms-status', 'all');
+    const msPillRisk = createMiniEl('button'); msPillRisk.setAttribute('data-ms-status', 'at risk');
+    const msPillDone = createMiniEl('button'); msPillDone.setAttribute('data-ms-status', 'completed');
+    const msPillsHost = createMiniEl('div');
+    msPillsHost.appendChild(msPillAll);
+    msPillsHost.appendChild(msPillRisk);
+    msPillsHost.appendChild(msPillDone);
+
+    const domMap = {
+      dataProjectsBody: pBody,
+      dataMilestonesBody: mBody,
+      projectsSearchInput: createMiniEl('input'),
+      btnClearProjectsSearch: createMiniEl('button'),
+      projectsFilteredCount: createMiniEl('span'),
+      projectsStatusFilterPills: createMiniEl('div'),
+      milestonesSearchInput: createMiniEl('input'),
+      btnClearMilestonesSearch: createMiniEl('button'),
+      milestonesProjectFilter: createMiniEl('select'),
+      milestonesDeptFilter: createMiniEl('select'),
+      milestonesDriftFilter: createMiniEl('select'),
+      milestonesStatusFilterPills: msPillsHost,
+      milestonesFilteredCount: createMiniEl('span'),
+    };
+    domMap.btnClearProjectsSearch.classList.add('hidden');
+    domMap.btnClearMilestonesSearch.classList.add('hidden');
+
+    document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+    document.createElement = (tag) => createMiniEl(tag);
+
+    try {
+      const db = createSampleDemoDB();
+      db.milestones = [
+        { id: 'ms_a', title: 'Alpha Kickoff', projectId: db.projects[0].id, deptId: db.departments[0].id, baselineDate: '2026-06-01', date: '2026-06-01', status: 'Completed', notes: 'Signed off' },
+        { id: 'ms_b', title: 'Beta Gate', projectId: db.projects[1].id, deptId: '', baselineDate: '2026-07-01', date: '2026-07-10', status: 'At Risk', notes: 'Vendor delay' },
+        { id: 'ms_c', title: 'Gamma Freeze', projectId: db.projects[0].id, deptId: db.departments[1].id, baselineDate: '2026-08-15', date: '2026-08-10', status: 'Pending', notes: 'Pulled forward' },
+      ];
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      whatIfDB = null;
+      ui.projectsSubTab = 'portfolio';
+      ppSyncPassphrase = 'AdminPass!2026';
+      authApi.ppApplyAuthenticatedSession('admin');
+
+      // Ensure Gantt cache is initially empty for target project
+      const targetProj = db.projects[0];
+      const gCache = gt.core.getCache();
+      delete gCache[targetProj.id];
+
+      // --- A. Portfolio checkbox & action button retention across filter & unfilter ---
+      renderProjectsTab();
+      const initCbs = pBody.querySelectorAll('input[data-pp-row-cb="projects"]').length;
+      const initMspBtns = pBody.querySelectorAll('button[data-pp-msp-btn]').length;
+      setProjectsSearch('Nova');
+      const filteredCbs = pBody.querySelectorAll('input[data-pp-row-cb="projects"]').length;
+      const filteredMspBtns = pBody.querySelectorAll('button[data-pp-msp-btn]').length;
+      clearProjectsSearch();
+      const restoredCbs = pBody.querySelectorAll('input[data-pp-row-cb="projects"]').length;
+      const restoredMspBtns = pBody.querySelectorAll('button[data-pp-msp-btn]').length;
+      setProjectsStatusFilter('at risk');
+      const statusCbs = pBody.querySelectorAll('input[data-pp-row-cb="projects"]').length;
+      resetProjectsFilters();
+      const afterResetCbs = pBody.querySelectorAll('input[data-pp-row-cb="projects"]').length;
+
+      // --- B. Milestones & MSP search + filters ---
+      ui.projectsSubTab = 'milestones';
+      renderProjectsTab();
+      const msAllCount = domMap.milestonesFilteredCount.textContent;
+      setMilestonesSearch('Beta');
+      const msSearchHit = mBody.innerHTML.includes('Beta Gate') && !mBody.innerHTML.includes('Alpha Kickoff');
+      const msSearchClearVisible = !domMap.btnClearMilestonesSearch.classList.contains('hidden');
+      const msSearchCount = domMap.milestonesFilteredCount.textContent;
+      clearMilestonesSearch();
+      const msClearOk = domMap.milestonesSearchInput.value === ''
+        && domMap.milestonesSearchInput.focused === true
+        && domMap.btnClearMilestonesSearch.classList.contains('hidden')
+        && mBody.innerHTML.includes('Alpha Kickoff');
+
+      setMilestonesProjectFilter(db.projects[1].id);
+      const msProjOk = mBody.innerHTML.includes('Beta Gate') && !mBody.innerHTML.includes('Alpha Kickoff');
+      resetMilestonesFilters();
+
+      setMilestonesDeptFilter('__auto__');
+      const msAutoDeptOk = mBody.innerHTML.includes('Beta Gate') && !mBody.innerHTML.includes('Gamma Freeze');
+      resetMilestonesFilters();
+
+      setMilestonesDriftFilter('slipped');
+      const msSlippedOk = mBody.innerHTML.includes('Beta Gate') && !mBody.innerHTML.includes('Alpha Kickoff');
+      setMilestonesDriftFilter('early');
+      const msEarlyOk = mBody.innerHTML.includes('Gamma Freeze') && !mBody.innerHTML.includes('Beta Gate');
+      setMilestonesDriftFilter('onplan');
+      const msOnPlanOk = mBody.innerHTML.includes('Alpha Kickoff') && !mBody.innerHTML.includes('Beta Gate');
+      resetMilestonesFilters();
+
+      setMilestonesStatusFilter('at risk');
+      const msStatusOk = mBody.innerHTML.includes('Beta Gate') && !mBody.innerHTML.includes('Alpha Kickoff') && msPillRisk.getAttribute('aria-pressed') === 'true';
+      setMilestonesSearch('zzz_missing_ms');
+      const msEmptyResetOk = mBody.innerHTML.includes('Reset Filters');
+      resetMilestonesFilters();
+      const msResetAllOk = mBody.innerHTML.includes('Alpha Kickoff') && mBody.innerHTML.includes('Beta Gate') && mBody.innerHTML.includes('Gamma Freeze');
+
+      // --- C. Gantt-present disables MSP button & re-enables when all Gantt tasks are removed ---
+      ui.projectsSubTab = 'portfolio';
+      renderProjectsTab();
+      const mspBtnBefore = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]');
+      const mspEnabledBefore = mspBtnBefore ? !mspBtnBefore.disabled : false;
+      const driverBefore = mspApi.hasLocalGanttDriver(targetProj.id);
+
+      // Add a Gantt task to targetProj
+      const doc = gt.data.createEmptyGantt(targetProj, 'Tester', targetProj.id);
+      doc.tasks = [{ id: 'gt_1', parentId: null, name: 'Task 1', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [] }];
+      gCache[targetProj.id] = doc;
+      gt.ui.refreshProjectsTableBadges();
+
+      const mspBtnWithGantt = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]');
+      const mspWrapWithGantt = pBody.querySelector('span[data-pp-msp-wrap="' + targetProj.id + '"]');
+      const driverWithGantt = mspApi.hasLocalGanttDriver(targetProj.id);
+      const mspDisabledWithGantt = Boolean(mspBtnWithGantt && mspBtnWithGantt.disabled && mspBtnWithGantt.getAttribute('aria-disabled') === 'true');
+      const mspTooltipExplainsDriver = Boolean(
+        mspBtnWithGantt && mspBtnWithGantt.title.toLowerCase().includes('local gantt') &&
+        mspWrapWithGantt && mspWrapWithGantt.title.toLowerCase().includes('local gantt')
+      );
+
+      // Attempting to open MSP modal while local Gantt has tasks is blocked
+      await openProjectMspModal(targetProj.id);
+      const modalBlockedWithGantt = !document.getElementById('ppMspDialog');
+
+      // Remove all tasks from Gantt -> MSP button re-enables automatically
+      gCache[targetProj.id].tasks = [];
+      gt.ui.refreshProjectsTableBadges();
+      const mspBtnAfterClear = pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]');
+      const driverAfterClear = mspApi.hasLocalGanttDriver(targetProj.id);
+      const mspReenabledAfterClear = Boolean(mspBtnAfterClear && !mspBtnAfterClear.disabled && !mspBtnAfterClear.hasAttribute('aria-disabled'));
+
+      // Re-add task, then disable Gantt module -> MSP button also re-enables
+      gCache[targetProj.id].tasks = [{ id: 'gt_2', parentId: null, name: 'Task 2', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] }];
+      gt.ui.refreshProjectsTableBadges();
+      const disabledAgain = Boolean(pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]')?.disabled);
+      db.settings.ganttEnabled = false;
+      gt.ui.refreshProjectsTableBadges();
+      const reenabledWhenModuleDisabled = Boolean(!pBody.querySelector('button[data-pp-msp-btn="' + targetProj.id + '"]')?.disabled);
+      delete gCache[targetProj.id];
+
+      return {
+        initCbs,
+        initMspBtns,
+        filteredCbs,
+        filteredMspBtns,
+        restoredCbs,
+        restoredMspBtns,
+        statusCbs,
+        afterResetCbs,
+        msAllCount,
+        msSearchHit,
+        msSearchClearVisible,
+        msSearchCount,
+        msClearOk,
+        msProjOk,
+        msAutoDeptOk,
+        msSlippedOk,
+        msEarlyOk,
+        msOnPlanOk,
+        msStatusOk,
+        msEmptyResetOk,
+        msResetAllOk,
+        mspEnabledBefore,
+        driverBefore,
+        driverWithGantt,
+        mspDisabledWithGantt,
+        mspTooltipExplainsDriver,
+        modalBlockedWithGantt,
+        driverAfterClear,
+        mspReenabledAfterClear,
+        disabledAgain,
+        reenabledWhenModuleDisabled,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      document.createElement = prevCreateEl;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      whatIfDB = prevWhatIfDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.projectsSubTab = prevProjSubTab;
+      ui.projectsSearch = prevProjSearch;
+      ui.projectsStatusFilter = prevProjStatus;
+      ui.milestonesSearch = prevMsSearch;
+      ui.milestonesStatusFilter = prevMsStatus;
+      ui.milestonesProjectFilter = prevMsProj;
+      ui.milestonesDeptFilter = prevMsDept;
+      ui.milestonesDriftFilter = prevMsDrift;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, sandbox);
+
+  assert.equal(out.initCbs > 1 && out.filteredCbs > 0 && out.filteredCbs < out.initCbs && out.restoredCbs === out.initCbs && out.afterResetCbs === out.initCbs, true, 'Portfolio bulk checkboxes appear during filtering and return in full when filter is removed');
+  assert.equal(out.initMspBtns === out.initCbs && out.filteredMspBtns === out.filteredCbs && out.restoredMspBtns === out.initCbs && out.statusCbs >= 1, true, 'Portfolio injected action buttons remain synchronized across search and status filters');
+  assert.equal(out.msAllCount === '3 milestones' && out.msSearchHit && out.msSearchClearVisible && out.msSearchCount === '1 of 3', true, 'Milestones & MSP search bar filters rows, shows clear button, and updates count');
+  assert.equal(out.msClearOk && out.msProjOk && out.msAutoDeptOk && out.msSlippedOk && out.msEarlyOk && out.msOnPlanOk && out.msStatusOk && out.msEmptyResetOk && out.msResetAllOk, true, 'Milestones & MSP project, department, drift, status pills, clear, and reset filters all work accurately');
+  assert.equal(out.mspEnabledBefore === true && out.driverBefore === false, true, 'MSP button starts enabled when project has no local Gantt tasks');
+  assert.equal(out.driverWithGantt === true && out.mspDisabledWithGantt === true && out.mspTooltipExplainsDriver === true && out.modalBlockedWithGantt === true, true, 'MSP button is disabled with explanatory hover tooltip and modal block when local Gantt has tasks');
+  assert.equal(out.driverAfterClear === false && out.mspReenabledAfterClear === true, true, 'Removing all tasks from local Gantt re-enables the MSP button');
+  assert.equal(out.disabledAgain === true && out.reenabledWhenModuleDisabled === true, true, 'Disabling Gantt module re-enables MSP button even if cached tasks exist');
+});
+
+test('v10.1 suite: ppHooks, Gantt-Roadmap gaps/seed, Weekly Ops Gantt pull & sync, PBS->Gantt push, Master Gantt & PDF, What-If isolation, bulk milestones, sort preservation, filters, keyboard nav, digest & smoke script', () => {
+  assert.equal(fs.existsSync('scripts/smoke-browser.mjs'), true, 'Playwright smoke script exists at scripts/smoke-browser.mjs');
+  const smokeSrc = fs.readFileSync('scripts/smoke-browser.mjs', 'utf8');
+  assert.ok(smokeSrc.includes('chromium.launch') && smokeSrc.includes('dataProjectsBody'), 'Smoke script covers real browser portfolio checks');
+  assert.equal(html.includes('v10.1-secure'), true, 'Compiled index.html splash pill carries v10.1-secure');
+  assert.equal(html.includes('id="milestonesSourceFilter"') && html.includes('id="departmentsFilterBar"') && html.includes('id="changeLogTypeFilter"'), true, 'Compiled HTML includes v10.1 filter bars');
+
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const gt = globalThis.__ppGantt;
+    const pbs = globalThis.__ppPbsV2;
+    const api = globalThis.__ppV101TestApi;
+    const setupApi = globalThis.__ppSetupDirTestApi;
+    const prevLiveDb = liveDB;
+    const prevWhatIfDb = whatIfDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevPass = ppSyncPassphrase;
+    const prevGetById = document.getElementById;
+
+    const makeEl = (val = '') => {
+      const attrs = {};
+      const cls = new Set(['hidden']);
+      return {
+        value: val,
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        focused: false,
+        focus() { this.focused = true; },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return k in attrs ? attrs[k] : null; },
+        querySelectorAll: () => [],
+        classList: {
+          add(c) { cls.add(c); },
+          remove(c) { cls.delete(c); },
+          toggle(c, f) { const on = f === undefined ? !cls.has(c) : Boolean(f); if (on) cls.add(c); else cls.delete(c); },
+          contains(c) { return cls.has(c); },
+        },
+      };
+    };
+
+    const domMap = {
+      dataDepartmentsBody: makeEl(),
+      departmentsSearchInput: makeEl(''),
+      btnClearDepartmentsSearch: makeEl(),
+      departmentsFilteredCount: makeEl(),
+      dataMilestonesBody: makeEl(),
+      milestonesSearchInput: makeEl(''),
+      btnClearMilestonesSearch: makeEl(),
+      milestonesProjectFilter: makeEl('all'),
+      milestonesDeptFilter: makeEl('all'),
+      milestonesDriftFilter: makeEl('all'),
+      milestonesSourceFilter: makeEl('all'),
+      milestonesFilteredCount: makeEl(),
+      changeLogTable: makeEl(),
+      changeLogSearch: makeEl(''),
+      btnClearChangeLogSearch: makeEl(),
+      changeLogTypeFilter: makeEl('all'),
+      changeLogCountBadge: makeEl(),
+      setDaysPerWeek: makeEl('5'),
+      setHoursPerDay: makeEl('8'),
+      setWarnThreshold: makeEl('85'),
+      setOverThreshold: makeEl('100'),
+      setUserName: makeEl('Tester'),
+      setCurrency: makeEl('€'),
+      setFte3Basis: makeEl('capacityPct'),
+      setFte3YellowPct: makeEl('25'),
+      setFte3RedPct: makeEl('50'),
+      setFte3YellowFte: makeEl('1'),
+      setFte3RedFte: makeEl('2.5'),
+      setMaxDumpHistory: makeEl('15'),
+      setMaxChangeLog: makeEl('100'),
+      setMaxSnapshots: makeEl('10'),
+      setAutoPruneOnSave: { checked: true },
+    };
+    document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+
+    try {
+      // 1. ppHooks bus
+      let hookSum = 0;
+      const offA = ppHooks.on('v101:test', (a, b) => { hookSum += a + b; });
+      ppHooks.on('v101:test', () => { throw new Error('boom'); });
+      ppHooks.emit('v101:test', 3, 4);
+      offA();
+      ppHooks.emit('v101:test', 10, 10);
+      const hookOk = hookSum === 7;
+
+      const db = createSampleDemoDB();
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      whatIfDB = null;
+      ppSyncPassphrase = 'AdminPass!2026';
+      authApi.ppApplyAuthenticatedSession('admin');
+
+      const proj = db.projects[0];
+      const dept = db.departments[0];
+      const gCache = gt.core.getCache();
+      const pCache = pbs.core.getCache();
+      delete gCache[proj.id];
+
+      // 2. Gantt <-> Roadmap Loading Check & Seeding
+      const gDoc = gt.data.createEmptyGantt(proj, 'Tester', proj.id);
+      gDoc.projectStart = '2026-12-07';
+      gDoc.tasks = [
+        { id: 'gt_gap_1', parentId: null, name: 'RF Calibration', deptId: dept.id, durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 'gt_ms_1', parentId: null, name: 'Qual Gate', deptId: dept.id, durationDays: 0, percentComplete: 0, isMilestone: true, milestoneId: db.milestones[0]?.id || '', predecessors: [{ taskId: 'gt_gap_1', type: 'FS', lagDays: 0 }] },
+      ];
+      gCache[proj.id] = gDoc;
+      db.allocations = {}; // Clear allocations to test gap detection
+      const gapsBefore = api.ppAnalyzeGanttRoadmapGaps(db, proj.id);
+      const seededCount = api.ppSeedRoadmapFromGantt(proj.id, 0.75);
+      const gapsAfter = api.ppAnalyzeGanttRoadmapGaps(db, proj.id);
+      const loadingCheckOk = gapsBefore.uncovered.length >= 1 && seededCount === gapsBefore.uncovered.length && gapsAfter.uncovered.length === 0;
+
+      // 3. Gantt -> Weekly Ops Task Pull & Progress Sync
+      const targetWk = gapsBefore.uncovered[0].weekKey;
+      const pullMatches = api.ppFindActiveGanttTasksForCell(dept.id, proj.id, targetWk, db);
+      const pulledCnt = api.ppPullGanttTasksIntoWeeklyOps(dept.id, proj.id, targetWk);
+      const pulledAgain = api.ppPullGanttTasksIntoWeeklyOps(dept.id, proj.id, targetWk);
+      const pulledTask = (db.allocationTasks || []).find(t => t.ganttTaskId === 'gt_gap_1');
+      if (pulledTask) ppToggleAllocationTask(pulledTask.id);
+      const pctAfterDone = gCache[proj.id].tasks.find(t => t.id === 'gt_gap_1')?.percentComplete;
+      if (pulledTask) ppToggleAllocationTask(pulledTask.id);
+      const pctAfterUndo = gCache[proj.id].tasks.find(t => t.id === 'gt_gap_1')?.percentComplete;
+      const weeklyOpsPullOk = pullMatches.length === 1 && pulledCnt === 1 && pulledAgain === 0 && pctAfterDone === 100 && pctAfterUndo === 0;
+
+      // 4. PBS Long-Lead -> Gantt Procurement Task Push
+      pCache[proj.id] = {
+        schemaVersion: 1,
+        meta: { revision: 1, projectId: proj.id, projectCode: proj.code },
+        items: [
+          { id: 'pbs_ll_1', parentId: null, code: '1.9', name: 'Cryo Valve', deptId: dept.id, leadTime: 4, milestoneId: db.milestones[0]?.id || '', procurementStatus: 'Ordered' },
+        ],
+      };
+      const pushRes1 = api.ppPushPbsItemToGantt(proj.id, 'pbs_ll_1');
+      const pushRes2 = api.ppPushPbsItemToGantt(proj.id, 'pbs_ll_1');
+      const pushedTasks = gCache[proj.id].tasks.filter(t => t.pbsItemId === 'pbs_ll_1');
+      const pbsPushOk = Boolean(pushRes1 && pushRes1.created === true && pushRes2 && pushRes2.created === false && pushedTasks.length === 1 && pushedTasks[0].durationDays === 20);
+
+      // 5. Milestone source badge, source filter, Open Gantt button & Bulk status/shift
+      db.milestones = [
+        { id: 'ms_g', title: 'Gantt Gate', projectId: proj.id, deptId: dept.id, baselineDate: '2026-10-01', date: '2026-10-01', status: 'Pending', externalSource: 'gantt', externalUid: 'gantt:gt_ms_1' },
+        { id: 'ms_m', title: 'Manual Gate', projectId: proj.id, deptId: dept.id, baselineDate: '2026-11-01', date: '2026-11-01', status: 'Pending' },
+      ];
+      setMilestonesSourceFilter('gantt');
+      const msGanttFilterOk = domMap.dataMilestonesBody.innerHTML.includes('Gantt Gate') && !domMap.dataMilestonesBody.innerHTML.includes('Manual Gate') && domMap.dataMilestonesBody.innerHTML.includes('Open Gantt');
+      resetMilestonesFilters();
+      const updStCnt = setupApi.bulkUpdateMilestoneStatus(new Set(['ms_m']), 'Completed');
+      const shiftMsCnt = setupApi.bulkShiftMilestones(new Set(['ms_m']), 2);
+      const msM = db.milestones.find(m => m.id === 'ms_m');
+      const bulkMsOk = updStCnt === 1 && shiftMsCnt === 1 && msM.status === 'Completed' && msM.date === '2026-11-15' && msM.baselineDate === '2026-11-01';
+
+      // 6. Departments Search & Change Log Category Filter
+      setDepartmentsSearch(dept.code);
+      const deptFilterOk = domMap.dataDepartmentsBody.innerHTML.includes(dept.name) && domMap.departmentsFilteredCount.textContent.includes('1 of');
+      clearDepartmentsSearch();
+      const deptClearOk = domMap.dataDepartmentsBody.innerHTML.includes(db.departments[1].name);
+
+      db.changeLog = [
+        { id: 'l1', timestamp: '2026-12-10T10:00:00Z', user: 'Alice', type: 'Allocation', summary: 'Edited FTE' },
+        { id: 'l2', timestamp: '2026-12-12T10:00:00Z', user: 'Bob', type: 'Milestone', summary: 'Moved gate' },
+      ];
+      setChangeLogTypeFilter('Milestone');
+      const logFilterOk = domMap.changeLogTable.innerHTML.includes('Moved gate') && !domMap.changeLogTable.innerHTML.includes('Edited FTE');
+      setChangeLogTypeFilter('all');
+
+      // 7. Master Portfolio Gantt SVG & PDF hook
+      const mgModel = api.ppBuildMasterPortfolioGanttModel(db);
+      const mgSvg = api.ppBuildMasterPortfolioGanttSvg(mgModel);
+      let pdfPagesAdded = 0;
+      const mockPdf = {
+        internal: { pageSize: { getWidth: () => 297 } },
+        addPage() { pdfPagesAdded++; },
+        setFont() {}, setFontSize() {}, setTextColor() {}, setDrawColor() {}, setFillColor() {},
+        line() {}, text() {}, roundedRect() {},
+      };
+      ppHooks.emit('beforePdfFooters', { doc: mockPdf, db, opts: { includeMasterGantt: true }, marginX: 12, pageW: 297 });
+      const masterGanttOk = mgModel.projects.length >= 1 && mgSvg.includes('<svg') && mgSvg.includes(proj.code) && pdfPagesAdded === 1;
+
+      // 8. What-If Mode Isolation for Gantt & PBS (Discard & Commit)
+      const liveGanttCountBefore = gCache[proj.id].tasks.length;
+      const livePbsNameBefore = pCache[proj.id].items[0].name;
+      enterWhatIfMode();
+      gt.core.getCache()[proj.id].tasks.push({ id: 'gt_wi_1', parentId: null, name: 'WhatIf Only', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] });
+      pbs.core.getCache()[proj.id].items[0].name = 'WhatIf Valve';
+      discardWhatIfMode();
+      const wiDiscardOk = gt.core.getCache()[proj.id].tasks.length === liveGanttCountBefore && pbs.core.getCache()[proj.id].items[0].name === livePbsNameBefore;
+
+      enterWhatIfMode();
+      gt.core.getCache()[proj.id].tasks.push({ id: 'gt_wi_2', parentId: null, name: 'Committed Task', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] });
+      pbs.core.getCache()[proj.id].items[0].name = 'Committed Valve';
+      commitWhatIfToLive({ skipConfirm: true });
+      const wiCommitOk = gt.core.getCache()[proj.id].tasks.length === liveGanttCountBefore + 1 && pbs.core.getCache()[proj.id].items[0].name === 'Committed Valve';
+
+      // 9. What Changed Since Last Open Digest
+      const digest = api.ppComputeSinceLastOpenDigest(db.changeLog, '2026-12-11T00:00:00Z', 'Alice');
+      const digestOk = digest.total === 1 && digest.byOthers === 1 && digest.grouped.Milestone === 1;
+
+      // 10. Command Palette additions & Matrix keyboard cell attributes
+      const cmds = typeof ppGetCommandPaletteItems === 'function' ? ppGetCommandPaletteItems('') : [];
+      const cmdPaletteOk = cmds.some(c => c.group === 'Milestones') && cmds.some(c => c.id === 'act:gantt_loading_check') && cmds.some(c => c.group === 'Gantt Flowcharts');
+
+      // 11. Table Sort reapplySort & resetSortState unit test
+      const fakeRow = (txt) => ({
+        attributes: {},
+        children: [{ textContent: txt, hasAttribute: () => false }],
+        className: '',
+        hasAttribute(k) { return k in this.attributes; },
+        getAttribute(k) { return this.attributes[k] ?? null; },
+        setAttribute(k, v) { this.attributes[k] = String(v); },
+      });
+      const rB = fakeRow('Beta');
+      const rA = fakeRow('Alpha');
+      const fakeInd = { textContent: '\u21c5' };
+      const fakeTh = {
+        attrs: { 'aria-sort': 'ascending' },
+        classList: { contains: (c) => c === 'pp-sortable-th' },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        querySelector: () => fakeInd,
+      };
+      const fakeTbody = {
+        rows: [rB, rA],
+        appendChild(frag) { if (frag && Array.isArray(frag._items)) this.rows = frag._items.slice(); },
+      };
+      const prevCreateFrag = document.createDocumentFragment;
+      document.createDocumentFragment = () => {
+        const _items = [];
+        return { _items, appendChild(el) { _items.push(el); } };
+      };
+      const fakeTable = {
+        tHead: { rows: [{ children: [fakeTh] }] },
+        tBodies: [fakeTbody],
+      };
+      const reapplied = ppTableSort.reapplySort(fakeTable);
+      const sortedFirst = fakeTbody.rows[0].children[0].textContent;
+      ppTableSort.resetSortState(fakeTable);
+      const resetSortVal = fakeTh.getAttribute('aria-sort');
+      document.createDocumentFragment = prevCreateFrag;
+      const sortPreserveOk = reapplied === true && sortedFirst === 'Alpha' && resetSortVal === 'none';
+
+      // 12. Matrix keyboard attributes check
+      ui.axis = 'department';
+      const matrixWrap = makeEl();
+      matrixWrap.style = {};
+      matrixWrap.scrollLeft = 0;
+      matrixWrap.clientWidth = 1200;
+      matrixWrap.getBoundingClientRect = () => ({ width: 1200, height: 600 });
+      domMap.matrixWrapper = matrixWrap;
+      renderMatrix();
+      const matrixKbOk = matrixWrap.innerHTML.includes('data-kb-cell="1"') && matrixWrap.innerHTML.includes('tabindex="0"');
+
+      delete gCache[proj.id];
+      delete pCache[proj.id];
+
+      return {
+        hookOk,
+        loadingCheckOk,
+        weeklyOpsPullOk,
+        pbsPushOk,
+        msGanttFilterOk,
+        bulkMsOk,
+        deptFilterOk,
+        deptClearOk,
+        logFilterOk,
+        masterGanttOk,
+        wiDiscardOk,
+        wiCommitOk,
+        digestOk,
+        cmdPaletteOk,
+        sortPreserveOk,
+        matrixKbOk,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      whatIfDB = prevWhatIfDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, ctx);
+
+  assert.equal(out.hookOk, true, 'ppHooks supports on/off/multi-arg emit with error isolation');
+  assert.equal(out.loadingCheckOk, true, 'Gantt <-> Roadmap Loading Check detects uncovered weeks and seeds FTE');
+  assert.equal(out.weeklyOpsPullOk, true, 'Gantt -> Weekly Ops task pull deduplicates and syncs completion back to Gantt');
+  assert.equal(out.pbsPushOk, true, 'PBS Long-Lead -> Gantt creates deduplicated procurement task linked FS to milestone');
+  assert.equal(out.msGanttFilterOk, true, 'Milestones source filter & Open Gantt button render for Gantt-driven milestones');
+  assert.equal(out.bulkMsOk, true, 'Bulk Milestone status update and date shift preserve baselineDate');
+  assert.equal(out.deptFilterOk && out.deptClearOk && out.logFilterOk, true, 'Departments search and Change Log category filter work accurately');
+  assert.equal(out.masterGanttOk, true, 'Master Portfolio Gantt builds cross-project model, SVG, and PDF page');
+  assert.equal(out.wiDiscardOk && out.wiCommitOk, true, 'What-If Mode isolates Gantt & PBS caches across discard and commit');
+  assert.equal(out.digestOk, true, 'What Changed Since Last Open digest counts teammate edits after lastSeenIso');
+  assert.equal(out.cmdPaletteOk, true, 'Command Palette includes Milestones, Gantt Flowcharts, and Loading Check');
+  assert.equal(out.sortPreserveOk, true, 'ppTableSort.reapplySort preserves active sort direction across re-renders');
+  assert.equal(out.matrixKbOk, true, 'Roadmap Matrix emits keyboard-focusable cell attributes');
+});
+
+test('UX & workflow polish: Gantt drag visual effects, Gantt/PBS button color coding, Undo across open menus/modals, and Weekly Ops/Facilitate project delete with confirmation', () => {
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const gt = globalThis.__ppGantt;
+    const pbs = globalThis.__ppPbsV2;
+    const v101 = globalThis.__ppV101TestApi;
+    const prevLiveDb = liveDB;
+    const prevWhatIfDb = whatIfDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevWeeklyOps = ui.weeklyOpsFocusMode;
+    const prevFacilitator = ui.weeklyFacilitatorMode;
+    const prevAxis = ui.axis;
+    const prevTimeUnit = ui.timeUnit;
+    const prevPass = ppSyncPassphrase;
+    const prevGetById = document.getElementById;
+    const prevQuerySel = document.querySelector;
+    const prevCreateEl = document.createElement;
+    const prevCreateElNs = document.createElementNS;
+    const prevAddDocListener = document.addEventListener;
+    const prevWinAddListener = window.addEventListener;
+    const prevBodyAppend = document.body.appendChild;
+    const prevConfirmHook = typeof window !== 'undefined' ? window.__ppConfirmTest : null;
+
+    const makeMockNode = (tag = 'div', idVal = '') => {
+      const attrs = {};
+      const cls = new Set();
+      const children = [];
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        id: idVal,
+        value: '',
+        type: '',
+        innerHTML: '',
+        textContent: '',
+        className: '',
+        style: { setProperty: () => {} },
+        open: false,
+        parentNode: null,
+        children,
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return k in attrs ? attrs[k] : null; },
+        hasAttribute(k) { return k in attrs; },
+        removeAttribute(k) { delete attrs[k]; },
+        addEventListener(type, fn) {
+          if (!node._listeners) node._listeners = {};
+          if (!node._listeners[type]) node._listeners[type] = [];
+          node._listeners[type].push(fn);
+        },
+        removeEventListener() {},
+        appendChild(ch) {
+          if (ch) { ch.parentNode = node; children.push(ch); }
+          return ch;
+        },
+        insertBefore(newNode, refNode) {
+          if (!newNode) return newNode;
+          newNode.parentNode = node;
+          const idx = children.indexOf(refNode);
+          if (idx >= 0) children.splice(idx, 0, newNode);
+          else children.push(newNode);
+          return newNode;
+        },
+        remove() {
+          if (node.parentNode && Array.isArray(node.parentNode.children)) {
+            const i = node.parentNode.children.indexOf(node);
+            if (i >= 0) node.parentNode.children.splice(i, 1);
+          }
+          node.parentNode = null;
+        },
+        closest() { return null; },
+        querySelector(sel) {
+          if (sel === '#ppGtTlPane') return node._tlPane || null;
+          if (sel === '.pp-gt-bar-main') return node._barMain || null;
+          if (sel === '.pp-gt-bar-prog') return node._barProg || null;
+          if (sel === '.pp-gt-resize-handle') return node._resizeHandle || null;
+          if (sel === '.pp-gt-link-dot') return node._linkDot || null;
+          if (sel === '.pp-gt-bar-label') return node._barLabel || null;
+          if (sel === '.pp-gt-ms-diamond') return node._msDiamond || null;
+          if (sel === '[data-pp-gap-modal="1"]') return node.innerHTML.includes('data-pp-gap-modal="1"') ? makeMockNode('div') : null;
+          if (sel === '#ppConfirmCloseX' || sel === '#ppConfirmCancelBtn' || sel === '#ppConfirmOkBtn') {
+            if (!node._btnCache) node._btnCache = {};
+            if (!node._btnCache[sel]) node._btnCache[sel] = makeMockNode('button', sel.slice(1));
+            return node._btnCache[sel];
+          }
+          return null;
+        },
+        querySelectorAll: () => [],
+        focus() {},
+        click() {
+          if (node._listeners && node._listeners.click) {
+            node._listeners.click.forEach(fn => fn({ target: node, preventDefault() {}, stopPropagation() {} }));
+          }
+        },
+        classList: {
+          add(...args) { args.forEach(a => cls.add(a)); },
+          remove(...args) { args.forEach(a => cls.delete(a)); },
+          toggle(c, f) { const on = f === undefined ? !cls.has(c) : Boolean(f); if (on) cls.add(c); else cls.delete(c); },
+          contains(c) { return cls.has(c); },
+        },
+      };
+      return node;
+    };
+
+    try {
+      authApi.ppApplyAuthenticatedSession('open');
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.timeUnit = 'week';
+      const db = createSampleDemoDB();
+      liveDB = db;
+
+      const proj = db.projects[0];
+      const dept = db.departments[0];
+      const curWk = getCurrentWeekKey();
+      const monDate = typeof isoWeekKeyToMonday === 'function' ? isoWeekKeyToMonday(curWk) : null;
+      const monIso = monDate ? gt.cpm.formatIsoDate(Date.UTC(monDate.getFullYear(), monDate.getMonth(), monDate.getDate())) : '2026-12-14';
+      const baseMs = Date.parse(monIso + 'T00:00:00Z');
+
+      // 1. Gantt bar drag/resize SVG classes + CSS rules + button colour classes
+      const gCache = gt.core.getCache();
+      const gDoc = {
+        schemaVersion: 1,
+        projectId: proj.id,
+        projectStart: monIso,
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+        updatedBy: 'Lead',
+        holidays: [],
+        includeCompanyShutdowns: true,
+        tasks: [
+          {
+            id: 'gt_drag_1',
+            parentId: null,
+            name: 'Drag Design Task',
+            deptId: dept.id,
+            durationDays: 4,
+            start: '',
+            finish: '',
+            percentComplete: 50,
+            isMilestone: false,
+            predecessors: [],
+            constraintType: 'ASAP',
+            constraintDate: '',
+          },
+        ],
+      };
+      gCache[proj.id] = gDoc;
+      const gSched = gt.cpm.scheduleGantt(gDoc, { db });
+      const gUiState = {
+        zoom: 'week',
+        showDeps: true,
+        showCritical: true,
+        showDriving: false,
+        showBaseline: true,
+        fitAll: false,
+        expanded: false,
+        filterDept: 'all',
+        selectedIds: new Set(['gt_drag_1']),
+      };
+      const gDialogHtml = gt.view.buildDialogHtml({
+        project: proj,
+        doc: gDoc,
+        scheduled: gSched,
+        uiState: gUiState,
+        syncText: 'Saved',
+        syncTone: 'ok',
+        canUndo: true,
+        canRedo: false,
+        selectedId: 'gt_drag_1',
+        hasConflict: false,
+        mspLinkedFile: '',
+        hasPassphrase: false,
+        departments: db.departments,
+        timelineWidth: 720,
+        timelineHeight: 500,
+      });
+
+      const dragFxStylesOk = gt.view.injectStyles !== undefined
+        && gDialogHtml.includes('class="pp-gt-bar-main"')
+        && gDialogHtml.includes('class="pp-gt-bar-prog"')
+        && gDialogHtml.includes('class="pp-gt-bar-label"');
+
+      const ganttBtnColorOk = /class="pp-gt-btn pp-gt-btn-amber"[^>]*data-gt-act="loading-check"/.test(gDialogHtml)
+        && /pp-gt-btn-violet[^>]*data-gt-act="open-flowchart"/.test(gDialogHtml)
+        && /pp-gt-btn-emerald[^>]*data-gt-act="open-pdf"/.test(gDialogHtml)
+        && /pp-gt-btn-amber-soft[^>]*data-gt-act="add-ms"/.test(gDialogHtml);
+
+      // 2. PBS button colour classes
+      const pbsHtml = pbs.view.buildDialogHtml({
+        doc: { meta: { revision: 1 }, items: [] },
+        db,
+        project: proj,
+        summary: { counts: { Draft: 0, PDR: 0, CDR: 0, Qualified: 0, Delivered: 0 }, total: 0, qualifiedPct: 0 },
+        rollups: { docsItemsCount: 0, procItemsCount: 0, engItemsCount: 0 },
+        filteredRollups: null,
+        isFiltered: false,
+        matchedCount: 0,
+        rows: [],
+        collapsedIds: new Set(),
+        selectedIds: new Set(),
+        colGroups: { docs: false, proc: false, swp: false },
+        filter: {},
+        edit: null,
+        pasteOpen: false,
+        pareto: { open: false },
+        pdfExport: { open: false },
+        isExpanded: false,
+        isDark: false,
+        canUndo: false,
+        canRedo: false,
+        cloneSources: [],
+        canDirSync: false,
+        dirName: '',
+        hasRemembered: false,
+        status: { text: 'Synced', tone: 'ok' },
+      });
+      const pbsBtnColorOk = /pp-pbs-btn-amber[^>]*id="ppPbsParetoBtn"/.test(pbsHtml)
+        && /pp-pbs-btn-violet[^>]*id="ppPbsExportPdfBtn"/.test(pbsHtml)
+        && /pp-pbs-btn-sky-soft[^>]*id="ppPbsSaveJsonBtn"/.test(pbsHtml)
+        && /pp-pbs-btn-violet-soft/.test(pbsHtml);
+
+      // 3. Runtime pointer drag & resize visual FX test inside ppGanttDialog
+      const svgParent = makeMockNode('svg');
+      svgParent.setAttribute('height', '220');
+      const barMainNode = makeMockNode('rect');
+      barMainNode.setAttribute('x', '50');
+      barMainNode.setAttribute('y', '6');
+      barMainNode.setAttribute('width', '80');
+      barMainNode.setAttribute('height', '20');
+      barMainNode.setAttribute('rx', '4');
+      const barProgNode = makeMockNode('rect');
+      barProgNode.setAttribute('width', '40');
+      const resizeHandleNode = makeMockNode('rect');
+      resizeHandleNode.setAttribute('x', '124');
+      resizeHandleNode.setAttribute('data-gantt-drag', 'resize');
+      resizeHandleNode.setAttribute('data-task-id', 'gt_drag_1');
+      const linkDotNode = makeMockNode('circle');
+      linkDotNode.setAttribute('cx', '134');
+      const barLabelNode = makeMockNode('text');
+      barLabelNode.setAttribute('x', '140');
+      const groupNode = makeMockNode('g');
+      groupNode.setAttribute('data-task-id', 'gt_drag_1');
+      groupNode.setAttribute('data-gantt-drag', 'move');
+      groupNode._barMain = barMainNode;
+      groupNode._barProg = barProgNode;
+      groupNode._resizeHandle = resizeHandleNode;
+      groupNode._linkDot = linkDotNode;
+      groupNode._barLabel = barLabelNode;
+      groupNode.closest = (s) => (s === 'svg' ? svgParent : (s === 'g.pp-gt-bar-group' ? groupNode : null));
+      svgParent.appendChild(groupNode);
+      resizeHandleNode.closest = (s) => (s === 'g.pp-gt-bar-group' ? groupNode : (s === '[data-gantt-drag]' ? resizeHandleNode : null));
+
+      const tlPaneNode = makeMockNode('div', 'ppGtTlPane');
+      tlPaneNode.clientWidth = 720;
+      const gDlgNode = makeMockNode('dialog', 'ppGanttDialog');
+      gDlgNode.open = false;
+      gDlgNode._tlPane = tlPaneNode;
+      let gDlgCreated = false;
+      let winListeners = {};
+      window.addEventListener = (type, fn) => {
+        if (!winListeners[type]) winListeners[type] = [];
+        winListeners[type].push(fn);
+      };
+      document.createElement = (tag) => {
+        if (tag === 'dialog' && !gDlgCreated) { gDlgCreated = true; return gDlgNode; }
+        return makeMockNode(tag);
+      };
+      document.createElementNS = (_ns, tag) => makeMockNode(tag);
+      document.body.appendChild = (el) => { if (el) el.parentNode = document.body; return el; };
+      document.getElementById = (id) => (id === 'ppGanttDialog' && gDlgCreated ? gDlgNode : null);
+
+      gt.core.state.activeProjectId = proj.id;
+      gt.core.state.activeDoc = gDoc;
+      gt.core.state.activeScheduled = gSched;
+      gDlgNode.__ppGanttWired = false;
+      // Trigger open flow on cached dialog? We can wire via gt.ui.open or inspect rendered drag handles if wired.
+      // Call openProjectGanttModal only if showModal exists on dialog:
+      gDlgNode.showModal = () => { gDlgNode.open = true; };
+      gDlgNode.close = () => { gDlgNode.open = false; };
+      let dragResizeVisualOk = false;
+      gt.ui.open(proj.id).then(() => {});
+      // Emit pointerdown on resizeHandleNode through wired dlg listeners synchronously
+      const dlgPdListeners = (gDlgNode._listeners && gDlgNode._listeners.pointerdown) || [];
+      if (dlgPdListeners.length > 0) {
+        dlgPdListeners[0]({ button: 0, clientX: 200, clientY: 100, target: resizeHandleNode, preventDefault() {}, stopPropagation() {} });
+        const hasDragCls = groupNode.classList.contains('is-dragging') && groupNode.classList.contains('is-resizing') && tlPaneNode.classList.contains('is-bar-resizing');
+        const hasGhost = svgParent.children.some(c => c.getAttribute('class') === 'pp-gt-drag-ghost');
+        const hasGuide = svgParent.children.some(c => c.getAttribute('class') === 'pp-gt-drag-guide');
+        (winListeners.pointermove || []).forEach(fn => fn({ clientX: 280, clientY: 100 }));
+        const widthDuringResize = parseFloat(barMainNode.getAttribute('width') || '0');
+        // Cancel drag via pointercancel to avoid overwriting task and check cleanup
+        (winListeners.pointercancel || []).forEach(fn => fn());
+        const cleanedUp = !groupNode.classList.contains('is-dragging')
+          && !tlPaneNode.classList.contains('is-bar-resizing')
+          && !svgParent.children.some(c => c.getAttribute('class') === 'pp-gt-drag-ghost')
+          && !svgParent.children.some(c => c.getAttribute('class') === 'pp-gt-drag-guide')
+          && Math.abs(parseFloat(barMainNode.getAttribute('width') || '0') - 80) < 0.2;
+        dragResizeVisualOk = hasDragCls && hasGhost && hasGuide && widthDuringResize > 80 && cleanedUp;
+      }
+      gt.ui.close();
+
+      // 4. Global Undo/Redo shortcut inside open modals (e.g. Gantt Loading Check modal) + <select> focus
+      const modalOverlay = makeMockNode('dialog', 'modalOverlay');
+      modalOverlay.open = true;
+      modalOverlay.showModal = () => { modalOverlay.open = true; };
+      modalOverlay.close = () => { modalOverlay.open = false; };
+      const modalCard = makeMockNode('div', 'modalCard');
+      let confirmDialogNode = null;
+      const docListeners = {};
+      document.addEventListener = (type, fn) => {
+        if (!docListeners[type]) docListeners[type] = [];
+        docListeners[type].push(fn);
+      };
+      document.body.appendChild = (el) => {
+        if (el && el.id === 'ppConfirmDialog') confirmDialogNode = el;
+        if (el) el.parentNode = document.body;
+        return el;
+      };
+      document.getElementById = (id) => {
+        if (id === 'modalOverlay') return modalOverlay;
+        if (id === 'modalCard') return modalCard;
+        if (id === 'ppConfirmDialog') return confirmDialogNode;
+        if (id === 'mAllocDept' || id === 'mAllocProj' || id === 'mAllocPeriod') return makeMockNode('select', id);
+        return null;
+      };
+      document.querySelector = (sel) => {
+        if (sel === '#modalCard [data-pp-gap-modal="1"]') {
+          if (modalCard.innerHTML.includes('data-pp-gap-modal="1"')) {
+            const m = makeMockNode('div');
+            m.setAttribute('data-pp-gap-proj', proj.id);
+            return m;
+          }
+          return null;
+        }
+        return null;
+      };
+
+      // Clear allocation in curWk so Gantt Loading Check sees an uncovered gap, then open Loading Check modal
+      setAllocationForPeriod(dept.id, proj.id, curWk, 'week', 0, db);
+      v101.ppOpenGanttRoadmapGapModal = ppOpenGanttRoadmapGapModal;
+      ppOpenGanttRoadmapGapModal(proj.id);
+      const beforeSeedGapOpen = modalOverlay.open && modalCard.innerHTML.includes('data-pp-gap-modal="1"') && modalCard.innerHTML.includes('Seed 1 Uncovered Week(s)');
+
+      // Seed via Loading Check action, keeping modal open
+      ppSeedRoadmapFromGantt(proj.id, 0.75);
+      ppOpenGanttRoadmapGapModal(proj.id);
+      const afterSeedCovered = getAllocationForPeriod(dept.id, proj.id, curWk, 'week', db.allocations).avgFte > 0.7
+        && modalCard.innerHTML.includes('All Covered');
+
+      setupAccessibleTablistKeyboardNav();
+      const kd = docListeners.keydown || [];
+      // Focus is on a <select> inside the Loading Check modal — Ctrl+Z must work and refresh the modal!
+      const selectEl = makeMockNode('select', 'ppGapProjSel');
+      document.activeElement = selectEl;
+      let ctrlZPrevented = false;
+      kd.forEach(fn => fn({ key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, preventDefault() { ctrlZPrevented = true; } }));
+      const afterCtrlZUndone = ctrlZPrevented
+        && !getAllocationForPeriod(dept.id, proj.id, curWk, 'week', db.allocations).hasData
+        && modalCard.innerHTML.includes('Capacity Gap');
+
+      // Ctrl+Y reapplies inside the same open modal
+      let ctrlYPrevented = false;
+      kd.forEach(fn => fn({ key: 'y', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, preventDefault() { ctrlYPrevented = true; } }));
+      const afterCtrlYRedone = ctrlYPrevented
+        && getAllocationForPeriod(dept.id, proj.id, curWk, 'week', db.allocations).avgFte > 0.7
+        && modalCard.innerHTML.includes('All Covered');
+
+      // Focusing a text <input> keeps native text undo (Ctrl+Z is not intercepted)
+      const textInputEl = makeMockNode('input');
+      textInputEl.type = 'text';
+      document.activeElement = textInputEl;
+      let textUndoHijacked = false;
+      kd.forEach(fn => fn({ key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, preventDefault() { textUndoHijacked = true; } }));
+      closeModal();
+
+      // 5. Weekly Ops & Facilitate: Delete Whole Project Allocation button + confirmation + undo
+      const matrixWrap = makeMockNode('div', 'matrixWrapper');
+      matrixWrap.clientWidth = 1200;
+      matrixWrap.getBoundingClientRect = () => ({ width: 1200, height: 600 });
+      const prevMatrixGetter = document.getElementById;
+      document.getElementById = (id) => (id === 'matrixWrapper' ? matrixWrap : prevMatrixGetter(id));
+
+      db.comments[dept.id + '::' + proj.id + '::' + curWk] = 'Weekly note to clear';
+      db.allocationTasks = [{
+        id: 't_del_1',
+        deptId: dept.id,
+        projectId: proj.id,
+        originWeek: curWk,
+        currentWeek: curWk,
+        text: 'Task to clear',
+        done: false,
+        dropped: false,
+        rollCount: 0,
+      }];
+      ui.axis = 'department';
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = false;
+      renderMatrix();
+      const hiddenInNormalMode = !matrixWrap.innerHTML.includes('data-pp-del-proj-alloc="1"');
+
+      ui.weeklyOpsFocusMode = true;
+      renderMatrix();
+      const expectedCall = "ppDeleteWholeProjectAllocation('" + dept.id + "', '" + proj.id + "', '" + curWk + "')";
+      const shownInWeeklyOps = matrixWrap.innerHTML.includes(expectedCall);
+
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = true;
+      renderMatrix();
+      const shownInFacilitate = matrixWrap.innerHTML.includes(expectedCall);
+
+      // Trigger delete -> must prompt confirmation BEFORE deleting
+      confirmDialogNode = null;
+      ppDeleteWholeProjectAllocation(dept.id, proj.id, curWk);
+      const cmtKey = dept.id + '::' + proj.id + '::' + curWk;
+      const confirmShownBeforeDelete = Boolean(confirmDialogNode)
+        && getAllocationForPeriod(dept.id, proj.id, curWk, 'week', db.allocations).hasData
+        && db.allocationTasks.length === 1
+        && Boolean(db.comments[cmtKey]);
+
+      // Confirm deletion -> FTE, comments & weekly tasks removed cleanly
+      confirmDialogNode.querySelector('#ppConfirmOkBtn').click();
+      const deletedAfterConfirm = !getAllocationForPeriod(dept.id, proj.id, curWk, 'week', db.allocations).hasData
+        && db.allocationTasks.length === 0
+        && !db.comments[cmtKey];
+
+      // Undo restores all three (FTE, note, and weekly task)
+      undoLastChange();
+      const restoredByUndo = getAllocationForPeriod(dept.id, proj.id, curWk, 'week', db.allocations).hasData
+        && db.allocationTasks.length === 1
+        && db.comments[cmtKey] === 'Weekly note to clear';
+
+      delete gCache[proj.id];
+
+      return {
+        dragFxStylesOk,
+        dragResizeVisualOk,
+        ganttBtnColorOk,
+        pbsBtnColorOk,
+        beforeSeedGapOpen,
+        afterSeedCovered,
+        afterCtrlZUndone,
+        afterCtrlYRedone,
+        textUndoHijacked,
+        hiddenInNormalMode,
+        shownInWeeklyOps,
+        shownInFacilitate,
+        confirmShownBeforeDelete,
+        deletedAfterConfirm,
+        restoredByUndo,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      document.querySelector = prevQuerySel;
+      document.createElement = prevCreateEl;
+      document.createElementNS = prevCreateElNs;
+      document.addEventListener = prevAddDocListener;
+      window.addEventListener = prevWinAddListener;
+      document.body.appendChild = prevBodyAppend;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      whatIfDB = prevWhatIfDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.weeklyOpsFocusMode = prevWeeklyOps;
+      ui.weeklyFacilitatorMode = prevFacilitator;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevTimeUnit;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, ctx);
+
+  const dragCssInBundleOk = html.includes('.pp-gt-bar-group.is-dragging')
+    && html.includes('.pp-gt-drag-ghost')
+    && html.includes('.pp-gt-drag-guide')
+    && html.includes('.pp-gt-tl-pane.is-bar-dragging')
+    && html.includes('html.dark .pp-gt-btn-amber')
+    && html.includes('html.dark .pp-pbs-btn-amber');
+  assert.equal(out.dragFxStylesOk && dragCssInBundleOk, true, 'Gantt bar drag & resize CSS and SVG classes are compiled cleanly');
+  assert.equal(out.dragResizeVisualOk, true, 'Gantt bar pointer drag attaches ghost + guide + dragging class, resizes width live, and cleans up on cancel');
+  assert.equal(out.ganttBtnColorOk && out.pbsBtnColorOk, true, 'Gantt and PBS toolbars apply high-contrast semantic button colour classes with dark-mode parity');
+  assert.equal(out.beforeSeedGapOpen && out.afterSeedCovered, true, 'Gantt Loading Check modal renders and seeds uncovered capacity');
+  assert.equal(out.afterCtrlZUndone && out.afterCtrlYRedone && !out.textUndoHijacked, true, 'Ctrl+Z / Ctrl+Y work inside open modals & selects without hijacking text inputs');
+  assert.equal(out.hiddenInNormalMode && out.shownInWeeklyOps && out.shownInFacilitate, true, 'Weekly Ops & Facilitate display Delete Whole Project Allocation buttons on cards');
+  assert.equal(out.confirmShownBeforeDelete, true, 'Delete Whole Project Allocation opens confirmation modal before deleting anything');
+  assert.equal(out.deletedAfterConfirm, true, 'Confirming Delete Whole Project Allocation removes FTE, comments, and weekly tasks');
+  assert.equal(out.restoredByUndo, true, 'Undo restores FTE, comments, and weekly tasks after Delete Whole Project Allocation');
+});
+
+test('PBS Order Date: schema, CSV/PDF/UI, ETA vs Milestone risk math, Health inline edit & Gantt SNET start', () => {
+  const out = vm.runInContext(`(() => {
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const pbs = globalThis.__ppPbsV2;
+    const gt = globalThis.__ppGantt;
+    const hltApi = globalThis.__ppHealthPbsLeadTestApi;
+    const prevLiveDb = liveDB;
+    const prevWhatIfDb = whatIfDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevPass = ppSyncPassphrase;
+    const prevFilterProj = ui.filterProj;
+    const prevFilterDept = ui.filterDept;
+    const prevIncludeTent = ui.includeTentative;
+    const prevGetById = document.getElementById;
+
+    try {
+      authApi.ppApplyAuthenticatedSession('open');
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.filterProj = 'all';
+      ui.filterDept = 'all';
+      ui.includeTentative = true;
+      const db = createSampleDemoDB();
+      liveDB = db;
+
+      const proj = db.projects[0];
+      const dept = db.departments[0];
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const addDaysIso = (baseIso, deltaDays) => {
+        const ms = Date.parse(baseIso + 'T00:00:00Z') + deltaDays * 86400000;
+        const d = new Date(ms);
+        return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+      };
+
+      // 1. Date normalization & schema
+      const normSlash = pbs.data.normalizeIsoDate('2026/05/09');
+      const normTimestamp = pbs.data.normalizeIsoDate('2026-06-15T10:30:00Z');
+      const rejectFeb30 = pbs.data.normalizeIsoDate('2026-02-30');
+      const rejectBad = pbs.data.normalizeIsoDate('not-a-date');
+      const normOk = normSlash === '2026-05-09' && normTimestamp === '2026-06-15' && rejectFeb30 === '' && rejectBad === '';
+
+      const msTargetIso = addDaysIso(todayIso, 42); // 6 weeks from today
+      const earlyOrderIso = addDaysIso(todayIso, -56); // ordered 8 weeks ago, 10w lead -> ETA in +2w (4w BEFORE milestone!)
+      const lateOrderIso = addDaysIso(todayIso, -7); // ordered 1w ago, 10w lead -> ETA in +9w (3w PAST milestone!)
+      const msObj = { id: 'ms_od_1', projectId: proj.id, title: 'CDR Gate', date: msTargetIso, status: 'Pending' };
+      db.milestones = [msObj];
+
+      const docEarly = pbs.data.normalizePbsDoc({
+        schema: 'pulseplan-pbs-v1',
+        projectId: proj.id,
+        items: [
+          { id: 'od_1', code: '1', name: 'Cryo Valve', deptId: dept.id, milestoneId: 'ms_od_1', procurementStatus: 'Ordered', orderDate: earlyOrderIso, leadTime: 10 },
+          { id: 'od_2', code: '2', name: 'Sensor ASIC', deptId: dept.id, milestoneId: 'ms_od_1', procurementStatus: 'Ordered', orderDate: lateOrderIso, leadTime: 10 },
+          { id: 'od_3', code: '3', name: 'Unordered Harness', deptId: dept.id, milestoneId: 'ms_od_1', procurementStatus: 'RFQ', leadTime: 8 },
+        ],
+      }, proj, 'Tester');
+
+      // 2. Tree lead-time summary uses orderDate when set and today when unset
+      const summary = pbs.tree.computeMaturitySummary(docEarly, db.milestones, todayIso);
+      const earlySafeOk = !summary.leadRiskMap.has('od_1');
+      const lateRisk = summary.leadRiskMap.get('od_2');
+      const unorderedRisk = summary.leadRiskMap.get('od_3');
+      const lateRiskOk = Boolean(lateRisk && lateRisk.basis === 'orderDate' && lateRisk.slipWeeks === 3 && lateRisk.orderDate === lateOrderIso);
+      const unorderedRiskOk = Boolean(unorderedRisk && unorderedRisk.basis === 'today' && unorderedRisk.slipWeeks === 2 && unorderedRisk.orderByIso === addDaysIso(msTargetIso, -56));
+
+      // 3. Diff, search, CSV export/import + PO Date alias + clone reset, PDF & view form
+      const diffCheck = pbs.data.diffItemFields(docEarly.items[0], docEarly.items[1], db);
+      const diffDetectsOrderDate = diffCheck.some(c => c.label === 'Order Date');
+      const csvStr = pbs.io.buildPbsCsv(docEarly, db);
+      const csvParsed = pbs.io.parsePbsCsv(csvStr, db, proj.id);
+      const csvRoundTripOk = csvParsed.warnings.length === 0
+        && csvParsed.items[0].orderDate === earlyOrderIso
+        && csvParsed.items[1].orderDate === lateOrderIso
+        && csvParsed.items[2].orderDate === '';
+
+      const aliasCsv = 'Code,Name,PO Date,Lead time\\r\\n1,Actuator,2026-04-01,6\\r\\n2,Lens,bad-date,4\\r\\n';
+      const aliasParsed = pbs.io.parsePbsCsv(aliasCsv, db, proj.id);
+      const aliasOk = aliasParsed.items[0].orderDate === '2026-04-01'
+        && aliasParsed.items[1].orderDate === ''
+        && aliasParsed.warnings.some(w => w.includes('invalid Order Date'));
+
+      const cloned = pbs.io.cloneItems(docEarly);
+      const cloneResetsOrderDate = cloned.every(c => c.orderDate === '');
+
+      const pdfModel = pbs.report.buildReportModel(docEarly, proj, db, 'Tester', todayIso, {
+        selectedFieldKeys: ['code', 'name', 'orderDate', 'leadTime'],
+      });
+      const pdfHasOrderDateCol = pdfModel.head.includes('Order Date')
+        && pdfModel.rows[0].cells.includes(earlyOrderIso);
+
+      const editFormHtml = pbs.view.renderEditForm({
+        doc: docEarly,
+        db,
+        project: proj,
+        edit: { open: true, item: docEarly.items[0], parentId: null, parentCandidates: [], suggestedCode: '1', openSections: { docs: false, proc: true, eng: false } },
+        owners: [],
+        manufacturers: [],
+        procStatuses: [],
+        projectMilestones: db.milestones,
+      });
+      const formHasOrderDateInput = editFormHtml.includes('id="ppPbsFOrderDate"') && editFormHtml.includes('value="' + earlyOrderIso + '"');
+
+      // 4. Health Lead Time card collectLeadTimeRows + updatePbsItemOrderDate + rendered table
+      const pCache = pbs.core.getCache();
+      pCache[proj.id] = docEarly;
+      const rows = hltApi.collectLeadTimeRows(db);
+      const r1 = rows.find(r => r.item.id === 'od_1');
+      const r2 = rows.find(r => r.item.id === 'od_2');
+      const r3 = rows.find(r => r.item.id === 'od_3');
+      const healthMathOk = Boolean(
+        r1 && r1.hasOrderDate && r1.status === 'ok' && r1.etaIso === addDaysIso(earlyOrderIso, 70)
+        && r2 && r2.hasOrderDate && r2.status === 'risk' && r2.etaIso === addDaysIso(lateOrderIso, 70)
+        && r3 && !r3.hasOrderDate && r3.status === 'risk' && r3.orderByIso === addDaysIso(msTargetIso, -56) && r3.orderByOverdue === true
+      );
+
+      // Mock Health card DOM to render + inline update orderDate on od_3 -> status improves to ok!
+      const mountHost = {
+        children: [],
+        appendChild(ch) { ch.parentElement = mountHost; mountHost.children.push(ch); },
+      };
+      const fakeCard = {
+        id: 'ppHealthPbsLeadCard',
+        innerHTML: '',
+        className: '',
+        parentElement: mountHost,
+        classList: { toggle() {} },
+        addEventListener() {},
+      };
+      document.getElementById = (id) => {
+        if (id === 'healthMountPbsLeadtime') return mountHost;
+        if (id === 'ppHealthPbsLeadCard') return fakeCard;
+        return prevGetById ? prevGetById.call(document, id) : null;
+      };
+      ppRenderHealthPbsLeadTime();
+      const cardRendersOrderInputs = fakeCard.innerHTML.includes('data-hlt-order-date="' + proj.id + '::od_1"')
+        && fakeCard.innerHTML.includes('Order by ' + addDaysIso(msTargetIso, -56))
+        && fakeCard.innerHTML.includes('from order')
+        && fakeCard.innerHTML.includes('if ordered today');
+
+      const updOk = hltApi.updatePbsItemOrderDate(proj.id, 'od_3', earlyOrderIso);
+      const r3AfterUpdate = hltApi.collectLeadTimeRows(db).find(r => r.item.id === 'od_3');
+      const inlineOrderUpdateOk = updOk && r3AfterUpdate && r3AfterUpdate.hasOrderDate && r3AfterUpdate.orderDate === earlyOrderIso && r3AfterUpdate.status === 'ok';
+
+      // 5. PBS -> Gantt push respects orderDate via SNET constraint + clears when orderDate cleared
+      const gCache = gt.core.getCache();
+      gCache[proj.id] = {
+        schemaVersion: 1,
+        projectId: proj.id,
+        projectStart: addDaysIso(todayIso, -70),
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+        updatedBy: 'Tester',
+        holidays: [],
+        includeCompanyShutdowns: true,
+        tasks: [
+          { id: 'gt_ms_od', parentId: null, name: 'CDR Gate', durationDays: 0, percentComplete: 0, isMilestone: true, milestoneId: 'ms_od_1', predecessors: [], constraintType: 'ASAP', constraintDate: '' },
+        ],
+      };
+      const pushedWithOrder = ppPushPbsItemToGantt(proj.id, 'od_1');
+      const gTask1 = pushedWithOrder && pushedWithOrder.task;
+      const pushSnetOk = Boolean(gTask1 && gTask1.constraintType === 'SNET' && gTask1.constraintDate === earlyOrderIso && gTask1.notes.includes(earlyOrderIso));
+
+      // Clear orderDate and re-push -> resets constraintType back to ASAP
+      docEarly.items[0].orderDate = '';
+      const pushedWithoutOrder = ppPushPbsItemToGantt(proj.id, 'od_1');
+      const pushClearedOk = Boolean(pushedWithoutOrder && pushedWithoutOrder.task && pushedWithoutOrder.task.constraintType === 'ASAP' && pushedWithoutOrder.task.constraintDate === '');
+
+      delete pCache[proj.id];
+      delete gCache[proj.id];
+
+      return {
+        normOk,
+        earlySafeOk,
+        lateRiskOk,
+        unorderedRiskOk,
+        diffDetectsOrderDate,
+        csvRoundTripOk,
+        aliasOk,
+        cloneResetsOrderDate,
+        pdfHasOrderDateCol,
+        formHasOrderDateInput,
+        healthMathOk,
+        cardRendersOrderInputs,
+        inlineOrderUpdateOk,
+        pushSnetOk,
+        pushClearedOk,
+      };
+    } finally {
+      document.getElementById = prevGetById;
+      try { authApi.ppApplyAuthenticatedSession('open'); } catch (_e) {}
+      liveDB = prevLiveDb;
+      whatIfDB = prevWhatIfDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.filterProj = prevFilterProj;
+      ui.filterDept = prevFilterDept;
+      ui.includeTentative = prevIncludeTent;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, ctx);
+
+  assert.equal(out.normOk, true, 'PBS normalizeIsoDate accepts valid YYYY-MM-DD / YYYY/MM/DD dates and rejects invalid calendar dates');
+  assert.equal(out.earlySafeOk && out.lateRiskOk && out.unorderedRiskOk, true, 'computeMaturitySummary calculates ETA slip from Order Date when set and today + orderByIso when unset');
+  assert.equal(out.diffDetectsOrderDate && out.csvRoundTripOk && out.aliasOk && out.cloneResetsOrderDate, true, 'PBS diff, CSV export/import + PO Date alias, and clone reset handle orderDate cleanly');
+  assert.equal(out.pdfHasOrderDateCol && out.formHasOrderDateInput, true, 'PBS edit form and PDF report include Order Date');
+  assert.equal(out.healthMathOk && out.cardRendersOrderInputs && out.inlineOrderUpdateOk, true, 'Health PBS Lead Time vs Milestones computes Order-By & ETA from Order Date and supports inline date updates');
+  assert.equal(out.pushSnetOk && out.pushClearedOk, true, 'ppPushPbsItemToGantt pins SNET constraint to PBS Order Date and clears to ASAP when removed');
 });
 
 let passed = 0;

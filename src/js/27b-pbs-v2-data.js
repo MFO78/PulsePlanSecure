@@ -11,7 +11,7 @@
   const OPTIONAL_GROUPS = {
     identity: ['acronym', 'description', 'heritage'],
     docs: ['mechDrawing', 'elecDrawing', 'refDoc'],
-    proc: ['manufacturer', 'partNumber', 'procurementStatus', 'leadTime', 'unitCost', 'componentAlt'],
+    proc: ['manufacturer', 'partNumber', 'procurementStatus', 'orderDate', 'leadTime', 'unitCost', 'componentAlt'],
     eng: ['qty', 'mass', 'powerConsumption', 'powerDissipation', 'mtbf', 'lru', 'spareAvailable', 'spareToDeliver'],
   };
   const OPTIONAL_FIELD_KEYS = [
@@ -20,6 +20,20 @@
     ...OPTIONAL_GROUPS.proc,
     ...OPTIONAL_GROUPS.eng,
   ];
+
+  function normalizeIsoDate(v) {
+    const raw = String(v ?? '').trim();
+    if (!raw) return '';
+    const m = raw.match(/^(\d{4})[-/](\d{2})[-/](\d{2})(?:[T\s].*)?$/);
+    if (!m) return '';
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+    return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
 
   function normalizeHeritage(v) {
     const s = String(v ?? '').trim().toLowerCase();
@@ -124,6 +138,7 @@
       manufacturer: String(it.manufacturer || '').trim().slice(0, 140),
       partNumber: String(it.partNumber || '').trim().slice(0, 120),
       procurementStatus: String(it.procurementStatus || '').trim().slice(0, 80),
+      orderDate: normalizeIsoDate(it.orderDate),
       qty: parseOptionalQty(it.qty),
       mass: parseOptionalNumber(it.mass),
       powerConsumption: parseOptionalNumber(it.powerConsumption),
@@ -266,7 +281,7 @@
     ['maturity', 'Maturity'], ['deptId', 'Department'], ['owner', 'Owner'], ['milestoneId', 'Milestone'],
     ['description', 'Description'], ['notes', 'Notes'],
     ['mechDrawing', 'Mech. Dwg'], ['elecDrawing', 'Elec. Dwg'], ['refDoc', 'Ref. Doc'],
-    ['manufacturer', 'Manufacturer'], ['partNumber', 'Part No.'], ['procurementStatus', 'Proc. Status'],
+    ['manufacturer', 'Manufacturer'], ['partNumber', 'Part No.'], ['procurementStatus', 'Proc. Status'], ['orderDate', 'Order Date'],
     ['leadTime', 'Lead (wks)'], ['unitCost', 'Unit Cost'], ['componentAlt', 'Alternative'],
     ['qty', 'Qty'], ['mass', 'Mass (kg)'], ['powerConsumption', 'Pwr Cons (W)'], ['powerDissipation', 'Pwr Diss (W)'],
     ['mtbf', 'MTBF (h)'], ['lru', 'LRU'], ['spareAvailable', 'Spare Avail.'], ['spareToDeliver', 'Spare Deliv.'],
@@ -278,7 +293,7 @@
       it.parentId || null, it.code || '', it.name || '', it.deptId || '', it.owner || '', it.maturity || 'Draft', it.milestoneId || '', it.notes || '',
       it.acronym || '', it.description || '', it.heritage || '',
       it.mechDrawing || '', it.elecDrawing || '', it.refDoc || '',
-      it.manufacturer || '', it.partNumber || '', it.procurementStatus || '',
+      it.manufacturer || '', it.partNumber || '', it.procurementStatus || '', it.orderDate || '',
       it.qty ?? null, it.mass ?? null, it.powerConsumption ?? null, it.powerDissipation ?? null, it.mtbf ?? null,
       it.lru || '', it.spareAvailable || '', it.spareToDeliver || '',
       it.leadTime ?? null, it.unitCost ?? null, it.componentAlt || '',
@@ -352,7 +367,7 @@
   P.PROC_STATUS_PRESETS = PROC_STATUS_PRESETS;
   P.data = {
     PBS_SCHEMA, CACHE_KEY, HERITAGE_OPTIONS, YESNO_OPTIONS, PROC_STATUS_PRESETS, OPTIONAL_GROUPS, OPTIONAL_FIELD_KEYS, FIELD_LABELS,
-    normalizeHeritage, normalizeYesNo, parseOptionalNumber, parseOptionalQty, formatNum, isFieldFilled, countOptionalFields,
+    normalizeIsoDate, normalizeHeritage, normalizeYesNo, parseOptionalNumber, parseOptionalQty, formatNum, isFieldFilled, countOptionalFields,
     makeId, sanitizeFilenamePart, getPbsFilename, createEmptyPbs, normalizePbsDoc,
     loadCache, saveCache, encodePbsForDisk, decodePbsFromText, itemSignature, diffItemFields, computeConflictDiff, mergeConflictDocs,
   };

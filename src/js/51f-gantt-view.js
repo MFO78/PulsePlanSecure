@@ -51,18 +51,35 @@
       .pp-gt-badge-info { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
       .pp-gt-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; padding: .5rem 1rem; background: var(--surface-subtle, #f8fafc); border-bottom: 1px solid var(--border-subtle, #e2e8f0); flex-shrink: 0; }
       .pp-gt-group { display: flex; flex-wrap: wrap; align-items: center; gap: .32rem; }
-      .pp-gt-btn { display: inline-flex; align-items: center; gap: .28rem; padding: .34rem .62rem; border-radius: .6rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); color: var(--text-secondary, #334155); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+      .pp-gt-btn { display: inline-flex; align-items: center; gap: .28rem; padding: .34rem .62rem; border-radius: .6rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); color: var(--text-secondary, #334155); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 120ms, border-color 120ms, box-shadow 120ms; }
       .pp-gt-btn:hover:not(:disabled) { background: var(--surface-hover, #f1f5f9); }
       .pp-gt-btn:disabled { opacity: .45; cursor: not-allowed; }
       .pp-gt-btn-xs { padding: .2rem .45rem; font-size: 10.5px; border-radius: .45rem; }
       .pp-gt-btn-primary { background: #0d9488; border-color: #0d9488; color: #ffffff; font-weight: 700; }
       .pp-gt-btn-primary:hover:not(:disabled) { background: #0f766e; border-color: #0f766e; }
       .pp-gt-btn-indigo { background: #4f46e5; border-color: #4f46e5; color: #ffffff; font-weight: 700; }
-      .pp-gt-btn-indigo:hover:not(:disabled) { background: #4338ca; }
+      .pp-gt-btn-indigo:hover:not(:disabled) { background: #4338ca; border-color: #4338ca; }
+      .pp-gt-btn-amber { background: #d97706; border-color: #b45309; color: #ffffff; font-weight: 800; box-shadow: 0 1px 3px rgba(217,119,6,.32); }
+      .pp-gt-btn-amber:hover:not(:disabled) { background: #b45309; border-color: #92400e; }
+      .pp-gt-btn-violet { background: #7c3aed; border-color: #6d28d9; color: #ffffff; font-weight: 700; }
+      .pp-gt-btn-violet:hover:not(:disabled) { background: #6d28d9; border-color: #5b21b6; }
+      .pp-gt-btn-emerald { background: #059669; border-color: #047857; color: #ffffff; font-weight: 700; }
+      .pp-gt-btn-emerald:hover:not(:disabled) { background: #047857; border-color: #065f46; }
+      .pp-gt-btn-teal-soft { background: #f0fdfa; border-color: #5eead4; color: #0f766e; font-weight: 700; }
+      .pp-gt-btn-teal-soft:hover:not(:disabled) { background: #ccfbf1; }
+      .pp-gt-btn-amber-soft { background: #fffbeb; border-color: #fcd34d; color: #92400e; font-weight: 700; }
+      .pp-gt-btn-amber-soft:hover:not(:disabled) { background: #fef3c7; }
+      .pp-gt-btn-violet-soft { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; font-weight: 700; }
+      .pp-gt-btn-violet-soft:hover:not(:disabled) { background: #ede9fe; }
+      .pp-gt-btn-emerald-soft { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 700; }
+      .pp-gt-btn-emerald-soft:hover:not(:disabled) { background: #d1fae5; }
+      .pp-gt-btn-sky-soft { background: #f0f9ff; border-color: #7dd3fc; color: #0369a1; font-weight: 700; }
+      .pp-gt-btn-sky-soft:hover:not(:disabled) { background: #e0f2fe; }
       .pp-gt-btn-active { background: #e0e7ff; border-color: #818cf8; color: #3730a3; }
-      .pp-gt-btn-drive-active { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
-      .pp-gt-btn-danger { color: #be123c; border-color: #fecdd3; }
-      .pp-gt-btn-danger:hover:not(:disabled) { background: #fff1f2; }
+      .pp-gt-btn-crit-active { background: #ffe4e6; border-color: #fb7185; color: #9f1239; font-weight: 700; }
+      .pp-gt-btn-drive-active { background: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: 700; }
+      .pp-gt-btn-danger { background: #fff1f2; color: #be123c; border-color: #fda4af; font-weight: 700; }
+      .pp-gt-btn-danger:hover:not(:disabled) { background: #ffe4e6; }
       .pp-gt-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .48rem 1rem; font-size: 11px; border-bottom: 1px solid #fde68a; background: #fffbeb; color: #92400e; flex-shrink: 0; }
       .pp-gt-banner-info { border-bottom-color: #bae6fd; background: #f0f9ff; color: #0369a1; }
       .pp-gt-banner-crit { border-bottom-color: #fecdd3; background: #fff1f2; color: #9f1239; }
@@ -136,6 +153,15 @@
       .pp-gt-tl-rows rect.pp-gt-tl-row-band.pp-gt-tl-row-sel.pp-gt-tl-row-hover { fill: rgba(13,148,136,.20); }
       .pp-gt-bar-group { cursor: grab; }
       .pp-gt-bar-group:active { cursor: grabbing; }
+      .pp-gt-bar-group.is-dragging { cursor: grabbing !important; filter: drop-shadow(0 5px 10px rgba(15,23,42,.34)); }
+      .pp-gt-bar-group.is-dragging .pp-gt-bar-main,
+      .pp-gt-bar-group.is-dragging .pp-gt-ms-diamond { stroke: #0d9488 !important; stroke-width: 2.2 !important; }
+      .pp-gt-bar-group.is-resizing .pp-gt-resize-handle { fill: #0d9488; opacity: .9; }
+      .pp-gt-drag-ghost { fill: rgba(148,163,184,.18); stroke: #64748b; stroke-width: 1.4; stroke-dasharray: 4 3; pointer-events: none; }
+      .pp-gt-drag-guide { stroke: #0d9488; stroke-width: 1.4; stroke-dasharray: 4 3; pointer-events: none; }
+      .pp-gt-drag-guide-sub { stroke: #0d9488; stroke-width: 1; stroke-dasharray: 3 3; opacity: .5; pointer-events: none; }
+      .pp-gt-tl-pane.is-bar-dragging { cursor: grabbing; }
+      .pp-gt-tl-pane.is-bar-resizing { cursor: ew-resize; }
       .pp-gt-link-dot { opacity: 0; cursor: crosshair; transition: opacity 120ms; }
       .pp-gt-bar-group:hover .pp-gt-link-dot, .pp-gt-link-dot:hover { opacity: 1; }
       .pp-gt-resize-handle { cursor: ew-resize; fill: transparent; }
@@ -155,7 +181,7 @@
       .pp-gt-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
       .pp-gt-field label { display: block; font-size: 10.5px; font-weight: 700; color: #475569; margin-bottom: .2rem; }
       .pp-gt-field input, .pp-gt-field select, .pp-gt-field textarea { width: 100%; padding: .38rem .5rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: 12px; background: var(--surface-card, #ffffff); color: inherit; }
-      .pp-gt-drag-tip { position: fixed; z-index: 60; pointer-events: none; padding: .28rem .55rem; border-radius: .45rem; background: #0f172a; color: #ffffff; font-size: 11px; font-weight: 700; box-shadow: 0 8px 20px rgba(15,23,42,.35); white-space: nowrap; }
+      .pp-gt-drag-tip { position: fixed; z-index: 60; pointer-events: none; padding: .28rem .55rem; border-radius: .45rem; border-left: 3px solid #14b8a6; background: #0f172a; color: #ffffff; font-size: 11px; font-weight: 700; box-shadow: 0 8px 20px rgba(15,23,42,.35); white-space: nowrap; }
       .pp-gt-trigger { padding: .25rem .5rem; border-radius: .5rem; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; font-size: 11px; font-weight: 700; cursor: pointer; margin-right: .25rem; }
       .pp-gt-trigger:hover { background: #ccfbf1; }
       .pp-gt-syncbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .9rem; border-bottom: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-subtle, #f8fafc); font-size: 11.5px; }
@@ -185,10 +211,36 @@
       html.dark .pp-gt-zoom-group, body.dark .pp-gt-zoom-group { background: #1e293b; border-color: #475569; }
       html.dark .pp-gt-zoom-val, body.dark .pp-gt-zoom-val { color: #94a3b8; }
       html.dark .pp-gt-btn:hover:not(:disabled), body.dark .pp-gt-btn:hover:not(:disabled) { background: #334155; }
+      html.dark .pp-gt-btn-primary, body.dark .pp-gt-btn-primary { background: #0d9488; border-color: #14b8a6; color: #ffffff; }
+      html.dark .pp-gt-btn-primary:hover:not(:disabled), body.dark .pp-gt-btn-primary:hover:not(:disabled) { background: #0f766e; }
+      html.dark .pp-gt-btn-indigo, body.dark .pp-gt-btn-indigo { background: #4f46e5; border-color: #6366f1; color: #ffffff; }
+      html.dark .pp-gt-btn-indigo:hover:not(:disabled), body.dark .pp-gt-btn-indigo:hover:not(:disabled) { background: #4338ca; }
+      html.dark .pp-gt-btn-amber, body.dark .pp-gt-btn-amber { background: #d97706; border-color: #f59e0b; color: #ffffff; box-shadow: 0 1px 4px rgba(245,158,11,.35); }
+      html.dark .pp-gt-btn-amber:hover:not(:disabled), body.dark .pp-gt-btn-amber:hover:not(:disabled) { background: #b45309; }
+      html.dark .pp-gt-btn-violet, body.dark .pp-gt-btn-violet { background: #7c3aed; border-color: #8b5cf6; color: #ffffff; }
+      html.dark .pp-gt-btn-violet:hover:not(:disabled), body.dark .pp-gt-btn-violet:hover:not(:disabled) { background: #6d28d9; }
+      html.dark .pp-gt-btn-emerald, body.dark .pp-gt-btn-emerald { background: #059669; border-color: #10b981; color: #ffffff; }
+      html.dark .pp-gt-btn-emerald:hover:not(:disabled), body.dark .pp-gt-btn-emerald:hover:not(:disabled) { background: #047857; }
+      html.dark .pp-gt-btn-teal-soft, body.dark .pp-gt-btn-teal-soft { background: rgba(20,184,166,.2); border-color: rgba(45,212,191,.48); color: #5eead4; }
+      html.dark .pp-gt-btn-teal-soft:hover:not(:disabled), body.dark .pp-gt-btn-teal-soft:hover:not(:disabled) { background: rgba(20,184,166,.32); }
+      html.dark .pp-gt-btn-amber-soft, body.dark .pp-gt-btn-amber-soft { background: rgba(217,119,6,.22); border-color: rgba(251,191,36,.48); color: #fde68a; }
+      html.dark .pp-gt-btn-amber-soft:hover:not(:disabled), body.dark .pp-gt-btn-amber-soft:hover:not(:disabled) { background: rgba(217,119,6,.34); }
+      html.dark .pp-gt-btn-violet-soft, body.dark .pp-gt-btn-violet-soft { background: rgba(124,58,237,.24); border-color: rgba(167,139,250,.48); color: #ddd6fe; }
+      html.dark .pp-gt-btn-violet-soft:hover:not(:disabled), body.dark .pp-gt-btn-violet-soft:hover:not(:disabled) { background: rgba(124,58,237,.36); }
+      html.dark .pp-gt-btn-emerald-soft, body.dark .pp-gt-btn-emerald-soft { background: rgba(16,185,129,.22); border-color: rgba(52,211,153,.45); color: #a7f3d0; }
+      html.dark .pp-gt-btn-emerald-soft:hover:not(:disabled), body.dark .pp-gt-btn-emerald-soft:hover:not(:disabled) { background: rgba(16,185,129,.34); }
+      html.dark .pp-gt-btn-sky-soft, body.dark .pp-gt-btn-sky-soft { background: rgba(14,165,233,.20); border-color: rgba(56,189,248,.45); color: #bae6fd; }
+      html.dark .pp-gt-btn-sky-soft:hover:not(:disabled), body.dark .pp-gt-btn-sky-soft:hover:not(:disabled) { background: rgba(14,165,233,.32); }
       html.dark .pp-gt-btn-active, body.dark .pp-gt-btn-active { background: rgba(79,70,229,.35); border-color: #818cf8; color: #e0e7ff; }
+      html.dark .pp-gt-btn-crit-active, body.dark .pp-gt-btn-crit-active { background: rgba(225,29,72,.38); border-color: #fb7185; color: #fecdd3; }
       html.dark .pp-gt-btn-drive-active, body.dark .pp-gt-btn-drive-active { background: rgba(217,119,6,.32); border-color: #fbbf24; color: #fde68a; }
-      html.dark .pp-gt-btn-danger, body.dark .pp-gt-btn-danger { color: #fda4af; border-color: rgba(244,63,94,.45); }
-      html.dark .pp-gt-btn-danger:hover:not(:disabled), body.dark .pp-gt-btn-danger:hover:not(:disabled) { background: rgba(225,29,72,.22); }
+      html.dark .pp-gt-btn-danger, body.dark .pp-gt-btn-danger { background: rgba(190,18,60,.22); color: #fda4af; border-color: rgba(244,63,94,.45); }
+      html.dark .pp-gt-btn-danger:hover:not(:disabled), body.dark .pp-gt-btn-danger:hover:not(:disabled) { background: rgba(225,29,72,.32); }
+      html.dark .pp-gt-drag-ghost, body.dark .pp-gt-drag-ghost { fill: rgba(148,163,184,.16); stroke: #94a3b8; }
+      html.dark .pp-gt-drag-guide, body.dark .pp-gt-drag-guide,
+      html.dark .pp-gt-drag-guide-sub, body.dark .pp-gt-drag-guide-sub { stroke: #2dd4bf; }
+      html.dark .pp-gt-bar-group.is-dragging .pp-gt-bar-main, body.dark .pp-gt-bar-group.is-dragging .pp-gt-bar-main,
+      html.dark .pp-gt-bar-group.is-dragging .pp-gt-ms-diamond, body.dark .pp-gt-bar-group.is-dragging .pp-gt-ms-diamond { stroke: #2dd4bf !important; }
       html.dark .pp-gt-badge, body.dark .pp-gt-badge { background: #1e293b; color: #cbd5e1; border-color: #334155; }
       html.dark .pp-gt-badge-crit, body.dark .pp-gt-badge-crit { background: rgba(225,29,72,.24); color: #fecdd3; border-color: rgba(251,113,133,.45); }
       html.dark .pp-gt-badge-ok, body.dark .pp-gt-badge-ok { background: rgba(16,185,129,.22); color: #a7f3d0; border-color: rgba(52,211,153,.42); }
@@ -580,7 +632,7 @@
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
+            <polygon class="pp-gt-ms-diamond" points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
             ${r.syncToRoadmap !== false && rowH >= 10 ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${slipBadge}</text>
@@ -640,11 +692,11 @@
           <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
-            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="${barRx}" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
-            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="${pwRx}" fill="${fgCol}" />` : ''}
+            <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="${barRx}" class="pp-gt-bar-main" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
+            ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="${pwRx}" class="pp-gt-bar-prog" fill="${fgCol}" />` : ''}
             <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
             <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
-            <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
+            <text class="pp-gt-bar-label" x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       }
     });
@@ -1190,8 +1242,8 @@
         <div class="pp-gt-toolbar">
           <div class="pp-gt-group">
             <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="add-task">+ Task</button>
-            <button type="button" class="pp-gt-btn" data-gt-act="add-ms">+ Milestone</button>
-            <button type="button" class="pp-gt-btn" data-gt-act="add-sub" ${selectedId ? '' : 'disabled'}>+ Subtask</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-amber-soft" data-gt-act="add-ms">+ Milestone</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-teal-soft" data-gt-act="add-sub" ${selectedId ? '' : 'disabled'}>+ Subtask</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="indent" ${ctx.canIndent ? '' : 'disabled'} title="Indent (make child)">&rarr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="outdent" ${ctx.canOutdent ? '' : 'disabled'} title="Outdent (promote)">&larr;</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="move-up" ${selectedId ? '' : 'disabled'} title="Move up">&uarr;</button>
@@ -1231,28 +1283,29 @@
               <option value="__none__" ${uiState.filterDept === '__none__' ? 'selected' : ''}>Unassigned</option>
               ${departments.map(d => `<option value="${esc(d.id)}" ${uiState.filterDept === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
             </select>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="scroll-today" title="Scroll timeline to Today">Today</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showCritical ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-crit">Critical Path</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDriving ? 'pp-gt-btn-drive-active' : ''}" data-gt-act="toggle-driving" title="Highlight the longest driving predecessor chain (even behind pinned dates with positive float) — select any row to trace its driving predecessors">Driving Path</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="scroll-today" title="Scroll timeline to Today">Today</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showCritical ? 'pp-gt-btn-crit-active' : 'pp-gt-btn-danger'}" data-gt-act="toggle-crit">Critical Path</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDriving ? 'pp-gt-btn-drive-active' : 'pp-gt-btn-amber-soft'}" data-gt-act="toggle-driving" title="Highlight the longest driving predecessor chain (even behind pinned dates with positive float) — select any row to trace its driving predecessors">Driving Path</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.colorByDept ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-color-dept" title="Color task bars by owning department">Color: Dept</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDeps ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-deps">Deps</button>
             ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showBaseline !== false ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-baseline">Baseline</button>` : ''}
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="set-baseline" title="Save current start/finish dates as Baseline">${scheduled.hasBaseline ? 'Update Baseline' : 'Set Baseline'}</button>
             ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="clear-baseline" title="Clear saved baseline">Clear Base</button>` : ''}
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.hideCompleted ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-hide-done">Hide Done</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-calendar" title="Manage Setup shutdown sync &amp; public holidays">Holidays${calBadgeCount > 0 ? ` (${calBadgeCount})` : ''}</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet-soft" data-gt-act="open-calendar" title="Manage Setup shutdown sync &amp; public holidays">Holidays${calBadgeCount > 0 ? ` (${calBadgeCount})` : ''}</button>
             <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px"></span>
             <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml">Import XML</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="export-xml" title="Export full MS Project XML (.xml)">Export XML</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="open-pdf">PDF</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="export-json">JSON &darr;</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="import-json">JSON &uarr;</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export full MS Project XML (.xml)">Export XML</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-amber" data-gt-act="loading-check" title="Compare Gantt schedule weeks against Roadmap FTE allocations">Loading Check</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-emerald" data-gt-act="open-pdf">PDF</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-json">JSON &darr;</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="import-json">JSON &uarr;</button>
             <input type="file" id="ppGtJsonFileInput" accept=".json,application/json" hidden />
             <input type="file" id="ppGtXmlFileInput" accept=".xml,application/xml,text/xml" hidden />
-            ${ctx.canDirSync ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="link-folder">${ctx.dirConnected ? 'Folder &#10003;' : 'Link Folder'}</button>` : ''}
-            ${typeof openSyncEncryptionDialog === 'function' ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="passphrase">${hasPassphrase ? 'AES On' : 'Set Passphrase'}</button>` : ''}
+            ${ctx.canDirSync ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${ctx.dirConnected ? 'pp-gt-btn-emerald-soft' : 'pp-gt-btn-sky-soft'}" data-gt-act="link-folder">${ctx.dirConnected ? 'Folder &#10003;' : 'Link Folder'}</button>` : ''}
+            ${typeof openSyncEncryptionDialog === 'function' ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${hasPassphrase ? 'pp-gt-btn-emerald-soft' : 'pp-gt-btn-amber-soft'}" data-gt-act="passphrase">${hasPassphrase ? 'AES On' : 'Set Passphrase'}</button>` : ''}
           </div>
         </div>
 
@@ -1264,6 +1317,11 @@
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="conflict-keep">Keep Mine</button>
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="conflict-remote">Load Disk</button>
             </div>
+          </div>` : ''}
+
+        ${ctx.isWhatIfMode ? `
+          <div class="pp-gt-banner pp-gt-banner-info">
+            <span><strong>What-If Sandbox Active:</strong> Gantt changes stay isolated in memory and will only update Live storage if you <strong>Commit to Live</strong>.</span>
           </div>` : ''}
 
         ${mspLinkedFile ? `

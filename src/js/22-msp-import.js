@@ -6,6 +6,16 @@
   const IDB_NAME = 'pulseplan_msp_handles_v1';
   const IDB_STORE = 'handles';
   const POLL_MS = 30000;
+  const DEFAULT_MSP_TOOLTIP = 'Import or monitor milestones from Microsoft Project XML (.xml)';
+  const GANTT_DRIVER_TOOLTIP = 'MSP sync is disabled because a local Gantt schedule is present for this project — the local Gantt is now the driver. Remove all tasks from the Gantt to re-enable MSP.';
+  const cssEsc = (v) => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(String(v)) : String(v));
+
+  function hasLocalGanttDriver(projectId) {
+    const gCore = typeof globalThis !== 'undefined' && globalThis.__ppGantt && globalThis.__ppGantt.core;
+    if (!gCore || typeof gCore.getTaskCount !== 'function') return false;
+    if (typeof gCore.isGanttModuleEnabled === 'function' && !gCore.isGanttModuleEnabled()) return false;
+    return gCore.getTaskCount(projectId) > 0;
+  }
 
   let mspMeta = loadMeta();
   const activeHandles = new Map();
@@ -455,6 +465,7 @@
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof ui !== 'undefined' && ui && (ui.demoMode || ui.whatIfMode)) return;
     for (const [projectId, handle] of activeHandles.entries()) {
+      if (hasLocalGanttDriver(projectId)) continue;
       try {
         const ok = await ensureReadPermission(handle, false);
         if (!ok) continue;
@@ -519,11 +530,16 @@
       .pp-msp-card h3 { margin: 0; font-size: 12px; font-weight: 800; color: var(--text-heading, #0f172a); }
       .pp-msp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
       .pp-msp-row { display: flex; align-items: flex-start; gap: .5rem; padding: .35rem .5rem; border-radius: .5rem; background: var(--surface-subtle, #f8fafc); }
-      .pp-msp-trigger { padding: .25rem .5rem; border-radius: .5rem; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; font-size: 11px; font-weight: 700; cursor: pointer; margin-right: .25rem; }
-      .pp-msp-trigger:hover { background: #e0f2fe; }
+      .pp-msp-trigger-wrap { display: inline-flex; align-items: center; margin-right: .25rem; }
+      .pp-msp-trigger-wrap.pp-msp-wrap-disabled { cursor: not-allowed; }
+      .pp-msp-trigger { padding: .25rem .5rem; border-radius: .5rem; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; font-size: 11px; font-weight: 700; cursor: pointer; }
+      .pp-msp-trigger:hover:not(:disabled) { background: #e0f2fe; }
       .pp-msp-trigger-warn { border-color: #fcd34d; background: #fef3c7; color: #92400e; }
+      .pp-msp-trigger:disabled, .pp-msp-trigger-disabled { opacity: .52; cursor: not-allowed; pointer-events: none; border-color: #cbd5e1; background: #f1f5f9; color: #64748b; }
       html.dark .pp-msp-trigger, body.dark .pp-msp-trigger { background: rgba(14,165,233,.18); border-color: rgba(56,189,248,.4); color: #7dd3fc; }
       html.dark .pp-msp-trigger-warn, body.dark .pp-msp-trigger-warn { background: rgba(245,158,11,.22); border-color: rgba(251,191,36,.45); color: #fde68a; }
+      html.dark .pp-msp-trigger:disabled, body.dark .pp-msp-trigger:disabled,
+      html.dark .pp-msp-trigger-disabled, body.dark .pp-msp-trigger-disabled { opacity: .55; background: rgba(51,65,85,.45); border-color: rgba(100,116,139,.45); color: #94a3b8; }
     `;
     document.head.appendChild(style);
   }
@@ -722,6 +738,10 @@
       toast('Projects access required to open MS Project XML sync.', 'warning');
       return;
     }
+    if (hasLocalGanttDriver(projectId)) {
+      toast(GANTT_DRIVER_TOOLTIP, 'info');
+      return;
+    }
     const project = getProject(projectId);
     if (!project) return;
     activeProjectId = projectId;
@@ -748,7 +768,7 @@
   /* ---------- Non-Destructive Injection into Setup & Data -> Projects ---------- */
   function refreshProjectsTableButtons() {
     const tbody = document.getElementById('dataProjectsBody');
-    if (!tbody) return;
+    if (!tbody || typeof tbody.querySelectorAll !== 'function') return;
     tbody.querySelectorAll('tr').forEach(tr => {
       const editBtn = tr.querySelector('button[onclick*="openProjectModal("]');
       if (!editBtn) return;
@@ -757,40 +777,71 @@
       const projId = m[1];
       const cell = editBtn.closest('td');
       if (!cell) return;
+      const ganttDrives = hasLocalGanttDriver(projId);
       const hasPending = pendingDiffs.has(projId);
       const isLinked = activeHandles.has(projId) || Boolean((mspMeta[projId] && mspMeta[projId].fileName));
-      let btn = cell.querySelector(`button[data-pp-msp-btn="${projId}"]`);
-      if (!btn) {
+      let wrap = cell.querySelector(`span[data-pp-msp-wrap="${cssEsc(projId)}"]`);
+      let btn = cell.querySelector(`button[data-pp-msp-btn="${cssEsc(projId)}"]`);
+      if (!btn || !wrap) {
         injectStyles();
-        btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('data-pp-msp-btn', projId);
-        btn.title = 'Import or monitor milestones from Microsoft Project XML (.xml)';
-        btn.addEventListener('click', () => openProjectMspModal(projId));
-        const pbsBtn = cell.querySelector(`button[data-pp-pbs-btn="${projId}"]`);
-        if (pbsBtn && pbsBtn.nextSibling) cell.insertBefore(btn, pbsBtn.nextSibling);
-        else cell.insertBefore(btn, cell.firstChild);
+        if (!wrap) {
+          wrap = document.createElement('span');
+          wrap.className = 'pp-msp-trigger-wrap';
+          wrap.setAttribute('data-pp-msp-wrap', projId);
+          const ganttBtn = cell.querySelector(`button[data-pp-gantt-btn="${cssEsc(projId)}"]`);
+          const pbsBtn = cell.querySelector(`button[data-pp-pbs-btn="${cssEsc(projId)}"]`);
+          const anchor = ganttBtn || pbsBtn;
+          if (anchor && anchor.nextSibling) cell.insertBefore(wrap, anchor.nextSibling);
+          else cell.insertBefore(wrap, cell.firstChild);
+        }
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-pp-msp-btn', projId);
+          btn.addEventListener('click', () => openProjectMspModal(projId));
+        }
+        if (btn.parentElement !== wrap) wrap.appendChild(btn);
       }
-      btn.className = hasPending ? 'pp-msp-trigger pp-msp-trigger-warn' : 'pp-msp-trigger';
-      btn.textContent = hasPending ? 'MSP • Update' : (isLinked ? 'MSP ✓' : 'MSP');
+      if (ganttDrives) {
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+        btn.className = 'pp-msp-trigger pp-msp-trigger-disabled';
+        btn.textContent = 'MSP';
+        btn.title = GANTT_DRIVER_TOOLTIP;
+        wrap.title = GANTT_DRIVER_TOOLTIP;
+        wrap.className = 'pp-msp-trigger-wrap pp-msp-wrap-disabled';
+      } else {
+        btn.disabled = false;
+        btn.removeAttribute('aria-disabled');
+        btn.className = hasPending ? 'pp-msp-trigger pp-msp-trigger-warn' : 'pp-msp-trigger';
+        btn.textContent = hasPending ? 'MSP • Update' : (isLinked ? 'MSP ✓' : 'MSP');
+        btn.title = DEFAULT_MSP_TOOLTIP;
+        wrap.title = DEFAULT_MSP_TOOLTIP;
+        wrap.className = 'pp-msp-trigger-wrap';
+      }
     });
   }
 
-  if (typeof renderDataTab === 'function') {
-    const nativeRenderDataTab = renderDataTab;
-    renderDataTab = function (...args) {
-      const res = nativeRenderDataTab.apply(this, args);
-      refreshProjectsTableButtons();
-      return res;
-    };
-  }
-  if (typeof renderProjectsTab === 'function') {
-    const nativeRenderProjectsTab = renderProjectsTab;
-    renderProjectsTab = function (...args) {
-      const res = nativeRenderProjectsTab.apply(this, args);
-      refreshProjectsTableButtons();
-      return res;
-    };
+  if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
+    globalThis.ppHooks.on('data:rendered', refreshProjectsTableButtons);
+    globalThis.ppHooks.on('projects:rendered', refreshProjectsTableButtons);
+  } else {
+    if (typeof renderDataTab === 'function') {
+      const nativeRenderDataTab = renderDataTab;
+      renderDataTab = function (...args) {
+        const res = nativeRenderDataTab.apply(this, args);
+        refreshProjectsTableButtons();
+        return res;
+      };
+    }
+    if (typeof renderProjectsTab === 'function') {
+      const nativeRenderProjectsTab = renderProjectsTab;
+      renderProjectsTab = function (...args) {
+        const res = nativeRenderProjectsTab.apply(this, args);
+        refreshProjectsTableButtons();
+        return res;
+      };
+    }
   }
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -826,12 +877,16 @@
   if (typeof globalThis !== 'undefined') {
     globalThis.openProjectMspModal = openProjectMspModal;
     globalThis.ppClearMspMemoryAndStopSync = clearMspMemoryAndStopSync;
+    globalThis.ppRefreshMspButtons = refreshProjectsTableButtons;
     globalThis.__ppMspTestApi = {
       parseMspXml,
       computeMspDiff,
       applyMspDiff,
       getProjectMeta,
       clearMspMemoryAndStopSync,
+      hasLocalGanttDriver,
+      refreshProjectsTableButtons,
+      GANTT_DRIVER_TOOLTIP,
     };
   }
   if (typeof window !== 'undefined') {

@@ -188,11 +188,15 @@
   }
 
   /* ---------- Host hooks ---------- */
+  if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
+    globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
+    globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
+  }
   if (typeof renderDataTab === 'function') {
     const nativeRenderDataTab = renderDataTab;
     renderDataTab = function (...args) {
       const res = nativeRenderDataTab.apply(this, args);
-      refreshProjectsTableBadges();
+      if (!globalThis.ppHooks) refreshProjectsTableBadges();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
       if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
@@ -205,7 +209,7 @@
     const nativeRenderProjectsTab = renderProjectsTab;
     renderProjectsTab = function (...args) {
       const res = nativeRenderProjectsTab.apply(this, args);
-      refreshProjectsTableBadges();
+      if (!globalThis.ppHooks) refreshProjectsTableBadges();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
       if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {

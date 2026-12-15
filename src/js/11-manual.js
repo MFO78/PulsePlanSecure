@@ -10,7 +10,7 @@
         keywords: 'getting started demo live database fte days hours weekly pro rata 5-tab roadmap projects health setup data sync visual guide',
         bodyHtml: `
           <p class="text-slate-600 leading-relaxed">
-            <strong>PulsePlanSecure v10.0</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
+            <strong>PulsePlanSecure v10.1</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
             All data lives locally in your browser or inside AES-256-GCM encrypted <code class="px-1 py-0.5 rounded bg-slate-100 font-mono">.json</code> files synced via OneDrive, Google Drive Desktop, SharePoint, or a company network folder.
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -44,7 +44,7 @@
               <ul class="space-y-1 text-slate-600 leading-relaxed">
                 <li>&bull; <strong>Grouping, Timeline &amp; Sorting:</strong> Switch rows between <strong>By Dept</strong> (capacity vs. load), <strong>By Project</strong> (effort across teams with <strong>&#9888; Over</strong> badges), and <strong>Timeline</strong> (Executive Gantt bars with effort intensity &amp; milestone diamonds).</li>
                 <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Focus Mode</strong>.</li>
-                <li>&bull; <strong>Weekly Task Checklists &amp; Owners:</strong> Track per-cell tasks with <code class="px-1 rounded bg-white font-mono">@Owner</code> badges, Blocked escalation alerts, carry reasons, and automatic rollover into the current week.</li>
+                <li>&bull; <strong>Weekly Task Checklists, Gantt Pull &amp; Owners:</strong> Track per-cell tasks with <code class="px-1 rounded bg-white font-mono">@Owner</code> badges, Blocked escalation alerts, carry reasons, and automatic rollover. Inside any cell modal, click <strong>&darr; Pull Gantt</strong> to import overlapping active Gantt tasks and sync completion back to Gantt <code class="px-1 rounded bg-white font-mono">% Done</code>.</li>
                 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
                 <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
               </ul>
@@ -52,7 +52,7 @@
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="font-bold text-slate-900">Fast Editing, Bottleneck Fix &amp; 3-Level Glass vs. Solid Finish</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>Inline Edit, + Add &amp; Hover Steppers:</strong> Click any card value to edit inline, use subtle <strong>+ Add</strong> controls on empty cells, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
+                <li>&bull; <strong>Inline Edit, Keyboard Grid Navigation &amp; Hover Steppers:</strong> Click any card value to edit inline, or navigate Roadmap cells with <strong>Arrow Keys</strong> and press <code class="px-1 rounded bg-white font-mono">Enter</code> / <code class="px-1 rounded bg-white font-mono">F2</code> for instant inline editing. Use subtle <strong>+ Add</strong> controls on empty cells, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
                 <li>&bull; <strong>One-Click Bottleneck Resolver:</strong> Click <strong>Fix</strong> on any overallocated (&gt;100%) cell to trim, defer +1 period, or add a temporary contractor buffer (1-click Undoable).</li>
                 <li>&bull; <strong>4 Card Colour Schemes (incl. Glass vs. Solid 3-Level):</strong> Choose <strong>Accent</strong>, <strong>Fill</strong>, <strong>By FTE</strong> (6-tier heat scale), or <strong>3-Level</strong> (Green / Yellow / Red demand tiers). Open <strong>&#9881; Tune</strong> to configure thresholds and switch between the modern semi-transparent <strong>Glass</strong> finish and the high-opacity <strong>Solid</strong> finish.</li>
               </ul>
@@ -69,8 +69,8 @@
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="font-bold text-slate-900">Projects &rarr; Portfolio &amp; Milestones</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>Unified Portfolio Grid:</strong> Manage Committed (FTE), Tentative/Pipeline, and Admin (Non-FTE) projects, filter Archived items, multi-select rows for bulk Delete or Archive, Shift full project timelines (<code class="px-1 rounded bg-white font-mono">&#8644; Shift</code>), clone projects, or launch <strong>PBS</strong>, <strong>Gantt</strong>, and <strong>MSP</strong> per project.</li>
-                <li>&bull; <strong>Milestones, Critical Path &amp; Calendar Export:</strong> Track baseline vs. forecast dates across Projects &rarr; Milestones, define predecessor milestone dependencies, run one-click <strong>Cascade Dates</strong> via Planning Intelligence, and export <code class="px-1 rounded bg-white font-mono">.ics</code> calendar events.</li>
+                <li>&bull; <strong>Unified Portfolio Grid &amp; Gantt-Driven MSP Lock:</strong> Manage Committed (FTE), Tentative/Pipeline, and Admin (Non-FTE) projects, search and filter by status/archived, multi-select rows for bulk Delete or Archive, Shift full project timelines (<code class="px-1 rounded bg-white font-mono">&#8644; Shift</code>), clone projects, or launch <strong>PBS</strong>, <strong>Gantt</strong>, and <strong>MSP</strong>. When a project has local Gantt tasks, <strong>MSP</strong> automatically disables (explaining on hover that the local Gantt is now the driver) and re-enables if all Gantt tasks are removed.</li>
+                <li>&bull; <strong>Milestones Search, Filters, Source Badges &amp; Bulk Updates:</strong> Search and filter Milestones by Project, Department, Drift (Slipped/On Plan/Early), Source (<strong>Gantt / MSP / Manual</strong>), and Status; jump directly via <strong>Open Gantt</strong>; multi-select rows for bulk <strong>Status Change</strong>, <strong>Shift Weeks</strong>, or Delete; run one-click <strong>Cascade Dates</strong>; and export <code class="px-1 rounded bg-white font-mono">.ics</code> calendar events.</li>
               </ul>
             </div>
             <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
@@ -78,7 +78,7 @@
               <ul class="space-y-1 text-slate-700 leading-relaxed">
                 <li>&bull; <strong>WBS Hierarchy &amp; Predecessor Logic:</strong> Build phases and leaf tasks with Expand/Collapse summary folders, multi-select checkboxes for bulk task deletion, <code class="px-1 rounded bg-white font-mono">FS / SS / FF / SF</code> links + lag days, automatic cycle detection naming exact conflicting tasks, and live CPM <strong>Critical Path</strong> highlighting.</li>
                 <li>&bull; <strong>Company Holidays, Baselines &amp; Sync:</strong> Sync Company Holidays defined in <strong>Setup</strong> straight into project calendars, capture Schedule Baselines to inspect task/project variance slips, and sync Gantt milestones bidirectionally with Roadmap milestones.</li>
-                <li>&bull; <strong>MS Project XML &amp; Vector PDF with Chart:</strong> Import/export full MS Project <code class="px-1 rounded bg-white font-mono">.xml</code> schedules, export multi-page Vector PDFs showing both the WBS table (with uncropped %) and the timeline bar chart with task names rendered inside/beside bars, and store encrypted <code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code> sidecars in a linked Gantt folder.</li>
+                <li>&bull; <strong>MS Project XML, Loading Check &amp; Vector PDF with Chart:</strong> Import/export full MS Project <code class="px-1 rounded bg-white font-mono">.xml</code> schedules, run <strong>Loading Check</strong> to detect Gantt weeks with <code class="px-1 rounded bg-white font-mono">0 FTE</code> allocated on the Roadmap (and seed capacity in one click), export multi-page Vector PDFs showing both the WBS table and chart with task names rendered inside/beside bars, and store encrypted <code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code> sidecars in a linked Gantt folder.</li>
               </ul>
             </div>
             <div class="p-3 rounded-xl bg-teal-50/60 border border-teal-200 space-y-1.5">
@@ -127,12 +127,12 @@
               <p class="text-slate-600 leading-relaxed">Click <strong>&#8644; Shift</strong> on any project row in <strong>By Project</strong> view or in <strong>Projects &rarr; Portfolio</strong> to move allocations, comments, and milestones together (with optional baseline preservation to track slip, plus full Undo).</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <div class="font-bold text-slate-900">What-If Scenario Sandbox</div>
-              <p class="text-slate-600 leading-relaxed">Click <strong>What-If</strong> in the top header to clone your real <strong>Live DB</strong> into an isolated sandbox. Test hiring ramps or slips safely while reviewing the <strong>Executive Diff Summary</strong> before clicking <strong>Commit to Live</strong> or <strong>Discard</strong>.</p>
+              <div class="font-bold text-slate-900">What-If Scenario Sandbox (Full DB + Gantt &amp; PBS Isolation)</div>
+              <p class="text-slate-600 leading-relaxed">Click <strong>What-If</strong> in the top header to clone your real <strong>Live DB</strong>—including active <strong>Gantt</strong> and <strong>PBS</strong> caches—into an isolated in-memory sandbox. Test hiring ramps, schedule slips, or BOM changes safely while reviewing the <strong>Executive Diff Summary</strong> before clicking <strong>Commit to Live</strong> or <strong>Discard</strong>.</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Setup &rarr; Departments, Holidays &amp; People Directory</div>
-              <p class="text-slate-600 leading-relaxed">Manage departments (capacity, day rate, manager), grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, <strong>Company Holidays</strong> (auto-synced into project Gantt calendars), and the <strong>People Directory</strong> (Owners &amp; Technical Leads) under the <strong>Setup</strong> tab.</p>
+              <p class="text-slate-600 leading-relaxed">Manage and search departments (capacity, day rate, manager), grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, <strong>Company Holidays</strong> (auto-synced into project Gantt calendars), and the searchable/role-filtered <strong>People Directory</strong> (Owners &amp; Technical Leads) under the <strong>Setup</strong> tab.</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Units, Thresholds &amp; Cost Budgets</div>
@@ -159,9 +159,9 @@
               <div class="font-bold text-slate-900">4 Focused Health Sub-Tabs (With Project Filter Sync)</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
                 <li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, interactive Load vs. Variable Capacity bar charts, the clickable <strong>Department &times; Period Heatmap</strong>, and Say-Do Weekly Execution trends.</li>
-                <li>&bull; <strong>Delivery &amp; Schedule:</strong> Monitor combined Milestone Health, live <strong>Gantt Schedule Health Rollup</strong> (CPM end dates &amp; baseline slip variance per project), and <strong>PBS Procurement Lead-Time Risks</strong> vs. milestone due dates.</li>
+                <li>&bull; <strong>Delivery &amp; Schedule:</strong> Inspect the interactive <strong>Portfolio Master Gantt</strong> (also embeddable in Vector PDFs), live <strong>Gantt Schedule Health Rollup</strong>, <strong>Gantt &harr; Roadmap Loading Check</strong>, and <strong>PBS Procurement Lead-Time Risks</strong> with one-click <strong>&rarr; Gantt</strong> procurement task creation.</li>
                 <li>&bull; <strong>Budget &amp; Drivers:</strong> Inspect <strong>Burn &amp; Budget Analysis</strong> (Labour + External Consultants + PBS Materials), multi-period consultant attribution, <strong>Spending Split</strong>, and interactive <strong>80/20 Pareto</strong> charts.</li>
-                <li>&bull; <strong>Baselines &amp; Audit:</strong> Pin official quarterly snapshots, compare any <strong>Baseline (A)</strong> against the Live plan or Snapshot (B) across 5 diff views (incl. Show/Hide Notes), and audit the searchable, CSV-exportable <strong>Change Log</strong>.</li>
+                <li>&bull; <strong>Baselines &amp; Audit:</strong> Pin official quarterly snapshots, compare any <strong>Baseline (A)</strong> against the Live plan or Snapshot (B) across 5 diff views (incl. Show/Hide Notes), audit the searchable &amp; category-filtered <strong>Change Log</strong>, and review the <strong>What Changed Since Last Open</strong> digest when reopening shared files.</li>
               </ul>
             </div>
           </div>`,
@@ -228,6 +228,7 @@
                 <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">Ctrl+Y / Cmd+Shift+Z</td><td class="px-3 py-2">Redo last undone edit</td><td class="px-3 py-2 text-slate-500">Global</td></tr>
                 <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">W</td><td class="px-3 py-2">Toggle 2-week Weekly Ops Focus Mode</td><td class="px-3 py-2 text-slate-500">Roadmap Tab</td></tr>
                 <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">&larr; / &rarr; (or Shift+&larr;/&rarr;)</td><td class="px-3 py-2">Step 1 period (or jump by full visible interval)</td><td class="px-3 py-2 text-slate-500">Roadmap Tab</td></tr>
+                <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">Arrows / Enter / F2</td><td class="px-3 py-2">Navigate Roadmap cells and start inline FTE editing (or open cell modal)</td><td class="px-3 py-2 text-slate-500">Roadmap Matrix</td></tr>
                 <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">T / / / A</td><td class="px-3 py-2">Jump to Today / Focus Search / Allocate Manpower</td><td class="px-3 py-2 text-slate-500">Roadmap Tab</td></tr>
                 <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">1 / 2 / 3 / 4</td><td class="px-3 py-2">Show 1, 2, 3, or 4 equal-width weeks/months</td><td class="px-3 py-2 text-slate-500">Roadmap Tab</td></tr>
                 <tr><td class="px-3 py-2 font-mono font-bold text-indigo-700">F</td><td class="px-3 py-2">Toggle distraction-free Present (Fullscreen) mode</td><td class="px-3 py-2 text-slate-500">Roadmap Tab</td></tr>
@@ -251,7 +252,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlanSecure User Manual</h2>
-                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.0 &bull; Offline-Ready</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.1 &bull; Offline-Ready</span>
               </div>
               <p class="text-[11px] text-slate-500 mt-0.5">Complete guide to the 5-tab workspace, Roadmap, Projects (PBS &amp; Gantt), Health, Setup, and Encrypted Sync.</p>
             </div>

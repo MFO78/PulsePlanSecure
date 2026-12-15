@@ -47,7 +47,7 @@
       ui.projectsSearch = String(val || '');
       const clearBtn = document.getElementById('btnClearProjectsSearch');
       if (clearBtn) clearBtn.classList.toggle('hidden', !ui.projectsSearch.trim());
-      renderProjectsAndMilestonesTables(getActiveDB());
+      renderProjectsTab();
     }
 
     function clearProjectsSearch() {
@@ -59,12 +59,117 @@
       }
       const clearBtn = document.getElementById('btnClearProjectsSearch');
       if (clearBtn) clearBtn.classList.add('hidden');
-      renderProjectsAndMilestonesTables(getActiveDB());
+      renderProjectsTab();
     }
 
     function setProjectsStatusFilter(status) {
       ui.projectsStatusFilter = String(status || 'all').trim().toLowerCase() || 'all';
-      renderProjectsAndMilestonesTables(getActiveDB());
+      renderProjectsTab();
+    }
+
+    function resetProjectsFilters() {
+      ui.projectsSearch = '';
+      ui.projectsStatusFilter = 'all';
+      const el = document.getElementById('projectsSearchInput');
+      if (el) el.value = '';
+      const clearBtn = document.getElementById('btnClearProjectsSearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderProjectsTab();
+    }
+
+    function setMilestonesSearch(val) {
+      ui.milestonesSearch = String(val || '');
+      const clearBtn = document.getElementById('btnClearMilestonesSearch');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !ui.milestonesSearch.trim());
+      renderProjectsTab();
+    }
+
+    function clearMilestonesSearch() {
+      ui.milestonesSearch = '';
+      const el = document.getElementById('milestonesSearchInput');
+      if (el) {
+        el.value = '';
+        if (typeof el.focus === 'function') el.focus();
+      }
+      const clearBtn = document.getElementById('btnClearMilestonesSearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderProjectsTab();
+    }
+
+    function setMilestonesStatusFilter(status) {
+      ui.milestonesStatusFilter = String(status || 'all').trim().toLowerCase() || 'all';
+      renderProjectsTab();
+    }
+
+    function setMilestonesProjectFilter(projId) {
+      ui.milestonesProjectFilter = String(projId || 'all').trim() || 'all';
+      renderProjectsTab();
+    }
+
+    function setMilestonesDeptFilter(deptId) {
+      ui.milestonesDeptFilter = String(deptId || 'all').trim() || 'all';
+      renderProjectsTab();
+    }
+
+    function setMilestonesDriftFilter(drift) {
+      ui.milestonesDriftFilter = String(drift || 'all').trim().toLowerCase() || 'all';
+      renderProjectsTab();
+    }
+
+    function setMilestonesSourceFilter(src) {
+      ui.milestonesSourceFilter = String(src || 'all').trim().toLowerCase() || 'all';
+      renderProjectsTab();
+    }
+
+    function getMilestoneSourceKind(m) {
+      if (!m) return 'manual';
+      const src = String(m.externalSource || '').toLowerCase();
+      const uidStr = String(m.externalUid || '').toLowerCase();
+      if (src === 'gantt' || uidStr.startsWith('gantt:')) return 'gantt';
+      if (src === 'msproject' || uidStr.startsWith('msp:')) return 'msp';
+      return 'manual';
+    }
+
+    function resetMilestonesFilters() {
+      ui.milestonesSearch = '';
+      ui.milestonesStatusFilter = 'all';
+      ui.milestonesProjectFilter = 'all';
+      ui.milestonesDeptFilter = 'all';
+      ui.milestonesDriftFilter = 'all';
+      ui.milestonesSourceFilter = 'all';
+      const el = document.getElementById('milestonesSearchInput');
+      if (el) el.value = '';
+      const clearBtn = document.getElementById('btnClearMilestonesSearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderProjectsTab();
+    }
+
+    function setDepartmentsSearch(val) {
+      ui.departmentsSearch = String(val || '');
+      const clearBtn = document.getElementById('btnClearDepartmentsSearch');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !ui.departmentsSearch.trim());
+      renderDataTab();
+    }
+
+    function clearDepartmentsSearch() {
+      ui.departmentsSearch = '';
+      const el = document.getElementById('departmentsSearchInput');
+      if (el) {
+        el.value = '';
+        if (typeof el.focus === 'function') el.focus();
+      }
+      const clearBtn = document.getElementById('btnClearDepartmentsSearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderDataTab();
+    }
+
+    function resetDepartmentsFilters() {
+      ui.departmentsSearch = '';
+      const el = document.getElementById('departmentsSearchInput');
+      if (el) el.value = '';
+      const clearBtn = document.getElementById('btnClearDepartmentsSearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderDataTab();
     }
 
     function renderProjectsAndMilestonesTables(db) {
@@ -113,7 +218,7 @@
         const hasRates = hasAnyDayRates(db);
         if (displayedProjects.length === 0) {
           if (searchQ || statusFilter !== 'all') {
-            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="ui.projectsSearch=''; ui.projectsStatusFilter='all'; renderProjectsAndMilestonesTables(getActiveDB());" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+            pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No projects match the current search or status filter. <button type="button" onclick="resetProjectsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
           } else if (db.projects.length > 0) {
             pBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">All projects are archived. <button type="button" onclick="toggleShowArchivedProjects()" class="ml-1.5 font-bold text-indigo-600 hover:underline">Show Archived</button></td></tr>`;
           } else {
@@ -177,13 +282,114 @@
 
       const mBody = document.getElementById('dataMilestonesBody');
       if (mBody) {
-        if (db.milestones.length === 0) {
+        const allMilestones = Array.isArray(db.milestones) ? db.milestones : [];
+        const sortedProjsForMs = getSortedProjects(db);
+        const searchRaw = String(ui.milestonesSearch || '');
+        const searchQ = searchRaw.trim().toLowerCase();
+        const statusFilter = String(ui.milestonesStatusFilter || 'all').trim().toLowerCase() || 'all';
+        let projFilter = String(ui.milestonesProjectFilter || 'all').trim() || 'all';
+        let deptFilter = String(ui.milestonesDeptFilter || 'all').trim() || 'all';
+        const driftFilter = ['all', 'slipped', 'onplan', 'early'].includes(String(ui.milestonesDriftFilter || 'all').trim().toLowerCase())
+          ? String(ui.milestonesDriftFilter || 'all').trim().toLowerCase()
+          : 'all';
+
+        const searchEl = document.getElementById('milestonesSearchInput');
+        if (searchEl && searchEl.value !== searchRaw) searchEl.value = searchRaw;
+        const clearBtn = document.getElementById('btnClearMilestonesSearch');
+        if (clearBtn) clearBtn.classList.toggle('hidden', !searchQ);
+
+        if (projFilter !== 'all' && !(db.projects || []).some(p => p.id === projFilter)) {
+          projFilter = 'all';
+          ui.milestonesProjectFilter = 'all';
+        }
+        const projSel = document.getElementById('milestonesProjectFilter');
+        if (projSel) {
+          const optsHtml = `<option value="all">All Projects</option>` +
+            sortedProjsForMs.map(p => `<option value="${escapeHtml(p.id)}">[${escapeHtml(p.code)}] ${escapeHtml(p.name)}</option>`).join('');
+          if (projSel.innerHTML !== optsHtml) projSel.innerHTML = optsHtml;
+          projSel.value = projFilter;
+        }
+
+        if (deptFilter !== 'all' && deptFilter !== '__auto__' && !(db.departments || []).some(d => d.id === deptFilter)) {
+          deptFilter = 'all';
+          ui.milestonesDeptFilter = 'all';
+        }
+        const deptSel = document.getElementById('milestonesDeptFilter');
+        if (deptSel) {
+          const optsHtml = `<option value="all">All Depts</option><option value="__auto__">Auto (Unassigned)</option>` +
+            (db.departments || []).map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+          if (deptSel.innerHTML !== optsHtml) deptSel.innerHTML = optsHtml;
+          deptSel.value = deptFilter;
+        }
+
+        const driftSel = document.getElementById('milestonesDriftFilter');
+        if (driftSel) driftSel.value = driftFilter;
+
+        const sourceFilter = ['all', 'gantt', 'msp', 'manual'].includes(String(ui.milestonesSourceFilter || 'all').trim().toLowerCase())
+          ? String(ui.milestonesSourceFilter || 'all').trim().toLowerCase()
+          : 'all';
+        const sourceSel = document.getElementById('milestonesSourceFilter');
+        if (sourceSel) sourceSel.value = sourceFilter;
+
+        const pillsHost = document.getElementById('milestonesStatusFilterPills');
+        if (pillsHost && typeof pillsHost.querySelectorAll === 'function') {
+          pillsHost.querySelectorAll('button[data-ms-status]').forEach(btn => {
+            const on = (btn.getAttribute('data-ms-status') || 'all').toLowerCase() === statusFilter;
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.className = on
+              ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition'
+              : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+          });
+        }
+
+        const hasActiveMsFilter = Boolean(searchQ || statusFilter !== 'all' || projFilter !== 'all' || deptFilter !== 'all' || driftFilter !== 'all' || sourceFilter !== 'all');
+        const displayedMilestones = allMilestones.filter(m => {
+          if (projFilter !== 'all' && m.projectId !== projFilter) return false;
+          if (deptFilter === '__auto__') {
+            if (m.deptId) return false;
+          } else if (deptFilter !== 'all') {
+            if (m.deptId !== deptFilter) return false;
+          }
+          const drift = getMilestoneDriftDays(m);
+          if (driftFilter === 'slipped' && !(drift > 0)) return false;
+          if (driftFilter === 'onplan' && drift !== 0) return false;
+          if (driftFilter === 'early' && !(drift < 0)) return false;
+          const srcKind = getMilestoneSourceKind(m);
+          if (sourceFilter !== 'all' && srcKind !== sourceFilter) return false;
+          if (statusFilter !== 'all' && String(m.status || 'Pending').trim().toLowerCase() !== statusFilter) return false;
+          if (!searchQ) return true;
+          const p = (db.projects || []).find(x => x.id === m.projectId);
+          const d = (db.departments || []).find(x => x.id === m.deptId);
+          const hay = `${m.title || ''} ${m.notes || ''} ${p ? `${p.code || ''} ${p.name || ''}` : ''} ${d ? `${d.code || ''} ${d.name || ''}` : 'auto'} ${m.status || 'Pending'} ${m.baselineDate || ''} ${m.date || ''} ${srcKind}`.toLowerCase();
+          return hay.includes(searchQ);
+        });
+
+        const countEl = document.getElementById('milestonesFilteredCount');
+        if (countEl) {
+          countEl.textContent = hasActiveMsFilter
+            ? `${displayedMilestones.length} of ${allMilestones.length}`
+            : `${displayedMilestones.length} milestone${displayedMilestones.length === 1 ? '' : 's'}`;
+        }
+
+        if (allMilestones.length === 0) {
           mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No milestones yet. Click "+ Add Milestone" to track key deliverables.</td></tr>`;
+        } else if (displayedMilestones.length === 0) {
+          mBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No milestones match the current search or filters. <button type="button" onclick="resetMilestonesFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
         } else {
-          mBody.innerHTML = db.milestones.map(m => {
+          const ganttUiAvailable = typeof openProjectGanttModal === 'function' && (!globalThis.__ppGantt?.core?.isGanttModuleEnabled || globalThis.__ppGantt.core.isGanttModuleEnabled());
+          mBody.innerHTML = displayedMilestones.map(m => {
             const p = db.projects.find(x => x.id === m.projectId);
             const d = db.departments.find(x => x.id === m.deptId);
             const drift = getMilestoneDriftDays(m);
+            const srcKind = getMilestoneSourceKind(m);
+            const srcBadgeHtml = srcKind === 'gantt'
+              ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-teal-50 border border-teal-200 text-teal-800 text-[9px] font-bold uppercase" title="Synced from local Gantt schedule">Gantt</span>'
+              : (srcKind === 'msp'
+                  ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800 text-[9px] font-bold uppercase" title="Synced from MS Project XML">MSP</span>'
+                  : '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-semibold uppercase" title="Manually managed milestone">Manual</span>');
+            const openGanttBtn = (srcKind === 'gantt' && m.projectId && ganttUiAvailable)
+              ? `<button type="button" onclick="openProjectGanttModal('${m.projectId}')" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-bold text-[11px] transition" title="Open driving local Gantt schedule">Open Gantt</button>`
+              : '';
             const driftHtml = drift === 0
               ? '<span class="text-emerald-700 font-semibold">On Plan</span>'
               : drift > 0
@@ -191,20 +397,24 @@
                 : `<span class="text-emerald-600 font-bold">▼ ${drift}d Early</span>`;
             return `
               <tr class="hover:bg-slate-50/70">
-                <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left"><span class="text-violet-600 mr-1" aria-hidden="true">◆</span>${escapeHtml(m.title)}</th>
+                <th scope="row" class="px-4 py-3 font-bold text-slate-900 text-left"><span class="text-violet-600 mr-1" aria-hidden="true">◆</span>${escapeHtml(m.title)}${srcBadgeHtml}</th>
                 <td class="px-4 py-3 text-slate-700">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
                 <td class="px-4 py-3 text-slate-600">${d ? escapeHtml(d.name) : 'Auto'}</td>
                 <td class="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(m.baselineDate || '—')}</td>
                 <td class="px-4 py-3 font-mono font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(m.date || '—')}</td>
                 <td class="px-4 py-3 whitespace-nowrap">${driftHtml}</td>
                 <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">${escapeHtml(m.status || 'Pending')}</span></td>
-                <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                  ${openGanttBtn}
                   <button type="button" onclick="openMilestoneModal('${m.id}')" class="px-2 py-1 text-indigo-600 hover:underline font-semibold">Edit</button>
                   <button type="button" onclick="deleteMilestoneFromModal('${m.id}')" class="px-2 py-1 text-rose-600 hover:underline font-semibold">Delete</button>
                 </td>
               </tr>`;
           }).join('');
         }
+      }
+      if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+        ppHooks.emit('projects:rendered', db);
       }
     }
 
@@ -284,10 +494,30 @@
       const dBody = document.getElementById('dataDepartmentsBody');
       const curSym = getCurrencySymbol(db);
       const canSeeFinance = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
-      if (db.departments.length === 0) {
-        dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
-      } else {
-        dBody.innerHTML = db.departments.map((d, idx) => {
+      const deptSearchRaw = String(ui.departmentsSearch || '');
+      const deptSearchQ = deptSearchRaw.trim().toLowerCase();
+      const deptSearchEl = document.getElementById('departmentsSearchInput');
+      if (deptSearchEl && deptSearchEl.value !== deptSearchRaw) deptSearchEl.value = deptSearchRaw;
+      const clearDeptBtn = document.getElementById('btnClearDepartmentsSearch');
+      if (clearDeptBtn) clearDeptBtn.classList.toggle('hidden', !deptSearchQ);
+      const displayedDepts = (db.departments || []).filter(d => {
+        if (!deptSearchQ) return true;
+        return `${d.name || ''} ${d.code || ''} ${d.manager || ''}`.toLowerCase().includes(deptSearchQ);
+      });
+      const deptCountEl = document.getElementById('departmentsFilteredCount');
+      if (deptCountEl) {
+        deptCountEl.textContent = deptSearchQ
+          ? `${displayedDepts.length} of ${(db.departments || []).length}`
+          : `${displayedDepts.length} department${displayedDepts.length === 1 ? '' : 's'}`;
+      }
+      if (dBody) {
+        if ((db.departments || []).length === 0) {
+          dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
+        } else if (displayedDepts.length === 0) {
+          dBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No departments match the current search. <button type="button" onclick="resetDepartmentsFilters()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">Reset Filters</button></td></tr>`;
+        } else {
+          dBody.innerHTML = displayedDepts.map((d) => {
+            const idx = db.departments.indexOf(d);
           const deptSpans = getGroupedCapacityOverrides(db, d.id);
           const overrideCount = deptSpans.reduce((acc, sp) => acc + sp.weekKeys.length, 0);
           const rateVal = canSeeFinance ? (Number(d.dayRate) || 0) : 0;
@@ -330,7 +560,8 @@
                 <button type="button" onclick="deleteDept('${d.id}')" class="px-2 py-1 text-rose-600 hover:underline font-semibold">Delete</button>
               </td>
             </tr>`;
-        }).join('');
+          }).join('');
+        }
       }
 
       renderCapacityOverridesTable(db);
@@ -359,6 +590,9 @@
       document.getElementById('setMaxChangeLog').value = ret.maxChangeLog;
       document.getElementById('setMaxSnapshots').value = ret.maxSnapshots;
       document.getElementById('setAutoPruneOnSave').checked = Boolean(ret.autoPruneOnSave);
+      if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+        ppHooks.emit('data:rendered', db);
+      }
     }
 
     function saveSettingsFromTab() {
@@ -1677,6 +1911,9 @@
           try {
             renderAll();
             ppDebug('INFO', 'Post-load renderAll completed', { activeTab: ui.activeTab, elapsedMs: Date.now() - tStart });
+            if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+              ppHooks.emit('file:loaded', { db: liveDB, fileName: handle.name, isAutoReconnect, isSilentAutoReload });
+            }
           } catch (renderErr) {
             ppDebug('ERROR', 'Post-load renderAll error', { name: renderErr?.name, message: renderErr?.message });
             if (!isSilentAutoReload) showToast(`Loaded "${handle.name}", but a view render error occurred (${renderErr?.message || 'Error'}).`, 'warning');

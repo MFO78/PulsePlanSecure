@@ -17,7 +17,7 @@
     isFlushingForLock: false, dirtyProjectIds: new Set(), editVersions: new Map(),
     folderFileMtimes: new Map(), isBackgroundScanning: false, lastBackgroundPollAt: 0,
     conflictRemoteText: null, conflictRemoteDoc: null, conflictRemoteModified: 0,
-    cache: null, syncStatusText: 'Saved locally in browser', syncStatusTone: 'idle',
+    cache: null, whatIfCache: null, syncStatusText: 'Saved locally in browser', syncStatusTone: 'idle',
     hooks: { rerender() {}, onBadges() {}, onStatus() {}, isDialogOpen() { return false; } },
   };
 
@@ -37,12 +37,15 @@
     return getDb();
   }
   const isDemoMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.demoMode);
+  const isWhatIfMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.whatIfMode);
+  const isSandboxMode = () => isDemoMode() || isWhatIfMode();
   const getUserName = () => ((typeof ui !== 'undefined' && ui && ui.userName) ? ui.userName : 'Project Mgr');
   const toast = (msg, type) => { if (typeof showToast === 'function') showToast(msg, type || 'info'); };
   const getProject = (id) => (getDb().projects || []).find(p => p.id === id) || null;
 
   function buildDemoPbsCache() {
     const now = new Date().toISOString();
+    const daysAgoIso = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
     const mkDoc = (projectId, code, name, items) => {
       const raw = {
         schema: 'pulseplan-pbs-v1',
@@ -69,6 +72,7 @@
           manufacturer: it.manufacturer || '',
           partNumber: it.partNumber || '',
           procurementStatus: it.procurementStatus || '',
+          orderDate: it.orderDate || '',
           qty: it.qty != null ? it.qty : 1,
           mass: it.mass != null ? it.mass : null,
           powerConsumption: it.powerConsumption != null ? it.powerConsumption : null,
@@ -92,10 +96,10 @@
       // 1.1 Optical & Sensor Payload (4-5 levels deep)
       { id: 'n_1_1', parentId: 'n_1', code: '1.1', name: 'Optical & Sensor Payload', deptId: 'd_eng', owner: 'S. Chen', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'OPT-PLD', description: 'Stabilized electro-optical, LWIR thermal, and 3D LiDAR sensing suite', heritage: 'Update', mechDrawing: 'DWG-NVA-1100-R4', elecDrawing: 'SCH-NVA-1100-R3', refDoc: 'SPEC-OPT-110', manufacturer: 'Internal Assembly', partNumber: 'NVA-1100-02', procurementStatus: 'In Manufacture', lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', notes: 'Primary cost & mass Pareto driver' },
       { id: 'n_1_1_1', parentId: 'n_1_1', code: '1.1.1', name: 'Cooled LWIR Thermal Camera Assembly', deptId: 'd_eng', owner: 'S. Chen', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'LWIR-ASM', description: '640x512 HgCdTe cooled long-wave infrared imaging assembly', heritage: 'New', mechDrawing: 'DWG-NVA-1110-R2', elecDrawing: 'SCH-NVA-1110-R2', refDoc: 'ICD-OPT-LWIR', manufacturer: 'Photonics Labs AG', partNumber: 'PL-LWIR-640A', procurementStatus: 'Ordered', lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', notes: 'Critical-path long-lead subsystem' },
-      { id: 'n_1_1_1_1', parentId: 'n_1_1_1', code: '1.1.1.1', name: 'Stirling Cryocooler & Dewar Core', deptId: 'd_eng', owner: 'S. Chen', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'CRYO-FPA', description: 'Closed-cycle rotary Stirling cooler with integrated FPA dewar', heritage: 'New', mechDrawing: 'DWG-PL-8812', elecDrawing: 'SCH-PL-8812', refDoc: 'DS-PL-CRYO640', manufacturer: 'Photonics Labs AG', partNumber: 'PL-CRYO-640', procurementStatus: 'Ordered', qty: 1, mass: 3.1, powerConsumption: 26, powerDissipation: 22, mtbf: 18000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 18, unitCost: 34500, componentAlt: 'CryoTech CT-500 (20w LT)', notes: '18-week lead time; PO placed' },
+      { id: 'n_1_1_1_1', parentId: 'n_1_1_1', code: '1.1.1.1', name: 'Stirling Cryocooler & Dewar Core', deptId: 'd_eng', owner: 'S. Chen', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'CRYO-FPA', description: 'Closed-cycle rotary Stirling cooler with integrated FPA dewar', heritage: 'New', mechDrawing: 'DWG-PL-8812', elecDrawing: 'SCH-PL-8812', refDoc: 'DS-PL-CRYO640', manufacturer: 'Photonics Labs AG', partNumber: 'PL-CRYO-640', procurementStatus: 'Ordered', orderDate: daysAgoIso(84), qty: 1, mass: 3.1, powerConsumption: 26, powerDissipation: 22, mtbf: 18000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 18, unitCost: 34500, componentAlt: 'CryoTech CT-500 (20w LT)', notes: '18-week lead time; PO placed' },
       { id: 'n_1_1_1_2', parentId: 'n_1_1_1', code: '1.1.1.2', name: 'Athermalized Germanium Lens Barrel', deptId: 'd_eng', owner: 'S. Chen', maturity: 'Qualified', milestoneId: 'ms_1', acronym: 'GE-LENS', description: 'f/1.2 multi-element AR-coated Germanium objective assembly', heritage: 'Update', mechDrawing: 'DWG-OC-4420', elecDrawing: 'N/A', refDoc: 'OPT-ZEMAX-1112', manufacturer: 'OptiCoat BV', partNumber: 'OC-GE-F12', procurementStatus: 'In Transit', qty: 1, mass: 1.4, powerConsumption: 0, powerDissipation: 0, mtbf: 90000, lru: 'Yes', spareAvailable: 'Yes', spareToDeliver: 'Yes', leadTime: 10, unitCost: 9800, componentAlt: 'Umicore IR-75', notes: 'Diamond-like carbon exterior coating' },
       { id: 'n_1_1_1_3', parentId: 'n_1_1_1', code: '1.1.1.3', name: 'LWIR Video Processing & Calibration PCB', deptId: 'd_eng', owner: 'E. Rostova', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'LWIR-PCB', description: 'Non-uniformity correction & CameraLink/CoaXPress interface board', heritage: 'New', mechDrawing: 'DWG-NVA-1113', elecDrawing: 'SCH-NVA-1113-R3', refDoc: 'ICD-CXP-1113', manufacturer: 'EuroPCB Fab', partNumber: 'NVA-LWIR-PCB3', procurementStatus: 'In Manufacture', qty: 1, mass: 0.32, powerConsumption: 8, powerDissipation: 6.5, mtbf: 45000, lru: 'Yes', spareAvailable: 'Yes', spareToDeliver: 'Yes', leadTime: 6, unitCost: 4200, componentAlt: 'None (custom)', notes: 'Conformal coated per IPC-CC-830' },
-      { id: 'n_1_1_2', parentId: 'n_1_1', code: '1.1.2', name: 'Solid-State 3D LiDAR Scanner', deptId: 'd_eng', owner: 'S. Chen', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'LIDAR-3D', description: '1550nm eye-safe 200m solid-state scanning LiDAR', heritage: 'New', mechDrawing: 'DWG-VB-200', elecDrawing: 'SCH-VB-200', refDoc: 'DS-VB-L3D200', manufacturer: 'VeloBeam GmbH', partNumber: 'VB-L3D-200', procurementStatus: 'Ordered', qty: 1, mass: 3.2, powerConsumption: 24, powerDissipation: 19, mtbf: 25000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 14, unitCost: 26400, componentAlt: 'Ouster OS2-128', notes: 'Includes PTPv2 hardware timestamping' },
+      { id: 'n_1_1_2', parentId: 'n_1_1', code: '1.1.2', name: 'Solid-State 3D LiDAR Scanner', deptId: 'd_eng', owner: 'S. Chen', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'LIDAR-3D', description: '1550nm eye-safe 200m solid-state scanning LiDAR', heritage: 'New', mechDrawing: 'DWG-VB-200', elecDrawing: 'SCH-VB-200', refDoc: 'DS-VB-L3D200', manufacturer: 'VeloBeam GmbH', partNumber: 'VB-L3D-200', procurementStatus: 'Ordered', orderDate: daysAgoIso(49), qty: 1, mass: 3.2, powerConsumption: 24, powerDissipation: 19, mtbf: 25000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 14, unitCost: 26400, componentAlt: 'Ouster OS2-128', notes: 'Includes PTPv2 hardware timestamping' },
       { id: 'n_1_1_3', parentId: 'n_1_1', code: '1.1.3', name: '2-Axis Stabilized Carbon Gimbal', deptId: 'd_des', owner: 'M. Rossi', maturity: 'PDR', milestoneId: 'ms_1', acronym: 'GIMB-2A', description: 'Carbon-fiber azimuth/elevation gyro-stabilized gimbal', heritage: 'Update', mechDrawing: 'DWG-AM-G2CF', elecDrawing: 'SCH-AM-G2CF', refDoc: 'ICD-GIMB-113', manufacturer: 'AeroMotion Sarl', partNumber: 'AM-G2-CF', procurementStatus: 'RFQ', lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'No', notes: 'Evaluating vibration resonance margin' },
       { id: 'n_1_1_3_1', parentId: 'n_1_1_3', code: '1.1.3.1', name: 'Carbon Yoke & Gimbal Structure', deptId: 'd_des', owner: 'M. Rossi', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'GIMB-STR', description: 'Autoclave-cured M40J carbon-fiber yoke and inner cradle', heritage: 'New', mechDrawing: 'DWG-AM-3101', elecDrawing: 'N/A', refDoc: 'FEA-GIMB-3101', manufacturer: 'AeroMotion Sarl', partNumber: 'AM-YK-M40J', procurementStatus: 'In Manufacture', qty: 1, mass: 4.1, powerConsumption: 0, powerDissipation: 0, mtbf: 120000, lru: 'No', spareAvailable: 'No', spareToDeliver: 'No', leadTime: 12, unitCost: 11200, componentAlt: 'Al-7075 CNC Yoke (+1.9 kg)', notes: 'First-article CMM inspection scheduled' },
       { id: 'n_1_1_3_2', parentId: 'n_1_1_3', code: '1.1.3.2', name: 'Direct-Drive Brushless Torque Motors', deptId: 'd_eng', owner: 'M. Rossi', maturity: 'Qualified', milestoneId: 'ms_1', acronym: 'GIMB-MTR', description: 'Frameless hollow-shaft torque motors with 21-bit BiSS encoders', heritage: 'Existing', mechDrawing: 'DWG-KM-420', elecDrawing: 'SCH-KM-420', refDoc: 'DS-KM-TBM60', manufacturer: 'Kollmorgen EU', partNumber: 'KM-TBM60-ENC', procurementStatus: 'Received', qty: 2, mass: 1.15, powerConsumption: 9, powerDissipation: 5.5, mtbf: 65000, lru: 'Yes', spareAvailable: 'Yes', spareToDeliver: 'Yes', leadTime: 8, unitCost: 4300, componentAlt: 'Maxon EC-90 Flat', notes: 'Matched pair received and bench-tested' },
@@ -104,7 +108,7 @@
       // 1.2 Avionics & Edge Compute Core (4-5 levels deep)
       { id: 'n_1_2', parentId: 'n_1', code: '1.2', name: 'Avionics & Edge Compute Core', deptId: 'd_dat', owner: 'P. Nair', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'AV-CORE', description: '3U OpenVPX rugged compute, FPGA sensor fusion, TSN networking, and encrypted storage', heritage: 'New', mechDrawing: 'DWG-NVA-1200-R3', elecDrawing: 'SCH-NVA-1200-R4', refDoc: 'ARCH-AV-120', manufacturer: 'Internal Assembly', partNumber: 'NVA-1200-01', procurementStatus: 'In Manufacture', lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', notes: 'Primary power consumption & dissipation driver' },
       { id: 'n_1_2_1', parentId: 'n_1_2', code: '1.2.1', name: 'Rugged AI Inference Compute Blade', deptId: 'd_dat', owner: 'P. Nair', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'AI-VPX', description: 'Conduction-cooled 3U VPX GPU/NPU compute module (275 TOPS)', heritage: 'New', mechDrawing: 'DWG-ES-VPX8', elecDrawing: 'SCH-ES-VPX8', refDoc: 'ICD-VPX-AI8', manufacturer: 'EdgeSilicon Inc', partNumber: 'ES-VPX-AI8', procurementStatus: 'Ordered', lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', notes: '2 blades per system; primary thermal load' },
-      { id: 'n_1_2_1_1', parentId: 'n_1_2_1', code: '1.2.1.1', name: 'AI Accelerator SoM Module', deptId: 'd_dat', owner: 'P. Nair', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'AI-SOM', description: 'Industrial-grade 64GB LPDDR5X AI System-on-Module', heritage: 'New', mechDrawing: 'DWG-ES-SOM64', elecDrawing: 'SCH-ES-SOM64', refDoc: 'DS-ES-SOM64', manufacturer: 'EdgeSilicon Inc', partNumber: 'ES-SOM-64G', procurementStatus: 'Ordered', qty: 2, mass: 0.65, powerConsumption: 55, powerDissipation: 52, mtbf: 35000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 12, unitCost: 6900, componentAlt: 'Jetson AGX Orin Ind.', notes: 'Requires 0.25 C/W thermal interface pad' },
+      { id: 'n_1_2_1_1', parentId: 'n_1_2_1', code: '1.2.1.1', name: 'AI Accelerator SoM Module', deptId: 'd_dat', owner: 'P. Nair', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'AI-SOM', description: 'Industrial-grade 64GB LPDDR5X AI System-on-Module', heritage: 'New', mechDrawing: 'DWG-ES-SOM64', elecDrawing: 'SCH-ES-SOM64', refDoc: 'DS-ES-SOM64', manufacturer: 'EdgeSilicon Inc', partNumber: 'ES-SOM-64G', procurementStatus: 'Ordered', orderDate: daysAgoIso(28), qty: 2, mass: 0.65, powerConsumption: 55, powerDissipation: 52, mtbf: 35000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 12, unitCost: 6900, componentAlt: 'Jetson AGX Orin Ind.', notes: 'Requires 0.25 C/W thermal interface pad' },
       { id: 'n_1_2_1_2', parentId: 'n_1_2_1', code: '1.2.1.2', name: '3U VPX Conduction Wedge-Lock Frame', deptId: 'd_eng', owner: 'M. Bellini', maturity: 'Qualified', milestoneId: 'ms_1', acronym: 'VPX-FRM', description: 'CNC 6061-T6 conduction-cooled card frame with copper heat spreader', heritage: 'Update', mechDrawing: 'DWG-NVA-1212', elecDrawing: 'N/A', refDoc: 'THERM-VPX-1212', manufacturer: 'AluCraft CNC', partNumber: 'NVA-VPX-CF2', procurementStatus: 'Received', qty: 2, mass: 1.15, powerConsumption: 10, powerDissipation: 10, mtbf: 150000, lru: 'No', spareAvailable: 'Yes', spareToDeliver: 'No', leadTime: 5, unitCost: 2500, componentAlt: 'Schroff 3U CC Frame', notes: 'Includes embedded DC-DC POL regulator' },
       { id: 'n_1_2_2', parentId: 'n_1_2', code: '1.2.2', name: 'Sensor Fusion FPGA Carrier Board', deptId: 'd_eng', owner: 'E. Rostova', maturity: 'CDR', milestoneId: 'ms_1', acronym: 'FPGA-CAR', description: 'UltraScale+ MPSoC carrier for deterministic sensor sync & pre-processing', heritage: 'New', mechDrawing: 'DWG-NVA-1220', elecDrawing: 'SCH-NVA-1220-R3', refDoc: 'ICD-FPGA-122', manufacturer: 'EuroPCB Fab', partNumber: 'NVA-FPGA-04', procurementStatus: 'In Manufacture', qty: 1, mass: 0.9, powerConsumption: 28, powerDissipation: 25, mtbf: 42000, lru: 'Yes', spareAvailable: 'Yes', spareToDeliver: 'Yes', leadTime: 7, unitCost: 7800, componentAlt: 'None (custom)', notes: 'Rev C layout frozen after EMC pre-test' },
       { id: 'n_1_2_3', parentId: 'n_1_2', code: '1.2.3', name: '10GbE TSN Managed Ethernet Switch', deptId: 'd_eng', owner: 'E. Rostova', maturity: 'Qualified', milestoneId: 'ms_1', acronym: 'TSN-SW', description: '12-port IEEE 802.1Qbv time-sensitive networking 3U VPX switch', heritage: 'Existing', mechDrawing: 'DWG-NR-TSN12', elecDrawing: 'SCH-NR-TSN12', refDoc: 'DS-NR-TSN12P', manufacturer: 'NetRugged Ltd', partNumber: 'NR-TSN-12P', procurementStatus: 'Received', qty: 1, mass: 1.2, powerConsumption: 22, powerDissipation: 20, mtbf: 60000, lru: 'Yes', spareAvailable: 'No', spareToDeliver: 'Yes', leadTime: 9, unitCost: 5600, componentAlt: 'Cisco ESS-3300', notes: 'PTPv2 grandmaster verified' },
@@ -174,12 +178,37 @@
 
   const getCache = () => {
     if (isDemoMode()) return (S.demoCache || (S.demoCache = buildDemoPbsCache()));
+    if (isWhatIfMode()) {
+      if (!S.whatIfCache) {
+        if (!S.cache) S.cache = D().loadCache();
+        S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+      }
+      return S.whatIfCache;
+    }
     return (S.cache || (S.cache = D().loadCache()));
   };
   const persistCache = () => {
-    if (isDemoMode()) return;
+    if (isSandboxMode()) return;
     D().saveCache(getCache());
   };
+  function discardWhatIfCache() {
+    S.whatIfCache = null;
+    if (S.activeProjectId) {
+      S.activeProjectId = '';
+      S.activeDoc = null;
+    }
+    S.hooks.onBadges();
+  }
+  function commitWhatIfCache() {
+    if (!S.whatIfCache) return false;
+    S.cache = JSON.parse(JSON.stringify(S.whatIfCache));
+    S.whatIfCache = null;
+    if (!isDemoMode() && !isSessionLocked()) {
+      D().saveCache(S.cache);
+    }
+    S.hooks.onBadges();
+    return true;
+  }
   const fileNameFor = (projectId = S.activeProjectId) => D().getPbsFilename(getProject(projectId), projectId);
 
   function withPbsTimeout(promise, ms = IO_TIMEOUT_MS, label = 'PBS folder operation timed out') {
@@ -374,6 +403,8 @@
     S.activeDoc = (cached && D().normalizePbsDoc(cached, project, getUserName())) || D().createEmptyPbs(project, getUserName(), projectId);
     if (isDemoMode()) {
       setSyncStatus('Demo PBS (in-memory)', 'idle');
+    } else if (isWhatIfMode()) {
+      setSyncStatus('What-If Sandbox (in-memory)', 'idle');
     } else {
       setSyncStatus(S.dirHandle ? `Synced (${fileNameFor()})` : 'Saved locally in browser', S.dirHandle ? 'ok' : 'idle');
     }
@@ -382,7 +413,7 @@
 
   /* Restores a previously linked folder (optionally prompting inside a user gesture) and loads the active project's file from it. */
   async function initFolder(opts = {}) {
-    if (isDemoMode()) {
+    if (isSandboxMode()) {
       S.hooks.onBadges();
       return;
     }
@@ -405,7 +436,7 @@
   }
 
   async function tryAutoReconnectFolder(opts = {}) {
-    if (isDemoMode() || isSessionLocked()) return false;
+    if (isSandboxMode() || isSessionLocked()) return false;
     const allowPrompt = Boolean(opts && opts.allowPrompt);
     if (!S.dirHandle && supportsDirSync()) {
       if (!S.rememberedDirHandle) S.rememberedDirHandle = await loadRememberedDirHandle();
@@ -424,7 +455,7 @@
   }
 
   async function scanFolderForBadges(opts = {}) {
-    if (isDemoMode() || !S.dirHandle || isSessionLocked()) return 0;
+    if (isSandboxMode() || !S.dirHandle || isSessionLocked()) return 0;
     if (S.isBackgroundScanning) return 0;
     S.isBackgroundScanning = true;
     S.lastBackgroundPollAt = Date.now();
@@ -553,6 +584,7 @@
 
   async function linkFolder() {
     if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); return; }
+    if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return; }
     if (!supportsDirSync()) { toast('Direct folder auto-sync requires desktop Chrome or Edge. Use Save / Load JSON in other browsers.', 'info'); return; }
     try {
       const handle = await window.showDirectoryPicker({ id: 'pulseplan-pbs-folder', mode: 'readwrite' });
@@ -591,7 +623,7 @@
   }
 
   async function syncFromFolder(opts = {}) {
-    if (isDemoMode() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
+    if (isSandboxMode() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
     const targetProjectId = S.activeProjectId;
     const targetFileName = fileNameFor(targetProjectId);
     const project = getProject(targetProjectId);
@@ -645,7 +677,7 @@
   }
 
   async function writeToFolder(forceOverwrite) {
-    if (isDemoMode()) return false;
+    if (isSandboxMode()) return false;
     if (isSessionLocked() && !S.isFlushingForLock) return false;
     if (!S.dirHandle || !S.activeProjectId || !S.activeDoc) return false;
     if (S.isSaving) {
@@ -775,6 +807,12 @@
       setSyncStatus('Demo PBS (in-memory)', 'idle');
       return;
     }
+    if (isWhatIfMode()) {
+      getCache()[S.activeProjectId] = S.activeDoc;
+      S.hooks.onBadges();
+      setSyncStatus('What-If Sandbox (in-memory)', 'idle');
+      return;
+    }
     const nextVer = (S.editVersions.get(S.activeProjectId) || 0) + 1;
     S.editVersions.set(S.activeProjectId, nextVer);
     S.dirtyProjectIds.add(S.activeProjectId);
@@ -791,7 +829,7 @@
   }
 
   async function pollOnce() {
-    if (isDemoMode() || !S.dirHandle || isSessionLocked()) return;
+    if (isSandboxMode() || !S.dirHandle || isSessionLocked()) return;
     const dialogOpen = Boolean(S.hooks.isDialogOpen() && S.activeProjectId);
     if (!dialogOpen) {
       await scanFolderForBadges({ force: false });
@@ -867,7 +905,7 @@
 
   /* ---------- Lock, Logout, Password Rotation & Project Rename Lifecycle ---------- */
   async function flushBeforeLock() {
-    if (isDemoMode()) return;
+    if (isSandboxMode()) return;
     const waitStart = Date.now();
     while (S.isSaving && Date.now() - waitStart < 4500) {
       await new Promise(r => setTimeout(r, 60));
@@ -900,6 +938,7 @@
     S.conflictRemoteDoc = null;
     S.conflictRemoteModified = 0;
     S.cache = {};
+    S.whatIfCache = null;
     S.dirtyProjectIds.clear();
     S.editVersions.clear();
     S.folderFileMtimes.clear();
@@ -1058,6 +1097,7 @@
   P.core = {
     state: S, getDb, getProject, getUserName, toast, getCache, supportsDirSync, getSessionPassphrase,
     setSyncStatus, logChange, getOwnerSuggestions, getManufacturerSuggestions, getProcStatusSuggestions,
+    isWhatIfMode, discardWhatIfCache, commitWhatIfCache,
     openSession, initFolder, tryAutoReconnectFolder, scanFolderForBadges, pollFolderBackground, getFolderSyncSummary,
     replaceDoc, linkFolder, reconnectFolder, syncFromFolder, writeToFolder, scheduleSave, pollOnce, startPolling, stopPolling,
     flushBeforeLock, clearMemoryAndStopSync, reencryptAllPbsFilesInFolder, onProjectCodeRenamed,

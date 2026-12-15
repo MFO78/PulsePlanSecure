@@ -217,12 +217,46 @@
     return Boolean(dlg.open || attrOpen);
   }
 
+  function cleanupDragVisual(ds, restoreOrig) {
+    if (!ds) return;
+    if (ds.tipEl && ds.tipEl.parentNode) ds.tipEl.remove();
+    if (ds.ghostEl && ds.ghostEl.parentNode) ds.ghostEl.remove();
+    if (Array.isArray(ds.guideEls)) {
+      ds.guideEls.forEach(g => { if (g && g.parentNode) g.remove(); });
+    }
+    if (ds.groupEl) {
+      if (ds.groupEl.classList) {
+        ds.groupEl.classList.remove('is-dragging', 'is-resizing');
+      }
+      if (typeof ds.groupEl.removeAttribute === 'function') {
+        ds.groupEl.removeAttribute('transform');
+      }
+      if (restoreOrig) {
+        if (ds.barMain && ds.origBarW !== null && typeof ds.barMain.setAttribute === 'function') {
+          ds.barMain.setAttribute('width', ds.origBarW.toFixed(1));
+        }
+        if (ds.barProg && ds.origProgW !== null && typeof ds.barProg.setAttribute === 'function') {
+          ds.barProg.setAttribute('width', ds.origProgW.toFixed(1));
+        }
+        if (ds.resizeHandle && ds.origHandleX !== null && typeof ds.resizeHandle.setAttribute === 'function') {
+          ds.resizeHandle.setAttribute('x', ds.origHandleX.toFixed(1));
+        }
+        if (ds.linkDot && ds.origLinkCx !== null && typeof ds.linkDot.setAttribute === 'function') {
+          ds.linkDot.setAttribute('cx', ds.origLinkCx.toFixed(1));
+        }
+        if (ds.barLabel && ds.origLabelX !== null && typeof ds.barLabel.setAttribute === 'function') {
+          ds.barLabel.setAttribute('x', ds.origLabelX.toFixed(1));
+        }
+      }
+    }
+    if (ds.tlPane && ds.tlPane.classList) {
+      ds.tlPane.classList.remove('is-bar-dragging', 'is-bar-resizing');
+    }
+  }
+
   function cancelActivePointerSessions() {
     if (dragSession) {
-      if (dragSession.tipEl && dragSession.tipEl.parentNode) dragSession.tipEl.remove();
-      if (dragSession.groupEl && typeof dragSession.groupEl.removeAttribute === 'function') {
-        dragSession.groupEl.removeAttribute('transform');
-      }
+      cleanupDragVisual(dragSession, true);
       dragSession = null;
     }
     if (linkSession) {
@@ -315,6 +349,7 @@
       hasConflict: Boolean(S.conflictRemoteText),
       fileName: C.fileNameFor(),
       mspLinkedFile: C.hasActiveMspLink(S.activeProjectId),
+      isWhatIfMode: typeof C.isWhatIfMode === 'function' ? C.isWhatIfMode() : false,
       canDirSync: syncInfo.supported,
       dirConnected: syncInfo.connected,
       hasPassphrase: Boolean(C.getSessionPassphrase()),
@@ -561,26 +596,129 @@
     const st = S.activeScheduled.byId.get(taskId);
     if (!task || !st || st.isSummary) return;
 
-    const dlg = document.getElementById('ppGanttDialog');
-    const tlPane = dlg && dlg.querySelector('#ppGtTlPane');
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const tlPane = dlg && typeof dlg.querySelector === 'function' ? dlg.querySelector('#ppGtTlPane') : null;
     const visRows = V.getVisibleRows(S.activeScheduled, uiState);
     const scale = V.resolveTimelineScale(S.activeScheduled, visRows, uiState, tlPane ? tlPane.clientWidth : 720);
 
-    const groupEl = handleEl.closest('g.pp-gt-bar-group') || handleEl;
+    const groupEl = (handleEl.closest ? handleEl.closest('g.pp-gt-bar-group') : null) || handleEl;
+    const svgEl = groupEl.closest ? groupEl.closest('svg') : null;
     const tipEl = document.createElement('div');
     tipEl.className = 'pp-gt-drag-tip';
-    document.body.appendChild(tipEl);
+    if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(tipEl);
+
+    const qInGroup = (sel) => (groupEl && typeof groupEl.querySelector === 'function' ? groupEl.querySelector(sel) : null);
+    const numAttr = (el, attr) => {
+      if (!el || typeof el.getAttribute !== 'function') return null;
+      const v = parseFloat(el.getAttribute(attr));
+      return Number.isFinite(v) ? v : null;
+    };
+
+    const barMain = qInGroup('.pp-gt-bar-main');
+    const barProg = qInGroup('.pp-gt-bar-prog');
+    const resizeHandle = qInGroup('.pp-gt-resize-handle');
+    const linkDot = qInGroup('.pp-gt-link-dot');
+    const barLabel = qInGroup('.pp-gt-bar-label');
+    const msDiamond = qInGroup('.pp-gt-ms-diamond');
+
+    const origBarX = numAttr(barMain, 'x');
+    const origBarY = numAttr(barMain, 'y');
+    const origBarW = numAttr(barMain, 'width');
+    const origBarH = numAttr(barMain, 'height');
+    const origProgW = numAttr(barProg, 'width');
+    const origHandleX = numAttr(resizeHandle, 'x');
+    const origLinkCx = numAttr(linkDot, 'cx');
+    const origLabelX = numAttr(barLabel, 'x');
+    const origLabelAnchor = barLabel && typeof barLabel.getAttribute === 'function' ? (barLabel.getAttribute('text-anchor') || '') : '';
+
+    let origMsCx = null;
+    if (msDiamond && typeof msDiamond.getAttribute === 'function') {
+      const pts = String(msDiamond.getAttribute('points') || '').trim().split(/\s+/);
+      if (pts[0]) {
+        const px = parseFloat(pts[0].split(',')[0]);
+        if (Number.isFinite(px)) origMsCx = px;
+      }
+    }
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const svgBodyH = svgEl && typeof svgEl.getAttribute === 'function'
+      ? (parseFloat(svgEl.getAttribute('height')) || Math.max(220, visRows.length * 34))
+      : Math.max(220, visRows.length * 34);
+
+    let ghostEl = null;
+    const guideEls = [];
+    if (svgEl && typeof document.createElementNS === 'function') {
+      if (st.isMilestone && msDiamond && groupEl.parentNode) {
+        ghostEl = document.createElementNS(SVG_NS, 'polygon');
+        ghostEl.setAttribute('class', 'pp-gt-drag-ghost');
+        ghostEl.setAttribute('points', msDiamond.getAttribute('points') || '');
+        groupEl.parentNode.insertBefore(ghostEl, groupEl);
+      } else if (!st.isMilestone && barMain && origBarX !== null && origBarY !== null && origBarW !== null && origBarH !== null && groupEl.parentNode) {
+        ghostEl = document.createElementNS(SVG_NS, 'rect');
+        ghostEl.setAttribute('class', 'pp-gt-drag-ghost');
+        ghostEl.setAttribute('x', origBarX.toFixed(1));
+        ghostEl.setAttribute('y', origBarY.toFixed(1));
+        ghostEl.setAttribute('width', origBarW.toFixed(1));
+        ghostEl.setAttribute('height', origBarH.toFixed(1));
+        ghostEl.setAttribute('rx', barMain.getAttribute('rx') || '4');
+        groupEl.parentNode.insertBefore(ghostEl, groupEl);
+      }
+
+      const guidePrimary = document.createElementNS(SVG_NS, 'line');
+      guidePrimary.setAttribute('class', 'pp-gt-drag-guide');
+      guidePrimary.setAttribute('y1', '0');
+      guidePrimary.setAttribute('y2', svgBodyH.toFixed(1));
+      svgEl.appendChild(guidePrimary);
+      guideEls.push(guidePrimary);
+
+      if (mode === 'move' && !st.isMilestone) {
+        const guideFinish = document.createElementNS(SVG_NS, 'line');
+        guideFinish.setAttribute('class', 'pp-gt-drag-guide-sub');
+        guideFinish.setAttribute('y1', '0');
+        guideFinish.setAttribute('y2', svgBodyH.toFixed(1));
+        svgEl.appendChild(guideFinish);
+        guideEls.push(guideFinish);
+      }
+    }
+
+    if (groupEl.classList) {
+      groupEl.classList.add('is-dragging');
+      if (mode !== 'move') groupEl.classList.add('is-resizing');
+    }
+    if (tlPane && tlPane.classList) {
+      tlPane.classList.add(mode === 'move' ? 'is-bar-dragging' : 'is-bar-resizing');
+    }
 
     dragSession = {
       taskId,
       mode,
       startX: ev.clientX,
       pxPerDay: scale.pxPerDay,
+      spanStartMs: scale.spanStartMs,
       origStartMs: st.startMs,
       origFinishMs: st.finishMs,
       origDur: st.durationDays,
+      origPct: st.percentComplete || 0,
       isMilestone: Boolean(st.isMilestone),
       groupEl,
+      tlPane,
+      barMain,
+      barProg,
+      resizeHandle,
+      linkDot,
+      barLabel,
+      origBarX,
+      origBarY,
+      origBarW,
+      origBarH,
+      origProgW,
+      origHandleX,
+      origLinkCx,
+      origLabelX,
+      origLabelAnchor,
+      origMsCx,
+      ghostEl,
+      guideEls,
       tipEl,
       targetStartMs: st.startMs,
       targetDur: st.durationDays,
@@ -596,21 +734,71 @@
     if (!dragSession) return;
     const dx = ev.clientX - dragSession.startX;
     const calDaysDelta = Math.round(dx / dragSession.pxPerDay);
-    const { mode, origStartMs, origFinishMs, origDur, isMilestone, cal, groupEl, tipEl } = dragSession;
+    const {
+      mode, origStartMs, origFinishMs, origDur, origPct, isMilestone, cal,
+      groupEl, tipEl, barMain, barProg, resizeHandle, linkDot, barLabel,
+      origBarX, origBarW, origMsCx, origLabelAnchor, guideEls, pxPerDay, spanStartMs,
+    } = dragSession;
     const res = M.computeDragDateResult(mode, origStartMs, origFinishMs, origDur, calDaysDelta, cal);
     dragSession.targetStartMs = res.targetStartMs;
     dragSession.targetDur = res.targetDur;
     dragSession.changed = res.changed;
 
     if (mode === 'move') {
-      groupEl.setAttribute('transform', `translate(${(res.snappedCalDelta * dragSession.pxPerDay).toFixed(1)}, 0)`);
+      const dxPx = res.snappedCalDelta * pxPerDay;
+      if (groupEl && typeof groupEl.setAttribute === 'function') {
+        groupEl.setAttribute('transform', `translate(${dxPx.toFixed(1)}, 0)`);
+      }
+      const primaryBaseX = isMilestone
+        ? (origMsCx !== null ? origMsCx : ((origStartMs + 86400000 * 0.5 - spanStartMs) / 86400000) * pxPerDay)
+        : (origBarX !== null ? origBarX : ((origStartMs - spanStartMs) / 86400000) * pxPerDay);
+      if (guideEls && guideEls[0] && typeof guideEls[0].setAttribute === 'function') {
+        const gx = (primaryBaseX + dxPx).toFixed(1);
+        guideEls[0].setAttribute('x1', gx);
+        guideEls[0].setAttribute('x2', gx);
+      }
+      if (guideEls && guideEls[1] && origBarX !== null && origBarW !== null && typeof guideEls[1].setAttribute === 'function') {
+        const fx = (origBarX + origBarW + dxPx).toFixed(1);
+        guideEls[1].setAttribute('x1', fx);
+        guideEls[1].setAttribute('x2', fx);
+      }
+      const shiftDays = res.snappedCalDelta;
+      const shiftTag = shiftDays !== 0 ? ` (${shiftDays > 0 ? `+${shiftDays}d` : `${shiftDays}d`})` : '';
       const targetFinishMs = isMilestone ? res.targetStartMs : M.addWorkOffset(res.targetStartMs, Math.max(1, origDur) - 1, cal);
       tipEl.textContent = isMilestone
-        ? `Move milestone -> ${M.formatIsoDate(res.targetStartMs)}`
-        : `Move -> ${M.formatIsoDate(res.targetStartMs)} to ${M.formatIsoDate(targetFinishMs)}`;
+        ? `Move milestone -> ${M.formatIsoDate(res.targetStartMs)}${shiftTag}`
+        : `Move -> ${M.formatIsoDate(res.targetStartMs)} to ${M.formatIsoDate(targetFinishMs)}${shiftTag}`;
     } else {
       const targetFinishMs = M.addWorkOffset(origStartMs, res.targetDur - 1, cal);
-      tipEl.textContent = `Duration: ${res.targetDur}d (Finish ${M.formatIsoDate(targetFinishMs)})`;
+      const baseX = origBarX !== null ? origBarX : ((origStartMs - spanStartMs) / 86400000) * pxPerDay;
+      const newX1 = ((targetFinishMs + 86400000 - spanStartMs) / 86400000) * pxPerDay;
+      const newBw = Math.max(5, newX1 - baseX);
+
+      if (barMain && typeof barMain.setAttribute === 'function') {
+        barMain.setAttribute('width', newBw.toFixed(1));
+      }
+      if (barProg && typeof barProg.setAttribute === 'function') {
+        const nextPw = origPct > 0 ? Math.max(4, newBw * (origPct / 100)) : 0;
+        barProg.setAttribute('width', nextPw.toFixed(1));
+      }
+      if (resizeHandle && typeof resizeHandle.setAttribute === 'function') {
+        resizeHandle.setAttribute('x', (baseX + newBw - 6).toFixed(1));
+      }
+      if (linkDot && typeof linkDot.setAttribute === 'function') {
+        linkDot.setAttribute('cx', (baseX + newBw + 4).toFixed(1));
+      }
+      if (barLabel && origLabelAnchor !== 'end' && typeof barLabel.setAttribute === 'function') {
+        barLabel.setAttribute('x', (baseX + newBw + 10).toFixed(1));
+      }
+      if (guideEls && guideEls[0] && typeof guideEls[0].setAttribute === 'function') {
+        const rx = (baseX + newBw).toFixed(1);
+        guideEls[0].setAttribute('x1', rx);
+        guideEls[0].setAttribute('x2', rx);
+      }
+
+      const durDelta = res.targetDur - origDur;
+      const durTag = durDelta !== 0 ? ` (${durDelta > 0 ? `+${durDelta}d` : `${durDelta}d`})` : '';
+      tipEl.textContent = `Duration: ${res.targetDur}d${durTag} · Finish ${M.formatIsoDate(targetFinishMs)}`;
     }
     tipEl.style.left = `${ev.clientX + 12}px`;
     tipEl.style.top = `${ev.clientY - 26}px`;
@@ -620,8 +808,7 @@
     if (!dragSession) return;
     const ds = dragSession;
     dragSession = null;
-    if (ds.tipEl && ds.tipEl.parentNode) ds.tipEl.remove();
-    if (ds.groupEl) ds.groupEl.removeAttribute('transform');
+    cleanupDragVisual(ds, !ds.changed);
 
     const S = C.state;
     const task = S.activeDoc && S.activeDoc.tasks.find(t => t.id === ds.taskId);
@@ -1492,6 +1679,12 @@
         fcView.fitPending = true;
         uiState.overlay = { type: 'flowchart' };
         render();
+      } else if (act === 'loading-check') {
+        if (typeof globalThis.ppOpenGanttRoadmapGapModal === 'function') {
+          globalThis.ppOpenGanttRoadmapGapModal(S.activeProjectId);
+        } else {
+          C.toast('Loading Check module is unavailable.', 'info');
+        }
       } else if (act === 'fc-download-svg') {
         exportActiveGanttFlowchartSvg();
       } else if (act === 'fc-print') {
@@ -2017,7 +2210,7 @@
     return { exported: true, taskCount: tasks.length, opts: allOpts };
   }
 
-  async function openProjectGanttModal(projectId) {
+  async function openProjectGanttModal(projectId, opts = {}) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
       C.toast('Projects or Setup & Data permission is required to open the Gantt schedule.', 'warning');
@@ -2035,7 +2228,18 @@
     uiState.selectedId = '';
     uiState.selectedIds = new Set();
     uiState.lastSelectedId = '';
-    uiState.overlay = null;
+    if (opts && opts.openFlowchart) {
+      uiState.flowchartOpts = {
+        ...(uiState.flowchartOpts || {}),
+        colorByDept: Boolean(uiState.colorByDept),
+        hideCompleted: Boolean(uiState.hideCompleted),
+      };
+      fcView.focusTaskId = '';
+      fcView.fitPending = true;
+      uiState.overlay = { type: 'flowchart' };
+    } else {
+      uiState.overlay = null;
+    }
     C.openSession(projectId);
     const dlg = ensureDialog();
     if (!dlg) return;
@@ -2123,6 +2327,7 @@
       tbody.querySelectorAll('button[data-pp-gantt-btn]').forEach(b => b.remove());
       C.stopPolling();
       if (isDialogOpen()) close();
+      if (typeof globalThis.ppRefreshMspButtons === 'function') globalThis.ppRefreshMspButtons();
       return;
     }
 
@@ -2160,6 +2365,7 @@
       btn.setAttribute('aria-label', `${isPhone ? 'Download complete Gantt PDF' : 'Gantt schedule'} for ${project ? project.name : projId}${count > 0 ? `, ${count} task${count === 1 ? '' : 's'}` : ''}`);
       if (btn.textContent !== label) btn.textContent = label;
     });
+    if (typeof globalThis.ppRefreshMspButtons === 'function') globalThis.ppRefreshMspButtons();
   }
 
   function renderSettingsModuleToggle() {
@@ -2229,11 +2435,15 @@
   C.state.hooks.isDialogOpen = isDialogOpen;
   C.state.hooks.onBadges = refreshProjectsTableBadges;
 
+  if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
+    globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
+    globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
+  }
   if (typeof renderDataTab === 'function') {
     const nativeRenderDataTab = renderDataTab;
     renderDataTab = function (...args) {
       const res = nativeRenderDataTab.apply(this, args);
-      refreshProjectsTableBadges();
+      if (!globalThis.ppHooks) refreshProjectsTableBadges();
       renderSettingsModuleToggle();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
@@ -2247,7 +2457,7 @@
     const nativeRenderProjectsTab = renderProjectsTab;
     renderProjectsTab = function (...args) {
       const res = nativeRenderProjectsTab.apply(this, args);
-      refreshProjectsTableBadges();
+      if (!globalThis.ppHooks) refreshProjectsTableBadges();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
       if (!locked && !inDemo && C.isGanttModuleEnabled()) {

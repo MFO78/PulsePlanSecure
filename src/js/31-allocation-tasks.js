@@ -1178,6 +1178,12 @@
             ${blockedOpenCnt > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">&#9888; ${blockedOpenCnt} blocked</span>` : ''}
           </label>
           <div class="flex items-center gap-2">
+            ${typeof ppFindActiveGanttTasksForCell === 'function' ? (() => {
+              const gMatches = ppFindActiveGanttTasksForCell(deptId, projId, targetWk, db);
+              return gMatches.length > 0
+                ? `<button type="button" onclick="if(typeof ppPullGanttTasksIntoWeeklyOps==='function')ppPullGanttTasksIntoWeeklyOps('${escapeHtml(deptId)}','${escapeHtml(projId)}','${escapeHtml(pk)}')" title="Pull ${gMatches.length} active Gantt task(s) scheduled in ${escapeHtml(targetWk)}" class="px-2 py-0.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[10px] font-bold transition">&darr; Pull Gantt (${gMatches.length})</button>`
+                : '';
+            })() : ''}
             ${selectToggleBtn}
             <span class="text-[10px] text-slate-400 hidden sm:inline">Auto-rolls unchecked tasks weekly</span>
           </div>

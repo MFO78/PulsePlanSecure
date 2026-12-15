@@ -31,7 +31,7 @@
     'ppPbsFCode', 'ppPbsFAcronym', 'ppPbsFName', 'ppPbsFHeritage', 'ppPbsFParent',
     'ppPbsFMaturity', 'ppPbsFDept', 'ppPbsFOwner', 'ppPbsFMilestone', 'ppPbsFDescription', 'ppPbsFNotes',
     'ppPbsFMechDrawing', 'ppPbsFElecDrawing', 'ppPbsFRefDoc',
-    'ppPbsFManufacturer', 'ppPbsFPartNumber', 'ppPbsFProcStatus', 'ppPbsFLeadTime', 'ppPbsFUnitCost', 'ppPbsFComponentAlt',
+    'ppPbsFManufacturer', 'ppPbsFPartNumber', 'ppPbsFProcStatus', 'ppPbsFOrderDate', 'ppPbsFLeadTime', 'ppPbsFUnitCost', 'ppPbsFComponentAlt',
     'ppPbsFQty', 'ppPbsFMass', 'ppPbsFPowerCons', 'ppPbsFPowerDiss', 'ppPbsFMtbf', 'ppPbsFLru', 'ppPbsFSpareAvail', 'ppPbsFSpareDeliv',
   ];
 
@@ -378,6 +378,7 @@
       projectMilestones: projectMilestones(db, S.activeProjectId),
       cloneSources: core.listCloneSources().map(p => ({ id: p.id, code: p.code || p.id, name: p.name || '', count: core.getItemCount(p.id) })),
       canDirSync: core.supportsDirSync(), dirName: S.dirHandle ? S.dirHandle.name : '', hasRemembered: Boolean(S.rememberedDirHandle) && !S.dirHandle,
+      isWhatIfMode: typeof core.isWhatIfMode === 'function' ? core.isWhatIfMode() : false,
       status: { text: S.syncStatusText, tone: S.syncStatusTone },
     };
   }
@@ -555,6 +556,17 @@
       : { ok: true, value: item ? (item.unitCost ?? null) : null };
     if (!unitCost.ok) return;
 
+    const rawOrderDate = val('ppPbsFOrderDate').trim();
+    const orderDateNorm = D().normalizeIsoDate(rawOrderDate);
+    if (rawOrderDate && !orderDateNorm) {
+      const det = q('details[data-pbs-section="proc"]');
+      if (det) det.open = true;
+      C().toast('Order Date must be a valid YYYY-MM-DD calendar date.', 'warning');
+      const el = q('#ppPbsFOrderDate');
+      if (el) el.focus();
+      return;
+    }
+
     const db = C().getDb();
     const maturity = P.MATURITY_OPTIONS.includes(val('ppPbsFMaturity')) ? val('ppPbsFMaturity') : 'Draft';
     const deptId = (db.departments || []).some(x => x.id === val('ppPbsFDept')) ? val('ppPbsFDept') : '';
@@ -571,6 +583,7 @@
       manufacturer: val('ppPbsFManufacturer').trim().slice(0, 140),
       partNumber: val('ppPbsFPartNumber').trim().slice(0, 120),
       procurementStatus: val('ppPbsFProcStatus').trim().slice(0, 80),
+      orderDate: orderDateNorm,
       qty: qtyVal,
       mass: mass.value,
       powerConsumption: powerConsumption.value,
@@ -1274,11 +1287,18 @@
 
   function onKeydown(e) {
     const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
-    const inEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    const inputType = tag === 'INPUT' && e.target.type ? String(e.target.type).toLowerCase() : '';
+    const inEditable = Boolean(
+      e.target && (
+        tag === 'TEXTAREA'
+        || e.target.isContentEditable
+        || (tag === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file'].includes(inputType))
+      )
+    );
     if (!inEditable && (e.ctrlKey || e.metaKey) && !e.altKey) {
       const k = e.key.toLowerCase();
-      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
-      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); undo(); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); redo(); return; }
     }
     const row = e.target.closest ? e.target.closest('[data-pbs-row]') : null;
     if (!row || e.target !== row) return;
@@ -1414,6 +1434,7 @@
 
   P.ui = {
     open, close: closeDialog, isOpen, render, bulkDeleteSelected, exportFullPdfDirect,
+    undo, redo,
     getSelectedIds: () => Array.from(ui.selectedIds),
     toggleSelectId: (id, checked = true) => {
       if (!id) return;

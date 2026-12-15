@@ -133,14 +133,27 @@
       if (msOpen && todayIso && ms.date < todayIso) {
         overdueIds.add(it.id);
       }
-      if (msOpen && todayMs !== null && it.maturity !== 'Delivered'
+      if (msOpen && it.maturity !== 'Delivered'
         && isNum(it.leadTime) && it.leadTime > 0
         && !PROC_DONE.has(String(it.procurementStatus || '').trim().toLowerCase())) {
         const msMs = parseIsoDateUtc(ms.date);
-        const etaMs = todayMs + Math.ceil(it.leadTime * 7) * 86400000;
-        if (msMs !== null && etaMs > msMs) {
-          const slipWeeks = Math.max(1, Math.ceil((etaMs - msMs) / (7 * 86400000)));
-          leadRiskMap.set(it.id, { etaIso: formatUtcIso(etaMs), milestoneDate: ms.date, slipWeeks });
+        const orderMs = it.orderDate ? parseIsoDateUtc(it.orderDate) : null;
+        const baseMs = orderMs !== null ? orderMs : todayMs;
+        if (msMs !== null && baseMs !== null) {
+          const leadDays = Math.ceil(it.leadTime * 7);
+          const etaMs = baseMs + leadDays * 86400000;
+          const orderByIso = formatUtcIso(msMs - leadDays * 86400000);
+          if (etaMs > msMs) {
+            const slipWeeks = Math.max(1, Math.ceil((etaMs - msMs) / (7 * 86400000)));
+            leadRiskMap.set(it.id, {
+              etaIso: formatUtcIso(etaMs),
+              milestoneDate: ms.date,
+              slipWeeks,
+              orderDate: orderMs !== null ? it.orderDate : '',
+              orderByIso,
+              basis: orderMs !== null ? 'orderDate' : 'today',
+            });
+          }
         }
       }
     });
@@ -213,7 +226,7 @@
         if (f.flag === 'overlap' && !(rol && rol.overlapIds && rol.overlapIds.has(it.id))) return;
       }
       if (q) {
-        const hay = `${it.code || ''} ${it.acronym || ''} ${it.name || ''} ${it.description || ''} ${it.heritage || ''} ${it.owner || ''} ${it.notes || ''} ${it.manufacturer || ''} ${it.partNumber || ''} ${it.procurementStatus || ''} ${it.mechDrawing || ''} ${it.elecDrawing || ''} ${it.refDoc || ''} ${it.componentAlt || ''}`.toLowerCase();
+        const hay = `${it.code || ''} ${it.acronym || ''} ${it.name || ''} ${it.description || ''} ${it.heritage || ''} ${it.owner || ''} ${it.notes || ''} ${it.manufacturer || ''} ${it.partNumber || ''} ${it.procurementStatus || ''} ${it.orderDate || ''} ${it.mechDrawing || ''} ${it.elecDrawing || ''} ${it.refDoc || ''} ${it.componentAlt || ''}`.toLowerCase();
         if (!hay.includes(q)) return;
       }
       matched.add(it.id);
@@ -273,7 +286,7 @@
       if (it.spareToDeliver === 'Yes' && it.spareAvailable === 'No') spareGapIds.add(it.id);
 
       const hasDocs = Boolean(it.description || it.mechDrawing || it.elecDrawing || it.refDoc);
-      const hasProc = Boolean(it.manufacturer || it.partNumber || it.procurementStatus || isNum(it.leadTime) || isNum(it.unitCost) || it.componentAlt);
+      const hasProc = Boolean(it.manufacturer || it.partNumber || it.procurementStatus || it.orderDate || isNum(it.leadTime) || isNum(it.unitCost) || it.componentAlt);
       const hasEng = Boolean(it.heritage || (isNum(it.qty) && it.qty > 1) || isNum(it.mass) || isNum(it.powerConsumption) || isNum(it.powerDissipation) || isNum(it.mtbf) || it.lru || it.spareAvailable || it.spareToDeliver);
       if (hasDocs) docsItemsCount++;
       if (hasProc) procItemsCount++;

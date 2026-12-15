@@ -284,6 +284,7 @@
     if (n.manufacturer) lines.push(`Manufacturer: ${n.manufacturer}`);
     if (n.partNumber) lines.push(`Part Number: ${n.partNumber}`);
     if (n.procurementStatus) lines.push(`Procurement: ${n.procurementStatus}`);
+    if (n.orderDate) lines.push(`Order Date: ${n.orderDate}`);
     if (isNum(n.leadTime)) lines.push(`Lead Time: ${fmtNum(n.leadTime)} wks`);
     const allowCost = typeof globalThis.ppCanAccessPbsCost === 'function'
       ? globalThis.ppCanAccessPbsCost()
@@ -409,6 +410,7 @@
     { key: 'manufacturer', label: 'Manufacturer', group: 'proc', w: 74, has: it => Boolean(it.manufacturer) },
     { key: 'partNumber', label: 'Part No.', group: 'proc', w: 80, has: it => Boolean(it.partNumber) },
     { key: 'procurementStatus', label: 'Proc. Status', group: 'proc', w: 66, has: it => Boolean(it.procurementStatus) },
+    { key: 'orderDate', label: 'Order Date', group: 'proc', w: 62, align: 'center', has: it => Boolean(it.orderDate) },
     { key: 'leadTime', label: 'Lead (wks)', group: 'proc', w: 52, align: 'right', has: it => isNum(it.leadTime) },
     { key: 'unitCost', label: 'Unit Cost', group: 'proc', w: 54, align: 'right', financeOnly: true, has: it => (typeof globalThis.ppCanAccessPbsCost === 'function' ? globalThis.ppCanAccessPbsCost() : (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance())) && isNum(it.unitCost) },
     { key: 'componentAlt', label: 'Alternative', group: 'proc', w: 80, has: it => Boolean(it.componentAlt) },
@@ -512,6 +514,7 @@
           case 'manufacturer': return item.manufacturer ? pdfSafe(item.manufacturer) : '-';
           case 'partNumber': return item.partNumber ? pdfSafe(item.partNumber) : '-';
           case 'procurementStatus': return item.procurementStatus ? pdfSafe(item.procurementStatus) : '-';
+          case 'orderDate': return item.orderDate ? pdfSafe(item.orderDate) : '-';
           case 'leadTime': {
             if (!isNum(item.leadTime)) return '-';
             if (leadRisk) {

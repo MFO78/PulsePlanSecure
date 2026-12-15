@@ -40,7 +40,7 @@
     .pp-pbs-chip-cnt { font-size: 9.5px; font-weight: 800; padding: .02rem .32rem; border-radius: 9999px; background: rgba(79, 70, 229, .12); color: #4338ca; }
     .pp-pbs-colhint { font-size: 10.5px; color: var(--text-muted, #64748b); }
     .pp-pbs-body { padding: .85rem 1.15rem; overflow-y: auto; flex: 1 1 auto; min-height: 0; min-width: 0; }
-    .pp-pbs-btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; padding: .34rem .62rem; border-radius: .55rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); color: var(--text-primary, #334155); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .pp-pbs-btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; padding: .34rem .62rem; border-radius: .55rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-card, #ffffff); color: var(--text-primary, #334155); font-size: 11.5px; font-weight: 700; cursor: pointer; transition: background-color 120ms, border-color 120ms, box-shadow 120ms; }
     .pp-pbs-btn:hover:not(:disabled) { background: var(--surface-subtle, #f1f5f9); }
     .pp-pbs-btn:disabled { opacity: .42; cursor: not-allowed; }
     .pp-pbs-btn:focus-visible, .pp-pbs-toggle:focus-visible, .pp-pbs-input:focus-visible, .pp-pbs-select:focus-visible, .pp-pbs-chip:focus-visible, .pp-pbs-pill-btn:focus-visible, .pp-pbs-textarea:focus-visible, .pp-pbs-pdf-group-toggle:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
@@ -48,6 +48,16 @@
     .pp-pbs-btn-primary:hover:not(:disabled) { background: #4338ca; }
     .pp-pbs-btn-emerald { background: #059669; border-color: #059669; color: #ffffff; }
     .pp-pbs-btn-emerald:hover:not(:disabled) { background: #047857; }
+    .pp-pbs-btn-amber { background: #d97706; border-color: #b45309; color: #ffffff; box-shadow: 0 1px 3px rgba(217,119,6,.28); }
+    .pp-pbs-btn-amber:hover:not(:disabled) { background: #b45309; border-color: #92400e; }
+    .pp-pbs-btn-violet { background: #7c3aed; border-color: #6d28d9; color: #ffffff; }
+    .pp-pbs-btn-violet:hover:not(:disabled) { background: #6d28d9; border-color: #5b21b6; }
+    .pp-pbs-btn-sky-soft { background: #f0f9ff; border-color: #7dd3fc; color: #0369a1; }
+    .pp-pbs-btn-sky-soft:hover:not(:disabled) { background: #e0f2fe; }
+    .pp-pbs-btn-teal-soft { background: #f0fdfa; border-color: #5eead4; color: #0f766e; }
+    .pp-pbs-btn-teal-soft:hover:not(:disabled) { background: #ccfbf1; }
+    .pp-pbs-btn-violet-soft { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; }
+    .pp-pbs-btn-violet-soft:hover:not(:disabled) { background: #ede9fe; }
     .pp-pbs-btn-danger { border-color: #fecdd3; background: #fff1f2; color: #be123c; }
     .pp-pbs-btn-xs { padding: .16rem .38rem; font-size: 10.5px; border-radius: .4rem; }
     .pp-pbs-input, .pp-pbs-select { padding: .32rem .55rem; border-radius: .5rem; border: 1px solid var(--border-subtle, #cbd5e1); background: var(--surface-subtle, #f8fafc); color: var(--text-primary, #0f172a); font-size: 11.5px; }
@@ -236,7 +246,17 @@
     html.dark .pp-pbs-her-Existing, body.dark .pp-pbs-her-Existing { background: #334155; color: #cbd5e1; }
     html.dark .pp-pbs-status-idle, body.dark .pp-pbs-status-idle { background: #334155; color: #e2e8f0; }
     html.dark .pp-pbs-toolbar, body.dark .pp-pbs-toolbar, html.dark .pp-pbs-filters, body.dark .pp-pbs-filters { background: #0f172a; border-color: #334155; }
-    html.dark .pp-pbs-btn:not(.pp-pbs-btn-primary):not(.pp-pbs-btn-emerald):not(.pp-pbs-btn-danger), body.dark .pp-pbs-btn:not(.pp-pbs-btn-primary):not(.pp-pbs-btn-emerald):not(.pp-pbs-btn-danger) { background: #1e293b; color: #e2e8f0; border-color: #475569; }
+    html.dark .pp-pbs-btn:not(.pp-pbs-btn-primary):not(.pp-pbs-btn-emerald):not(.pp-pbs-btn-amber):not(.pp-pbs-btn-violet):not(.pp-pbs-btn-sky-soft):not(.pp-pbs-btn-teal-soft):not(.pp-pbs-btn-violet-soft):not(.pp-pbs-btn-danger), body.dark .pp-pbs-btn:not(.pp-pbs-btn-primary):not(.pp-pbs-btn-emerald):not(.pp-pbs-btn-amber):not(.pp-pbs-btn-violet):not(.pp-pbs-btn-sky-soft):not(.pp-pbs-btn-teal-soft):not(.pp-pbs-btn-violet-soft):not(.pp-pbs-btn-danger) { background: #1e293b; color: #e2e8f0; border-color: #475569; }
+    html.dark .pp-pbs-btn-amber, body.dark .pp-pbs-btn-amber { background: #d97706; border-color: #f59e0b; color: #ffffff; }
+    html.dark .pp-pbs-btn-amber:hover:not(:disabled), body.dark .pp-pbs-btn-amber:hover:not(:disabled) { background: #b45309; }
+    html.dark .pp-pbs-btn-violet, body.dark .pp-pbs-btn-violet { background: #7c3aed; border-color: #8b5cf6; color: #ffffff; }
+    html.dark .pp-pbs-btn-violet:hover:not(:disabled), body.dark .pp-pbs-btn-violet:hover:not(:disabled) { background: #6d28d9; }
+    html.dark .pp-pbs-btn-sky-soft, body.dark .pp-pbs-btn-sky-soft { background: rgba(14,165,233,.20); border-color: rgba(56,189,248,.45); color: #bae6fd; }
+    html.dark .pp-pbs-btn-sky-soft:hover:not(:disabled), body.dark .pp-pbs-btn-sky-soft:hover:not(:disabled) { background: rgba(14,165,233,.32); }
+    html.dark .pp-pbs-btn-teal-soft, body.dark .pp-pbs-btn-teal-soft { background: rgba(20,184,166,.20); border-color: rgba(45,212,191,.48); color: #5eead4; }
+    html.dark .pp-pbs-btn-teal-soft:hover:not(:disabled), body.dark .pp-pbs-btn-teal-soft:hover:not(:disabled) { background: rgba(20,184,166,.32); }
+    html.dark .pp-pbs-btn-violet-soft, body.dark .pp-pbs-btn-violet-soft { background: rgba(124,58,237,.22); border-color: rgba(167,139,250,.48); color: #ddd6fe; }
+    html.dark .pp-pbs-btn-violet-soft:hover:not(:disabled), body.dark .pp-pbs-btn-violet-soft:hover:not(:disabled) { background: rgba(124,58,237,.34); }
     html.dark .pp-pbs-btn-danger, body.dark .pp-pbs-btn-danger { background: rgba(190,18,60,.25); color: #fda4af; border-color: #9f1239; }
     html.dark .pp-pbs-input, body.dark .pp-pbs-input, html.dark .pp-pbs-select, body.dark .pp-pbs-select { background: #0f172a; color: #e2e8f0; border-color: #475569; }
     html.dark .pp-pbs-conflict, body.dark .pp-pbs-conflict { background: rgba(180,83,9,.22); color: #fde68a; border-color: #d97706; }
@@ -351,6 +371,7 @@
       { key: 'manufacturer', label: 'Manufacturer', cls: '', has: it => Boolean(it.manufacturer) },
       { key: 'partNumber', label: 'Part No.', cls: 'pp-pbs-mono', has: it => Boolean(it.partNumber) },
       { key: 'procurementStatus', label: 'Proc. Status', cls: '', has: it => Boolean(it.procurementStatus) },
+      { key: 'orderDate', label: 'Order Date', cls: 'pp-pbs-mono pp-pbs-center', center: true, has: it => Boolean(it.orderDate) },
       { key: 'leadTime', label: 'Lead (wks)', cls: 'pp-pbs-num', right: true, has: it => isNum(it.leadTime) },
       { key: 'unitCost', label: 'Unit Cost', cls: 'pp-pbs-num', right: true, financeOnly: true, has: it => canSeeFinance() && isNum(it.unitCost) },
       { key: 'componentAlt', label: 'Alternative', cls: '', has: it => Boolean(it.componentAlt) },
@@ -434,10 +455,31 @@
       case 'manufacturer': if (item.manufacturer) { html = esc(item.manufacturer); empty = false; } break;
       case 'partNumber': if (item.partNumber) { html = esc(item.partNumber); empty = false; } break;
       case 'procurementStatus': if (item.procurementStatus) { html = `<span class="pp-pbs-pill pp-pbs-status-idle">${esc(item.procurementStatus)}</span>`; empty = false; } break;
+      case 'orderDate':
+        if (item.orderDate) {
+          let etaSub = '';
+          if (isNum(item.leadTime) && item.leadTime > 0) {
+            const om = String(item.orderDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (om) {
+              const etaMs = Date.UTC(Number(om[1]), Number(om[2]) - 1, Number(om[3])) + Math.ceil(item.leadTime * 7) * 86400000;
+              const ed = new Date(etaMs);
+              const etaIso = `${ed.getUTCFullYear()}-${String(ed.getUTCMonth() + 1).padStart(2, '0')}-${String(ed.getUTCDate()).padStart(2, '0')}`;
+              etaSub = `<span class="pp-pbs-cell-sub">ETA ${esc(etaIso)}</span>`;
+            }
+          }
+          html = `${esc(item.orderDate)}${etaSub}`;
+          empty = false;
+        }
+        break;
       case 'leadTime':
         if (isNum(item.leadTime)) {
           const risk = summary && summary.leadRiskMap ? summary.leadRiskMap.get(item.id) : null;
-          html = `${esc(fmtNum(item.leadTime))} wks${risk ? `<span class="pp-pbs-cell-sub pp-pbs-cell-err" title="Projected ETA ${esc(risk.etaIso)} is ${risk.slipWeeks}w past milestone (${esc(risk.milestoneDate)})">\u26a0 +${risk.slipWeeks}w slip</span>` : ''}`;
+          const basisTip = risk
+            ? (risk.orderDate
+              ? `Order Date ${risk.orderDate} + Lead Time -> ETA ${risk.etaIso}, ${risk.slipWeeks}w past milestone (${risk.milestoneDate})`
+              : `If ordered today -> ETA ${risk.etaIso}, ${risk.slipWeeks}w past milestone (${risk.milestoneDate}); Order by ${risk.orderByIso}`)
+            : '';
+          html = `${esc(fmtNum(item.leadTime))} wks${risk ? `<span class="pp-pbs-cell-sub pp-pbs-cell-err" title="${esc(basisTip)}">\u26a0 +${risk.slipWeeks}w slip</span>` : ''}`;
           empty = false;
         }
         break;
@@ -639,6 +681,7 @@
           ${field('Manufacturer', `<input type="text" id="ppPbsFManufacturer" list="ppPbsMfrList" class="pp-pbs-input" value="${esc(item ? item.manufacturer : '')}" placeholder="e.g., Texas Instruments" autocomplete="off" /><datalist id="ppPbsMfrList">${mfrs}</datalist>`)}
           ${field('Part Number', `<input type="text" id="ppPbsFPartNumber" class="pp-pbs-input" value="${esc(item ? item.partNumber : '')}" placeholder="e.g., LM2596S-5.0" />`)}
           ${field('Procurement / Manufacture Status', `<input type="text" id="ppPbsFProcStatus" list="ppPbsProcStatusList" class="pp-pbs-input" value="${esc(item ? item.procurementStatus : '')}" placeholder="Pick preset or type status..." autocomplete="off" /><datalist id="ppPbsProcStatusList">${procStatuses}</datalist>`)}
+          ${field('Order Date (Actual / Planned)', `<input type="date" id="ppPbsFOrderDate" class="pp-pbs-input" value="${esc(item ? (item.orderDate || '') : '')}" title="Actual or planned PO / order date. Used with Lead Time to compute projected ETA vs. Milestone and Gantt procurement start." />`)}
           ${field('Lead Time (wks)', `<input type="number" id="ppPbsFLeadTime" class="pp-pbs-input" min="0" step="any" value="${numVal(item && item.leadTime)}" placeholder="e.g., 12" />`)}
           ${canSeeFinance() ? field(`Unit Cost (${esc(curSym)}) &times; Qty`, `<input type="number" id="ppPbsFUnitCost" class="pp-pbs-input" min="0" step="any" inputmode="decimal" value="${numVal(item && item.unitCost)}" placeholder="0.00" />`) : ''}
           ${field('Component Alternative', `<input type="text" id="ppPbsFComponentAlt" class="pp-pbs-input" value="${esc(item ? item.componentAlt : '')}" placeholder="Second source / alternate part number..." />`, canSeeFinance() ? '' : 'grid-column:span 2')}
@@ -916,9 +959,9 @@
 
   function renderToolbar(ctx) {
     const folderBtn = !ctx.canDirSync ? ''
-      : ctx.dirName ? `<button type="button" class="pp-pbs-btn" id="ppPbsRelinkBtn">Folder: ${esc(ctx.dirName)}</button>`
-        : ctx.hasRemembered ? '<button type="button" class="pp-pbs-btn" id="ppPbsReconnectBtn">Reconnect Folder</button>'
-          : '<button type="button" class="pp-pbs-btn" id="ppPbsLinkFolderBtn">Link Sync Folder</button>';
+      : ctx.dirName ? `<button type="button" class="pp-pbs-btn pp-pbs-btn-teal-soft" id="ppPbsRelinkBtn">Folder: ${esc(ctx.dirName)}</button>`
+        : ctx.hasRemembered ? '<button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsReconnectBtn">Reconnect Folder</button>'
+          : '<button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsLinkFolderBtn">Link Sync Folder</button>';
     const clone = (ctx.cloneSources || []).length
       ? `<select id="ppPbsCloneSelect" class="pp-pbs-select" aria-label="Clone PBS from another project"><option value="">Clone from project...</option>${ctx.cloneSources.map(p => `<option value="${esc(p.id)}">[${esc(p.code)}] ${esc(p.name)} (${esc(p.count)})</option>`).join('')}</select>`
       : '';
@@ -935,14 +978,14 @@
       <button type="button" class="pp-pbs-btn" id="ppPbsCollapseAllBtn">Collapse All</button>
       ${renumBtn}
       ${folderBtn}
-      <button type="button" class="pp-pbs-btn" id="ppPbsSaveJsonBtn">Save JSON</button>
-      <button type="button" class="pp-pbs-btn" id="ppPbsLoadJsonBtn">Load JSON</button>
-      <button type="button" class="pp-pbs-btn" id="ppPbsExportCsvBtn">Export CSV</button>
-      <button type="button" class="pp-pbs-btn" id="ppPbsImportCsvBtn">Import CSV</button>
-      <button type="button" class="pp-pbs-btn" id="ppPbsPasteBtn">Paste Table</button>
-      <button type="button" class="pp-pbs-btn${paretoOpen ? ' pp-pbs-btn-primary' : ''}" id="ppPbsParetoBtn" aria-expanded="${paretoOpen ? 'true' : 'false'}" aria-controls="ppPbsParetoPanel" title="Analyze 80/20 Pareto drivers across Cost, Mass, Power Consumption, and Power Dissipation">Pareto ${paretoOpen ? '\u25b4' : '\u25be'}</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsSaveJsonBtn">Save JSON</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsLoadJsonBtn">Load JSON</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsExportCsvBtn">Export CSV</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsImportCsvBtn">Import CSV</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-sky-soft" id="ppPbsPasteBtn">Paste Table</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-amber${paretoOpen ? ' is-open' : ''}" id="ppPbsParetoBtn" aria-expanded="${paretoOpen ? 'true' : 'false'}" aria-controls="ppPbsParetoPanel" title="Analyze 80/20 Pareto drivers across Cost, Mass, Power Consumption, and Power Dissipation">Pareto ${paretoOpen ? '\u25b4' : '\u25be'}</button>
       <button type="button" class="pp-pbs-btn pp-pbs-btn-emerald" id="ppPbsExportSvgBtn">SVG Diagram</button>
-      <button type="button" class="pp-pbs-btn${pdfOpen ? ' pp-pbs-btn-primary' : ''}" id="ppPbsExportPdfBtn" aria-expanded="${pdfOpen ? 'true' : 'false'}" aria-controls="ppPbsPdfPanel" title="Select fields and export PBS PDF report">PDF Report ${pdfOpen ? '\u25b4' : '\u25be'}</button>
+      <button type="button" class="pp-pbs-btn pp-pbs-btn-violet${pdfOpen ? ' is-open' : ''}" id="ppPbsExportPdfBtn" aria-expanded="${pdfOpen ? 'true' : 'false'}" aria-controls="ppPbsPdfPanel" title="Select fields and export PBS PDF report">PDF Report ${pdfOpen ? '\u25b4' : '\u25be'}</button>
       ${clone}
       <input type="file" id="ppPbsJsonFileInput" accept=".json,application/json" style="display:none" tabindex="-1" />
       <input type="file" id="ppPbsCsvFileInput" accept=".csv,.tsv,.txt,text/csv" style="display:none" tabindex="-1" />
@@ -994,7 +1037,7 @@
       const on = Boolean(g[key]);
       return `<button type="button" class="pp-pbs-chip${on ? ' is-active' : ''}" data-pbs-col-group="${key}" aria-pressed="${on ? 'true' : 'false'}">${on ? '\u2713 ' : '+ '}${label}${count > 0 ? `<span class="pp-pbs-chip-cnt">${count}</span>` : ''}</button>`;
     };
-    const viewPdfBtn = '<button type="button" id="ppPbsExportPdfViewBtn" class="pp-pbs-btn pp-pbs-btn-xs" title="Export PDF with only the currently visible columns and active filters">PDF (Current View)</button>';
+    const viewPdfBtn = '<button type="button" id="ppPbsExportPdfViewBtn" class="pp-pbs-btn pp-pbs-btn-xs pp-pbs-btn-violet-soft" title="Export PDF with only the currently visible columns and active filters">PDF (Current View)</button>';
     const hint = optCols.length
       ? `<span class="pp-pbs-colhint">${optCols.length} spec col${optCols.length === 1 ? '' : 's'} inline &middot; Code, Deliverable &amp; Actions pinned</span>`
       : '';
@@ -1088,7 +1131,7 @@
         <button type="button" class="pp-pbs-btn pp-pbs-expand-win-btn" id="ppPbsExpandWinBtn" aria-pressed="${isExp ? 'true' : 'false'}" title="${isExp ? 'Restore default PBS window size' : 'Expand PBS window to full screen'}">${isExp ? '\u2921 Restore' : '\u2922 Expand'}</button>
         <button type="button" class="pp-pbs-btn" id="ppPbsCloseBtn" aria-label="Close PBS dialog">Close</button></div></header>
       ${renderToolbar(ctx)}${renderSummary(ctx)}${renderFilters(ctx)}${renderColBar(ctx, optCols)}
-      <div class="pp-pbs-body">${renderConflictPanel(ctx)}${renderNotice(ctx)}${renderParetoPanel(ctx)}${renderPdfPanel(ctx)}${renderPastePanel(ctx)}${renderEditForm(ctx)}${renderBulkBar(ctx)}
+      <div class="pp-pbs-body">${ctx.isWhatIfMode ? `<div class="pp-pbs-notice" role="status"><strong>What-If Sandbox Active:</strong> PBS changes stay isolated in memory and will only update Live storage if you <strong>Commit to Live</strong>.</div>` : ''}${renderConflictPanel(ctx)}${renderNotice(ctx)}${renderParetoPanel(ctx)}${renderPdfPanel(ctx)}${renderPastePanel(ctx)}${renderEditForm(ctx)}${renderBulkBar(ctx)}
         <div class="pp-pbs-table-wrap"><table class="pp-pbs-table${stickyCls}"><caption class="pp-pbs-sr">Product breakdown structure items</caption>
           <thead><tr>
             <th scope="col" class="pp-pbs-th-sel"><input type="checkbox" id="ppPbsSelectAllCb" aria-label="Select all visible PBS items"${allVisibleSelected ? ' checked' : ''}${visibleIds.length ? '' : ' disabled'} /></th>

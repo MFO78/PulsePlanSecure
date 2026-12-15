@@ -426,6 +426,7 @@
 
       const curMonth = getCurrentMonthKey();
       const curWeek = getCurrentWeekKey();
+      const isWeeklyOpsOrFacMobile = Boolean(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode);
 
       // 1. Swipeable Scroll-Snap Period Pill Strip with Org Health Dot
       const pillsHtml = periods.map(pk => {
@@ -571,8 +572,11 @@
                   </button>
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
-                    <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
+                      <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    </div>
                   </div>
                   ${adminCmtHtml}${adminTasksHtml}
                 </div>`;
@@ -625,8 +629,11 @@
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
                     </div>
-                    <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
+                      <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                    </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
                 </div>`;
@@ -653,8 +660,11 @@
                         class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
                   </div>
-                  <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                    class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
+                    <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                  </div>
                 </div>
                 ${cmtHtml}${tasksHtml}
               </div>`;
@@ -738,8 +748,11 @@
                   </button>
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
-                    <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
+                      <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    </div>
                   </div>
                   ${adminCmtHtml}${adminTasksHtml}
                 </div>`;
@@ -779,8 +792,11 @@
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
                     </div>
-                    <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
+                      <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                    </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
                 </div>`;
@@ -803,8 +819,11 @@
                         class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
                   </div>
-                  <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                    class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
+                    <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                  </div>
                 </div>
                 ${cmtHtml}${tasksHtml}
               </div>`;
@@ -1940,6 +1959,18 @@
                 ? 'opacity-100'
                 : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100';
               const spotSizeCls = isWideCols ? 'w-5 h-5 text-xs' : 'w-4 h-4 text-[10px]';
+              const trashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
+              const delProjBtn = (isWeeklyFocusLocked && !isPresent)
+                ? (useColorFill
+                    ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
+                         class="${spotSizeCls} rounded font-bold flex items-center justify-center opacity-80 hover:opacity-100 hover:bg-rose-600 hover:text-white transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${trashSvg}</button>`
+                    : `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
+                         class="${spotSizeCls} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${trashSvg}</button>`)
+                : '';
+              const delProjBtnAdmin = (isWeeklyFocusLocked && !isPresent)
+                ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
+                     class="${spotSizeCls} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${trashSvg}</button>`
+                : '';
               const spotlightBtn = useColorFill
                 ? `<button type="button" onclick="event.stopPropagation(); toggleSpotlightProject('${p.id}')" title="${spotlightId === p.id ? 'Clear project spotlight' : 'Spotlight this project across all departments'}" aria-label="Spotlight ${escapeHtml(p.name)}"
                      class="${spotVisCls} ${spotSizeCls} rounded font-bold flex items-center justify-center transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&#9678;</button>`
@@ -1971,6 +2002,7 @@
                         <div class="flex items-center gap-1 shrink-0">
                           ${adminSpotBtn}
                           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 shrink-0">&#9998; Admin</span>
+                          ${delProjBtnAdmin}
                         </div>
                       </div>
                       ${adminCmtHtml}${adminTasksHtml}
@@ -1991,6 +2023,7 @@
                         <div class="flex items-center gap-1 shrink-0">
                           ${spotlightBtn}
                           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                          ${delProjBtn}
                         </div>
                       </div>
                       ${cmtHtml}${tasksHtml}
@@ -2009,6 +2042,7 @@
                       <div class="flex items-center gap-1 shrink-0">
                         ${spotlightBtn}
                         <span class="text-[10px] font-bold ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+                        ${delProjBtn}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -2051,6 +2085,7 @@
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                         ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
+                        ${delProjBtn}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -2081,6 +2116,7 @@
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                       ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
+                      ${delProjBtn}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -2141,6 +2177,7 @@
 
             return `
               <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 ${cellToneCls} transition cursor-pointer"
+                tabindex="${isPresent ? '-1' : '0'}" ${!isPresent ? `data-kb-cell="1" data-kb-dept="${row.id}" data-kb-period="${pk}"` : ''}
                 ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
                 ondrop="handleCellDrop(event, '${row.id}', '${pk}')"
                 onclick="openCellDetailModal('${row.id}', '${pk}')">
@@ -2570,6 +2607,19 @@
                 ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isPresent, false)
                 : '';
               const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
+              const projTrashSize = isWideCols ? 'w-5 h-5' : 'w-4 h-4';
+              const projTrashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
+              const delProjAxisBtn = (isWeeklyFocusLocked && !isPresent)
+                ? (useColorFill
+                    ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
+                         class="${projTrashSize} rounded font-bold flex items-center justify-center opacity-80 hover:opacity-100 hover:bg-rose-600 hover:text-white transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${projTrashSvg}</button>`
+                    : `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
+                         class="${projTrashSize} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${projTrashSvg}</button>`)
+                : '';
+              const delProjAxisBtnAdmin = (isWeeklyFocusLocked && !isPresent)
+                ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
+                     class="${projTrashSize} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${projTrashSvg}</button>`
+                : '';
 
               if (!a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
                 const isTasksOnly = cellTasks.length > 0 && !cmtObj.hasAny;
@@ -2587,7 +2637,10 @@
                       style="--admin-accent:${d.color}; --accent-w:${s.pillBorderW};">
                       <div class="flex items-center justify-between gap-1.5">
                         <span class="truncate font-bold text-slate-800">${escapeHtml(d.name)}</span>
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 shrink-0">&#9998; Admin</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 shrink-0">&#9998; Admin</span>
+                          ${delProjAxisBtnAdmin}
+                        </div>
                       </div>
                       ${adminCmtHtml}${adminTasksHtml}
                     </div>`;
@@ -2602,7 +2655,10 @@
                           ${showIdentityDot ? `<span class="w-2 h-2 rounded-full ring-1 ring-white/70 shrink-0" style="background:${d.color}"></span>` : ''}
                           <span class="truncate font-bold">${escapeHtml(d.name)}</span>
                         </div>
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                          ${delProjAxisBtn}
+                        </div>
                       </div>
                       ${cmtHtml}${tasksHtml}
                     </div>`;
@@ -2613,7 +2669,10 @@
                     style="--accent-color:${d.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${d.color};">
                     <div class="flex items-center justify-between gap-1.5">
                       <span class="truncate font-semibold text-slate-700">${escapeHtml(d.name)}</span>
-                      <span class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <span class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+                        ${delProjAxisBtn}
+                      </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
                   </div>`;
@@ -2664,6 +2723,7 @@
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                         ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
+                        ${delProjAxisBtn}
                       </div>
                     </div>
                     ${cmtHtml}${tasksHtml}
@@ -2692,6 +2752,7 @@
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                       ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
+                      ${delProjAxisBtn}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -2736,6 +2797,7 @@
 
             return `
               <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 matrix-cell-normal transition cursor-pointer"
+                tabindex="${isPresent ? '-1' : '0'}" ${!isPresent ? `data-kb-cell="1" data-kb-proj="${row.id}" data-kb-period="${pk}"` : ''}
                 ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
                 ondrop="handleCellDrop(event, '${row.id}', '${pk}')"
                 onclick="openCellDetailModal('${row.id}', '${pk}')">
@@ -2949,6 +3011,9 @@
 
       wrapper.scrollLeft = keepScroll ? prevScrollLeft : 0;
       requestAnimationFrame(syncMatrixFloatingHeader);
+      if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
+        ppHooks.emit('matrix:rendered', db);
+      }
     }
 
     /* ---------- Desktop Drag-and-Drop Handlers (Cells & Row Reordering) ---------- */

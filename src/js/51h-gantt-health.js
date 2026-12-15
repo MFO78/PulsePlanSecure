@@ -212,8 +212,22 @@
         </tr>`;
     }).join('');
 
+    const masterGanttModel = typeof globalThis.ppBuildMasterPortfolioGanttModel === 'function'
+      ? globalThis.ppBuildMasterPortfolioGanttModel(db)
+      : null;
+    const masterGanttHtml = (masterGanttModel && masterGanttModel.projects.length > 0 && typeof globalThis.ppBuildMasterPortfolioGanttSvg === 'function')
+      ? `<div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 overflow-x-auto">
+           <div class="flex items-center justify-between gap-2 mb-1.5">
+             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Portfolio Master Gantt (${masterGanttModel.projects.length} scheduled)</span>
+             <span class="text-[10px] text-slate-400">Click any project bar to open its interactive Gantt</span>
+           </div>
+           ${globalThis.ppBuildMasterPortfolioGanttSvg(masterGanttModel)}
+         </div>`
+      : '';
+
     const bodyHtml = shownRows.length ? `
       ${kpisHtml}
+      ${masterGanttHtml}
       <div class="overflow-x-auto rounded-xl border border-slate-200">
         <table class="w-full text-xs text-left">
           <caption class="sr-only">Cross-project Gantt schedule health summary</caption>
@@ -239,7 +253,10 @@
           <h3 class="text-sm font-extrabold text-slate-900">Gantt Schedule Health Rollup</h3>
           <p class="text-[11px] text-slate-500">Live progress, critical path load, overdue tasks, baseline slip &amp; next milestone across scheduled projects.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Gantt health filter">${chips}</div>
+        <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Gantt health filter">
+          ${typeof globalThis.ppOpenGanttRoadmapGapModal === 'function' ? `<button type="button" class="pp-hg-chip" data-hg-loading-check="1" title="Audit Gantt schedule weeks vs Roadmap FTE allocations">Loading Check</button>` : ''}
+          ${chips}
+        </div>
       </div>
       ${bodyHtml}
     `;
@@ -253,7 +270,12 @@
           renderHealthGanttRollup();
           return;
         }
-        const gBtn = e.target && e.target.closest ? e.target.closest('button[data-hg-open-gantt]') : null;
+        const lcBtn = e.target && e.target.closest ? e.target.closest('button[data-hg-loading-check]') : null;
+        if (lcBtn && typeof globalThis.ppOpenGanttRoadmapGapModal === 'function') {
+          globalThis.ppOpenGanttRoadmapGapModal('');
+          return;
+        }
+        const gBtn = e.target && e.target.closest ? e.target.closest('[data-hg-open-gantt]') : null;
         if (gBtn && typeof openProjectGanttModal === 'function') {
           if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) return;
           openProjectGanttModal(gBtn.getAttribute('data-hg-open-gantt'));

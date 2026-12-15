@@ -465,6 +465,10 @@
                 <span class="font-semibold text-slate-800">Milestones &amp; Drift Table</span>
               </label>
               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input id="pdfIncMasterGantt" type="checkbox" ${opts.includeMasterGantt !== false ? 'checked' : ''} class="rounded text-indigo-600" />
+                <span class="font-semibold text-slate-800">Portfolio Master Gantt</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
                 <input id="pdfIncComments" type="checkbox" ${opts.includeCommentsAppendix ? 'checked' : ''} class="rounded text-indigo-600" />
                 <span class="font-semibold text-slate-800">Full Comments Appendix</span>
               </label>
@@ -522,6 +526,7 @@
         includeDeptHealth: Boolean(document.getElementById('pdfIncDeptHealth')?.checked),
         includeProjectPortfolio: Boolean(document.getElementById('pdfIncPortfolio')?.checked),
         includeMilestones: Boolean(document.getElementById('pdfIncMilestones')?.checked),
+        includeMasterGantt: Boolean(document.getElementById('pdfIncMasterGantt')?.checked),
         includeCommentsAppendix: Boolean(document.getElementById('pdfIncComments')?.checked),
         includeTasksAppendix: Boolean(document.getElementById('pdfIncTasks')?.checked),
         includeSnapshotDiff: Boolean(document.getElementById('pdfIncSnapDiff')?.checked),

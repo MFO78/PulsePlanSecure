@@ -4664,16 +4664,38 @@
       color: #f8fafc;
       background-color: #334155;
     }
-    html.dark #projectsPortfolioFilterBar {
+    html.dark #projectsPortfolioFilterBar,
+    html.dark #milestonesFilterBar,
+    html.dark #departmentsFilterBar,
+    html.dark #peopleFilterBar {
       background-color: #0f172a;
       border-color: #1e293b;
     }
-    html.dark #projectsStatusFilterPills button[aria-pressed="false"] {
+    html.dark #milestonesFilterBar select,
+    html.dark #changeLogTypeFilter {
+      background-color: #1e293b;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    html.dark #projectsStatusFilterPills button[aria-pressed="false"],
+    html.dark #milestonesStatusFilterPills button[aria-pressed="false"],
+    html.dark #peopleRoleFilterPills button[aria-pressed="false"] {
       background-color: #1e293b;
       color: #cbd5e1;
     }
-    html.dark #projectsStatusFilterPills button[aria-pressed="false"]:hover {
+    html.dark #projectsStatusFilterPills button[aria-pressed="false"]:hover,
+    html.dark #milestonesStatusFilterPills button[aria-pressed="false"]:hover,
+    html.dark #peopleRoleFilterPills button[aria-pressed="false"]:hover {
       background-color: #334155;
+    }
+    td[data-kb-cell="1"]:focus-visible {
+      outline: 2px solid #4f46e5;
+      outline-offset: -2px;
+      background-color: rgba(79, 70, 229, 0.06);
+    }
+    html.dark td[data-kb-cell="1"]:focus-visible {
+      outline-color: #818cf8;
+      background-color: rgba(129, 140, 248, 0.14);
     }
     html.dark #ppWeeklyOpsFocusBar button[aria-pressed="false"] {
       background-color: #1e293b;

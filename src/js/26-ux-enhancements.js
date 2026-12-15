@@ -515,21 +515,26 @@
     };
   }
 
-  if (typeof renderDataTab === 'function') {
-    const nativeRenderData = renderDataTab;
-    renderDataTab = function (...args) {
-      const res = nativeRenderData.apply(this, args);
-      makeSetupTablesSortable();
-      return res;
-    };
-  }
-  if (typeof renderProjectsTab === 'function') {
-    const nativeRenderProjects = renderProjectsTab;
-    renderProjectsTab = function (...args) {
-      const res = nativeRenderProjects.apply(this, args);
-      makeSetupTablesSortable();
-      return res;
-    };
+  if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
+    globalThis.ppHooks.on('data:rendered', makeSetupTablesSortable);
+    globalThis.ppHooks.on('projects:rendered', makeSetupTablesSortable);
+  } else {
+    if (typeof renderDataTab === 'function') {
+      const nativeRenderData = renderDataTab;
+      renderDataTab = function (...args) {
+        const res = nativeRenderData.apply(this, args);
+        makeSetupTablesSortable();
+        return res;
+      };
+    }
+    if (typeof renderProjectsTab === 'function') {
+      const nativeRenderProjects = renderProjectsTab;
+      renderProjectsTab = function (...args) {
+        const res = nativeRenderProjects.apply(this, args);
+        makeSetupTablesSortable();
+        return res;
+      };
+    }
   }
 
   if (typeof document.addEventListener === 'function') {

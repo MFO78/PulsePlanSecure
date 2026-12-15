@@ -71,6 +71,9 @@
     if (canTab('sync') || canTab('health')) {
       items.push({ id: 'act:snap', group: 'Actions', label: 'Freeze Baseline Snapshot', hint: 'Save named roadmap baseline', run: () => typeof openSnapshotModal === 'function' && openSnapshotModal() });
     }
+    if (!isWeeklyOpsOnly && typeof globalThis.ppOpenGanttRoadmapGapModal === 'function' && (!globalThis.__ppGantt?.core?.isGanttModuleEnabled || globalThis.__ppGantt.core.isGanttModuleEnabled())) {
+      items.push({ id: 'act:gantt_loading_check', group: 'Actions', label: 'Gantt vs. Roadmap Loading Check', hint: 'Find scheduled Gantt weeks with 0 FTE allocated', run: () => globalThis.ppOpenGanttRoadmapGapModal('') });
+    }
     if (!isWeeklyOpsOnly && (canTab('sync') || canTab('health') || canTab('matrix'))) {
       items.push({ id: 'act:pdf', group: 'Actions', label: 'Export Vector PDF Report', hint: 'Executive roadmap & health PDF', run: () => typeof openExportPdfModal === 'function' && openExportPdfModal() });
     }
@@ -143,7 +146,33 @@
             hint: 'CPM Schedule, Critical Path & Dependencies',
             run: () => ganttApi.ui.open(p.id),
           });
+          const gCount = ganttApi?.core?.getTaskCount ? ganttApi.core.getTaskCount(p.id) : 0;
+          if (gCount > 0) {
+            items.push({
+              id: `proj:gantt_fc:${p.id}`,
+              group: 'Gantt Flowcharts',
+              label: `Open Gantt Flowchart — ${title}`,
+              hint: `PERT / DAG dependency diagram (${gCount} tasks)`,
+              run: () => ganttApi.ui.open(p.id, { openFlowchart: true }),
+            });
+          }
         }
+      });
+    }
+
+    // 3b. Milestones
+    if (db && Array.isArray(db.milestones) && (canTab('projects') || canTab('matrix'))) {
+      const projMap = new Map((db.projects || []).map(pr => [pr.id, pr]));
+      db.milestones.forEach(m => {
+        if (!m) return;
+        const pr = projMap.get(m.projectId);
+        items.push({
+          id: `ms:${m.id}`,
+          group: 'Milestones',
+          label: `Milestone: ${m.title}${pr ? ` [${pr.code}]` : ''}`,
+          hint: `${m.date || 'Unscheduled'} · ${m.status || 'Pending'}`,
+          run: () => typeof openMilestoneModal === 'function' && openMilestoneModal(m.id),
+        });
       });
     }
 

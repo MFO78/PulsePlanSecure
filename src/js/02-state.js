@@ -35,6 +35,16 @@
       matrixSearch: '',
       projectsSearch: '',
       projectsStatusFilter: 'all',
+      milestonesSearch: '',
+      milestonesStatusFilter: 'all',
+      milestonesProjectFilter: 'all',
+      milestonesDeptFilter: 'all',
+      milestonesDriftFilter: 'all',
+      milestonesSourceFilter: 'all',
+      departmentsSearch: '',
+      peopleSearch: '',
+      peopleRoleFilter: 'all',
+      changeLogTypeFilter: 'all',
       filterOverOnly: false,
       filterAtRiskOnly: false,
       filterHasNotesOnly: false,
@@ -61,6 +71,7 @@
         includeDeptHealth: true,
         includeProjectPortfolio: true,
         includeMilestones: true,
+        includeMasterGantt: true,
         includeCommentsAppendix: true,
         includeTasksAppendix: true,
         includeSnapshotDiff: true,
@@ -1758,6 +1769,9 @@
       touchDBAndSave();
       renderAll();
       updateUndoRedoButtons();
+      if (globalThis.ppHooks && typeof globalThis.ppHooks.emit === 'function') {
+        globalThis.ppHooks.emit('history:changed', { action: 'undo', label: entry.label });
+      }
       showToast(`Undid: ${entry.label}`, 'info');
     }
 
@@ -1775,6 +1789,9 @@
       touchDBAndSave();
       renderAll();
       updateUndoRedoButtons();
+      if (globalThis.ppHooks && typeof globalThis.ppHooks.emit === 'function') {
+        globalThis.ppHooks.emit('history:changed', { action: 'redo', label: entry.label });
+      }
       showToast(`Redid: ${entry.label}`, 'info');
     }
 

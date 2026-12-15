@@ -1,5 +1,5 @@
 /* ============================================================================
- * 52. PULSEPLANSECURE v10.0: FULL-SCREEN GUIDED PRODUCT SHOWCASE LANDING PAGE
+ * 52. PULSEPLANSECURE v10.1: FULL-SCREEN GUIDED PRODUCT SHOWCASE LANDING PAGE
  *     - Starts in full-screen on every load unless user checks "Don't show again"
  *     - Guides visitors across 5 interactive steps; exit buttons appear ONLY on the last page
  *     - Asks confirmation before leaving and supports Back button navigation throughout
@@ -22,7 +22,7 @@
       badge: 'High-Tech',
       eyebrow: 'Built for High-Tech, Aerospace & Deep-Tech R&D',
       headline: 'Plan Complex Programmes, <span class="pp-lp-grad-text">Gantt Schedules &amp; Capacity</span> Without Cloud Exposure.',
-      lead: 'PulsePlanSecure v10.0 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
+      lead: 'PulsePlanSecure v10.1 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
       what: 'An offline-first HTML5 portfolio & capacity command centre uniting FTE roadmaps, CPM Gantt schedules, PBS trees, and Weekly Ops.',
       who: 'CTOs, Programme Directors, and Systems Engineering Leads managing sensitive R&D roadmaps under strict IP or export controls.',
       impact: 'Exposes team overloads and schedule slips early, isolates budgets via Split-DEK v2, and eliminates SaaS seat fees.',
@@ -886,7 +886,7 @@
               <button type="button" class="pp-lp-btn pp-lp-btn-danger pp-lp-btn-sm" aria-pressed="${state.sessionLocked}" onclick="ppLpToggleLock()">${state.sessionLocked ? 'Unlock Session' : 'Simulate 30m Lock'}</button>
             </div>
             <p style="font-size:0.81rem;color:var(--lp-text-soft);margin:0 0 0.78rem;">
-              Select a workspace persona to inspect how v10.0 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
+              Select a workspace persona to inspect how v10.1 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
             </p>
             <div class="pp-lp-persona-tabs" role="group" aria-label="Select RBAC persona">${personaBtns}</div>
             <div id="ppLpPersonaList" aria-live="polite">${permHtml}</div>

@@ -728,6 +728,12 @@
           active.tagName === 'SELECT' ||
           active.isContentEditable
         );
+        const activeInputType = active && active.tagName === 'INPUT' ? String(active.type || '').toLowerCase() : '';
+        const isTextUndoTarget = Boolean(active && (
+          active.tagName === 'TEXTAREA'
+          || active.isContentEditable
+          || (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file'].includes(activeInputType))
+        ));
         const landingOpen = typeof isLandingShowcaseOpen === 'function' && isLandingShowcaseOpen();
         const bootSplashOpen = typeof isBootSplashOpen === 'function' && isBootSplashOpen();
         const anyDialogOpen = isModalOpen() || Boolean(document.querySelector('dialog[open]')) || landingOpen || bootSplashOpen;
@@ -776,17 +782,41 @@
           return;
         }
 
-        // Global Undo / Redo shortcuts (Ctrl+Z / Cmd+Z / Ctrl+Y / Cmd+Shift+Z)
-        if (!isTyping && !anyDialogOpen && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        // Global Undo / Redo shortcuts (Ctrl+Z / Cmd+Z / Ctrl+Y / Cmd+Shift+Z) across workspace and open menus/modals
+        const hasStackedConfirm = Boolean(document.querySelector('#ppConfirmDialog[open], #ppChangeMyPwForm'));
+        if (!isTextUndoTarget && !landingOpen && !bootSplashOpen && !hasStackedConfirm && (e.ctrlKey || e.metaKey) && !e.altKey) {
           const k = e.key.toLowerCase();
-          if (k === 'z' && !e.shiftKey) {
+          const isUndoKey = k === 'z' && !e.shiftKey;
+          const isRedoKey = k === 'y' || (k === 'z' && e.shiftKey);
+          if (isUndoKey || isRedoKey) {
             e.preventDefault();
-            undoLastChange();
-            return;
-          }
-          if (k === 'y' || (k === 'z' && e.shiftKey)) {
-            e.preventDefault();
-            redoLastChange();
+            if (isModalOpen()) {
+              if (isUndoKey) undoLastChange();
+              else redoLastChange();
+              return;
+            }
+            const ganttDlg = document.getElementById('ppGanttDialog');
+            if (ganttDlg && (ganttDlg.open || (typeof ganttDlg.hasAttribute === 'function' && ganttDlg.hasAttribute('open')))) {
+              const gCore = globalThis.__ppGantt && globalThis.__ppGantt.core;
+              if (gCore) {
+                const ok = isUndoKey ? (typeof gCore.undo === 'function' && gCore.undo()) : (typeof gCore.redo === 'function' && gCore.redo());
+                if (ok && typeof showToast === 'function') showToast(isUndoKey ? 'Undid last Gantt change.' : 'Redid Gantt change.', 'info');
+              }
+              return;
+            }
+            const pbsDlg = document.getElementById('ppPbsDialog');
+            if (pbsDlg && (pbsDlg.open || (typeof pbsDlg.hasAttribute === 'function' && pbsDlg.hasAttribute('open')))) {
+              const pUi = globalThis.__ppPbsV2 && globalThis.__ppPbsV2.ui;
+              if (pUi && typeof pUi.undo === 'function' && typeof pUi.redo === 'function') {
+                if (isUndoKey) pUi.undo();
+                else pUi.redo();
+              } else {
+                document.getElementById(isUndoKey ? 'ppPbsUndoBtn' : 'ppPbsRedoBtn')?.click();
+              }
+              return;
+            }
+            if (isUndoKey) undoLastChange();
+            else redoLastChange();
             return;
           }
         }

@@ -166,15 +166,13 @@
     });
   }
 
-  function sortTableByColumn(table, colIdx) {
+  function applyTableSort(table, colIdx, dir) {
     const theadRow = table.tHead && table.tHead.rows[0];
     const tbody = table.tBodies && table.tBodies[0];
     if (!theadRow || !tbody) return;
-
     const th = theadRow.children[colIdx];
     if (!th) return;
-    const cur = th.getAttribute('aria-sort') || 'none';
-    const next = cur === 'none' ? 'ascending' : cur === 'ascending' ? 'descending' : 'none';
+    const next = ['none', 'ascending', 'descending'].includes(dir) ? dir : 'none';
 
     const allRows = Array.from(tbody.rows);
     allRows.forEach((tr, i) => {
@@ -227,6 +225,37 @@
     tbody.appendChild(frag);
 
     updateIndicators(theadRow, colIdx, next);
+  }
+
+  function sortTableByColumn(table, colIdx) {
+    const theadRow = table.tHead && table.tHead.rows[0];
+    if (!theadRow) return;
+    const th = theadRow.children[colIdx];
+    if (!th) return;
+    const cur = th.getAttribute('aria-sort') || 'none';
+    const next = cur === 'none' ? 'ascending' : cur === 'ascending' ? 'descending' : 'none';
+    applyTableSort(table, colIdx, next);
+  }
+
+  function reapplySort(table) {
+    if (!table || !table.tHead || !table.tBodies || !table.tBodies[0]) return false;
+    const theadRow = table.tHead.rows[0];
+    const tbody = table.tBodies[0];
+    if (!theadRow || tbody.rows.length < 2) return false;
+    const ths = Array.from(theadRow.children);
+    for (let idx = 0; idx < ths.length; idx++) {
+      const state = ths[idx].getAttribute('aria-sort');
+      if (state === 'ascending' || state === 'descending') {
+        applyTableSort(table, idx, state);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function resetSortState(table) {
+    if (!table || !table.tHead || !table.tHead.rows[0]) return;
+    updateIndicators(table.tHead.rows[0], -1, 'none');
   }
 
   function enhanceTable(table) {
@@ -332,9 +361,25 @@
     init();
   }
 
+  function reapplyInScope(scopeId) {
+    const el = document.getElementById(scopeId);
+    if (!el || typeof el.querySelectorAll !== 'function') return;
+    el.querySelectorAll('table').forEach((tbl) => {
+      enhanceTable(tbl);
+      reapplySort(tbl);
+    });
+  }
+
+  if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
+    globalThis.ppHooks.on('projects:rendered', () => reapplyInScope('tab-projects'));
+    globalThis.ppHooks.on('data:rendered', () => reapplyInScope('tab-data'));
+  }
+
   globalThis.ppTableSort = {
     enhanceTable,
     enhanceHealthAndEvolution,
+    reapplySort,
+    resetSortState,
     parseSortValue,
     compareParsed,
     _healthObserver,

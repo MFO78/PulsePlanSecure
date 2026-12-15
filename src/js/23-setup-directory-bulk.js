@@ -216,8 +216,16 @@
       mountHost.appendChild(card);
     }
 
-    const rowsHtml = peopleList.length
-      ? peopleList.map(p => `
+    const searchQ = (typeof ui !== 'undefined' && ui ? String(ui.peopleSearch || '') : '').trim().toLowerCase();
+    const roleFilter = (typeof ui !== 'undefined' && ui && ui.peopleRoleFilter) ? String(ui.peopleRoleFilter) : 'all';
+    const filteredPeople = peopleList.filter(p => {
+      if (roleFilter !== 'all' && p.role !== roleFilter) return false;
+      if (searchQ && !`${p.name || ''} ${p.role || ''}`.toLowerCase().includes(searchQ)) return false;
+      return true;
+    });
+
+    const rowsHtml = filteredPeople.length
+      ? filteredPeople.map(p => `
         <tr data-pp-row-id="${esc(p.id)}">
           <td class="pp-sel-col"><input type="checkbox" class="pp-sel-cb" data-pp-row-cb="people" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}" /></td>
           <td><strong>${esc(p.name)}</strong></td>
@@ -230,9 +238,28 @@
             <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-del-person="${esc(p.id)}">Delete</button>
           </td>
         </tr>`).join('')
-      : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted,#64748b);padding:1rem">No Project Owners or Technical Leads added yet.</td></tr>`;
+      : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted,#64748b);padding:1rem">${peopleList.length ? 'No matching people in directory.' : 'No Project Owners or Technical Leads added yet.'}</td></tr>`;
 
-    card.innerHTML = `
+    const existingBody = card.querySelector('#ppPeopleDirectoryBody');
+    if (existingBody && card.querySelector('#peopleFilterBar')) {
+      existingBody.innerHTML = rowsHtml;
+      const countEl = card.querySelector('#peopleFilteredCount');
+      if (countEl) {
+        countEl.textContent = (searchQ || roleFilter !== 'all')
+          ? `${filteredPeople.length} of ${peopleList.length}`
+          : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`;
+      }
+      const clrBtn = card.querySelector('#btnClearPeopleSearch');
+      if (clrBtn) clrBtn.classList.toggle('hidden', !searchQ);
+      card.querySelectorAll('#peopleRoleFilterPills button[data-ppl-role]').forEach(b => {
+        const on = b.getAttribute('data-ppl-role') === roleFilter;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.className = on
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      });
+    } else {
+      card.innerHTML = `
       <div class="pp-people-head">
         <div>
           <h3>Project Owners &amp; Technical Leads Directory</h3>
@@ -245,6 +272,24 @@
           </select>
           <button type="submit" class="pp-people-btn">+ Add Person</button>
         </form>
+      </div>
+      <div id="peopleFilterBar" class="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
+        <div class="relative flex-1 min-w-0 sm:max-w-xs">
+          <label for="peopleSearchInput" class="sr-only">Search people directory</label>
+          <input id="peopleSearchInput" type="text" value="${esc(typeof ui !== 'undefined' && ui ? (ui.peopleSearch || '') : '')}" placeholder="Search people..."
+            class="w-full px-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
+          <button id="btnClearPeopleSearch" type="button" aria-label="Clear people search"
+            class="${searchQ ? '' : 'hidden '}pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <div id="peopleRoleFilterPills" role="group" aria-label="Filter people by role" class="inline-flex flex-wrap items-center gap-1">
+            ${['all', ...ROLES].map(r => {
+              const on = roleFilter === r;
+              return `<button type="button" data-ppl-role="${esc(r)}" aria-pressed="${on ? 'true' : 'false'}" class="${on ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition' : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition'}">${r === 'all' ? 'All' : esc(r)}</button>`;
+            }).join('')}
+          </div>
+          <span id="peopleFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">${(searchQ || roleFilter !== 'all') ? `${filteredPeople.length} of ${peopleList.length}` : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`}</span>
+        </div>
       </div>
       <div id="ppBulkBar-people" class="pp-bulk-bar">
         <span data-pp-bulk-count="people">0 selected</span>
@@ -266,23 +311,48 @@
         </table>
       </div>`;
 
-    card.querySelector('#ppAddPersonForm')?.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const nameInput = card.querySelector('#ppPersonNameInput');
-      const roleSelect = card.querySelector('#ppPersonRoleSelect');
-      const name = (nameInput?.value || '').trim();
-      const role = ROLES.includes(roleSelect?.value) ? roleSelect.value : 'Both';
-      if (!name) return;
-      if (peopleList.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-        toast(`${name} is already in the directory.`, 'info');
-        return;
-      }
-      peopleList.push({ id: makeId('ppl'), name, role });
-      unmarkPersonRemoved(name);
-      savePeople();
-      renderPeopleDirectorySection();
-      toast(`Added ${name} (${role}).`, 'success');
-    });
+      card.querySelector('#peopleSearchInput')?.addEventListener('input', (ev) => {
+        if (typeof ui !== 'undefined' && ui) ui.peopleSearch = String(ev.target.value || '');
+        renderPeopleDirectorySection();
+      });
+      card.querySelector('#peopleSearchInput')?.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && ev.target.value) {
+          ev.stopPropagation();
+          ev.target.value = '';
+          if (typeof ui !== 'undefined' && ui) ui.peopleSearch = '';
+          renderPeopleDirectorySection();
+        }
+      });
+      card.querySelector('#btnClearPeopleSearch')?.addEventListener('click', () => {
+        const inp = card.querySelector('#peopleSearchInput');
+        if (inp) { inp.value = ''; if (typeof inp.focus === 'function') inp.focus(); }
+        if (typeof ui !== 'undefined' && ui) ui.peopleSearch = '';
+        renderPeopleDirectorySection();
+      });
+      card.querySelector('#peopleRoleFilterPills')?.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-ppl-role]') : null;
+        if (!btn) return;
+        if (typeof ui !== 'undefined' && ui) ui.peopleRoleFilter = btn.getAttribute('data-ppl-role') || 'all';
+        renderPeopleDirectorySection();
+      });
+      card.querySelector('#ppAddPersonForm')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const nameInput = card.querySelector('#ppPersonNameInput');
+        const roleSelect = card.querySelector('#ppPersonRoleSelect');
+        const name = (nameInput?.value || '').trim();
+        const role = ROLES.includes(roleSelect?.value) ? roleSelect.value : 'Both';
+        if (!name) return;
+        if (peopleList.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          toast(`${name} is already in the directory.`, 'info');
+          return;
+        }
+        peopleList.push({ id: makeId('ppl'), name, role });
+        unmarkPersonRemoved(name);
+        savePeople();
+        renderPeopleDirectorySection();
+        toast(`Added ${name} (${role}).`, 'success');
+      });
+    }
 
     card.querySelectorAll('[data-pp-role-person]').forEach(sel => {
       sel.addEventListener('change', () => {
@@ -409,6 +479,57 @@
     return tr.getAttribute('data-id') || '';
   }
 
+  function bulkUpdateMilestoneStatus(ids, nextStatus) {
+    const db = getDb();
+    const idSet = ids instanceof Set ? ids : new Set(Array.isArray(ids) ? ids.map(String) : []);
+    const valid = ['Pending', 'In Progress', 'At Risk', 'Completed'];
+    const st = valid.includes(nextStatus) ? nextStatus : 'Pending';
+    if (!idSet.size || !Array.isArray(db.milestones)) return 0;
+    if (typeof pushUndoState === 'function') pushUndoState(`Bulk status "${st}" (${idSet.size} milestones)`);
+    let count = 0;
+    db.milestones.forEach(m => {
+      if (m && idSet.has(String(m.id))) { m.status = st; count++; }
+    });
+    if (count > 0) {
+      if (typeof recordChange === 'function') recordChange('Milestone', `Bulk set ${count} milestone(s) to ${st}`);
+      else persistAppChanges();
+      if (typeof renderAll === 'function') renderAll();
+      toast(`Updated ${count} milestone(s) to ${st}.`, 'success', { undoable: true });
+    }
+    return count;
+  }
+
+  function bulkShiftMilestones(ids, deltaWeeks) {
+    const db = getDb();
+    const idSet = ids instanceof Set ? ids : new Set(Array.isArray(ids) ? ids.map(String) : []);
+    const wks = Math.trunc(Number(deltaWeeks) || 0);
+    if (!idSet.size || !wks || !Array.isArray(db.milestones)) return 0;
+    const shiftFn = typeof addDaysToISODate === 'function'
+      ? addDaysToISODate
+      : (iso, days) => {
+          const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (!m) return iso;
+          const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+          return d.toISOString().slice(0, 10);
+        };
+    if (typeof pushUndoState === 'function') pushUndoState(`Bulk shift ${idSet.size} milestone(s) by ${wks > 0 ? '+' : ''}${wks}w`);
+    let count = 0;
+    db.milestones.forEach(m => {
+      if (m && idSet.has(String(m.id)) && m.date) {
+        if (!m.baselineDate) m.baselineDate = m.date;
+        m.date = shiftFn(m.date, wks * 7);
+        count++;
+      }
+    });
+    if (count > 0) {
+      if (typeof recordChange === 'function') recordChange('Milestone', `Bulk shifted ${count} milestone(s) by ${wks > 0 ? '+' : ''}${wks}w`);
+      else persistAppChanges();
+      if (typeof renderAll === 'function') renderAll();
+      toast(`Shifted ${count} milestone(s) by ${wks > 0 ? '+' : ''}${wks}w (baseline preserved).`, 'success', { undoable: true });
+    }
+    return count;
+  }
+
   function wireBulkEventsForList(container, listKey, onDelete, onArchive, onUnarchive) {
     const bar = container.querySelector(`#ppBulkBar-${listKey}`);
     const countEl = container.querySelector(`[data-pp-bulk-count="${listKey}"]`);
@@ -475,12 +596,34 @@
       });
     }
 
+    if (listKey === 'milestones') {
+      const stBtn = container.querySelector('[data-pp-bulk-ms-apply-status]');
+      if (stBtn && !stBtn.__ppWired) {
+        stBtn.__ppWired = true;
+        stBtn.addEventListener('click', () => {
+          const ids = getChecked();
+          const sel = container.querySelector('[data-pp-bulk-ms-status]');
+          if (ids.size && sel) bulkUpdateMilestoneStatus(ids, sel.value);
+        });
+      }
+      const shBtn = container.querySelector('[data-pp-bulk-ms-shift]');
+      if (shBtn && !shBtn.__ppWired) {
+        shBtn.__ppWired = true;
+        shBtn.addEventListener('click', () => {
+          const ids = getChecked();
+          const inp = container.querySelector('[data-pp-bulk-ms-shift-wks]');
+          const wks = inp ? parseInt(inp.value, 10) : 0;
+          if (ids.size && wks) bulkShiftMilestones(ids, wks);
+        });
+      }
+    }
+
     updateBar();
   }
 
   function enhanceDataTable(tbodyId, listKey, dbCollectionKey, allowArchive) {
     const tbody = document.getElementById(tbodyId);
-    if (!tbody) return;
+    if (!tbody || typeof tbody.closest !== 'function') return;
     const table = tbody.closest('table');
     if (!table || !table.parentElement) return;
     injectStyles();
@@ -490,11 +633,23 @@
       const bar = document.createElement('div');
       bar.id = `ppBulkBar-${listKey}`;
       bar.className = 'pp-bulk-bar';
+      const msBulkControls = listKey === 'milestones'
+        ? `<select class="pp-people-select" data-pp-bulk-ms-status aria-label="Bulk milestone status">
+             <option value="Pending">Pending</option>
+             <option value="In Progress">In Progress</option>
+             <option value="At Risk">At Risk</option>
+             <option value="Completed">Completed</option>
+           </select>
+           <button type="button" class="pp-bulk-btn" data-pp-bulk-ms-apply-status>Set Status</button>
+           <input type="number" class="pp-people-input" data-pp-bulk-ms-shift-wks value="1" min="-52" max="52" style="width:3.6rem;padding:.2rem .35rem" aria-label="Weeks to shift selected milestones" />
+           <button type="button" class="pp-bulk-btn pp-bulk-btn-amber" data-pp-bulk-ms-shift>Shift wks</button>`
+        : '';
       bar.innerHTML = `
         <span data-pp-bulk-count="${listKey}">0 selected</span>
         <div class="pp-bulk-actions">
           ${allowArchive ? `<button type="button" class="pp-bulk-btn pp-bulk-btn-amber" data-pp-bulk-archive="${listKey}">Archive Selected</button>` : ''}
           ${allowArchive ? `<button type="button" class="pp-bulk-btn" data-pp-bulk-unarchive="${listKey}">Unarchive Selected</button>` : ''}
+          ${msBulkControls}
           <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-bulk-del="${listKey}">Delete Selected</button>
         </div>`;
       wrapper.insertBefore(bar, table);
@@ -511,7 +666,12 @@
     tbody.querySelectorAll('tr').forEach(tr => {
       if (tr.querySelector(`[data-pp-row-cb="${listKey}"]`)) return;
       const rowId = extractRowId(tr, listKey);
-      if (!rowId) return;
+      if (!rowId) {
+        if (tr.children.length === 1 && tr.children[0].hasAttribute && tr.children[0].hasAttribute('colspan') && theadRow) {
+          tr.children[0].colSpan = theadRow.children.length;
+        }
+        return;
+      }
       const td = document.createElement('td');
       td.className = 'pp-sel-col';
       td.innerHTML = `<input type="checkbox" class="pp-sel-cb" data-pp-row-cb="${listKey}" value="${esc(rowId)}" aria-label="Select row" />`;
@@ -606,21 +766,30 @@
     renderPeopleDirectorySection();
   }
 
-  if (typeof renderDataTab === 'function') {
-    const nativeRenderDataTab = renderDataTab;
-    renderDataTab = function (...args) {
-      const res = nativeRenderDataTab.apply(this, args);
-      enhanceAllSetupDataLists();
-      return res;
-    };
-  }
-  if (typeof renderProjectsTab === 'function') {
-    const nativeRenderProjectsTab = renderProjectsTab;
-    renderProjectsTab = function (...args) {
-      const res = nativeRenderProjectsTab.apply(this, args);
-      enhanceAllSetupDataLists();
-      return res;
-    };
+  if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
+    globalThis.ppHooks.on('data:rendered', enhanceAllSetupDataLists);
+    globalThis.ppHooks.on('projects:rendered', () => {
+      enhanceDataTable('dataProjectsBody', 'projects', 'projects', true);
+      enhanceDataTable('dataMilestonesBody', 'milestones', 'milestones', false);
+    });
+  } else {
+    if (typeof renderDataTab === 'function') {
+      const nativeRenderDataTab = renderDataTab;
+      renderDataTab = function (...args) {
+        const res = nativeRenderDataTab.apply(this, args);
+        enhanceAllSetupDataLists();
+        return res;
+      };
+    }
+    if (typeof renderProjectsTab === 'function') {
+      const nativeRenderProjectsTab = renderProjectsTab;
+      renderProjectsTab = function (...args) {
+        const res = nativeRenderProjectsTab.apply(this, args);
+        enhanceDataTable('dataProjectsBody', 'projects', 'projects', true);
+        enhanceDataTable('dataMilestonesBody', 'milestones', 'milestones', false);
+        return res;
+      };
+    }
   }
 
   if (typeof MANUAL_SECTIONS !== 'undefined' && Array.isArray(MANUAL_SECTIONS)) {
@@ -639,6 +808,9 @@
       getPeople: () => peopleList.slice(),
       addPerson(name, role) { peopleList.push({ id: makeId('ppl'), name, role: role || 'Both' }); savePeople(); },
       enhanceProjectModalFields,
+      bulkUpdateMilestoneStatus,
+      bulkShiftMilestones,
+      renderPeopleDirectorySection,
     };
   }
 })();

@@ -975,18 +975,39 @@
       return txt;
     }
 
+    function setChangeLogTypeFilter(type) {
+      ui.changeLogTypeFilter = String(type || 'all').trim() || 'all';
+      renderChangeLog();
+    }
+
     function renderChangeLog() {
       const db = getActiveDB();
       const ret = getRetentionSettings(db);
+      const allLogs = Array.isArray(db.changeLog) ? db.changeLog : [];
       const countBadge = document.getElementById('changeLogCountBadge');
-      if (countBadge) countBadge.textContent = `${(db.changeLog || []).length} / ${ret.maxChangeLog} max`;
+      if (countBadge) countBadge.textContent = `${allLogs.length} / ${ret.maxChangeLog} max`;
+
+      const typeSel = document.getElementById('changeLogTypeFilter');
+      let activeType = String(ui.changeLogTypeFilter || 'all');
+      const types = [...new Set(allLogs.map(item => String(item.type || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      if (activeType !== 'all' && !types.includes(activeType)) {
+        activeType = 'all';
+        ui.changeLogTypeFilter = 'all';
+      }
+      if (typeSel) {
+        const optsHtml = `<option value="all">All Categories</option>` +
+          types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+        if (typeSel.innerHTML !== optsHtml) typeSel.innerHTML = optsHtml;
+        typeSel.value = activeType;
+      }
 
       const searchEl = document.getElementById('changeLogSearch');
       const rawQ = (searchEl?.value || '').trim();
       const clearLogBtn = document.getElementById('btnClearChangeLogSearch');
       if (clearLogBtn) clearLogBtn.classList.toggle('hidden', !rawQ);
       const q = rawQ.toLowerCase();
-      const filtered = (db.changeLog || []).filter(item => {
+      const filtered = allLogs.filter(item => {
+        if (activeType !== 'all' && String(item.type || '').trim() !== activeType) return false;
         const safeSummary = ppSanitizeChangeLogSummary(item.summary, item.type);
         return !q ||
           safeSummary.toLowerCase().includes(q) ||

@@ -660,6 +660,10 @@
     function discardWhatIfMode() {
       ui.whatIfMode = false;
       whatIfDB = null;
+      if (typeof globalThis !== 'undefined') {
+        globalThis.__ppGantt?.core?.discardWhatIfCache?.();
+        globalThis.__ppPbsV2?.core?.discardWhatIfCache?.();
+      }
       clearUndoHistory();
       renderAll();
       showToast('What-If scenario discarded — Live DB restored', 'info');
@@ -695,6 +699,10 @@
         if (preservedGanttFolder) liveDB.settings.ganttFolder = preservedGanttFolder;
         ui.whatIfMode = false;
         whatIfDB = null;
+        if (typeof globalThis !== 'undefined') {
+          globalThis.__ppGantt?.core?.commitWhatIfCache?.();
+          globalThis.__ppPbsV2?.core?.commitWhatIfCache?.();
+        }
         clearUndoHistory();
         _undoStack.push({ label: 'Commit What-If Scenario', data: prevLiveSnapshot });
         recordChange('Scenario', 'Committed What-If sandbox scenario to Live DB');

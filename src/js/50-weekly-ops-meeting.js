@@ -1918,7 +1918,115 @@
       </div>`, 'max-w-sm');
   }
 
+  function ppDeleteWholeProjectAllocation(deptId, projId, periodKey, opts = {}) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (!deptId || !projId || !periodKey) return;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db) return;
+    const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'week';
+    const isMonth = timeUnit === 'month' || /^\d{4}-\d{2}$/.test(String(periodKey));
+    const weekKeys = isMonth
+      ? (typeof getWeeksInMonth === 'function' ? getWeeksInMonth(periodKey) : [])
+      : [String(periodKey)];
+    const weekSet = new Set(weekKeys);
+
+    const dept = (db.departments || []).find(d => d && d.id === deptId);
+    const proj = (db.projects || []).find(p => p && p.id === projId);
+    const dCode = dept ? dept.code : deptId;
+    const pCode = proj ? proj.code : projId;
+    const pName = proj ? proj.name : projId;
+
+    const alloc = typeof getAllocationForPeriod === 'function'
+      ? getAllocationForPeriod(deptId, projId, periodKey, timeUnit, db.allocations)
+      : { hasData: false, avgFte: 0 };
+    const cmt = typeof getCellProjectComments === 'function'
+      ? getCellProjectComments(deptId, projId, periodKey, timeUnit, db)
+      : { direct: '', weekEntries: [], hasAny: false };
+    const matchingTasks = Array.isArray(db.allocationTasks)
+      ? db.allocationTasks.filter(t => t && t.deptId === deptId && t.projectId === projId && weekSet.has(t.currentWeek))
+      : [];
+
+    const parts = [];
+    if (alloc.hasData && typeof formatValue === 'function' && typeof fteToDisplayValue === 'function') {
+      parts.push(`\u2022 Manpower: ${formatValue(fteToDisplayValue(alloc.avgFte, periodKey, timeUnit))}`);
+    } else if (alloc.hasData) {
+      parts.push(`\u2022 Manpower: ${Number(alloc.avgFte).toFixed(2)} FTE`);
+    }
+    if (cmt.hasAny) {
+      parts.push('\u2022 Cell comments / progress notes');
+    }
+    if (matchingTasks.length > 0) {
+      parts.push(`\u2022 ${matchingTasks.length} weekly task${matchingTasks.length === 1 ? '' : 's'}`);
+    }
+    if (parts.length === 0) {
+      parts.push('\u2022 Empty project slot');
+    }
+
+    const hdrTitle = typeof formatPeriodHeader === 'function'
+      ? formatPeriodHeader(periodKey, timeUnit).title
+      : periodKey;
+    const confirmMsg = `Delete the entire [${pCode}] ${pName} project allocation for [${dCode}] in ${hdrTitle}?\n\nThis will remove:\n${parts.join('\n')}`;
+
+    const runDelete = () => {
+      if (typeof pushUndoState === 'function') pushUndoState(`Delete project allocation [${dCode} -> ${pCode}]`);
+      if (typeof setAllocationForPeriod === 'function') {
+        setAllocationForPeriod(deptId, projId, periodKey, timeUnit, 0, db);
+      } else if (db.allocations) {
+        weekKeys.forEach(wk => { delete db.allocations[`${deptId}::${projId}::${wk}`]; });
+      }
+      if (db.comments && typeof db.comments === 'object') {
+        const directKey = typeof getCommentKey === 'function'
+          ? getCommentKey(deptId, projId, periodKey)
+          : `${deptId}::${projId}::${periodKey}`;
+        delete db.comments[directKey];
+        if (isMonth) {
+          weekKeys.forEach(wk => {
+            const wKey = typeof getCommentKey === 'function'
+              ? getCommentKey(deptId, projId, wk)
+              : `${deptId}::${projId}::${wk}`;
+            delete db.comments[wKey];
+          });
+        }
+      }
+      if (Array.isArray(db.allocationTasks) && weekSet.size > 0) {
+        db.allocationTasks = db.allocationTasks.filter(
+          t => !(t && t.deptId === deptId && t.projectId === projId && weekSet.has(t.currentWeek))
+        );
+      }
+      if (typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
+      const removedSummary = [
+        alloc.hasData ? 'FTE' : '',
+        cmt.hasAny ? 'notes' : '',
+        matchingTasks.length > 0 ? `${matchingTasks.length} task(s)` : '',
+      ].filter(Boolean).join(', ') || 'slot';
+      if (typeof recordChange === 'function') {
+        recordChange('Allocation', `Deleted whole project allocation [${dCode} -> ${pCode}] in ${periodKey} (${removedSummary})`);
+      } else if (typeof touchDBAndSave === 'function') {
+        touchDBAndSave();
+      }
+      if (opts && opts.closeModal && typeof closeModal === 'function') closeModal();
+      if (typeof triggerHaptic === 'function') triggerHaptic(12);
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') {
+        showToast(`Deleted [${pCode}] allocation in ${hdrTitle}`, 'info', { undoable: true });
+      }
+    };
+
+    if (typeof openConfirmModal === 'function') {
+      openConfirmModal(
+        'Delete Whole Allocation',
+        confirmMsg,
+        'Delete Allocation',
+        runDelete,
+        { tone: 'danger' }
+      );
+    } else {
+      runDelete();
+    }
+  }
+
   globalThis.ppGetMondayWeeklyWindow = ppGetMondayWeeklyWindow;
+  globalThis.ppDeleteWholeProjectAllocation = ppDeleteWholeProjectAllocation;
   globalThis.ppIsWeeklyOpsActive = ppIsWeeklyOpsActive;
   globalThis.ppToggleWeeklyOps = ppToggleWeeklyOps;
   globalThis.ppApplyMeetingPreset = ppApplyMeetingPreset;

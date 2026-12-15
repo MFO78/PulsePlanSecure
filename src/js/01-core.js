@@ -34,7 +34,33 @@
       style: 'glass', // 'glass' | 'solid'
     };
 
-    const PULSEPLAN_BUILD_ID = '2026-12-06-v10.0';
+    const PULSEPLAN_BUILD_ID = '2026-12-15-v10.1';
+    const ppHooks = (typeof globalThis !== 'undefined' && globalThis.ppHooks) ? globalThis.ppHooks : (() => {
+      const _listeners = Object.create(null);
+      const bus = {
+        on(evt, fn) {
+          if (!evt || typeof fn !== 'function') return () => {};
+          const list = _listeners[evt] || (_listeners[evt] = []);
+          if (!list.includes(fn)) list.push(fn);
+          return () => bus.off(evt, fn);
+        },
+        off(evt, fn) {
+          const list = _listeners[evt];
+          if (!list) return;
+          const idx = list.indexOf(fn);
+          if (idx >= 0) list.splice(idx, 1);
+        },
+        emit(evt, ...args) {
+          const list = _listeners[evt];
+          if (!list || !list.length) return;
+          list.slice().forEach(fn => {
+            try { fn(...args); } catch (_e) {}
+          });
+        },
+      };
+      if (typeof globalThis !== 'undefined') globalThis.ppHooks = bus;
+      return bus;
+    })();
     const _debugLogEntries = [];
     const MAX_DEBUG_LOG_ENTRIES = 120;
 

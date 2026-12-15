@@ -9,7 +9,7 @@
     'Manufacturer', 'Part Number', 'Procurement/Manufacture Status',
     'Mass (kg)', 'Power Consumption (W)', 'Power Dissipation (W)', 'MTBF (h)',
     'LRU', 'SPARE Available', 'SPARE to be Delivered',
-    'Lead Time (wks)', 'Component Alternative', 'Quantity', 'Unit Cost',
+    'Lead Time (wks)', 'Component Alternative', 'Quantity', 'Unit Cost', 'Order Date',
   ];
 
   const POSITIONAL_KEYS = [
@@ -19,7 +19,7 @@
     'manufacturer', 'partNumber', 'procurementStatus',
     'mass', 'powerConsumption', 'powerDissipation', 'mtbf',
     'lru', 'spareAvailable', 'spareToDeliver',
-    'leadTime', 'componentAlt', 'qty', 'unitCost',
+    'leadTime', 'componentAlt', 'qty', 'unitCost', 'orderDate',
   ];
 
   const HEADER_ALIASES = {
@@ -40,6 +40,7 @@
     manufacturer: 'manufacturer', vendor: 'manufacturer', supplier: 'manufacturer', mfr: 'manufacturer', oem: 'manufacturer',
     partnumber: 'partNumber', partno: 'partNumber', pn: 'partNumber', mpn: 'partNumber',
     procurementmanufacturestatus: 'procurementStatus', procurementstatus: 'procurementStatus', manufacturestatus: 'procurementStatus', procstatus: 'procurementStatus', mfgstatus: 'procurementStatus',
+    orderdate: 'orderDate', podate: 'orderDate', dateordered: 'orderDate', ordereddate: 'orderDate', plannedorderdate: 'orderDate', orderplaced: 'orderDate',
     masskg: 'mass', mass: 'mass', weightkg: 'mass', weight: 'mass',
     powerconsumptionw: 'powerConsumption', powerconsumption: 'powerConsumption', powercons: 'powerConsumption', powerconsw: 'powerConsumption', inputpowerw: 'powerConsumption', inputpower: 'powerConsumption',
     powerdissipationw: 'powerDissipation', powerdissipation: 'powerDissipation', powerdiss: 'powerDissipation', powerdissw: 'powerDissipation', thermaldissipationw: 'powerDissipation', heatdissipationw: 'powerDissipation',
@@ -108,6 +109,7 @@
         item.lru || '', item.spareAvailable || '', item.spareToDeliver || '',
         fmt(item.leadTime), item.componentAlt || '', item.qty != null ? String(item.qty) : '',
         ((typeof globalThis.ppCanAccessPbsCost === 'function' ? !globalThis.ppCanAccessPbsCost() : (typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance()))) ? '' : fmt(item.unitCost),
+        item.orderDate || '',
       ].map(csvCell).join(','));
     });
     return '\uFEFF' + lines.join('\r\n');
@@ -216,6 +218,11 @@
       }
 
       if (codeToId.has(code)) warnings.push(`Row ${rowNum}: duplicate code "${code}"; parent links use the first occurrence.`);
+      const rawOrderDate = get('orderDate');
+      const orderDate = rawOrderDate ? data().normalizeIsoDate(rawOrderDate) : '';
+      if (rawOrderDate && !orderDate) {
+        warnings.push(`Row ${rowNum}: invalid Order Date "${rawOrderDate}" (expected YYYY-MM-DD), ignored.`);
+      }
       const id = makeId('pbs');
       items.push({
         id, parentId: null, _parentCode: get('parentCode'), code: code.slice(0, 40), name: (get('name') || `Item ${code}`).slice(0, 200),
@@ -230,6 +237,7 @@
         manufacturer: get('manufacturer').slice(0, 140),
         partNumber: get('partNumber').slice(0, 120),
         procurementStatus: get('procurementStatus').slice(0, 80),
+        orderDate,
         qty,
         mass: parseCsvNumber(get('mass'), /\s*kg$/i, rowNum, 'Mass (kg)', warnings),
         powerConsumption: parseCsvNumber(get('powerConsumption'), /\s*w$/i, rowNum, 'Power Consumption (W)', warnings),
@@ -274,6 +282,7 @@
       parentId: it.parentId ? (idMap.get(it.parentId) || null) : null,
       milestoneId: '',
       procurementStatus: '',
+      orderDate: '',
       spareAvailable: '',
     }));
   }

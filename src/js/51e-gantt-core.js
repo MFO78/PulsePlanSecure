@@ -35,6 +35,7 @@
     conflictRemoteModified: 0,
     cache: null,
     demoCache: null,
+    whatIfCache: null,
     undoStack: [],
     redoStack: [],
     syncStatusText: 'Saved locally in browser',
@@ -64,6 +65,8 @@
     return getDb();
   }
   const isDemoMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.demoMode);
+  const isWhatIfMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.whatIfMode);
+  const isSandboxMode = () => isDemoMode() || isWhatIfMode();
   const getUserName = () => ((typeof ui !== 'undefined' && ui && ui.userName) ? ui.userName : 'Project Mgr');
   const toast = (msg, type) => { if (typeof showToast === 'function') showToast(msg, type || 'info'); };
   const getProject = (id) => (getDb().projects || []).find(p => p.id === id) || null;
@@ -184,13 +187,41 @@
       if (!S.demoCache) S.demoCache = buildDemoGanttCache();
       return S.demoCache;
     }
+    if (isWhatIfMode()) {
+      if (!S.whatIfCache) {
+        if (!S.cache) S.cache = D().loadCache();
+        S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+      }
+      return S.whatIfCache;
+    }
     if (!S.cache) S.cache = D().loadCache();
     return S.cache;
   }
 
   function persistCache() {
-    if (isDemoMode() || isSessionLocked()) return;
+    if (isSandboxMode() || isSessionLocked()) return;
     D().saveCache(getCache());
+  }
+
+  function discardWhatIfCache() {
+    S.whatIfCache = null;
+    if (S.activeProjectId) {
+      S.activeProjectId = '';
+      S.activeDoc = null;
+      S.activeScheduled = null;
+    }
+    S.hooks.onBadges();
+  }
+
+  function commitWhatIfCache() {
+    if (!S.whatIfCache) return false;
+    S.cache = JSON.parse(JSON.stringify(S.whatIfCache));
+    S.whatIfCache = null;
+    if (!isDemoMode() && !isSessionLocked()) {
+      D().saveCache(S.cache);
+    }
+    S.hooks.onBadges();
+    return true;
   }
 
   function fileNameFor(pid) {
@@ -455,13 +486,15 @@
 
     const recRes = D().reconcileDbMilestonesIntoGantt(S.activeDoc, projectId, getDb());
     recomputeSchedule({ syncMilestones: false });
-    if (recRes && recRes.changed && !isDemoMode() && !isSessionLocked()) {
+    if (recRes && recRes.changed && !isSandboxMode() && !isSessionLocked()) {
       getCache()[projectId] = S.activeDoc;
       persistCache();
     }
 
     if (isDemoMode()) {
       setSyncStatus('Demo Gantt (in-memory)', 'idle');
+    } else if (isWhatIfMode()) {
+      setSyncStatus('What-If Sandbox (in-memory)', 'idle');
     } else {
       setSyncStatus(S.dirHandle ? `Synced (${fileNameFor()})` : 'Saved locally in browser', S.dirHandle ? 'ok' : 'idle');
     }
@@ -469,7 +502,7 @@
   }
 
   async function initFolder(opts = {}) {
-    if (!isGanttModuleEnabled() || isDemoMode()) {
+    if (!isGanttModuleEnabled() || isSandboxMode()) {
       S.hooks.onBadges();
       return;
     }
@@ -490,7 +523,7 @@
   }
 
   async function tryAutoReconnectFolder(opts = {}) {
-    if (!isGanttModuleEnabled() || isDemoMode() || isSessionLocked()) return false;
+    if (!isGanttModuleEnabled() || isSandboxMode() || isSessionLocked()) return false;
     const allowPrompt = Boolean(opts && opts.allowPrompt);
     if (!S.dirHandle && supportsDirSync()) {
       if (!S.rememberedDirHandle) S.rememberedDirHandle = await loadRememberedDirHandle();
@@ -509,7 +542,7 @@
   }
 
   async function scanFolderForBadges(opts = {}) {
-    if (!isGanttModuleEnabled() || isDemoMode() || !S.dirHandle || isSessionLocked()) return 0;
+    if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || isSessionLocked()) return 0;
     if (S.isBackgroundScanning) return 0;
     S.isBackgroundScanning = true;
     S.lastBackgroundPollAt = Date.now();
@@ -646,6 +679,7 @@
 
   async function linkFolder() {
     if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); return; }
+    if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return; }
     if (!supportsDirSync()) { toast('Direct folder auto-sync requires desktop Chrome or Edge. Use Save / Load JSON in other browsers.', 'info'); return; }
     try {
       const handle = await window.showDirectoryPicker({ id: 'pulseplan-gantt-folder', mode: 'readwrite' });
@@ -670,7 +704,7 @@
   }
 
   async function syncFromFolder(opts = {}) {
-    if (!isGanttModuleEnabled() || isDemoMode() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
+    if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
     const targetProjectId = S.activeProjectId;
     const targetFileName = fileNameFor(targetProjectId);
     const project = getProject(targetProjectId);
@@ -728,7 +762,7 @@
   }
 
   async function writeToFolder(forceOverwrite) {
-    if (isDemoMode()) return false;
+    if (isSandboxMode()) return false;
     if (isSessionLocked() && !S.isFlushingForLock) return false;
     if (!S.dirHandle || !S.activeProjectId || !S.activeDoc) return false;
     if (S.isSaving) { S.saveQueued = true; return false; }
@@ -856,6 +890,12 @@
       setSyncStatus('Demo Gantt (in-memory)', 'idle');
       return;
     }
+    if (isWhatIfMode()) {
+      getCache()[S.activeProjectId] = S.activeDoc;
+      S.hooks.onBadges();
+      setSyncStatus('What-If Sandbox (in-memory)', 'idle');
+      return;
+    }
     const nextVer = (S.editVersions.get(S.activeProjectId) || 0) + 1;
     S.editVersions.set(S.activeProjectId, nextVer);
     S.dirtyProjectIds.add(S.activeProjectId);
@@ -875,7 +915,7 @@
   }
 
   async function pollOnce() {
-    if (!isGanttModuleEnabled() || isDemoMode() || !S.dirHandle || isSessionLocked()) return;
+    if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || isSessionLocked()) return;
     const dialogOpen = Boolean(S.hooks.isDialogOpen() && S.activeProjectId);
     if (!dialogOpen) {
       await scanFolderForBadges({ force: false });
@@ -954,7 +994,7 @@
   }
 
   async function flushBeforeLock() {
-    if (isDemoMode()) return;
+    if (isSandboxMode()) return;
     const waitStart = Date.now();
     while (S.isSaving && Date.now() - waitStart < 4500) {
       await new Promise(r => setTimeout(r, 60));
@@ -989,6 +1029,7 @@
     S.conflictRemoteModified = 0;
     S.cache = {};
     S.demoCache = null;
+    S.whatIfCache = null;
     clearUndo();
     S.dirtyProjectIds.clear();
     S.editVersions.clear();
@@ -1156,6 +1197,9 @@
     getSessionPassphrase,
     isGanttModuleEnabled,
     hasActiveMspLink,
+    isWhatIfMode,
+    discardWhatIfCache,
+    commitWhatIfCache,
     setSyncStatus,
     logChange,
     recomputeSchedule,

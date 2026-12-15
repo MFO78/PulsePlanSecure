@@ -1333,7 +1333,7 @@
           ? `${dispVal} ${unitShortLabel()}`
           : 'None';
         showModal(`
-          <div data-pp-simplified-modal="1" class="p-5 space-y-3.5 text-xs">
+          <div data-pp-alloc-modal="1" data-pp-simplified-modal="1" class="p-5 space-y-3.5 text-xs">
             <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
             <div class="flex items-start justify-between gap-2">
               <div>
@@ -1446,7 +1446,7 @@
       }
 
       showModal(`
-        <div class="p-5 space-y-4 text-xs">
+        <div data-pp-alloc-modal="1" class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
           <div class="flex items-center justify-between">
             <h2 id="modalTitle" class="text-base font-bold text-slate-900">${initIsAdmin ? 'Admin — Issues &amp; Meetings' : 'Allocate Manpower'}</h2>
@@ -1651,7 +1651,7 @@
       }
       if (cmtLbl) cmtLbl.textContent = isAdminProj ? 'Expected Departmental Issues & Requested Meetings (shown inside cell)' : (isSimplified ? 'Comments / Progress Notes' : 'Cell Comments / Notes (optional, shown inside cell)');
       if (cmtEl) cmtEl.placeholder = isAdminProj ? 'List expected departmental issues, risks, or requested meetings for this period...' : 'Add context, blockers, or key deliverables for this period...';
-      if (delBtn) delBtn.textContent = isAdminProj ? 'Remove Note' : 'Remove';
+      if (delBtn) delBtn.textContent = (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? 'Delete Allocation' : (isAdminProj ? 'Remove Note' : 'Remove');
       if (saveBtn) saveBtn.textContent = isAdminProj ? 'Save Admin Note' : (isSimplified ? 'Save Update' : 'Save');
       if (optSummaryBadge) {
         const rawStr = String(document.getElementById('mAllocValue')?.value ?? '').trim();
@@ -1798,6 +1798,10 @@
       const deptId = document.getElementById('mAllocDept').value;
       const projId = document.getElementById('mAllocProj').value;
       const pk = document.getElementById('mAllocPeriod').value;
+      if ((ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && typeof ppDeleteWholeProjectAllocation === 'function') {
+        ppDeleteWholeProjectAllocation(deptId, projId, pk, { closeModal: true });
+        return;
+      }
       const proj = db.projects.find(p => p.id === projId);
       const dCode = db.departments.find(d => d.id === deptId)?.code || deptId;
       const pCode = proj?.code || projId;
@@ -2941,6 +2945,14 @@
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
           <input type="hidden" id="mMsId" value="${ms ? ms.id : ''}" />
+          ${ms && (ms.externalSource === 'gantt' || String(ms.externalUid || '').startsWith('gantt:')) ? `
+            <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-[11px] flex flex-wrap items-center justify-between gap-2">
+              <span><strong>Gantt-Driven Milestone:</strong> Linked to this project&rsquo;s local Gantt schedule &mdash; manual date edits may be overwritten on the next Gantt sync.</span>
+              ${typeof openProjectGanttModal === 'function' ? `<button type="button" onclick="closeModal(); openProjectGanttModal('${ms.projectId}')" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[10px] shrink-0">Open Gantt</button>` : ''}
+            </div>` : (ms && (ms.externalSource === 'msproject' || String(ms.externalUid || '').startsWith('msp:')) ? `
+            <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-[11px]">
+              <strong>MS Project XML Milestone:</strong> Tracked via MSP monitor &mdash; manual edits may be overwritten when the linked XML updates.
+            </div>` : '')}
           <div>
             <label for="mMsTitle" class="block font-semibold text-slate-700 mb-1">Milestone Title</label>
             <input id="mMsTitle" type="text" value="${escapeHtml(ms?.title || '')}" placeholder="e.g. Beta Launch" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold" />
