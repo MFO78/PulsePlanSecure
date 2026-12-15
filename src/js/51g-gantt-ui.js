@@ -57,6 +57,7 @@
     prevCustomPxPerDay: 0,
     showCritical: true,
     showDriving: false,
+    _userToggledDriving: false,
     showDeps: true,
     hideCompleted: false,
     showBaseline: true,
@@ -807,6 +808,12 @@
     }
     tipEl.style.left = `${ev.clientX + 12}px`;
     tipEl.style.top = `${ev.clientY - 26}px`;
+  }
+
+  function syncAutoDrivingForPinnedSchedule() {
+    const sched = C.state && C.state.activeScheduled;
+    if (!sched || uiState._userToggledDriving) return;
+    uiState.showDriving = Boolean(uiState.showCritical && sched.drivingCount > sched.criticalCount);
   }
 
   function openTaskEditorById(tid) {
@@ -1657,7 +1664,7 @@
         S.activeDoc.tasks = M.outdentTask(S.activeDoc.tasks, uiState.selectedId);
         commitScheduleEdit();
       } else if (act === 'toggle-crit') { uiState.showCritical = !uiState.showCritical; render(); }
-      else if (act === 'toggle-driving') { uiState.showDriving = !uiState.showDriving; render(); }
+      else if (act === 'toggle-driving') { uiState._userToggledDriving = true; uiState.showDriving = !uiState.showDriving; render(); }
       else if (act === 'toggle-color-dept') { uiState.colorByDept = !uiState.colorByDept; render(); }
       else if (act === 'toggle-deps') { uiState.showDeps = !uiState.showDeps; render(); }
       else if (act === 'toggle-baseline') { uiState.showBaseline = !uiState.showBaseline; render(); }
@@ -1681,7 +1688,23 @@
           t.constraintType = 'ASAP';
           t.constraintDate = '';
           commitScheduleEdit(`Reset "${t.name}" to ASAP`);
+          syncAutoDrivingForPinnedSchedule();
+          render();
           C.toast(`Reset "${t.name}" constraint to ASAP.`, 'info');
+        }
+      } else if (act === 'clear-critical-pins' && S.activeDoc && S.activeScheduled) {
+        const toClear = S.activeDoc.tasks.filter(t => {
+          const st = S.activeScheduled.byId && S.activeScheduled.byId.get(t.id);
+          return st && !st.isSummary && st.isCritical && (t.constraintType === 'SNET' || t.constraintType === 'MSO');
+        });
+        if (toClear.length > 0) {
+          C.pushUndo('Reset critical pin(s) to ASAP');
+          toClear.forEach(t => { t.constraintType = 'ASAP'; t.constraintDate = ''; });
+          uiState._userToggledDriving = false;
+          commitScheduleEdit(`Reset ${toClear.length} pinned constraint(s) to ASAP`);
+          syncAutoDrivingForPinnedSchedule();
+          render();
+          showDialogFeedback(`Reset ${toClear.length} pinned date(s) to ASAP — full critical path active.`, 'info');
         }
       } else if (act === 'export-xml') {
         exportActiveGanttXml();
@@ -2174,6 +2197,8 @@
         C.replaceDoc(S.activeDoc, S.activeWasEncrypted, { syncMilestones: syncRoadmap });
         C.scheduleSave();
         C.logChange(`Imported MS Project XML (${ov.preview.stats.taskCount} tasks)`);
+        uiState._userToggledDriving = false;
+        syncAutoDrivingForPinnedSchedule();
         render();
         C.toast(`Imported ${ov.preview.stats.taskCount} tasks (${ov.preview.stats.milestoneCount} milestones) from ${ov.fileName}.`, 'success');
       } else if (form.id === 'ppGtPdfForm') {
@@ -2321,6 +2346,8 @@
       uiState.overlay = null;
     }
     C.openSession(projectId);
+    uiState._userToggledDriving = false;
+    syncAutoDrivingForPinnedSchedule();
     const dlg = ensureDialog();
     if (!dlg) return;
     render();
@@ -2330,6 +2357,7 @@
       dlg.setAttribute('open', 'open');
     }
     await C.initFolder({ allowPrompt: true });
+    syncAutoDrivingForPinnedSchedule();
     render();
   }
 
@@ -2632,6 +2660,7 @@
       uiState,
       fitAllGantt,
       openTaskEditorById,
+      syncAutoDrivingForPinnedSchedule,
       collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),
       encFormat,
       isGanttModuleEnabled: () => C.isGanttModuleEnabled(),

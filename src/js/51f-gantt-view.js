@@ -76,8 +76,11 @@
       .pp-gt-btn-sky-soft { background: #f0f9ff; border-color: #7dd3fc; color: #0369a1; font-weight: 700; }
       .pp-gt-btn-sky-soft:hover:not(:disabled) { background: #e0f2fe; }
       .pp-gt-btn-active { background: #e0e7ff; border-color: #818cf8; color: #3730a3; }
-      .pp-gt-btn-crit-active { background: #ffe4e6; border-color: #fb7185; color: #9f1239; font-weight: 700; }
-      .pp-gt-btn-drive-active { background: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: 700; }
+      .pp-gt-btn-crit-active { background: #e11d48; border-color: #be123c; color: #ffffff; font-weight: 800; box-shadow: 0 1px 4px rgba(225,29,72,.38); }
+      .pp-gt-btn-crit-active:hover:not(:disabled) { background: #be123c; border-color: #9f1239; }
+      .pp-gt-btn-drive-active { background: #d97706; border-color: #b45309; color: #ffffff; font-weight: 800; box-shadow: 0 1px 4px rgba(217,119,6,.38); }
+      .pp-gt-btn-drive-active:hover:not(:disabled) { background: #b45309; border-color: #92400e; }
+      .pp-gt-btn-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
       .pp-gt-btn-danger { background: #fff1f2; color: #be123c; border-color: #fda4af; font-weight: 700; }
       .pp-gt-btn-danger:hover:not(:disabled) { background: #ffe4e6; }
       .pp-gt-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .48rem 1rem; font-size: 11px; border-bottom: 1px solid #fde68a; background: #fffbeb; color: #92400e; flex-shrink: 0; }
@@ -144,6 +147,8 @@
       .pp-gt-ms-icon { color: #d97706; font-size: min(11px, calc(var(--gt-row-h, ${ROW_H}px) - 5px)); line-height: 1; flex-shrink: 0; }
       .pp-gt-pin-btn { display: inline-flex; align-items: center; padding: 0 3px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 3px; border: 1px solid #fcd34d; background: #fef3c7; color: #92400e; font-size: 8.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
       .pp-gt-pin-btn:hover { background: #fde68a; }
+      .pp-gt-fit-pin { display: inline-flex; align-items: center; padding: 0 2px; height: max(8px, calc(var(--gt-row-h, 16px) - 3px)); line-height: 1; border-radius: 2px; border: 1px solid #f59e0b; background: #fef3c7; color: #92400e; font-size: var(--gt-fit-font-sz, 7.5px); font-weight: 800; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-fit-pin:hover { background: #fde68a; }
       .pp-gt-dept-chip { display: inline-flex; align-items: center; padding: 0 4px; height: min(15px, calc(var(--gt-row-h, ${ROW_H}px) - 3px)); line-height: 1; border-radius: 999px; font-size: 8.5px; font-weight: 800; color: #ffffff; flex-shrink: 0; }
       .pp-gt-tl-inner { position: relative; min-height: 100%; }
       .pp-gt-tl-head { position: sticky; top: 0; z-index: 6; height: ${HEADER_H}px; background: var(--surface-subtle, #e2e8f0); overflow: hidden; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
@@ -235,8 +240,10 @@
       html.dark .pp-gt-btn-sky-soft, body.dark .pp-gt-btn-sky-soft { background: rgba(14,165,233,.20); border-color: rgba(56,189,248,.45); color: #bae6fd; }
       html.dark .pp-gt-btn-sky-soft:hover:not(:disabled), body.dark .pp-gt-btn-sky-soft:hover:not(:disabled) { background: rgba(14,165,233,.32); }
       html.dark .pp-gt-btn-active, body.dark .pp-gt-btn-active { background: rgba(79,70,229,.35); border-color: #818cf8; color: #e0e7ff; }
-      html.dark .pp-gt-btn-crit-active, body.dark .pp-gt-btn-crit-active { background: rgba(225,29,72,.38); border-color: #fb7185; color: #fecdd3; }
-      html.dark .pp-gt-btn-drive-active, body.dark .pp-gt-btn-drive-active { background: rgba(217,119,6,.32); border-color: #fbbf24; color: #fde68a; }
+      html.dark .pp-gt-btn-crit-active, body.dark .pp-gt-btn-crit-active { background: #e11d48; border-color: #fb7185; color: #ffffff; box-shadow: 0 1px 4px rgba(244,63,94,.42); }
+      html.dark .pp-gt-btn-crit-active:hover:not(:disabled), body.dark .pp-gt-btn-crit-active:hover:not(:disabled) { background: #be123c; }
+      html.dark .pp-gt-btn-drive-active, body.dark .pp-gt-btn-drive-active { background: #d97706; border-color: #fbbf24; color: #ffffff; box-shadow: 0 1px 4px rgba(245,158,11,.42); }
+      html.dark .pp-gt-btn-drive-active:hover:not(:disabled), body.dark .pp-gt-btn-drive-active:hover:not(:disabled) { background: #b45309; }
       html.dark .pp-gt-btn-danger, body.dark .pp-gt-btn-danger { background: rgba(190,18,60,.22); color: #fda4af; border-color: rgba(244,63,94,.45); }
       html.dark .pp-gt-btn-danger:hover:not(:disabled), body.dark .pp-gt-btn-danger:hover:not(:disabled) { background: rgba(225,29,72,.32); }
       html.dark .pp-gt-drag-ghost, body.dark .pp-gt-drag-ghost { fill: rgba(148,163,184,.16); stroke: #94a3b8; }
@@ -253,7 +260,8 @@
       html.dark .pp-gt-banner-info, body.dark .pp-gt-banner-info { background: rgba(14,165,233,.18); color: #bae6fd; border-color: rgba(56,189,248,.35); }
       html.dark .pp-gt-banner-crit, body.dark .pp-gt-banner-crit { background: rgba(225,29,72,.20); color: #fecdd3; border-color: rgba(251,113,133,.38); }
       html.dark .pp-gt-cycle-chip, body.dark .pp-gt-cycle-chip { background: rgba(15,23,42,.75); color: #fecdd3; border-color: rgba(251,113,133,.5); }
-      html.dark .pp-gt-pin-btn, body.dark .pp-gt-pin-btn { background: rgba(217,119,6,.28); color: #fde68a; border-color: rgba(251,191,36,.45); }
+      html.dark .pp-gt-pin-btn, body.dark .pp-gt-pin-btn,
+      html.dark .pp-gt-fit-pin, body.dark .pp-gt-fit-pin { background: rgba(217,119,6,.28); color: #fde68a; border-color: rgba(251,191,36,.45); }
       html.dark table.pp-gt-table tbody tr, body.dark table.pp-gt-table tbody tr { border-color: #1e293b; }
       html.dark table.pp-gt-table tbody tr:nth-child(even), body.dark table.pp-gt-table tbody tr:nth-child(even) { background: rgba(30,41,59,.42); }
       html.dark table.pp-gt-table tbody tr.pp-gt-row-sum, body.dark table.pp-gt-table tbody tr.pp-gt-row-sum { background: rgba(51,65,85,.56); }
@@ -667,10 +675,10 @@
           </g>`);
       } else {
         const deptObj = uiState.colorByDept && r.deptId ? deptMap[r.deptId] : null;
-        let bgCol = isDone ? '#a7f3d0' : (isCrit ? '#fecdd3' : (isDrive ? '#fef3c7' : '#c7d2fe'));
+        let bgCol = isDone ? '#a7f3d0' : (isCrit ? '#fda4af' : (isDrive ? '#fef3c7' : '#c7d2fe'));
         let fgCol = isDone ? '#059669' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#4f46e5'));
-        let brCol = isDone ? '#047857' : (isCrit ? '#be123c' : (isDrive ? '#d97706' : '#4338ca'));
-        let brW = (isDrive && !isCrit && !isDone) ? '2' : (rowH < 12 ? '0.8' : '1.1');
+        let brCol = isDone ? '#047857' : (isCrit ? '#e11d48' : (isDrive ? '#d97706' : '#4338ca'));
+        let brW = isCrit ? (rowH < 12 ? '1.4' : '1.7') : ((isDrive && !isCrit && !isDone) ? '2' : (rowH < 12 ? '0.8' : '1.1'));
         if (deptObj && deptObj.color && !isDone) {
           bgCol = hexToRgba(deptObj.color, 0.22);
           fgCol = deptObj.color;
@@ -1158,6 +1166,7 @@
                     : `<span style="width:var(--gt-caret-sz,12px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
                   ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
                   ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
+                  ${!r.isSummary && (r.constraintType === 'MSO' || r.constraintType === 'SNET') ? `<button type="button" class="pp-gt-fit-pin" data-gt-act="clear-constraint" data-task-id="${esc(r.id)}" title="Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — click to reset to ASAP">PIN</button>` : ''}
                   ${showExtra && !r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}">${esc(deptMap[r.deptId].code)}</span>` : ''}
                   <span class="pp-gt-fit-txt" style="${r.isSummary ? 'font-weight:800' : ''}">${esc(r.name)}</span>
                   <button type="button" class="pp-gt-fit-edit" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task, duration, dates &amp; predecessors">&#9998;</button>
@@ -1221,6 +1230,18 @@
             : `<span>Check predecessor links on ${scheduled.cycleWarnings.length} task(s).</span>`}
         </div>
         ${cycleDetails.length > 0 ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-danger" data-gt-act="fix-cycles" title="Remove the offending circular link(s)">Fix Cycles</button>` : ''}
+      </div>` : '';
+
+    const pinnedCritRows = (scheduled.tasks || []).filter(r => !r.isSummary && r.isCritical && (r.constraintType === 'SNET' || r.constraintType === 'MSO'));
+    const pinCutBannerHtml = (uiState.showCritical && scheduled.drivingCount > scheduled.criticalCount && pinnedCritRows.length > 0) ? `
+      <div class="pp-gt-banner">
+        <span><strong>Pinned date limits Critical Path:</strong> ${pinnedCritRows.slice(0, 2).map(r => `#${r.rowNum} ${esc(r.name)} (${esc(r.constraintType)} ${esc(r.constraintDate)})`).join(', ')}${pinnedCritRows.length > 2 ? ` +${pinnedCritRows.length - 2} more` : ''} gives upstream tasks positive float, leaving ${scheduled.criticalCount} zero-float item(s) while ${scheduled.drivingCount} task(s) form the Driving Path.</span>
+        <div class="pp-gt-group">
+          ${!uiState.showDriving
+            ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-amber" data-gt-act="toggle-driving">Show Driving Path (${scheduled.drivingCount})</button>`
+            : `<span class="pp-gt-badge pp-gt-badge-warn">Showing Driving Path (${scheduled.drivingCount})</span>`}
+          <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="clear-critical-pins" title="Reset pinned constraint(s) to ASAP so the full Critical Path turns red">Reset Pin${pinnedCritRows.length > 1 ? 's' : ''} to ASAP</button>
+        </div>
       </div>` : '';
 
     return `
@@ -1291,8 +1312,8 @@
               ${departments.map(d => `<option value="${esc(d.id)}" ${uiState.filterDept === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
             </select>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="scroll-today" title="Scroll timeline to Today">Today</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showCritical ? 'pp-gt-btn-crit-active' : 'pp-gt-btn-danger'}" data-gt-act="toggle-crit">Critical Path</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDriving ? 'pp-gt-btn-drive-active' : 'pp-gt-btn-amber-soft'}" data-gt-act="toggle-driving" title="Highlight the longest driving predecessor chain (even behind pinned dates with positive float) — select any row to trace its driving predecessors">Driving Path</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showCritical ? 'pp-gt-btn-crit-active' : ''}" data-gt-act="toggle-crit" aria-pressed="${uiState.showCritical ? 'true' : 'false'}" title="${uiState.showCritical ? 'Critical Path highlighting is ON — click to hide' : 'Critical Path highlighting is OFF — click to show'}">${uiState.showCritical ? '&#10003; Critical Path' : '<span class="pp-gt-btn-dot" style="background:#e11d48"></span> Critical Path'}</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDriving ? 'pp-gt-btn-drive-active' : ''}" data-gt-act="toggle-driving" aria-pressed="${uiState.showDriving ? 'true' : 'false'}" title="${uiState.showDriving ? 'Driving Path highlighting is ON — click to hide (select any row to trace its driving predecessors)' : 'Driving Path highlighting is OFF — click to highlight longest driving predecessor chain behind pinned dates'}">${uiState.showDriving ? '&#10003; Driving Path' : '<span class="pp-gt-btn-dot" style="background:#d97706"></span> Driving Path'}</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.colorByDept ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-color-dept" title="Color task bars by owning department">Color: Dept</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDeps ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-deps">Deps</button>
             ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showBaseline !== false ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-baseline">Baseline</button>` : ''}
@@ -1337,6 +1358,7 @@
           </div>` : ''}
 
         ${cycleBannerHtml}
+        ${pinCutBannerHtml}
 
         <div class="pp-gt-split" style="--gt-split-w:${Math.round(uiState.splitWidthPx || 620)}px;--gt-row-h:${effectiveRowH}px;--gt-input-h:${Math.max(12, Math.min(26, effectiveRowH - 4))}px;--gt-caret-sz:${Math.max(8, Math.min(20, effectiveRowH - 4))}px;--gt-caret-font:${effectiveRowH <= 10 ? 7 : (effectiveRowH <= 20 ? 10 : 12)}px;--gt-cb-sz:${effectiveRowH <= 18 ? 11 : (effectiveRowH <= 22 ? 12 : 13)}px;--gt-fit-box-sz:${Math.max(4, Math.min(11, effectiveRowH - 3))}px;--gt-font-sz:${effectiveRowH <= 18 ? 9.5 : (effectiveRowH <= 22 ? 10 : (effectiveRowH <= 26 ? 10.5 : 11.5))}px;--gt-fit-font-sz:${effectiveRowH <= 6 ? 5.5 : (effectiveRowH <= 9 ? 6.8 : (effectiveRowH <= 12 ? 8 : (effectiveRowH <= 15 ? 8.8 : 9.5)))}px;--gt-date-sz:${effectiveRowH <= 18 ? 9 : (effectiveRowH <= 22 ? 9.5 : 10.5)}px">
           <div id="ppGtGridPane" class="pp-gt-grid-pane">

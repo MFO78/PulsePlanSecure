@@ -939,14 +939,6 @@
         drivingPredsById.set(id, []);
         return;
       }
-      const meta = metaById.get(id);
-      const t = meta.task;
-      const cType = (t.constraintType === 'MSO' || t.constraintType === 'SNET') ? t.constraintType : 'ASAP';
-      const cDateMs = parseIsoDate(t.constraintDate);
-      if (cType === 'MSO' && Number.isFinite(cDateMs)) {
-        drivingPredsById.set(id, []);
-        return;
-      }
       const dur = leafDur.get(id);
       let maxReqEs = -Infinity;
       const candidates = [];

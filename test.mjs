@@ -15226,6 +15226,130 @@ test('Regression pack: Fit All editability, multi-workstream CPM critical path, 
   assert.equal(html.includes('data-pp-bulk-clear="people"') && html.includes('data-pp-bulk-clear="${listKey}"'), true, 'Bulk selection floating bars include Clear selection control');
 });
 
+test('Gantt Critical/Driving toggle contrast, MSO predecessor driving trace, auto-driving on pinned schedules & Fit All PIN reset', () => {
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const prevSched = gt.core.state.activeScheduled;
+    const prevCrit = gt.uiState.showCritical;
+    const prevDrive = gt.uiState.showDriving;
+    const prevManual = gt.uiState._userToggledDriving;
+
+    // 1) MSO-pinned final milestone with predecessors still traces full upstream Driving Path
+    const msoDoc = gt.data.createEmptyGantt({ id: 'p_110', code: 'P110', name: 'Pinned MSO' }, 'Tester', 'p_110');
+    msoDoc.projectStart = '2026-10-05';
+    msoDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    msoDoc.tasks = [
+      { id: 'a1', parentId: null, name: 'Build Hardware', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 'a2', parentId: null, name: 'Site Acceptance', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 'a1', type: 'FS', lagDays: 0 }], constraintType: 'MSO', constraintDate: '2026-11-02' },
+    ];
+    const msoSched = gt.cpm.scheduleGantt(msoDoc);
+
+    // 2) Button states OFF vs ON
+    const uiBothOff = { zoom: 'week', customPxPerDay: 0, rowHeight: 34, fitAll: false, showCritical: false, showDriving: false, showDeps: true, hideCompleted: false, showBaseline: false, colorByDept: false, filterDept: 'all', splitWidthPx: 600, expanded: false };
+    const htmlOff = gt.view.buildDialogHtml({
+      project: { id: 'p_110', code: 'P110', name: 'Pinned MSO' },
+      doc: msoDoc, scheduled: msoSched, uiState: uiBothOff, syncText: 'Saved', syncTone: 'ok',
+      canUndo: false, canRedo: false, selectedId: '', canIndent: false, canOutdent: false,
+      hasConflict: false, mspLinkedFile: '', hasPassphrase: false, timelineWidth: 680, timelineHeight: 480,
+      overlay: null, pdfOpts: {}, companyHolidays: [], departments: [],
+    });
+
+    const uiBothOn = { ...uiBothOff, showCritical: true, showDriving: true };
+    const htmlOn = gt.view.buildDialogHtml({
+      project: { id: 'p_110', code: 'P110', name: 'Pinned MSO' },
+      doc: msoDoc, scheduled: msoSched, uiState: uiBothOn, syncText: 'Saved', syncTone: 'ok',
+      canUndo: false, canRedo: false, selectedId: '', canIndent: false, canOutdent: false,
+      hasConflict: false, mspLinkedFile: '', hasPassphrase: false, timelineWidth: 680, timelineHeight: 480,
+      overlay: null, pdfOpts: {}, companyHolidays: [], departments: [],
+    });
+
+    // 3) Compact Fit All renders clickable PIN button with zero <input> elements
+    const fitDoc = gt.data.createEmptyGantt({ id: 'p_110f', code: 'P110F', name: 'Compact Pin' }, 'Tester', 'p_110f');
+    fitDoc.projectStart = '2026-10-05';
+    fitDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    fitDoc.tasks = Array.from({ length: 42 }, (_, idx) => ({
+      id: 'k_' + (idx + 1),
+      parentId: null,
+      name: 'Step ' + (idx + 1),
+      durationDays: 2,
+      percentComplete: 0,
+      isMilestone: false,
+      predecessors: idx > 0 ? [{ taskId: 'k_' + idx, type: 'FS', lagDays: 0 }] : [],
+      constraintType: idx === 41 ? 'SNET' : 'ASAP',
+      constraintDate: idx === 41 ? '2027-04-09' : '',
+    }));
+    const fitSched = gt.cpm.scheduleGantt(fitDoc);
+    const fitHtml = gt.view.buildDialogHtml({
+      project: { id: 'p_110f', code: 'P110F', name: 'Compact Pin' },
+      doc: fitDoc, scheduled: fitSched,
+      uiState: { ...uiBothOff, zoom: 'fit', fitAll: true, showCritical: true, showDriving: false },
+      syncText: 'Saved', syncTone: 'ok', canUndo: false, canRedo: false, selectedId: '',
+      canIndent: false, canOutdent: false, hasConflict: false, mspLinkedFile: '', hasPassphrase: false,
+      timelineWidth: 680, timelineHeight: 420, overlay: null, pdfOpts: {}, companyHolidays: [], departments: [],
+    });
+    const fitTbody = (fitHtml.match(/<tbody>([\\s\\S]*?)<\\/tbody>/) || ['', ''])[1];
+
+    // 4) syncAutoDrivingForPinnedSchedule auto-enables on pinned cutoff, resets when unpinned, respects user override
+    gt.uiState.showCritical = true;
+    gt.uiState._userToggledDriving = false;
+    gt.core.state.activeScheduled = msoSched;
+    gt.syncAutoDrivingForPinnedSchedule();
+    const autoOnPinned = gt.uiState.showDriving;
+
+    gt.uiState._userToggledDriving = true;
+    gt.uiState.showDriving = false;
+    gt.syncAutoDrivingForPinnedSchedule();
+    const respectsManualOff = gt.uiState.showDriving === false;
+
+    const unpinnedDoc = gt.data.createEmptyGantt({ id: 'p_110u', code: 'P110U', name: 'Unpinned' }, 'Tester', 'p_110u');
+    unpinnedDoc.projectStart = '2026-10-05';
+    unpinnedDoc.calendar = { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: false };
+    unpinnedDoc.tasks = [
+      { id: 'u1', parentId: null, name: 'A', durationDays: 5, percentComplete: 0, isMilestone: false, predecessors: [] },
+      { id: 'u2', parentId: null, name: 'B', durationDays: 0, percentComplete: 0, isMilestone: true, predecessors: [{ taskId: 'u1', type: 'FS', lagDays: 0 }] },
+    ];
+    gt.core.state.activeScheduled = gt.cpm.scheduleGantt(unpinnedDoc);
+    gt.uiState._userToggledDriving = false;
+    gt.syncAutoDrivingForPinnedSchedule();
+    const autoOffUnpinned = gt.uiState.showDriving === false;
+
+    gt.core.state.activeScheduled = prevSched;
+    gt.uiState.showCritical = prevCrit;
+    gt.uiState.showDriving = prevDrive;
+    gt.uiState._userToggledDriving = prevManual;
+
+    return {
+      msoCriticalCount: msoSched.criticalCount,
+      msoDrivingCount: msoSched.drivingCount,
+      msoDrivingIds: Array.from(msoSched.drivingPathIds).sort(),
+      htmlOff,
+      htmlOn,
+      fitTbody,
+      fitHasBannerPinName: fitHtml.includes('Step 42') && fitHtml.includes('data-gt-act="clear-critical-pins"'),
+      autoOnPinned,
+      respectsManualOff,
+      autoOffUnpinned,
+    };
+  })()`, ctx);
+
+  assert.equal(out.msoCriticalCount === 1 && out.msoDrivingCount === 2, true, 'MSO milestone with predecessors keeps 1 critical item and traces 2-node upstream Driving Path');
+  assert.deepEqual(out.msoDrivingIds, ['a1', 'a2'], 'MSO Driving Path includes upstream predecessor a1');
+
+  const critBtnOff = (out.htmlOff.match(/<button[^>]*data-gt-act="toggle-crit"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+  const driveBtnOff = (out.htmlOff.match(/<button[^>]*data-gt-act="toggle-driving"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+  const critBtnOn = (out.htmlOn.match(/<button[^>]*data-gt-act="toggle-crit"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+  const driveBtnOn = (out.htmlOn.match(/<button[^>]*data-gt-act="toggle-driving"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+
+  assert.equal(critBtnOff.includes('aria-pressed="false"') && !critBtnOff.includes('pp-gt-btn-crit-active') && critBtnOff.includes('pp-gt-btn-dot'), true, 'Critical Path button OFF uses neutral style + red dot + aria-pressed=false');
+  assert.equal(driveBtnOff.includes('aria-pressed="false"') && !driveBtnOff.includes('pp-gt-btn-drive-active') && driveBtnOff.includes('pp-gt-btn-dot'), true, 'Driving Path button OFF uses neutral style + amber dot + aria-pressed=false');
+  assert.equal(critBtnOn.includes('aria-pressed="true"') && critBtnOn.includes('pp-gt-btn-crit-active') && critBtnOn.includes('&#10003; Critical Path'), true, 'Critical Path button ON uses solid active class + checkmark + aria-pressed=true');
+  assert.equal(driveBtnOn.includes('aria-pressed="true"') && driveBtnOn.includes('pp-gt-btn-drive-active') && driveBtnOn.includes('&#10003; Driving Path'), true, 'Driving Path button ON uses solid active class + checkmark + aria-pressed=true');
+
+  assert.equal(out.fitTbody.includes('pp-gt-fit-pin') && out.fitTbody.includes('data-gt-act="clear-constraint"') && !/<input/i.test(out.fitTbody), true, 'Compact Fit All rows render clickable PIN reset without <input> elements');
+  assert.equal(out.fitHasBannerPinName, true, 'Pinned-cut banner identifies blocking task and provides Reset Pin(s) to ASAP button');
+  assert.equal(out.autoOnPinned === true && out.respectsManualOff === true && out.autoOffUnpinned === true, true, 'syncAutoDrivingForPinnedSchedule enables Driving Path automatically on pinned cutoffs and respects manual toggles');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
