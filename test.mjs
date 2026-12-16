@@ -15350,12 +15350,13 @@ test('Gantt Critical/Driving toggle contrast, MSO predecessor driving trace, aut
   assert.equal(out.autoOnPinned === true && out.respectsManualOff === true && out.autoOffUnpinned === true, true, 'syncAutoDrivingForPinnedSchedule enables Driving Path automatically on pinned cutoffs and respects manual toggles');
 });
 
-test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/Weekly/Facilitator/Health->Gantt flows, mobile gate & auto-stop', () => {
+test('17-Step Interactive AeroNova Story Walkthrough: bottom-left larger card, all Health/Setup/Sync sub-tabs, limited RBAC user & dialog-close fixes', () => {
   assert.equal(html.includes('id="ppLpStartWalkthroughBtn"'), true, 'Product Showcase Launch page renders Walkthrough button');
   assert.equal(html.includes('id="ppLpWalkthroughBox"') && html.includes('pp-lp-desktop-only'), true, 'Showcase renders dedicated bottom desktop-only Walkthrough box');
   assert.equal(/id="btnDemoWalkthrough"[^>]*class="[^"]*\bhidden\b[^"]*\bmd:inline-flex\b/.test(html) || /class="[^"]*\bhidden\b[^"]*\bmd:inline-flex\b[^>]*id="btnDemoWalkthrough"/.test(html), true, 'Demo Mode banner hides Walkthrough button on mobile');
-  assert.equal(html.includes("id:'act:demo_walkthrough'") || html.includes("id: 'act:demo_walkthrough'"), true, 'Command Palette includes Start 14-Step Story Walkthrough command');
-  assert.equal(html.includes('@keyframes wtPulse') && html.includes('#ppWtPin') && html.includes('.wt-rl'), true, 'Bundle compiles spotlight CSS, pin, and role pill styles');
+  assert.equal(html.includes("id:'act:demo_walkthrough'") || html.includes("id: 'act:demo_walkthrough'"), true, 'Command Palette includes Start 17-Step Company Story Walkthrough command');
+  assert.equal(html.includes('inset:auto auto 1rem 1rem') && html.includes('31.5rem') && html.includes('13.5px'), true, 'Walkthrough card anchors bottom-left with enlarged width and readable typography');
+  assert.equal(html.includes('@keyframes wtPulse') && html.includes('#ppWtPin') && html.includes('.wt-rl') && html.includes('.wt-sc'), true, 'Bundle compiles spotlight CSS, pin, role pill, and story box styles');
 
   const syncStorageStart = html.indexOf('id="syncPanel-storage"');
   const syncSecurityStart = html.indexOf('id="syncPanel-security"');
@@ -15418,7 +15419,8 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
     };
     const pbsDlgStub = mkDlg('ppPbsDialog');
     const ganttDlgStub = mkDlg('ppGanttDialog');
-    document.getElementById = (id) => (id === 'ppLandingOverlay' ? lpStub : (id === 'ppPbsDialog' ? pbsDlgStub : (id === 'ppGanttDialog' ? ganttDlgStub : prevGetById.call(document, id))));
+    const finDlgStub = mkDlg('ppFinVaultModalBg');
+    document.getElementById = (id) => (id === 'ppLandingOverlay' ? lpStub : (id === 'ppPbsDialog' ? pbsDlgStub : (id === 'ppGanttDialog' ? ganttDlgStub : (id === 'ppFinVaultModalBg' ? finDlgStub : prevGetById.call(document, id)))));
 
     try {
       // Showcase Launch page renders #ppLpWalkthroughBox OUTSIDE .pp-lp-launch-paths and at bottom
@@ -15442,7 +15444,7 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       const showcaseClosed = !isLandingShowcaseOpen();
       const inDemoOnLaunch = ui.demoMode === true;
       const steps = wt.getSteps();
-      const allHaveExplanations = steps.length === 14 && steps.every(s => s.role && s.story && s.story.length > 20 && s.what && s.what.length > 20 && s.tip && s.tip.length > 15);
+      const allHaveExplanations = steps.length === 17 && steps.every(s => s.role && s.story && s.story.length > 20 && s.what && s.what.length > 20 && s.tip && s.tip.length > 15);
       const rolesPresent = ['PM', 'Dept Lead', 'Facilitator', 'Executive', 'Admin'].every(r => steps.some(s => s.role === r));
       const s0 = wt.getState();
       const instr0 = wt.getActiveInstruction();
@@ -15550,7 +15552,7 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       wt.emitForTest('fac-min');
       const afterS10 = wt.getState(); // idx 10 (health_audit)
 
-      // Act 4 (Executive): Step 11 explicitly guides Exit Focus -> Health & Audit -> Budget/Audit -> Step 12 Delivery + real PBS -> Gantt push
+      // Act 4 (Director): Step 11 (Capacity -> Delivery -> real PBS -> Gantt push) & Step 12 (Budget -> Baselines & Audit)
       const instrHltExitFocus = wt.getActiveInstruction();
       ppToggleWeeklyFacilitator(false);
       wt.evaluate();
@@ -15558,33 +15560,65 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       ui.activeTab = 'health';
       ui.healthSubTab = 'capacity';
       wt.evaluate();
-      const instrHltSub = wt.getActiveInstruction();
-      ui.healthSubTab = 'budget';
+      const instrHltDelivNav = wt.getActiveInstruction();
+      ui.healthSubTab = 'delivery';
       wt.evaluate();
-      const afterS11 = wt.getState(); // idx 11 (health_push)
-
-      wt.goCurrent(); // opens Health -> Delivery
       const instrHealthPush = wt.getActiveInstruction();
       ppPushPbsItemToGantt('p_nova', 'n_1_1_1_1');
       wt.evaluate();
-      const afterS12 = wt.getState(); // idx 12 (setup)
+      const afterS11 = wt.getState(); // idx 11 (health_budget_audit)
 
-      // Act 5 (Admin): Step 13 Setup & Step 14 Sync & PDF -> finished === true
+      ui.healthSubTab = 'budget';
+      wt.evaluate();
+      const instrHltEvo = wt.getActiveInstruction();
+      ui.healthSubTab = 'evolution';
+      wt.evaluate();
+      const afterS12 = wt.getState(); // idx 12 (setup_depts_people)
+
+      // Act 5 (Admin): Steps 13-14 all Setup sub-tabs (Departments -> People + add person -> Settings + save)
       ui.activeTab = 'data';
       ui.dataSubTab = 'departments';
       wt.evaluate();
-      const instrSetupMid = wt.getActiveInstruction();
+      const instrSetupPpl = wt.getActiveInstruction();
       ui.dataSubTab = 'people';
       wt.evaluate();
-      const afterS13 = wt.getState(); // idx 13 (export_sync)
+      const instrAddEng = wt.getActiveInstruction();
+      demoDB.peopleDirectory = demoDB.peopleDirectory || [];
+      demoDB.peopleDirectory.push({ id: 'p_wt_eng', name: 'Alex Mercer', role: 'Owner' });
+      wt.evaluate();
+      const afterS13 = wt.getState(); // idx 13 (setup_settings)
 
+      ui.dataSubTab = 'settings';
+      wt.evaluate();
+      const instrSettingsSave = wt.getActiveInstruction();
+      wt.emitForTest('settings-save');
+      const afterS14 = wt.getState(); // idx 14 (sync_storage)
+
+      // Act 5 (Admin): Steps 15-17 all Data & Sync sub-tabs (Storage + Finance Vault -> Security + Limited RBAC User -> Exports + PDF)
       ui.activeTab = 'sync';
       ui.syncSubTab = 'storage';
       wt.evaluate();
-      const instrSyncMid = wt.getActiveInstruction();
+      const instrFinOpen = wt.getActiveInstruction();
+      finDlgStub.setOpen(true);
+      wt.evaluate();
+      const instrFinClose = wt.getActiveInstruction();
+      finDlgStub.setOpen(false);
+      wt.evaluate();
+      const afterS15 = wt.getState(); // idx 15 (sync_security_user)
+
       ui.syncSubTab = 'security';
       wt.evaluate();
-      const afterS14 = wt.getState(); // finished === true
+      const instrTeamOpen = wt.getActiveInstruction();
+      wt.emitForTest('team-open');
+      const instrLimitedUser = wt.getActiveInstruction();
+      wt.createDemoLimitedUserForTest('Maya Lin', 'contributor');
+      const afterS16 = wt.getState(); // idx 16 (sync_exports)
+
+      ui.syncSubTab = 'exports';
+      wt.evaluate();
+      const instrSyncPdf = wt.getActiveInstruction();
+      wt.emitForTest('sync-pdf');
+      const afterS17 = wt.getState(); // finished === true
 
       // Exiting Demo Mode auto-stops active walkthrough
       wt.start({ stepIndex: 0 });
@@ -15630,12 +15664,27 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
           && instrFac1?.spot.includes('ppStepFacilitatorDept')
           && instrFac2?.spot.includes('ppCopyWeeklyMeetingMinutes')
           && afterS10.idx === 10,
-        healthExitOk: instrHltExitFocus?.spot.includes('ppToggleWeeklyFacilitator(false)')
+        healthAllSubtabsOk: instrHltExitFocus?.spot.includes('ppToggleWeeklyFacilitator(false)')
           && instrHltNav?.spot === '#nav-health'
-          && instrHltSub?.spot.includes('#healthSubnav-budget')
-          && afterS11.idx === 11,
-        healthPushOk: instrHealthPush?.spot.includes('data-hlt-push-gantt') && afterS12.idx === 12,
-        setupSyncOk: instrSetupMid?.spot.includes('#subnav-people') && afterS13.idx === 13 && instrSyncMid?.spot.includes('#syncSubnav-security') && afterS14.finished === true && afterS14.completed.length >= 12,
+          && instrHltDelivNav?.spot === '#healthSubnav-delivery'
+          && instrHealthPush?.spot.includes('data-hlt-push-gantt')
+          && afterS11.idx === 11
+          && instrHltEvo?.spot === '#healthSubnav-evolution'
+          && afterS12.idx === 12,
+        setupAllSubtabsOk: instrSetupPpl?.spot === '#subnav-people'
+          && instrAddEng?.spot.includes('#ppPersonNameInput')
+          && afterS13.idx === 13
+          && instrSettingsSave?.spot.includes('#accent-indigo')
+          && afterS14.idx === 14,
+        syncAndUserOk: instrFinOpen?.spot === '#syncHeroFinBtn'
+          && instrFinClose?.spot.includes('#ppFinCloseBtn')
+          && afterS15.idx === 15
+          && instrTeamOpen?.spot === '#syncHeroTeamBtn'
+          && instrLimitedUser?.spot.includes('[data-pp-role-preset="contributor"]')
+          && afterS16.idx === 16
+          && instrSyncPdf?.spot.includes('openExportPdfModal')
+          && afterS17.finished === true
+          && afterS17.completed.length >= 15,
         activeBeforeExit,
         activeAfterDemoExit,
         liveUntouched,
@@ -15665,8 +15714,8 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
   assert.equal(out.hasBottomBox && out.outsidePaths, true, 'Walkthrough CTA renders in large full-width box at bottom of Showcase Launch page');
   assert.equal(out.blockedOnMobile, true, 'Walkthrough refuses to start on narrow mobile viewports (<768px)');
   assert.equal(out.showcaseClosed && out.inDemoOnLaunch, true, 'launchFromShowcase("walkthrough") dismisses Showcase and enters isolated Demo Mode');
-  assert.equal(out.stepCount, 14, 'Expanded story walkthrough defines all 14 interactive steps');
-  assert.equal(out.allHaveExplanations && out.rolesPresent, true, 'Every step includes role persona plus clear What + Why copy across all 5 roles');
+  assert.equal(out.stepCount, 17, 'AeroNova company story walkthrough defines all 17 interactive steps');
+  assert.equal(out.allHaveExplanations && out.rolesPresent, true, 'Every step includes role persona, story scene, What + Why across all 5 roles');
   assert.equal(out.s0Idx === 0 && out.instr0Pin.length > 0 && out.afterForceSkipIdx === 1, true, 'Starts at Step 1 and Skip advances unconditionally even during pending advance');
   assert.equal(out.instrP1MidSpot.includes('#projectsSearchInput') && out.afterS1Idx === 1 && out.instrMsMidSpot.includes('#milestonesSearchInput') && out.afterS2Idx === 2, true, 'Act 1 (PM): Portfolio search & Milestones filter advance to PBS v2');
   assert.equal(out.pbsFlowOk, true, 'Step 3 (PM): PBS explicitly returns to Portfolio, opens #ppPbsDialog, enforces Procurement/Edit/Pareto & closes via dialog open state');
@@ -15674,8 +15723,9 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
   assert.equal(out.roadmapAvoidsTaskCheckbox && out.afterS6Idx === 6 && out.afterS7Idx === 7 && out.scenariosFlowOk, true, 'Act 2 (Dept Lead): Roadmap avoids .pp-task-cb, Undo works, and Step 8 guides Fix -> Filters & Display -> Pipeline toggle');
   assert.equal(out.weeklyFlowOk, true, 'Step 9 (Dept Lead): Pre-Monday Weekly Ops + Task creation & checkbox completion advance to Facilitator');
   assert.equal(out.facFlowOk, true, 'Act 3 (Facilitator): Guides Exit Weekly Ops -> Facilitate -> Next dept -> Minutes draft cleanly');
-  assert.equal(out.healthExitOk && out.healthPushOk, true, 'Act 4 (Executive): Guides Exit Focus -> Health & Audit -> Delivery & real ppPushPbsItemToGantt');
-  assert.equal(out.setupSyncOk, true, 'Act 5 (Admin): Setup People/Settings & Sync/PDF complete all 14 story steps');
+  assert.equal(out.healthAllSubtabsOk, true, 'Act 4 (Director): Guides Exit Focus -> all 4 Health sub-tabs (Capacity, Delivery + PBS->Gantt, Budget, Baselines & Audit)');
+  assert.equal(out.setupAllSubtabsOk, true, 'Act 5 (Admin): Walks all 3 Setup sub-tabs (Departments -> People + Add Person -> Workspace Settings)');
+  assert.equal(out.syncAndUserOk, true, 'Act 5 (Admin): Walks all 3 Data & Sync sub-tabs (Storage + Finance Vault -> Security + Limited RBAC User -> Exports + PDF) & finishes');
   assert.equal(out.activeBeforeExit === true && out.activeAfterDemoExit === false, true, 'Exiting Demo Mode automatically stops walkthrough');
   assert.equal(out.liveUntouched, true, 'Walkthrough leaves Live DB completely untouched');
 });

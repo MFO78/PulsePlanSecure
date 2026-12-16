@@ -707,6 +707,16 @@ function minifyJs(src) {
         i += 2;
         continue;
       }
+      if (ch === '\n') {
+        emitRaw('\n');
+        i++;
+        let j = i;
+        while (j < len && (code[j] === ' ' || code[j] === '\t')) j++;
+        if (j > i && j < len && code[j] === '<' && j + 1 < len && /[a-zA-Z/!]/.test(code[j + 1])) {
+          i = j;
+        }
+        continue;
+      }
       emitRaw(ch);
       i++;
       continue;

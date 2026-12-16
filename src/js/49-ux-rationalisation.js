@@ -84,8 +84,8 @@
     if (!isWeeklyOpsOnly && !(typeof ppIsStandardUser === 'function' && ppIsStandardUser()) && !(typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen())) {
       items.push({
         id: 'act:demo_walkthrough', group: 'Actions',
-        label: 'Start 14-Step Story Walkthrough',
-        hint: 'Hands-on role-based story with live highlights on the isolated Demo DB',
+        label: 'Start 17-Step Company Story Walkthrough',
+        hint: 'AeroNova Systems story across every tab, sub-tab & limited-user RBAC',
         run: () => typeof startDemoWalkthrough === 'function' && startDemoWalkthrough(),
       });
     }
