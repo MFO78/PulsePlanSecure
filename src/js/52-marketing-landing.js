@@ -998,7 +998,7 @@
               <span style="font-size:0.76rem;font-weight:800;color:var(--lp-brand-pill-text);">Isolated from Live DB &rarr;</span>
             </button>
             <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-path-card is-clickable is-featured" onclick="launchFromShowcase('walkthrough')">
-              <div><span class="pp-lp-tag">&#9654; 10-STEP GUIDED TOUR</span><strong style="display:block;font-size:.95rem;margin-top:.4rem">Hands-On Demo Walkthrough</strong><p style="margin:.25rem 0 0;font-size:.78rem;color:var(--lp-text-soft);line-height:1.4">Step-by-step missions on the Demo DB with live action detection.</p></div>
+              <div><span class="pp-lp-tag">&#9654; 12-STEP GUIDED TOUR</span><strong style="display:block;font-size:.95rem;margin-top:.4rem">Hands-On Demo Walkthrough</strong><p style="margin:.25rem 0 0;font-size:.78rem;color:var(--lp-text-soft);line-height:1.4">Guided missions with live action highlights on the Demo DB.</p></div>
               <span style="font-size:.76rem;font-weight:800;color:var(--lp-brand-pill-text)">Start Guided Missions &rarr;</span>
             </button>`}
 

@@ -15350,10 +15350,11 @@ test('Gantt Critical/Driving toggle contrast, MSO predecessor driving trace, aut
   assert.equal(out.autoOnPinned === true && out.respectsManualOff === true && out.autoOffUnpinned === true, true, 'syncAutoDrivingForPinnedSchedule enables Driving Path automatically on pinned cutoffs and respects manual toggles');
 });
 
-test('10-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, isolated demo action detection & auto-stop', () => {
-  assert.equal(html.includes('id="ppLpStartWalkthroughBtn"'), true, 'Product Showcase Launch page renders 10-Step Walkthrough button');
-  assert.equal(html.includes('id="btnDemoWalkthrough"'), true, 'Demo Mode banner renders 10-Step Walkthrough button');
-  assert.equal(html.includes("id:'act:demo_walkthrough'") || html.includes("id: 'act:demo_walkthrough'"), true, 'Command Palette includes Start 10-Step Demo Walkthrough command');
+test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, sub-step spotlight & pointer guidance, auto-detection & auto-stop', () => {
+  assert.equal(html.includes('id="ppLpStartWalkthroughBtn"'), true, 'Product Showcase Launch page renders Walkthrough button');
+  assert.equal(html.includes('id="btnDemoWalkthrough"') && html.includes('12-Step Walkthrough'), true, 'Demo Mode banner renders 12-Step Walkthrough button');
+  assert.equal(html.includes("id:'act:demo_walkthrough'") || html.includes("id: 'act:demo_walkthrough'"), true, 'Command Palette includes Start 12-Step Demo Walkthrough command');
+  assert.equal(html.includes('@keyframes wtPulse') && html.includes('#ppWtPin'), true, 'Bundle compiles animated pulsing spotlight CSS and floating action pointer #ppWtPin');
 
   const out = vm.runInContext(`(() => {
     const wt = globalThis.__ppWalkthroughTestApi;
@@ -15361,20 +15362,24 @@ test('10-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, is
     const prevLiveDb = liveDB;
     const prevDemoMode = ui.demoMode;
     const prevTab = ui.activeTab;
+    const prevProjSub = ui.projectsSubTab;
+    const prevDataSub = ui.dataSubTab;
     const prevTent = ui.includeTentative;
     const prevSearch = ui.projectsSearch;
+    const prevMsSearch = ui.milestonesSearch;
     const prevHealthSub = ui.healthSubTab;
 
     const liveSnap = JSON.stringify(liveDB);
     if (authApi && authApi.ppApplyAuthenticatedSession) authApi.ppApplyAuthenticatedSession('admin');
 
-    // Launch via Showcase -> 'walkthrough' enters Demo Mode and starts Step 1 of 10
+    // Launch via Showcase -> 'walkthrough' enters Demo Mode and starts Step 1 of 12
     openLandingShowcase(false);
     launchFromShowcase('walkthrough');
     const showcaseClosed = !isLandingShowcaseOpen();
     const inDemoOnLaunch = ui.demoMode === true;
-    const stepCount = wt.getSteps().length;
+    const steps = wt.getSteps();
     const s0 = wt.getState();
+    const instr0 = wt.getActiveInstruction();
 
     // Step 1 -> edit an allocation on demoDB -> auto-advances to Step 2
     const wk = Object.keys(demoDB.allocations)[0] || 'd_eng::p_nova::2026-W01';
@@ -15389,33 +15394,53 @@ test('10-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, is
     // Step 3 -> toggle Tentative / Pipeline -> auto-advances to Step 4
     ui.includeTentative = !ui.includeTentative;
     wt.evaluate();
-    const afterS3 = wt.getState();
+    const afterS3 = wt.getState(); // idx 3 (portfolio)
 
-    // Step 4 -> search on Projects Portfolio -> auto-advances to Step 5
+    // Sub-step guidance on Step 4 (portfolio): switching to Projects updates active sub-step highlight to #projectsSearchInput
+    const instrP4Start = wt.getActiveInstruction();
     ui.activeTab = 'projects';
+    ui.projectsSubTab = 'portfolio';
+    wt.evaluate();
+    const instrP4Mid = wt.getActiveInstruction();
     ui.projectsSearch = 'Nova';
     wt.evaluate();
-    const afterS4 = wt.getState();
+    const afterS4 = wt.getState(); // idx 4 (milestones)
 
-    // Verify skip / prev navigation, Step 7 PBS commit hook, Step 9 Health subtab, Step 10 Sync finish
-    wt.skip(); // -> Step 6 (idx 5)
+    // Step 5 (milestones): switching to milestones subtab moves sub-step to filter, filtering advances to Step 6
+    ui.projectsSubTab = 'milestones';
+    wt.evaluate();
+    const instrMsMid = wt.getActiveInstruction();
+    ui.milestonesSearch = 'Beta';
+    wt.evaluate();
+    const afterS5 = wt.getState(); // idx 5 (gantt)
+
+    // Verify skip / prev / goStep jump, Step 8 PBS commit hook, Step 10 Health, Step 11 Setup, Step 12 finish
     wt.skip(); // -> Step 7 (idx 6)
-    const atS7 = wt.getState().idx;
-    wt.prev(); // -> back to Step 6 (idx 5)
+    wt.skip(); // -> Step 8 (idx 7: pbs)
+    const atS8 = wt.getState().idx;
+    wt.prev(); // -> Step 7 (idx 6)
     const afterPrev = wt.getState().idx;
-    wt.skip(); // -> Step 7 (idx 6)
+    wt.skip(); // -> Step 8 (idx 7: pbs)
     globalThis.ppHooks.emit('afterPbsCommit', {});
-    const afterS7 = wt.getState(); // -> Step 8 (idx 7)
+    const afterS8 = wt.getState(); // -> Step 9 (idx 8: weekly_ops)
 
-    wt.skip(); // -> Step 9 (idx 8)
+    wt.goStep(9); // Step 10 (health)
     ui.activeTab = 'health';
     ui.healthSubTab = 'delivery';
     wt.evaluate();
-    const afterS9 = wt.getState(); // -> Step 10 (idx 9)
+    const afterS10 = wt.getState(); // -> Step 11 (idx 10: setup)
+
+    const instrSetupStart = wt.getActiveInstruction();
+    ui.activeTab = 'data';
+    wt.evaluate();
+    const instrSetupMid = wt.getActiveInstruction();
+    ui.dataSubTab = 'people';
+    wt.evaluate();
+    const afterS11 = wt.getState(); // -> Step 12 (idx 11: export_sync)
 
     ui.activeTab = 'sync';
     wt.evaluate();
-    const afterS10 = wt.getState(); // -> finished === true
+    const afterS12 = wt.getState(); // -> finished === true
 
     // Exiting Demo Mode auto-stops active walkthrough
     wt.start({ stepIndex: 0 });
@@ -15430,25 +15455,38 @@ test('10-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, is
     liveDB = prevLiveDb;
     ui.demoMode = prevDemoMode;
     ui.activeTab = prevTab;
+    ui.projectsSubTab = prevProjSub;
+    ui.dataSubTab = prevDataSub;
     ui.includeTentative = prevTent;
     ui.projectsSearch = prevSearch;
+    ui.milestonesSearch = prevMsSearch;
     ui.healthSubTab = prevHealthSub;
 
     return {
       showcaseClosed,
       inDemoOnLaunch,
-      stepCount,
+      stepCount: steps.length,
+      stepIds: steps.map(s => s.id),
       s0Idx: s0.idx,
+      instr0Pin: instr0?.pin || '',
       afterS1Idx: afterS1.idx,
       afterS2Idx: afterS2.idx,
       afterS3Idx: afterS3.idx,
+      instrP4StartSub: instrP4Start?.subIndex,
+      instrP4MidSpot: instrP4Mid?.spot || '',
+      instrP4MidSub: instrP4Mid?.subIndex,
       afterS4Idx: afterS4.idx,
-      atS7,
+      instrMsMidSpot: instrMsMid?.spot || '',
+      afterS5Idx: afterS5.idx,
+      atS8,
       afterPrev,
-      afterS7Idx: afterS7.idx,
-      afterS9Idx: afterS9.idx,
-      finished: afterS10.finished,
-      completedCount: afterS10.completed.length,
+      afterS8Idx: afterS8.idx,
+      afterS10Idx: afterS10.idx,
+      instrSetupStartSpot: instrSetupStart?.spot || '',
+      instrSetupMidSpot: instrSetupMid?.spot || '',
+      afterS11Idx: afterS11.idx,
+      finished: afterS12.finished,
+      completedCount: afterS12.completed.length,
       activeBeforeExit,
       activeAfterDemoExit,
       liveUntouched,
@@ -15456,16 +15494,20 @@ test('10-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, is
   })()`, ctx);
 
   assert.equal(out.showcaseClosed && out.inDemoOnLaunch, true, 'launchFromShowcase("walkthrough") dismisses Showcase and enters isolated Demo Mode');
-  assert.equal(out.stepCount, 10, 'Walkthrough defines all 10 interactive steps');
-  assert.equal(out.s0Idx, 0, 'Starts at Step 1 (index 0)');
+  assert.equal(out.stepCount, 12, 'Expanded walkthrough defines all 12 interactive steps');
+  assert.equal(out.stepIds.includes('milestones') && out.stepIds.includes('setup'), true, 'Expanded walkthrough covers Milestones and Setup sub-views');
+  assert.equal(out.s0Idx === 0 && out.instr0Pin.length > 0, true, 'Starts at Step 1 with clear floating pointer instruction');
   assert.equal(out.afterS1Idx, 1, 'Step 1 auto-detects demo allocation change and advances to Step 2');
   assert.equal(out.afterS2Idx, 2, 'Step 2 auto-detects Undo event and advances to Step 3');
   assert.equal(out.afterS3Idx, 3, 'Step 3 auto-detects Pipeline/Tentative toggle and advances to Step 4');
-  assert.equal(out.afterS4Idx, 4, 'Step 4 auto-detects Projects Portfolio search and advances to Step 5');
-  assert.equal(out.atS7 === 6 && out.afterPrev === 5, true, 'Skip and Back navigate cleanly between steps');
-  assert.equal(out.afterS7Idx, 7, 'Step 7 auto-detects afterPbsCommit and advances to Step 8');
-  assert.equal(out.afterS9Idx, 9, 'Step 9 auto-detects Health subtab switch and advances to Step 10');
-  assert.equal(out.finished === true && out.completedCount >= 6, true, 'Completing Step 10 marks walkthrough finished');
+  assert.equal(out.instrP4StartSub === 0 && out.instrP4MidSub === 1 && out.instrP4MidSpot.includes('#projectsSearchInput'), true, 'Step 4 dynamically advances sub-step highlight from Projects nav to Search input');
+  assert.equal(out.afterS4Idx, 4, 'Step 4 completes on portfolio search and advances to Milestones step');
+  assert.equal(out.instrMsMidSpot.includes('#milestonesSearchInput') && out.afterS5Idx === 5, true, 'Step 5 highlights Milestone filters and advances to CPM Gantt');
+  assert.equal(out.atS8 === 7 && out.afterPrev === 6, true, 'Skip and Back navigate cleanly between steps');
+  assert.equal(out.afterS8Idx, 8, 'Step 8 auto-detects afterPbsCommit and advances to Step 9');
+  assert.equal(out.afterS10Idx, 10, 'Step 10 auto-detects Health subtab switch and advances to Step 11 (Setup)');
+  assert.equal(out.instrSetupStartSpot === '#nav-data' && out.instrSetupMidSpot.includes('#subnav-people') && out.afterS11Idx === 11, true, 'Step 11 guides Setup tab -> People/Settings subtab and advances to Step 12');
+  assert.equal(out.finished === true && out.completedCount >= 8, true, 'Completing Step 12 marks walkthrough finished');
   assert.equal(out.activeBeforeExit === true && out.activeAfterDemoExit === false, true, 'Exiting Demo Mode automatically stops walkthrough');
   assert.equal(out.liveUntouched, true, 'Walkthrough leaves Live DB completely untouched');
 });

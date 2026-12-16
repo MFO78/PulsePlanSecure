@@ -859,7 +859,8 @@ function build() {
   const skipMinify = process.argv.includes('--no-minify') || process.env.PP_NO_MINIFY === '1';
   const rawAppCss = fs.readFileSync(path.join(SRC_DIR, 'styles', 'app.css'), 'utf8');
   const appCss = skipMinify ? rawAppCss : minifyCss(rawAppCss);
-  const bodyHtml = fs.readFileSync(path.join(SRC_DIR, 'html', 'body.html'), 'utf8');
+  const rawBodyHtml = fs.readFileSync(path.join(SRC_DIR, 'html', 'body.html'), 'utf8');
+  const bodyHtml = skipMinify ? rawBodyHtml : rawBodyHtml.replace(/^[ \t]+/gm, '');
   const jsDir = path.join(SRC_DIR, 'js');
   const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
   const jsChunks = jsFiles.map(f => ({

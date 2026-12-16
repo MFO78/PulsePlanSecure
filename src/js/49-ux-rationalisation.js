@@ -84,8 +84,8 @@
     if (!isWeeklyOpsOnly && !(typeof ppIsStandardUser === 'function' && ppIsStandardUser())) {
       items.push({
         id: 'act:demo_walkthrough', group: 'Actions',
-        label: 'Start 10-Step Demo Walkthrough',
-        hint: 'Hands-on guided tour across all core features on the isolated Demo DB',
+        label: 'Start 12-Step Demo Walkthrough',
+        hint: 'Hands-on guided missions with live highlights on the isolated Demo DB',
         run: () => typeof startDemoWalkthrough === 'function' && startDemoWalkthrough(),
       });
     }
