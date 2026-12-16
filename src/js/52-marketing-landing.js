@@ -996,6 +996,10 @@
                 <p style="margin:0.25rem 0 0;font-size:0.78rem;color:var(--lp-text-soft);line-height:1.42;">Jump into a live 5-project portfolio: Roadmap, 3 Gantt schedules, 4 PBS trees, milestones &amp; burn radar.</p>
               </div>
               <span style="font-size:0.76rem;font-weight:800;color:var(--lp-brand-pill-text);">Isolated from Live DB &rarr;</span>
+            </button>
+            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-path-card is-clickable is-featured" onclick="launchFromShowcase('walkthrough')">
+              <div><span class="pp-lp-tag">&#9654; 10-STEP GUIDED TOUR</span><strong style="display:block;font-size:.95rem;margin-top:.4rem">Hands-On Demo Walkthrough</strong><p style="margin:.25rem 0 0;font-size:.78rem;color:var(--lp-text-soft);line-height:1.4">Step-by-step missions on the Demo DB with live action detection.</p></div>
+              <span style="font-size:.76rem;font-weight:800;color:var(--lp-brand-pill-text)">Start Guided Missions &rarr;</span>
             </button>`}
 
             <button type="button" id="ppLpBuildSetupBtn" class="pp-lp-path-card is-clickable" onclick="launchFromShowcase('setup')">
@@ -1429,6 +1433,8 @@
     syncDisplayNameToUi();
     if (action === 'demo') {
       dismissLandingShowcase({ openDemo: true, markWelcomeSeen: true });
+    } else if (action === 'walkthrough') {
+      dismissLandingShowcase({ openWalkthrough: true, markWelcomeSeen: true });
     } else if (action === 'setup') {
       dismissLandingShowcase({ openSetup: true, markWelcomeSeen: true });
     } else if (action === 'openFile') {
@@ -1487,7 +1493,7 @@
     }
     if (typeof ui !== 'undefined' && ui) {
       ui.landingSeen = Boolean(state.dontShowOnStartup);
-      if (opts.markWelcomeSeen || opts.openDemo || opts.openSetup || opts.openFile || opts.importJson || opts.openManual || opts.openInstall) {
+      if (opts.markWelcomeSeen || opts.openDemo || opts.openWalkthrough || opts.openSetup || opts.openFile || opts.importJson || opts.openManual || opts.openInstall) {
         ui.welcomeSeen = true;
       }
       if (typeof persistUIPrefs === 'function') persistUIPrefs();
@@ -1511,6 +1517,8 @@
     } else if (opts.openInstall && typeof promptPwaInstall === 'function') {
       if (typeof renderAll === 'function') renderAll();
       promptPwaInstall();
+    } else if (opts.openWalkthrough && typeof startDemoWalkthrough === 'function') {
+      startDemoWalkthrough({ reset: false });
     } else if (opts.openDemo) {
       if (typeof ui !== 'undefined' && ui && !ui.demoMode && typeof toggleDemoMode === 'function') {
         toggleDemoMode();

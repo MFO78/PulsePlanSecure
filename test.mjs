@@ -15350,6 +15350,126 @@ test('Gantt Critical/Driving toggle contrast, MSO predecessor driving trace, aut
   assert.equal(out.autoOnPinned === true && out.respectsManualOff === true && out.autoOffUnpinned === true, true, 'syncAutoDrivingForPinnedSchedule enables Driving Path automatically on pinned cutoffs and respects manual toggles');
 });
 
+test('10-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, isolated demo action detection & auto-stop', () => {
+  assert.equal(html.includes('id="ppLpStartWalkthroughBtn"'), true, 'Product Showcase Launch page renders 10-Step Walkthrough button');
+  assert.equal(html.includes('id="btnDemoWalkthrough"'), true, 'Demo Mode banner renders 10-Step Walkthrough button');
+  assert.equal(html.includes("id:'act:demo_walkthrough'") || html.includes("id: 'act:demo_walkthrough'"), true, 'Command Palette includes Start 10-Step Demo Walkthrough command');
+
+  const out = vm.runInContext(`(() => {
+    const wt = globalThis.__ppWalkthroughTestApi;
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevTab = ui.activeTab;
+    const prevTent = ui.includeTentative;
+    const prevSearch = ui.projectsSearch;
+    const prevHealthSub = ui.healthSubTab;
+
+    const liveSnap = JSON.stringify(liveDB);
+    if (authApi && authApi.ppApplyAuthenticatedSession) authApi.ppApplyAuthenticatedSession('admin');
+
+    // Launch via Showcase -> 'walkthrough' enters Demo Mode and starts Step 1 of 10
+    openLandingShowcase(false);
+    launchFromShowcase('walkthrough');
+    const showcaseClosed = !isLandingShowcaseOpen();
+    const inDemoOnLaunch = ui.demoMode === true;
+    const stepCount = wt.getSteps().length;
+    const s0 = wt.getState();
+
+    // Step 1 -> edit an allocation on demoDB -> auto-advances to Step 2
+    const wk = Object.keys(demoDB.allocations)[0] || 'd_eng::p_nova::2026-W01';
+    demoDB.allocations[wk] = (demoDB.allocations[wk] || 0) + 0.5;
+    wt.evaluate();
+    const afterS1 = wt.getState();
+
+    // Step 2 -> undo hook -> auto-advances to Step 3
+    globalThis.ppHooks.emit('history:changed', { action: 'undo' });
+    const afterS2 = wt.getState();
+
+    // Step 3 -> toggle Tentative / Pipeline -> auto-advances to Step 4
+    ui.includeTentative = !ui.includeTentative;
+    wt.evaluate();
+    const afterS3 = wt.getState();
+
+    // Step 4 -> search on Projects Portfolio -> auto-advances to Step 5
+    ui.activeTab = 'projects';
+    ui.projectsSearch = 'Nova';
+    wt.evaluate();
+    const afterS4 = wt.getState();
+
+    // Verify skip / prev navigation, Step 7 PBS commit hook, Step 9 Health subtab, Step 10 Sync finish
+    wt.skip(); // -> Step 6 (idx 5)
+    wt.skip(); // -> Step 7 (idx 6)
+    const atS7 = wt.getState().idx;
+    wt.prev(); // -> back to Step 6 (idx 5)
+    const afterPrev = wt.getState().idx;
+    wt.skip(); // -> Step 7 (idx 6)
+    globalThis.ppHooks.emit('afterPbsCommit', {});
+    const afterS7 = wt.getState(); // -> Step 8 (idx 7)
+
+    wt.skip(); // -> Step 9 (idx 8)
+    ui.activeTab = 'health';
+    ui.healthSubTab = 'delivery';
+    wt.evaluate();
+    const afterS9 = wt.getState(); // -> Step 10 (idx 9)
+
+    ui.activeTab = 'sync';
+    wt.evaluate();
+    const afterS10 = wt.getState(); // -> finished === true
+
+    // Exiting Demo Mode auto-stops active walkthrough
+    wt.start({ stepIndex: 0 });
+    const activeBeforeExit = wt.getState().active;
+    ui.demoMode = false;
+    wt.evaluate();
+    const activeAfterDemoExit = wt.getState().active;
+
+    const liveUntouched = JSON.stringify(liveDB) === liveSnap;
+
+    wt.stop();
+    liveDB = prevLiveDb;
+    ui.demoMode = prevDemoMode;
+    ui.activeTab = prevTab;
+    ui.includeTentative = prevTent;
+    ui.projectsSearch = prevSearch;
+    ui.healthSubTab = prevHealthSub;
+
+    return {
+      showcaseClosed,
+      inDemoOnLaunch,
+      stepCount,
+      s0Idx: s0.idx,
+      afterS1Idx: afterS1.idx,
+      afterS2Idx: afterS2.idx,
+      afterS3Idx: afterS3.idx,
+      afterS4Idx: afterS4.idx,
+      atS7,
+      afterPrev,
+      afterS7Idx: afterS7.idx,
+      afterS9Idx: afterS9.idx,
+      finished: afterS10.finished,
+      completedCount: afterS10.completed.length,
+      activeBeforeExit,
+      activeAfterDemoExit,
+      liveUntouched,
+    };
+  })()`, ctx);
+
+  assert.equal(out.showcaseClosed && out.inDemoOnLaunch, true, 'launchFromShowcase("walkthrough") dismisses Showcase and enters isolated Demo Mode');
+  assert.equal(out.stepCount, 10, 'Walkthrough defines all 10 interactive steps');
+  assert.equal(out.s0Idx, 0, 'Starts at Step 1 (index 0)');
+  assert.equal(out.afterS1Idx, 1, 'Step 1 auto-detects demo allocation change and advances to Step 2');
+  assert.equal(out.afterS2Idx, 2, 'Step 2 auto-detects Undo event and advances to Step 3');
+  assert.equal(out.afterS3Idx, 3, 'Step 3 auto-detects Pipeline/Tentative toggle and advances to Step 4');
+  assert.equal(out.afterS4Idx, 4, 'Step 4 auto-detects Projects Portfolio search and advances to Step 5');
+  assert.equal(out.atS7 === 6 && out.afterPrev === 5, true, 'Skip and Back navigate cleanly between steps');
+  assert.equal(out.afterS7Idx, 7, 'Step 7 auto-detects afterPbsCommit and advances to Step 8');
+  assert.equal(out.afterS9Idx, 9, 'Step 9 auto-detects Health subtab switch and advances to Step 10');
+  assert.equal(out.finished === true && out.completedCount >= 6, true, 'Completing Step 10 marks walkthrough finished');
+  assert.equal(out.activeBeforeExit === true && out.activeAfterDemoExit === false, true, 'Exiting Demo Mode automatically stops walkthrough');
+  assert.equal(out.liveUntouched, true, 'Walkthrough leaves Live DB completely untouched');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
