@@ -3850,6 +3850,26 @@
       border-color: #7c3aed;
       box-shadow: 0 14px 30px -14px rgba(109, 40, 217, 0.32);
     }
+    .pp-lp-wt-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem 1.5rem;
+      padding: 1.15rem 1.35rem;
+      border-radius: 1.1rem;
+      border: 2px solid rgba(20, 184, 166, 0.72);
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.20) 0%, rgba(79, 70, 229, 0.16) 100%);
+      box-shadow: 0 16px 36px -14px rgba(13, 148, 136, 0.45);
+    }
+    #ppLandingOverlay[data-lp-theme="light"] .pp-lp-wt-box {
+      background: linear-gradient(135deg, #f0fdfa 0%, #eef2ff 100%);
+      border-color: #0d9488;
+      box-shadow: 0 14px 30px -14px rgba(13, 148, 136, 0.25);
+    }
+    @media (max-width: 767px) {
+      #ppLpWalkthroughBox { display: none !important; }
+    }
     .pp-lp-util-head {
       display: flex;
       flex-wrap: wrap;

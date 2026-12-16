@@ -81,7 +81,7 @@
       items.push({ id: 'act:json', group: 'Actions', label: 'Download JSON Copy', hint: 'Portable backup file', run: () => typeof downloadJsonBackup === 'function' && downloadJsonBackup() });
     }
     items.push({ id: 'act:dark', group: 'Actions', label: 'Toggle Dark Mode', hint: 'Switch light / dark surface theme', run: () => typeof toggleDarkMode === 'function' && toggleDarkMode() });
-    if (!isWeeklyOpsOnly && !(typeof ppIsStandardUser === 'function' && ppIsStandardUser())) {
+    if (!isWeeklyOpsOnly && !(typeof ppIsStandardUser === 'function' && ppIsStandardUser()) && !(typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen())) {
       items.push({
         id: 'act:demo_walkthrough', group: 'Actions',
         label: 'Start 12-Step Demo Walkthrough',

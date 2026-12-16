@@ -4549,6 +4549,26 @@ background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
 border-color: #7c3aed;
 box-shadow: 0 14px 30px -14px rgba(109, 40, 217, 0.32);
 }
+.pp-lp-wt-box {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 1rem 1.5rem;
+padding: 1.15rem 1.35rem;
+border-radius: 1.1rem;
+border: 2px solid rgba(20, 184, 166, 0.72);
+background: linear-gradient(135deg, rgba(13, 148, 136, 0.20) 0%, rgba(79, 70, 229, 0.16) 100%);
+box-shadow: 0 16px 36px -14px rgba(13, 148, 136, 0.45);
+}
+#ppLandingOverlay[data-lp-theme="light"] .pp-lp-wt-box {
+background: linear-gradient(135deg, #f0fdfa 0%, #eef2ff 100%);
+border-color: #0d9488;
+box-shadow: 0 14px 30px -14px rgba(13, 148, 136, 0.25);
+}
+@media (max-width: 767px) {
+#ppLpWalkthroughBox { display: none !important; }
+}
 .pp-lp-util-head {
 display: flex;
 flex-wrap: wrap;
@@ -5739,7 +5759,7 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 <span class="sm:hidden font-medium">Sample sandbox (isolated from Live DB)</span>
 </div>
 <div class="flex items-center gap-1.5">
-<button type="button" id="btnDemoWalkthrough" onclick="if (typeof startDemoWalkthrough === 'function') startDemoWalkthrough();" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold transition">12-Step Walkthrough</button>
+<button type="button" id="btnDemoWalkthrough" onclick="if (typeof startDemoWalkthrough === 'function') startDemoWalkthrough();" class="hidden md:inline-flex px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold transition">12-Step Walkthrough</button>
 <button type="button" onclick="resetDemoData()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-semibold transition">Reset</button>
 <button type="button" onclick="toggleDemoMode()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">Live DB</button>
 </div>
@@ -6880,6 +6900,17 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 
 <p id="fsApiNote" class="text-[11px] text-slate-400 pt-1"></p>
 </div>
+
+<!-- Admin-Only Workspace Reset Footer (inside Sync & Storage) -->
+<div id="syncDangerZone" class="bg-white rounded-2xl border border-rose-200/80 p-4 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+<div>
+<div class="text-xs font-bold text-slate-800">Workspace Reset (Administrator)</div>
+<div class="text-[11px] text-slate-500">Erase the active workspace database stored in this browser.</div>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" onclick="confirmClearCurrentData()" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Clear Current DB</button>
+</div>
+</div>
 </div>
 
 <!-- Sync Sub-Panel 2: Security & Access -->
@@ -7029,17 +7060,6 @@ Manage Baselines &amp; Snapshots &rarr;
 <pre id="syncDebugLogOutput" class="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] leading-relaxed max-h-60 overflow-y-auto whitespace-pre-line break-words"></pre>
 </div>
 </details>
-
-<!-- Subtle Admin-Only Danger Zone Footer -->
-<div id="syncDangerZone" class="bg-white rounded-2xl border border-rose-200/80 p-4 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-<div>
-<div class="text-xs font-bold text-slate-800">Workspace Reset (Administrator)</div>
-<div class="text-[11px] text-slate-500">Erase the active workspace database stored in this browser.</div>
-</div>
-<div class="flex flex-wrap items-center gap-2">
-<button type="button" onclick="confirmClearCurrentData()" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Clear Current DB</button>
-</div>
-</div>
 </div>
 </section>
 </main>
@@ -49403,7 +49423,7 @@ if (canTab('sync')) {
 items.push({ id: 'act:json', group: 'Actions', label: 'Download JSON Copy', hint: 'Portable backup file', run: () => typeof downloadJsonBackup === 'function' && downloadJsonBackup() });
 }
 items.push({ id: 'act:dark', group: 'Actions', label: 'Toggle Dark Mode', hint: 'Switch light / dark surface theme', run: () => typeof toggleDarkMode === 'function' && toggleDarkMode() });
-if (!isWeeklyOpsOnly && !(typeof ppIsStandardUser === 'function' && ppIsStandardUser())) {
+if (!isWeeklyOpsOnly && !(typeof ppIsStandardUser === 'function' && ppIsStandardUser()) && !(typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen())) {
 items.push({
 id: 'act:demo_walkthrough', group: 'Actions',
 label: 'Start 12-Step Demo Walkthrough',
@@ -63009,10 +63029,6 @@ return `
                 <p style="margin:0.25rem 0 0;font-size:0.78rem;color:var(--lp-text-soft);line-height:1.42;">Jump into a live 5-project portfolio: Roadmap, 3 Gantt schedules, 4 PBS trees, milestones &amp; burn radar.</p>
               </div>
               <span style="font-size:0.76rem;font-weight:800;color:var(--lp-brand-pill-text);">Isolated from Live DB &rarr;</span>
-            </button>
-            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-path-card is-clickable is-featured" onclick="launchFromShowcase('walkthrough')">
-              <div><span class="pp-lp-tag">&#9654; 12-STEP GUIDED TOUR</span><strong style="display:block;font-size:.95rem;margin-top:.4rem">Hands-On Demo Walkthrough</strong><p style="margin:.25rem 0 0;font-size:.78rem;color:var(--lp-text-soft);line-height:1.4">Guided missions with live action highlights on the Demo DB.</p></div>
-              <span style="font-size:.76rem;font-weight:800;color:var(--lp-brand-pill-text)">Start Guided Missions &rarr;</span>
             </button>`}
 
             <button type="button" id="ppLpBuildSetupBtn" class="pp-lp-path-card is-clickable" onclick="launchFromShowcase('setup')">
@@ -63057,6 +63073,19 @@ return `
               <button type="button" id="ppLpEnterAppBtn" class="pp-lp-btn pp-lp-btn-action pp-lp-btn-sm" onclick="launchFromShowcase('workspace')">Enter Workspace &rarr;</button>
             </div>
           </div>
+
+          ${hideDemo ? '' : `
+          <div id="ppLpWalkthroughBox" class="pp-lp-wt-box pp-lp-desktop-only">
+            <div style="min-width:0;flex:1 1 26rem;">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                <span class="pp-lp-tag">&#9654; INTERACTIVE 12-STEP GUIDED WALKTHROUGH &middot; DESKTOP</span>
+                <span class="pp-lp-pill">Hands-On on Isolated Demo DB</span>
+              </div>
+              <strong style="display:block;font-size:1.05rem;color:var(--lp-text);">Learn PulsePlanSecure Step by Step with Live Target Highlights</strong>
+              <p style="margin:0.3rem 0 0;font-size:0.81rem;color:var(--lp-text-soft);line-height:1.48;">Practice every workflow directly inside the Demo Database — Capacity Roadmap balancing, Ctrl+Z Undo, Bottleneck Resolver, Projects &amp; Milestones filters, CPM Gantt &amp; MS Project XML, PBS v2 procurement &amp; Health &rarr; Gantt push, Weekly Ops Say-Do, Health Pareto, Setup &amp; Encrypted Sync — with pulsing highlights pointing directly to what to do next and why.</p>
+            </div>
+            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-btn pp-lp-btn-primary" style="flex-shrink:0;padding:0.75rem 1.25rem;font-size:0.88rem;" onclick="launchFromShowcase('walkthrough')">Start 12-Step Walkthrough &rarr;</button>
+          </div>`}
         </div>
       </section>`;
 }
@@ -64635,80 +64664,104 @@ const G = globalThis, U = () => (typeof ui !== 'undefined' ? ui : null), D = () 
 const $ = (s) => D()?.querySelector(s) || null, $id = (id) => D()?.getElementById(id) || null, js = (v) => JSON.stringify(v || {});
 const db = () => (typeof getActiveDB === 'function' ? getActiveDB() : (typeof demoDB !== 'undefined' ? demoDB : null));
 const locked = () => typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+const isMobile = () => (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen())
+|| (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0 && window.innerWidth < 768);
 const undoN = () => { try { return _undoStack.length; } catch (_e) { return 0; } };
 const dOpen = (id) => Boolean($id(id)?.hasAttribute?.('open'));
 const gRev = () => G.__ppGantt?.core?.state?.activeDoc?.meta?.revision || G.__ppGantt?.core?.getCache?.()?.p_nova?.meta?.revision || 0;
-const shut = () => { try { isModalOpen?.() && closeModal?.(); } catch (_e) {} try { G.__ppGantt?.ui?.close?.(); } catch (_e) {} try { $id('ppPbsV2Dialog')?.close?.(); } catch (_e) {} };
-const st = { active: false, idx: 0, subIdx: 0, mapOpen: false, completed: new Set(), minimized: false, finished: false, snap: null, advancing: false, timer: 0, hooks: false, dlg: '', pinDlg: '' };
-let spotEl = null, lastScrolled = null, lastEv = null;
+const shut = () => { try { isModalOpen?.() && closeModal?.(); } catch (_e) {} try { G.__ppGantt?.ui?.close?.(); } catch (_e) {} try { $id('ppPbsDialog')?.close?.(); } catch (_e) {} };
+const st = { active: false, idx: 0, subIdx: 0, mapOpen: false, completed: new Set(), minimized: false, finished: false, snap: null, advancing: false, timer: 0, advTimer: 0, hooks: false, renderKey: '' };
+let spotEl = null, lastScrolled = null, lastEv = null, dlgObs = null, obsTarget = null, suppressEval = false;
 const tabGo = (t, fn) => () => { shut(); switchTab?.(t); fn?.(); };
 const sub = (label, spot, pin, done) => ({ label, spot, pin, done });
-const step = (id, b, title, tip, go, subs, sn) => ({ id, b, title, tip, go, subs, sn });
+const step = (id, b, title, what, tip, go, subs, sn) => ({ id, b, title, what, tip, go, subs, sn });
 const STEPS = [
-step('roadmap', '1·Roadmap', 'Balance Overloaded Capacity', 'Red/amber column headers flag weeks over department capacity.',
-tabGo('matrix', () => { if (U()) { U().axis = 'department'; U().timeUnit = 'month'; } }),
+step('roadmap', '1·Roadmap', 'Balance Overloaded Team Capacity',
+'Inspect weekly department loading in FTEs and adjust an allocation cell directly on the Roadmap grid.',
+'Red/amber headers immediately warn when project demand exceeds a department\'s available capacity.',
+tabGo('matrix', () => { if (U()) { U().axis = 'department'; U().timeUnit = 'month'; renderAll?.(); } }),
 [
-sub('Click the highlighted Engineering FTE cell', '#matrixWrapper td[data-kb-dept="d_eng"][data-kb-cell="1"],#matrixWrapper td[data-kb-cell="1"]', 'Click an Engineering cell to edit FTE',
+sub('Click the highlighted Engineering FTE cell', '#matrixWrapper td[data-kb-dept="d_eng"][data-kb-cell="1"],#matrixWrapper td[data-kb-cell="1"]', 'Click Engineering cell to edit FTE',
 (s) => Boolean($id('modalCard')?.querySelector?.('input,form') || $('#matrixWrapper input')) || js(db()?.allocations) !== s.a),
-sub('Adjust the FTE value and save it', '#matrixWrapper input,#modalCard input[type="number"],#modalCard button[type="submit"]', 'Enter a new FTE value & save',
+sub('Change the FTE value (e.g. 2.5 -> 2.0) and save', '#matrixWrapper input,#modalCard input[type="number"],#modalCard button[type="submit"]', 'Adjust FTE value & save',
 (s) => js(db()?.allocations) !== s.a),
 ],
 () => ({ a: js(db()?.allocations) })),
-step('undo', '2·Undo', 'Roll Back with Lossless Undo', 'Ctrl+Z / Undo works cleanly across Roadmap, Gantt & PBS.',
-() => switchTab?.('matrix'),
+step('undo', '2·Undo', 'Test Lossless History Rollback',
+'Undo your previous allocation edit cleanly without affecting any other project or saved view.',
+'Full Undo/Redo tracks Roadmap cells, Milestones, Gantt edits & PBS items—even across open dialogs.',
+() => { shut(); switchTab?.('matrix'); },
 [
-sub('Press Ctrl+Z or click Undo in the toolbar', '#btnUndo', 'Click Undo (or press Ctrl+Z)',
+sub('Click Undo in the toolbar (or press Ctrl+Z)', '#btnUndo', 'Click Undo (or press Ctrl+Z)',
 (s, e) => e?.type === 'undo' || (s.n > 0 && undoN() < s.n)),
 ],
 () => ({ n: undoN() })),
-step('whatif', '3·Scenarios', 'Pipeline & Bottleneck Resolver', 'Demo edits are isolated; Live mode adds What-If Sandbox.',
-() => { switchTab?.('matrix'); $('[onclick*="openBottleneckResolverModal"]')?.click?.(); },
+step('whatif', '3·Scenarios', 'Pipeline Toggle & Bottleneck Resolver',
+'Simulate tentative pipeline work or launch Bottleneck Resolver to trim overloaded project allocations.',
+'Demo edits never touch your Live database; in Live mode, What-If Sandbox clones your plan for safe scenario testing.',
+() => {
+shut(); switchTab?.('matrix');
+const b = $('[onclick*="openBottleneckResolverModal"]');
+if (b?.click) b.click(); else G.toggleIncludeTentative?.();
+},
 [
 sub('Click an overload badge (or toggle Pipeline projects)', '[onclick*="openBottleneckResolverModal"],#tentativeToggleBtn', 'Click overload badge or Pipeline toggle',
 (s, e) => Boolean(U() && Boolean(U().includeTentative) !== s.t) || Boolean($id('modalCard')?.textContent?.includes('Bottleneck')) || e?.type === 'b'),
 ],
 () => ({ t: Boolean(U()?.includeTentative) })),
-step('portfolio', '4·Portfolio', 'Search & Filter Projects', 'Live Gantt, PBS & MSP counts update with zero table shift.',
-tabGo('projects', () => G.switchProjectsSubTab?.('portfolio')),
+step('portfolio', '4·Portfolio', 'Search & Filter the Project Portfolio',
+'Browse all projects in one hub showing live Owners, Budgets, Gantt task counts, PBS counts & MSP status.',
+'Smart filtering retains multi-row selections and keeps column alignment steady with zero layout jumps.',
+tabGo('projects', () => { G.switchProjectsSubTab?.('portfolio'); setTimeout(() => $id('projectsSearchInput')?.focus?.(), 30); }),
 [
 sub('Open the Projects tab', '#nav-projects', 'Click Projects tab',
 () => U()?.activeTab === 'projects'),
-sub('Type "Nova" in Search or click a status pill', '#projectsSearchInput,#projectsStatusFilterPills button', 'Type "Nova" or filter by status',
+sub('Type "Nova" in Search or click a status pill', '#projectsSearchInput,#projectsStatusFilterPills button', 'Type "Nova" or click a status filter',
 () => Boolean(U()?.activeTab === 'projects' && (String(U().projectsSearch || '').trim() || (U().projectsStatusFilter && U().projectsStatusFilter !== 'all')))),
 ]),
-step('milestones', '5·Milestones', 'Filter & Track Key Gates', 'Quickly spot At Risk, Completed, or Pending gates across projects.',
-tabGo('projects', () => G.switchProjectsSubTab?.('milestones')),
+step('milestones', '5·Milestones', 'Track & Filter Delivery Milestones',
+'View key programme gates across all projects, compare current vs. baseline slippage, or bulk-shift dates.',
+'Synced Gantt milestones automatically keep Roadmap gate dates aligned without manual double-entry.',
+tabGo('projects', () => { G.switchProjectsSubTab?.('milestones'); setTimeout(() => $id('milestonesSearchInput')?.focus?.(), 30); }),
 [
-sub('Open Projects -> Milestones sub-tab', '#projSubnav-milestones,#nav-projects', 'Click Milestones sub-tab',
+sub('Switch to Projects -> Milestones sub-tab', '#projSubnav-milestones,#nav-projects', 'Click Milestones sub-tab',
 () => U()?.activeTab === 'projects' && U()?.projectsSubTab === 'milestones'),
 sub('Filter milestones using Search or Status pills', '#milestonesSearchInput,#milestonesStatusFilterPills button', 'Search or filter milestones',
 (_s, e) => U()?.activeTab === 'projects' && U()?.projectsSubTab === 'milestones' && (String(U()?.milestonesSearch || '').trim() !== '' || (U()?.milestonesStatusFilter && U().milestonesStatusFilter !== 'all') || e?.type === 'ms')),
 ]),
-step('gantt', '6·CPM Gantt', 'Schedule & Critical Path', 'Driving Path traces upstream chains behind pinned SNET/MSO dates.',
-() => { if (U()?.projectsSearch) U().projectsSearch = ''; switchTab?.('projects'); G.openProjectGanttModal?.('p_nova'); },
+step('gantt', '6·CPM Gantt', 'Schedule Tasks & Trace Critical Path',
+'Open [NVA] Project Nova\'s per-project CPM Gantt to adjust dates, dependencies (FS/SS/FF/SF), or Zoom/Fit All.',
+'Critical Path highlights zero-float tasks in rose, while Driving Path reveals chains behind pinned dates.',
+() => { shut(); if (U()?.projectsSearch) U().projectsSearch = ''; switchTab?.('projects'); G.switchProjectsSubTab?.('portfolio'); G.openProjectGanttModal?.('p_nova'); },
 [
-sub('Open [NVA] Project Nova Gantt', 'button[data-pp-gantt-btn="p_nova"],#nav-projects', 'Click Gantt on [NVA] Project Nova',
+sub('Open Gantt on [NVA] Project Nova', 'button[data-pp-gantt-btn="p_nova"],#nav-projects', 'Click Gantt on [NVA] Project Nova',
 () => Boolean(dOpen('ppGanttDialog') || G.__ppGantt?.core?.state?.activeProjectId)),
-sub('Toggle Critical Path, Driving Path, Fit All, or edit a task', '#ppGanttDialog[open] [data-gt-act="toggle-crit"],#ppGanttDialog[open] [data-gt-act="fit-all"]', 'Toggle Critical/Driving/Fit All or edit task',
+sub('Toggle Critical/Driving/Fit All, or edit a task', '#ppGanttDialog[open] [data-gt-act="toggle-crit"],#ppGanttDialog[open] [data-gt-act="fit-all"]', 'Click Critical Path, Driving Path, or Fit All',
 (s, e) => Boolean(dOpen('ppGanttDialog') || G.__ppGantt?.core?.state?.activeProjectId) && (gRev() > s.r || e?.type === 'gv')),
 ],
 () => ({ r: gRev() })),
-step('gantt_tools', '7·Gantt Tools', 'Loading Check, Flowchart & XML', 'Verify FTEs vs. Gantt weeks and round-trip MS Project .xml files.',
-() => { !dOpen('ppGanttDialog') && G.openProjectGanttModal?.('p_nova'); },
+step('gantt_tools', '7·Gantt Tools', 'Loading Check, Flowchart & MS Project XML',
+'Validate Gantt schedule timing against Roadmap FTEs, inspect PERT network dependencies, or exchange .xml files.',
+'Loading Check catches weeks where Gantt tasks run with zero staffing allocated on the Roadmap.',
+() => { if (!dOpen('ppGanttDialog')) { switchTab?.('projects'); G.openProjectGanttModal?.('p_nova'); } },
 [
-sub('Click Loading Check, Flowchart, or Import/Export MS Project', '#ppGanttDialog[open] [data-gt-act="loading-check"],#ppGanttDialog[open] [data-gt-act="open-flowchart"],#ppGanttDialog[open] [data-gt-act="open-xml"]', 'Try Loading Check, Flowchart, or MS Project XML',
+sub('Click Loading Check, Flowchart, or Import/Export MS Project', '#ppGanttDialog[open] [data-gt-act="loading-check"],#ppGanttDialog[open] [data-gt-act="open-flowchart"],#ppGanttDialog[open] [data-gt-act="open-xml"]', 'Try Loading Check, Flowchart, or MS Project',
 (_s, e) => Boolean($('[data-pp-gap-modal="1"],#ppGtFcViewport,#ppGtXmlImportForm')) || e?.type === 'gt'),
 ]),
-step('pbs', '8·PBS v2', 'Long-Lead Parts & -> Gantt', 'Long-lead procurement items sync into Gantt with Order Date (SNET).',
-() => { shut(); G.openProjectPbsModal?.('p_nova'); },
+step('pbs', '8·PBS v2', 'Product Breakdown Structure & Long-Lead Parts',
+'Open [NVA] Project Nova\'s PBS tree to inspect Procurement columns (Order Date & Lead Time) and Cost Pareto.',
+'In Step 10 (Health -> Delivery), these PBS items get 1-click "-> Gantt" push buttons linked to milestones.',
+() => { shut(); switchTab?.('projects'); G.switchProjectsSubTab?.('portfolio'); G.openProjectPbsModal?.('p_nova'); },
 [
-sub('Open [NVA] Project Nova PBS', 'button[data-pp-pbs-btn="p_nova"],#nav-projects', 'Click PBS on [NVA] Project Nova',
-(_s, e) => Boolean(dOpen('ppPbsV2Dialog') || G.__ppPbsV2?.core?.state?.activeProjectId || e?.type === 'pbs-commit')),
-sub('Inspect Pareto, edit Order Date/Lead Time, or push -> Gantt', '#ppPbsV2Dialog[open] [data-pbs-act="pareto"],#ppPbsV2Dialog[open] [data-pbs-act="add-root"]', 'Open Pareto, edit part, or push -> Gantt',
-(_s, e) => e?.type === 'pbs-commit' || e?.type === 'pi' || Boolean($id('ppPbsV2Dialog')?.querySelector?.('.pp-pbs-pareto,#ppPbsForm'))),
+sub('Open PBS on [NVA] Project Nova', 'button[data-pp-pbs-btn="p_nova"],#nav-projects', 'Click PBS on [NVA] Project Nova',
+(_s, e) => Boolean(dOpen('ppPbsDialog') || G.__ppPbsV2?.core?.state?.activeProjectId || e?.type === 'pbs-commit')),
+sub('Toggle Procurement columns, open Pareto, or Edit a PBS item', '#ppPbsDialog[open] [data-pbs-col-group="proc"],#ppPbsDialog[open] #ppPbsParetoBtn,#ppPbsDialog[open] [data-pbs-edit]', 'Click Procurement, Pareto, or Edit row',
+(_s, e) => e?.type === 'pbs-commit' || e?.type === 'pi' || Boolean($id('ppPbsDialog')?.querySelector?.('#ppPbsParetoPanel,#ppPbsItemForm'))),
 ]),
-step('weekly_ops', '9·Weekly Ops', 'Weekly Cadence & Say-Do %', 'Track Last + This Week loading, rolled blockers & team Say-Do %.',
-tabGo('matrix', () => !G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(true)),
+step('weekly_ops', '9·Weekly Ops', 'Weekly Execution Cadence & Say-Do %',
+'Switch to Monday Weekly Ops (Last + This Week), mark weekly tasks done, or step teams in Facilitator Mode.',
+'Say-Do % compares weekly committed deliverables vs. actual completion with automatic blocker carry-over.',
+tabGo('matrix', () => { !G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(true); }),
 [
 sub('Activate Weekly Ops preset (Last + This Week)', '#btnPresetWeeklyOps,#nav-matrix', 'Click Weekly Ops (Last + This Week)',
 () => Boolean(G.ppIsWeeklyOpsActive?.())),
@@ -64716,17 +64769,21 @@ sub('Tick any weekly task checkbox or open Facilitator / Minutes', 'input[data-p
 (s) => Boolean(G.ppIsWeeklyOpsActive?.()) && (js(db()?.allocationTasks) !== s.t || Boolean($id('ppFacilitatorBar') || $id('ppMinutesDraft')))),
 ],
 () => ({ t: js(db()?.allocationTasks) })),
-step('health', '10·Health', 'Burn Radar & Cost Pareto', 'Surface overload alerts, budget burn & SWaP-C risk concentration.',
-() => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); switchTab?.('health'); },
+step('health', '10·Health & PBS->Gantt', 'Delivery Radar, PBS Push -> Gantt & Pareto',
+'Inspect overloads, PBS Long-Lead Items vs. Milestones (with "-> Gantt" push buttons), and financial Pareto charts.',
+'This is where long-lead procurement items with Order Dates turn into Gantt procurement tasks in one click.',
+() => { shut(); G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); switchTab?.('health'); G.switchHealthSubTab?.('delivery'); },
 [
 sub('Open the Health tab', '#nav-health', 'Click Health tab',
 () => U()?.activeTab === 'health'),
-sub('Switch to Delivery & Lead-Time or Budget & Pareto', '#healthSubnav-delivery,#healthSubnav-budget', 'Switch to Delivery or Budget & Pareto',
-(s) => U()?.activeTab === 'health' && U()?.healthSubTab !== s.sub),
+sub('Switch to Delivery (see "-> Gantt") or Budget & Pareto', '[data-hlt-push-gantt],#healthSubnav-budget,#healthSubnav-delivery', 'Click -> Gantt or Budget Pareto',
+(s, e) => U()?.activeTab === 'health' && (U()?.healthSubTab !== s.sub || e?.type === 'hlt')),
 ],
 () => ({ sub: U()?.healthSubTab || 'capacity' })),
-step('setup', '11·Setup', 'Departments, People & Holidays', 'Manage team capacities, Owners/Leads directory & company shutdowns.',
-tabGo('data'),
+step('setup', '11·Setup', 'Configure Teams, People & Holidays',
+'Manage department capacities & day rates, Owners/Tech Leads directory, company holidays & optional modules.',
+'Company holidays set here automatically sync into per-project CPM Gantt working-day calendars.',
+() => { shut(); switchTab?.('data'); G.switchDataSubTab?.('people'); },
 [
 sub('Open the Setup tab', '#nav-data', 'Click Setup tab',
 () => U()?.activeTab === 'data'),
@@ -64734,10 +64791,12 @@ sub('Switch to People Directory or Units & Holidays Settings', '#subnav-people,#
 (s, e) => U()?.activeTab === 'data' && (U()?.dataSubTab !== s.dsub || e?.type === 'ds')),
 ],
 () => ({ dsub: U()?.dataSubTab || 'departments' })),
-step('export_sync', '12·Export & Sync', 'Vector PDF & Encrypted Sync', 'Zero cloud servers: AES-256-GCM sync via OneDrive/SharePoint/Drive.',
-() => { U()?.activeTab === 'sync' ? openExportPdfModal?.() : switchTab?.('sync'); },
+step('export_sync', '12·Export & Sync', 'Vector PDF & Encrypted Local Sync',
+'Generate executive Vector PDF packs or inspect local OneDrive/SharePoint/Drive linking & AES-256-GCM encryption.',
+'Everything runs 100% offline in a single HTML file—zero cloud servers, zero external calls, zero seat fees.',
+() => { shut(); U()?.activeTab === 'sync' ? openExportPdfModal?.() : switchTab?.('sync'); },
 [
-sub('Visit Sync & Backup or open Export Vector PDF', '#nav-sync,[onclick*="openExportPdfModal"]', 'Open Sync & Backup or Export PDF',
+sub('Open Sync & Backup or launch Export Vector PDF', '#nav-sync,[onclick*="openExportPdfModal"]', 'Open Sync & Backup or Export PDF',
 (s) => Boolean(U() && s.tab !== 'sync' && U().activeTab === 'sync') || Boolean($id('modalCard')?.textContent?.includes('PDF'))),
 ],
 () => ({ tab: U()?.activeTab })),
@@ -64746,8 +64805,29 @@ function css() {
 if (!D()?.head || $id('ppWtS')) return;
 const s = D().createElement('style');
 s.id = 'ppWtS';
-s.textContent = '@keyframes wtPulse{0%,100%{box-shadow:0 0 0 4px rgba(13,148,136,.32)}50%{box-shadow:0 0 0 8px rgba(79,70,229,.22)}}.wt-sp{outline:2.5px solid #0d9488!important;outline-offset:2px;border-radius:6px;animation:wtPulse 1.5s infinite}#ppWtPin{position:fixed;left:0;top:0;margin:0;padding:.3rem .62rem;border:1.5px solid #14b8a6;border-radius:.55rem;background:#0f172a;color:#fff;font:700 11px/1.3 system-ui,sans-serif;box-shadow:0 8px 22px rgba(15,23,42,.35);pointer-events:none;z-index:100000;max-width:17.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppWtPin::backdrop{background:transparent;pointer-events:none}#ppWtPin::after{content:"";position:absolute;left:18px;bottom:-6px;border-width:6px 6px 0;border-style:solid;border-color:#0f172a transparent transparent}#ppWtPin.below::after{bottom:auto;top:-6px;border-width:0 6px 6px;border-color:transparent transparent #0f172a}#ppWalkthroughCard{position:fixed;inset:auto 1rem 1rem auto;margin:0;padding:0;width:min(94vw,24.5rem);z-index:99999;border-radius:.85rem;border:1px solid #99f6e4;background:#fff;color:#0f172a;box-shadow:0 16px 40px rgba(15,23,42,.28);font:12px/1.4 system-ui,sans-serif;overflow:hidden}#ppWalkthroughCard::backdrop{background:transparent;pointer-events:none}#ppWalkthroughCard.min{width:auto}.wt-h,.wt-f,.wt-r{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.wt-h,.wt-f{justify-content:space-between}.wt-h{padding:.48rem .72rem;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:11.5px;font-weight:800}.wt-g{height:3px;background:#e2e8f0}.wt-g>div{height:100%;background:#14b8a6;transition:width .25s}.wt-b{padding:.62rem .75rem}.wt-st{list-style:none;margin:.42rem 0 0;padding:0;display:flex;flex-direction:column;gap:.26rem}.wt-li{display:flex;align-items:flex-start;gap:.38rem;padding:.28rem .45rem;border-radius:.45rem;font-size:11.5px;border:1px solid transparent;color:#64748b}.wt-li.cur{background:#f0fdfa;border-color:#5eead4;color:#0f172a;font-weight:700}.wt-li.ok{color:#059669}.wt-t{margin-top:.4rem;padding:.3rem .45rem;border-radius:.45rem;background:#f8fafc;color:#475569;font-size:11px;border:1px solid #e2e8f0}.wt-ok{margin-top:.38rem;padding:.28rem .45rem;border-radius:.45rem;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px}.wt-map{max-height:11.5rem;overflow-y:auto;margin:.4rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem}.wt-mp{text-align:left;padding:.25rem .4rem;border-radius:.4rem;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-mp.cur{border-color:#0d9488;background:#ccfbf1;color:#0f766e}.wt-f{padding:.4rem .72rem;border-top:1px solid #e2e8f0;background:#f8fafc}.wt-k{padding:.22rem .5rem;border-radius:.42rem;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}.wt-x{padding:1px 6px}.wt-k:disabled{opacity:.4}.wt-p{background:#0d9488;border-color:#0d9488;color:#fff}html.dark #ppWalkthroughCard{background:#0f172a;color:#e2e8f0;border-color:#115e59}html.dark .wt-li.cur{background:rgba(13,148,136,.2);border-color:#14b8a6;color:#f8fafc}html.dark .wt-t,html.dark .wt-f,html.dark .wt-mp{background:#1e293b;color:#cbd5e1;border-color:#334155}html.dark .wt-k{background:#0f172a;color:#e2e8f0;border-color:#475569}';
+s.textContent = '@keyframes wtPulse{0%,100%{box-shadow:0 0 0 4px rgba(13,148,136,.35)}50%{box-shadow:0 0 0 9px rgba(79,70,229,.22)}}.wt-sp{outline:2.5px solid #0d9488!important;outline-offset:2px;border-radius:6px;animation:wtPulse 1.45s infinite}#ppWtPin{position:fixed;left:0;top:0;margin:0;padding:.32rem .65rem;border:1.5px solid #14b8a6;border-radius:.55rem;background:#0f172a;color:#fff;font:700 11px/1.3 system-ui,sans-serif;box-shadow:0 8px 22px rgba(15,23,42,.38);pointer-events:none;z-index:2147483001;max-width:18.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppWtPin::after{content:"";position:absolute;left:18px;bottom:-6px;border-width:6px 6px 0;border-style:solid;border-color:#0f172a transparent transparent}#ppWtPin.below::after{bottom:auto;top:-6px;border-width:0 6px 6px;border-color:transparent transparent #0f172a}#ppWalkthroughCard{position:fixed;inset:auto 1rem 1rem auto;margin:0;padding:0;width:min(94vw,25.5rem);z-index:2147483000;border-radius:.9rem;border:1.5px solid #5eead4;background:#fff;color:#0f172a;box-shadow:0 18px 44px rgba(15,23,42,.34);font:12px/1.42 system-ui,sans-serif;overflow:hidden}#ppWalkthroughCard.min{width:auto}.wt-h,.wt-f,.wt-r{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.wt-h,.wt-f{justify-content:space-between}.wt-h{padding:.5rem .75rem;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:11.5px;font-weight:800}.wt-g{height:3px;background:#e2e8f0}.wt-g>div{height:100%;background:#14b8a6;transition:width .25s}.wt-b{padding:.65rem .78rem}.wt-w{margin:.24rem 0 0;font-size:11.5px;color:#334155}.wt-st{list-style:none;margin:.45rem 0 0;padding:0;display:flex;flex-direction:column;gap:.25rem}.wt-li{display:flex;align-items:flex-start;gap:.38rem;padding:.28rem .46rem;border-radius:.45rem;font-size:11.5px;border:1px solid transparent;color:#64748b}.wt-li.cur{background:#f0fdfa;border-color:#5eead4;color:#0f172a;font-weight:700}.wt-li.ok{color:#059669}.wt-t{margin-top:.42rem;padding:.32rem .48rem;border-radius:.45rem;background:#f8fafc;color:#475569;font-size:11px;border:1px solid #e2e8f0}.wt-ok{margin-top:.38rem;padding:.3rem .48rem;border-radius:.45rem;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px}.wt-map{max-height:11.5rem;overflow-y:auto;margin:.42rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem}.wt-mp{text-align:left;padding:.26rem .42rem;border-radius:.4rem;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-mp.cur{border-color:#0d9488;background:#ccfbf1;color:#0f766e}.wt-f{padding:.42rem .75rem;border-top:1px solid #e2e8f0;background:#f8fafc}.wt-k{padding:.24rem .54rem;border-radius:.45rem;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}.wt-x{padding:1px 6px}.wt-k:disabled{opacity:.4;cursor:default}.wt-p{background:#0d9488;border-color:#0d9488;color:#fff}html.dark #ppWalkthroughCard{background:#0f172a;color:#e2e8f0;border-color:#115e59}html.dark .wt-w{color:#cbd5e1}html.dark .wt-li.cur{background:rgba(13,148,136,.2);border-color:#14b8a6;color:#f8fafc}html.dark .wt-t,html.dark .wt-f,html.dark .wt-mp{background:#1e293b;color:#cbd5e1;border-color:#334155}html.dark .wt-k{background:#0f172a;color:#e2e8f0;border-color:#475569}';
 D().head.appendChild(s);
+}
+function getHost() {
+if (!D()) return null;
+const dlgs = Array.from(D().querySelectorAll('dialog[open]'));
+return dlgs.length ? dlgs[dlgs.length - 1] : (D().body || null);
+}
+function syncDlgObserver(host) {
+if (typeof MutationObserver !== 'function') return;
+const target = host && host.tagName === 'DIALOG' ? host : null;
+if (target === obsTarget) return;
+if (dlgObs) { dlgObs.disconnect(); dlgObs = null; }
+obsTarget = target;
+if (!target) return;
+dlgObs = new MutationObserver(() => {
+if (!st.active) return;
+const c = $id('ppWalkthroughCard');
+if (c && !target.contains(c)) target.appendChild(c);
+const p = $id('ppWtPin');
+if (p && !target.contains(p)) target.appendChild(p);
+});
+dlgObs.observe(target, { childList: true });
 }
 function evalSubs(sObj, snap, ev) {
 const subs = sObj?.subs || [];
@@ -64762,20 +64842,10 @@ const allDone = subs.length > 0 && states.every(Boolean);
 const curSub = subs[Math.min(activeIdx, Math.max(0, subs.length - 1))] || null;
 return { activeIdx: allDone ? subs.length - 1 : activeIdx, states, allDone, curSub };
 }
-function topPop(el, keyName) {
-if (!el?.showPopover || !D()) return;
-const k = Array.from(D().querySelectorAll('dialog[open]')).map(d => d.id || 'd').join(',') + (isModalOpen?.() ? ':m' : '');
-if (st[keyName] !== k || !el.matches?.(':popover-open')) {
-st[keyName] = k;
-try { el.matches?.(':popover-open') && el.hidePopover(); el.showPopover(); } catch (_e) {}
-}
-}
-function hidePin() {
-const p = $id('ppWtPin');
-if (p) { try { p.hidePopover?.(); } catch (_e) {} p.remove(); }
-}
+const hidePin = () => $id('ppWtPin')?.remove?.();
 function placePin(el, text) {
-if (!el || !text || !D()?.body || typeof el.getBoundingClientRect !== 'function') { hidePin(); return; }
+const host = getHost();
+if (!el || !text || !host || typeof el.getBoundingClientRect !== 'function') { hidePin(); return; }
 const rect = el.getBoundingClientRect();
 if (!rect || (rect.width <= 0 && rect.height <= 0)) { hidePin(); return; }
 let pin = $id('ppWtPin');
@@ -64783,14 +64853,12 @@ if (!pin) {
 pin = D().createElement('div');
 pin.id = 'ppWtPin';
 pin.setAttribute('aria-hidden', 'true');
-pin.showPopover && pin.setAttribute('popover', 'manual');
-D().body.appendChild(pin);
 }
+if (pin.parentElement !== host) host.appendChild(pin);
 pin.textContent = text;
-topPop(pin, 'pinDlg');
 const vw = (typeof window !== 'undefined' && window.innerWidth) || 1200;
 const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
-const pw = Math.min(280, pin.offsetWidth || 210), ph = pin.offsetHeight || 28;
+const pw = Math.min(296, pin.offsetWidth || 220), ph = pin.offsetHeight || 28;
 const below = rect.top < ph + 18 && rect.bottom + ph + 18 < vh;
 const left = Math.max(8, Math.min(vw - pw - 8, rect.left + Math.min(rect.width / 2, 48) - 24));
 const top = below ? Math.min(vh - ph - 8, rect.bottom + 8) : Math.max(8, rect.top - ph - 8);
@@ -64821,21 +64889,63 @@ hidePin();
 }
 const B = (a, l, c = '', d = false) => `<button type="button" class="wt-k ${c}" data-wt-act="${a}"${d ? ' disabled' : ''}>${l}</button>`;
 const H = (h, bd, ft) => `<div class="wt-h">${h}</div><div class="wt-g"><div style="width:${st.finished ? 100 : Math.round(((st.idx + (st.advancing ? 1 : 0)) / STEPS.length) * 100)}%"></div></div><div class="wt-b">${bd}</div><div class="wt-f">${ft}</div>`;
-function draw(subEval) {
-if (!D()?.body) return;
+function wireCardEvents(c) {
+if (!c || c.__wt) return;
+c.__wt = true;
+const stopOnly = (e) => e.stopPropagation();
+['pointerdown', 'mousedown', 'mouseup', 'dblclick'].forEach((evN) => c.addEventListener(evN, stopOnly));
+const acts = {
+close: stopDemoWalkthrough,
+min: () => { st.minimized = !st.minimized; st.renderKey = ''; draw(); },
+map: () => { st.mapOpen = !st.mapOpen; st.renderKey = ''; draw(); },
+prev: () => goStep(st.idx - 1, true),
+skip: () => adv(false),
+go: () => {
+runGo(true);
+lastScrolled = null; st.renderKey = '';
+evaluate();
+draw();
+},
+reset: () => startDemoWalkthrough({ reset: true }),
+setup: () => { stopDemoWalkthrough(); U()?.demoMode && toggleDemoMode?.(); switchTab?.('data'); },
+showcase: () => { stopDemoWalkthrough(); G.openLandingShowcase?.(false); },
+};
+c.addEventListener('click', (e) => {
+e.stopPropagation();
+const jEl = e.target?.closest?.('[data-wt-jump]');
+if (jEl) { e.preventDefault(); st.mapOpen = false; goStep(Number(jEl.getAttribute('data-wt-jump')), true); return; }
+const actEl = e.target?.closest?.('[data-wt-act]');
+if (!actEl) return;
+e.preventDefault();
+acts[actEl.getAttribute('data-wt-act')]?.();
+});
+}
+function draw(subEval, force) {
+const host = getHost();
+if (!host) return;
 let c = $id('ppWalkthroughCard');
-if (!st.active) { if (c) { try { c.hidePopover?.(); } catch (_e) {} c.remove(); } hidePin(); return; }
+if (!st.active) { c?.remove?.(); hidePin(); syncDlgObserver(null); return; }
 css();
-if (!c) { c = D().createElement('aside'); c.id = 'ppWalkthroughCard'; c.setAttribute('aria-label', 'Guided Demo Walkthrough'); c.showPopover && c.setAttribute('popover', 'manual'); D().body.appendChild(c); }
+syncDlgObserver(host);
+if (!c) {
+c = D().createElement('aside');
+c.id = 'ppWalkthroughCard';
+c.setAttribute('aria-label', 'Guided Demo Walkthrough');
+wireCardEvents(c);
+}
+if (c.parentElement !== host) host.appendChild(c);
 c.classList.toggle('min', st.minimized);
 const total = STEPS.length, s = STEPS[st.idx], xBtn = B('close', '&times;', 'wt-x');
 const evRes = subEval || evalSubs(s, st.snap || {}, lastEv);
 st.subIdx = evRes.activeIdx;
+const nextKey = `${st.idx}:${st.subIdx}:${st.minimized ? 1 : 0}:${st.finished ? 1 : 0}:${st.advancing ? 1 : 0}:${st.mapOpen ? 1 : 0}:${evRes.states.map(x => (x ? 1 : 0)).join('')}`;
+if (force || nextKey !== st.renderKey) {
+st.renderKey = nextKey;
 if (st.minimized) {
-c.innerHTML = `<div class="wt-h" style="cursor:pointer" data-wt-act="min"><span>Tour ${st.finished ? 'Done' : `${st.idx + 1}/${total}`} · Expand</span>${xBtn}</div>`;
+c.innerHTML = `<div class="wt-h" style="cursor:pointer" data-wt-act="min"><span>Tour ${st.finished ? 'Done' : `${st.idx + 1}/${total}`} &middot; Expand</span>${xBtn}</div>`;
 } else if (st.finished) {
 c.innerHTML = H(`<span>Walkthrough Complete!</span>${xBtn}`,
-`<strong>Completed ${st.completed.size}/${total} guided missions!</strong><p style="margin:.25rem 0 0">You walked through Roadmap, Undo, Bottlenecks, Portfolio, Milestones, Gantt, XML, PBS, Weekly Ops, Health, Setup &amp; Sync.</p><div class="wt-r" style="margin-top:.5rem">${B('reset', 'Reset Demo', 'wt-p')}${B('setup', 'Open Setup')}${B('showcase', 'Showcase')}</div>`,
+`<strong>Completed ${st.completed.size}/${total} guided missions!</strong><p class="wt-w">You practised Roadmap loading, Undo, Bottlenecks, Portfolio, Milestones, Gantt, MS Project XML, PBS v2, Weekly Ops, Health Long-Lead -> Gantt, Setup &amp; Sync.</p><div class="wt-r" style="margin-top:.55rem">${B('reset', 'Reset Demo', 'wt-p')}${B('setup', 'Open Setup')}${B('showcase', 'Showcase')}</div>`,
 `<span>Isolated Demo DB</span>${B('close', 'Finish')}`);
 } else {
 const mapHtml = st.mapOpen ? `<div class="wt-map">${STEPS.map((sp, i) => `<button type="button" class="wt-mp ${i === st.idx ? 'cur' : ''}" data-wt-jump="${i}">${st.completed.has(sp.id) ? '&#10003;' : (i === st.idx ? '&#9654;' : `${i + 1}.`)} ${esc(sp.title)}</button>`).join('')}</div>` : '';
@@ -64844,65 +64954,56 @@ const done = evRes.states[i] || st.advancing, isCur = !done && i === evRes.activ
 return `<li class="wt-li ${done ? 'ok' : (isCur ? 'cur' : '')}"><span>${done ? '&#10003;' : (isCur ? '&#9654;' : '&#9675;')}</span><span>${esc(sb.label)}</span></li>`;
 }).join('')}</ul>`;
 c.innerHTML = H(
-`<span>Demo · ${esc(s.b)} (${st.idx + 1}/${total})</span><div class="wt-r">${B('map', st.mapOpen ? 'Hide Map' : 'Map', 'wt-x')}${B('min', '&minus;', 'wt-x')}${xBtn}</div>`,
-`<strong>${esc(s.title)}</strong>${mapHtml}${listHtml}<div class="wt-t"><strong>Why:</strong> ${esc(s.tip)}</div>${st.advancing ? '<div class="wt-ok">&#10003; Step completed! Advancing...</div>' : ''}`,
+`<span>Demo &middot; ${esc(s.b)} (${st.idx + 1}/${total})</span><div class="wt-r">${B('map', st.mapOpen ? 'Hide Map' : 'Map', 'wt-x')}${B('min', '&minus;', 'wt-x')}${xBtn}</div>`,
+`<strong>${esc(s.title)}</strong><p class="wt-w"><strong>What you're doing:</strong> ${esc(s.what)}</p>${mapHtml}${listHtml}<div class="wt-t"><strong>Why it matters:</strong> ${esc(s.tip)}</div>${st.advancing ? '<div class="wt-ok">&#10003; Step completed! Advancing...</div>' : ''}`,
 `<div class="wt-r">${B('prev', '&larr; Back', '', !st.idx)}${B('skip', 'Skip &rarr;')}</div>${B('go', st.idx ? 'Go There' : 'Focus Target', 'wt-p')}`
 );
 }
-topPop(c, 'dlg');
-if (!c.__wt) {
-c.__wt = true;
-const acts = {
-close: stopDemoWalkthrough,
-min: () => { st.minimized = !st.minimized; draw(); },
-map: () => { st.mapOpen = !st.mapOpen; draw(); },
-prev: () => goStep(st.idx - 1, true),
-skip: () => adv(false),
-go: () => { STEPS[st.idx]?.go?.(); draw(); },
-reset: () => startDemoWalkthrough({ reset: true }),
-setup: () => { stopDemoWalkthrough(); U()?.demoMode && toggleDemoMode?.(); switchTab?.('data'); },
-showcase: () => { stopDemoWalkthrough(); G.openLandingShowcase?.(false); },
-};
-c.addEventListener('click', (e) => {
-const jEl = e.target?.closest?.('[data-wt-jump]');
-if (jEl) { st.mapOpen = false; goStep(Number(jEl.getAttribute('data-wt-jump')), true); return; }
-acts[e.target?.closest?.('[data-wt-act]')?.getAttribute('data-wt-act')]?.();
-});
 }
 setSp(evRes.curSub);
 }
+function clearAdv() {
+if (st.advTimer) { clearTimeout(st.advTimer); st.advTimer = 0; }
+st.advancing = false;
+}
+function runGo(refreshSnap) {
+suppressEval = true;
+try { STEPS[st.idx]?.go?.(); } catch (_e) {}
+finally { suppressEval = false; }
+if (refreshSnap) st.snap = STEPS[st.idx]?.sn ? STEPS[st.idx].sn() : {};
+}
 function goStep(i, nav) {
 if (!st.active) return;
+clearAdv();
 st.idx = Math.max(0, Math.min(STEPS.length - 1, i));
-st.subIdx = 0; st.finished = st.advancing = false; lastEv = null; lastScrolled = null;
-if (nav) { try { STEPS[st.idx]?.go?.(); } catch (_e) {} }
+st.subIdx = 0; st.finished = false; st.renderKey = ''; lastEv = null; lastScrolled = null;
+if (nav) runGo(false);
 st.snap = STEPS[st.idx]?.sn ? STEPS[st.idx].sn() : {};
-draw();
+draw(null, true);
 }
 function adv(done) {
 if (!st.active || st.finished) return;
+clearAdv();
 done && st.completed.add(STEPS[st.idx].id);
-if (st.idx >= STEPS.length - 1) { st.finished = true; st.advancing = false; clrSp(); draw(); return; }
+if (st.idx >= STEPS.length - 1) { st.finished = true; st.renderKey = ''; clrSp(); draw(null, true); return; }
 goStep(st.idx + 1, false);
 }
 function evaluate(ev) {
-if (!st.active) return false;
-if (locked() || (U() && !U().demoMode)) { stopDemoWalkthrough(); return false; }
-topPop($id('ppWalkthroughCard'), 'dlg');
-if (st.finished || st.advancing) return false;
+if (suppressEval || !st.active) return false;
+if (locked() || isMobile() || (U() && !U().demoMode)) { stopDemoWalkthrough(); return false; }
+if (st.finished || st.advancing) { draw(); return false; }
 const s = STEPS[st.idx], sig = ev || lastEv;
 lastEv = null;
 const evRes = evalSubs(s, st.snap || {}, sig);
 if (!evRes.allDone) {
-if (evRes.activeIdx !== st.subIdx) draw(evRes);
-else setSp(evRes.curSub);
+draw(evRes);
 return false;
 }
 st.completed.add(s.id);
 if (G.__PP_TEST_MODE__) { adv(true); return true; }
 st.advancing = true;
-draw(evRes);
-setTimeout(() => st.active && st.advancing && adv(true), 700);
+draw(evRes, true);
+st.advTimer = setTimeout(() => { st.advTimer = 0; st.active && st.advancing && adv(true); }, 700);
 return true;
 }
 function wire() {
@@ -64918,21 +65019,28 @@ D()?.addEventListener?.('click', (e) => {
 if (!st.active) return;
 const t = e.target;
 if (t?.closest?.('#ppWalkthroughCard')) return;
-const g = t?.closest?.('[data-gt-act]')?.getAttribute('data-gt-act'), p = t?.closest?.('[data-pbs-act]')?.getAttribute('data-pbs-act');
+const g = t?.closest?.('[data-gt-act]')?.getAttribute('data-gt-act');
 if (/^(toggle-crit|toggle-driving|fit-all|edit-selected|edit-task)$/.test(g || '')) lastEv = { type: 'gv' };
 else if (/^(export-xml|open-xml|loading-check|open-flowchart)$/.test(g || '')) lastEv = { type: 'gt' };
-if (/^(pareto|add-root|view-change|push-gantt)$/.test(p || '')) lastEv = { type: 'pi' };
+if (t?.closest?.('#ppPbsParetoBtn,[data-pbs-col-group="proc"],[data-pbs-edit],#ppPbsAddBtn')) lastEv = { type: 'pi' };
 if (t?.closest?.('[onclick*="openBottleneckResolverModal"]')) lastEv = { type: 'b' };
 if (t?.closest?.('#milestonesStatusFilterPills')) lastEv = { type: 'ms' };
+if (t?.closest?.('#healthSubnav-delivery,#healthSubnav-budget,[data-hlt-push-gantt],[data-hlt-open-pbs]')) lastEv = { type: 'hlt' };
 if (t?.closest?.('#subnav-people,#subnav-settings,#subnav-departments')) lastEv = { type: 'ds' };
 setTimeout(() => evaluate(), 40);
 }, true);
-const repo = () => { if (st.active && spotEl) placePin(spotEl, evalSubs(STEPS[st.idx], st.snap || {}, null).curSub?.pin); };
-D()?.addEventListener?.('scroll', repo, true);
-G.addEventListener?.('resize', repo);
+const onView = () => {
+if (!st.active) return;
+if (isMobile()) { stopDemoWalkthrough(); return; }
+if (spotEl) placePin(spotEl, evalSubs(STEPS[st.idx], st.snap || {}, null).curSub?.pin);
+};
+D()?.addEventListener?.('scroll', onView, true);
+D()?.addEventListener?.('close', () => st.active && setTimeout(() => draw(null, true), 10), true);
+G.addEventListener?.('resize', onView);
 }
 function startDemoWalkthrough(opts = {}) {
 if (locked()) return false;
+if (isMobile()) { showToast?.('Interactive Demo Walkthrough is available on desktop and tablet screens.', 'info'); return false; }
 if (typeof ppIsStandardUser === 'function' && ppIsStandardUser()) { showToast?.('Disabled for Standard Users.', 'info'); return false; }
 try { G.isLandingShowcaseOpen?.() && G.dismissLandingShowcase?.({ markWelcomeSeen: true, skipRender: true }); } catch (_e) {}
 try { isModalOpen?.() && closeModal?.(); } catch (_e) {}
@@ -64945,31 +65053,36 @@ shut();
 if (U()) { U().axis = 'department'; U().timeUnit = 'month'; }
 try { switchTab?.('matrix'); } catch (_e) {}
 wire();
-st.active = true; st.finished = st.minimized = st.advancing = st.mapOpen = false;
-st.completed = new Set(); st.dlg = ''; st.pinDlg = ''; lastScrolled = null;
+clearAdv();
+st.active = true; st.finished = st.minimized = st.mapOpen = false;
+st.completed = new Set(); st.renderKey = ''; lastScrolled = null;
 goStep(Number(opts.stepIndex) || 0, false);
 if (!st.timer && !G.__PP_TEST_MODE__ && typeof setInterval === 'function') st.timer = setInterval(() => evaluate(), 450);
 return true;
 }
 function stopDemoWalkthrough() {
-st.active = st.advancing = false;
+clearAdv();
+st.active = false;
 if (st.timer) { clearInterval(st.timer); st.timer = 0; }
-clrSp(); draw();
+syncDlgObserver(null);
+clrSp();
+draw();
 }
 G.startDemoWalkthrough = startDemoWalkthrough;
 G.stopDemoWalkthrough = stopDemoWalkthrough;
 if (G.__PP_TEST_MODE__) {
 G.__ppWalkthroughTestApi = {
 start: startDemoWalkthrough, stop: stopDemoWalkthrough,
-getState: () => ({ active: st.active, idx: st.idx, subIdx: st.subIdx, finished: st.finished, minimized: st.minimized, completed: Array.from(st.completed) }),
-getSteps: () => STEPS.map(s => ({ id: s.id, title: s.title, subCount: s.subs.length })),
+getState: () => ({ active: st.active, idx: st.idx, subIdx: st.subIdx, advancing: st.advancing, finished: st.finished, minimized: st.minimized, completed: Array.from(st.completed) }),
+getSteps: () => STEPS.map(s => ({ id: s.id, title: s.title, what: s.what, tip: s.tip, subCount: s.subs.length })),
 getActiveInstruction: () => {
 if (!st.active) return null;
 const s = STEPS[st.idx], res = evalSubs(s, st.snap || {}, lastEv);
 return { stepId: s.id, subIndex: res.activeIdx, subLabel: res.curSub?.label || '', spot: res.curSub?.spot || '', pin: res.curSub?.pin || '' };
 },
+forceAdvancingForTest: () => { st.advancing = true; },
 goStep: (i) => goStep(i, true),
-goCurrent: () => { STEPS[st.idx]?.go?.(); draw(); },
+goCurrent: () => { runGo(true); evaluate(); draw(null, true); },
 skip: () => adv(false),
 prev: () => goStep(Math.max(0, st.idx - 1), true),
 evaluate,

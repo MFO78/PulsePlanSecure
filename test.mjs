@@ -15350,11 +15350,19 @@ test('Gantt Critical/Driving toggle contrast, MSO predecessor driving trace, aut
   assert.equal(out.autoOnPinned === true && out.respectsManualOff === true && out.autoOffUnpinned === true, true, 'syncAutoDrivingForPinnedSchedule enables Driving Path automatically on pinned cutoffs and respects manual toggles');
 });
 
-test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, sub-step spotlight & pointer guidance, auto-detection & auto-stop', () => {
+test('12-Step Interactive Demo Walkthrough: bottom Showcase box, mobile gate, Sync Storage Reset, Skip/Go There, PBS/Health flow & auto-stop', () => {
   assert.equal(html.includes('id="ppLpStartWalkthroughBtn"'), true, 'Product Showcase Launch page renders Walkthrough button');
-  assert.equal(html.includes('id="btnDemoWalkthrough"') && html.includes('12-Step Walkthrough'), true, 'Demo Mode banner renders 12-Step Walkthrough button');
+  assert.equal(html.includes('id="ppLpWalkthroughBox"') && html.includes('pp-lp-desktop-only'), true, 'Showcase renders dedicated bottom desktop-only Walkthrough box');
+  assert.equal(/id="btnDemoWalkthrough"[^>]*class="[^"]*\bhidden\b[^"]*\bmd:inline-flex\b/.test(html) || /class="[^"]*\bhidden\b[^"]*\bmd:inline-flex\b[^>]*id="btnDemoWalkthrough"/.test(html), true, 'Demo Mode banner hides Walkthrough button on mobile');
   assert.equal(html.includes("id:'act:demo_walkthrough'") || html.includes("id: 'act:demo_walkthrough'"), true, 'Command Palette includes Start 12-Step Demo Walkthrough command');
   assert.equal(html.includes('@keyframes wtPulse') && html.includes('#ppWtPin'), true, 'Bundle compiles animated pulsing spotlight CSS and floating action pointer #ppWtPin');
+
+  const syncStorageStart = html.indexOf('id="syncPanel-storage"');
+  const syncSecurityStart = html.indexOf('id="syncPanel-security"');
+  const syncExportsStart = html.indexOf('id="syncPanel-exports"');
+  const dangerZonePos = html.indexOf('id="syncDangerZone"');
+  assert.ok(syncStorageStart > 0 && syncSecurityStart > syncStorageStart && syncExportsStart > syncSecurityStart, 'Sync subpanels ordered cleanly');
+  assert.ok(dangerZonePos > syncStorageStart && dangerZonePos < syncSecurityStart, 'Workspace Reset (Administrator) sits inside Sync & Storage tab, before Security & Exports');
 
   const out = vm.runInContext(`(() => {
     const wt = globalThis.__ppWalkthroughTestApi;
@@ -15368,18 +15376,59 @@ test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, su
     const prevSearch = ui.projectsSearch;
     const prevMsSearch = ui.milestonesSearch;
     const prevHealthSub = ui.healthSubTab;
+    const prevInnerW = window.innerWidth;
 
     const liveSnap = JSON.stringify(liveDB);
     if (authApi && authApi.ppApplyAuthenticatedSession) authApi.ppApplyAuthenticatedSession('admin');
 
-    // Launch via Showcase -> 'walkthrough' enters Demo Mode and starts Step 1 of 12
-    openLandingShowcase(false);
+    const prevGetById = document.getElementById;
+    const lpCls = new Set(['hidden']);
+    const lpStub = {
+      id: 'ppLandingOverlay',
+      innerHTML: '',
+      scrollTop: 0,
+      setAttribute() {},
+      getAttribute() { return ''; },
+      classList: {
+        add: (...c) => c.forEach(x => lpCls.add(x)),
+        remove: (...c) => c.forEach(x => lpCls.delete(x)),
+        toggle: (c, f) => (f === undefined ? (lpCls.has(c) ? lpCls.delete(c) : lpCls.add(c)) : (f ? lpCls.add(c) : lpCls.delete(c))),
+        contains: (c) => lpCls.has(c),
+      },
+    };
+    document.getElementById = (id) => (id === 'ppLandingOverlay' ? lpStub : prevGetById.call(document, id));
+
+    try {
+      // Showcase Launch page renders #ppLpWalkthroughBox OUTSIDE .pp-lp-launch-paths and at bottom
+      openLandingShowcase(false);
+      ppLpSwitchView('launch');
+      const launchHtml = lpStub.innerHTML || '';
+      const hasBottomBox = launchHtml.includes('id="ppLpWalkthroughBox"') && launchHtml.indexOf('id="ppLpWalkthroughBox"') > launchHtml.indexOf('pp-lp-util-bar');
+      const outsidePaths = launchHtml.indexOf('id="ppLpStartWalkthroughBtn"') > launchHtml.indexOf('pp-lp-util-bar');
+
+    // Mobile guard blocks startDemoWalkthrough when viewport < 768px
+    let blockedOnMobile = false;
+    try {
+      window.innerWidth = 375;
+      blockedOnMobile = wt.start({ stepIndex: 0 }) === false;
+    } finally {
+      window.innerWidth = prevInnerW >= 768 ? prevInnerW : 1280;
+    }
+
+    // Launch via Showcase -> 'walkthrough' enters Demo Mode on desktop and starts Step 1 of 12
     launchFromShowcase('walkthrough');
     const showcaseClosed = !isLandingShowcaseOpen();
     const inDemoOnLaunch = ui.demoMode === true;
     const steps = wt.getSteps();
+    const allHaveExplanations = steps.length === 12 && steps.every(s => s.what && s.what.length > 20 && s.tip && s.tip.length > 15);
     const s0 = wt.getState();
     const instr0 = wt.getActiveInstruction();
+
+    // Verify Skip works unconditionally even while st.advancing is true
+    wt.forceAdvancingForTest();
+    wt.skip();
+    const afterForceSkipIdx = wt.getState().idx;
+    wt.goStep(0);
 
     // Step 1 -> edit an allocation on demoDB -> auto-advances to Step 2
     const wk = Object.keys(demoDB.allocations)[0] || 'd_eng::p_nova::2026-W01';
@@ -15414,19 +15463,25 @@ test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, su
     wt.evaluate();
     const afterS5 = wt.getState(); // idx 5 (gantt)
 
-    // Verify skip / prev / goStep jump, Step 8 PBS commit hook, Step 10 Health, Step 11 Setup, Step 12 finish
+    // Verify skip / prev / goCurrent / goStep jump, Step 8 real PBS selectors (#ppPbsDialog, #ppPbsParetoBtn, [data-pbs-col-group="proc"])
     wt.skip(); // -> Step 7 (idx 6)
     wt.skip(); // -> Step 8 (idx 7: pbs)
     const atS8 = wt.getState().idx;
     wt.prev(); // -> Step 7 (idx 6)
     const afterPrev = wt.getState().idx;
     wt.skip(); // -> Step 8 (idx 7: pbs)
+    globalThis.__ppPbsV2.core.state.activeProjectId = 'p_nova';
+    wt.evaluate();
+    const instrPbsMid = wt.getActiveInstruction();
+    globalThis.__ppPbsV2.core.state.activeProjectId = '';
     globalThis.ppHooks.emit('afterPbsCommit', {});
     const afterS8 = wt.getState(); // -> Step 9 (idx 8: weekly_ops)
 
-    wt.goStep(9); // Step 10 (health)
+    wt.goStep(9); // Step 10 (health + PBS -> Gantt)
+    wt.goCurrent(); // Go There switches to health
+    const instrHealthMid = wt.getActiveInstruction();
     ui.activeTab = 'health';
-    ui.healthSubTab = 'delivery';
+    ui.healthSubTab = 'budget';
     wt.evaluate();
     const afterS10 = wt.getState(); // -> Step 11 (idx 10: setup)
 
@@ -15452,23 +15507,19 @@ test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, su
     const liveUntouched = JSON.stringify(liveDB) === liveSnap;
 
     wt.stop();
-    liveDB = prevLiveDb;
-    ui.demoMode = prevDemoMode;
-    ui.activeTab = prevTab;
-    ui.projectsSubTab = prevProjSub;
-    ui.dataSubTab = prevDataSub;
-    ui.includeTentative = prevTent;
-    ui.projectsSearch = prevSearch;
-    ui.milestonesSearch = prevMsSearch;
-    ui.healthSubTab = prevHealthSub;
 
     return {
+      hasBottomBox,
+      outsidePaths,
+      blockedOnMobile,
       showcaseClosed,
       inDemoOnLaunch,
       stepCount: steps.length,
       stepIds: steps.map(s => s.id),
+      allHaveExplanations,
       s0Idx: s0.idx,
       instr0Pin: instr0?.pin || '',
+      afterForceSkipIdx,
       afterS1Idx: afterS1.idx,
       afterS2Idx: afterS2.idx,
       afterS3Idx: afterS3.idx,
@@ -15480,7 +15531,9 @@ test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, su
       afterS5Idx: afterS5.idx,
       atS8,
       afterPrev,
+      instrPbsMidSpot: instrPbsMid?.spot || '',
       afterS8Idx: afterS8.idx,
+      instrHealthMidSpot: instrHealthMid?.spot || '',
       afterS10Idx: afterS10.idx,
       instrSetupStartSpot: instrSetupStart?.spot || '',
       instrSetupMidSpot: instrSetupMid?.spot || '',
@@ -15491,12 +15544,29 @@ test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, su
       activeAfterDemoExit,
       liveUntouched,
     };
+    } finally {
+      document.getElementById = prevGetById;
+      window.innerWidth = prevInnerW;
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ui.activeTab = prevTab;
+      ui.projectsSubTab = prevProjSub;
+      ui.dataSubTab = prevDataSub;
+      ui.includeTentative = prevTent;
+      ui.projectsSearch = prevSearch;
+      ui.milestonesSearch = prevMsSearch;
+      ui.healthSubTab = prevHealthSub;
+    }
   })()`, ctx);
 
+  assert.equal(out.hasBottomBox && out.outsidePaths, true, 'Walkthrough CTA renders in large full-width box at bottom of Showcase Launch page');
+  assert.equal(out.blockedOnMobile, true, 'Walkthrough refuses to start on narrow mobile viewports (<768px)');
   assert.equal(out.showcaseClosed && out.inDemoOnLaunch, true, 'launchFromShowcase("walkthrough") dismisses Showcase and enters isolated Demo Mode');
   assert.equal(out.stepCount, 12, 'Expanded walkthrough defines all 12 interactive steps');
+  assert.equal(out.allHaveExplanations, true, 'Every walkthrough step includes clear What + Why explanatory copy');
   assert.equal(out.stepIds.includes('milestones') && out.stepIds.includes('setup'), true, 'Expanded walkthrough covers Milestones and Setup sub-views');
   assert.equal(out.s0Idx === 0 && out.instr0Pin.length > 0, true, 'Starts at Step 1 with clear floating pointer instruction');
+  assert.equal(out.afterForceSkipIdx, 1, 'Skip advances unconditionally even during pending auto-advance animation');
   assert.equal(out.afterS1Idx, 1, 'Step 1 auto-detects demo allocation change and advances to Step 2');
   assert.equal(out.afterS2Idx, 2, 'Step 2 auto-detects Undo event and advances to Step 3');
   assert.equal(out.afterS3Idx, 3, 'Step 3 auto-detects Pipeline/Tentative toggle and advances to Step 4');
@@ -15504,8 +15574,8 @@ test('12-Step Interactive Demo Walkthrough: Showcase/Banner/Palette triggers, su
   assert.equal(out.afterS4Idx, 4, 'Step 4 completes on portfolio search and advances to Milestones step');
   assert.equal(out.instrMsMidSpot.includes('#milestonesSearchInput') && out.afterS5Idx === 5, true, 'Step 5 highlights Milestone filters and advances to CPM Gantt');
   assert.equal(out.atS8 === 7 && out.afterPrev === 6, true, 'Skip and Back navigate cleanly between steps');
-  assert.equal(out.afterS8Idx, 8, 'Step 8 auto-detects afterPbsCommit and advances to Step 9');
-  assert.equal(out.afterS10Idx, 10, 'Step 10 auto-detects Health subtab switch and advances to Step 11 (Setup)');
+  assert.equal(out.instrPbsMidSpot.includes('#ppPbsDialog') && out.instrPbsMidSpot.includes('#ppPbsParetoBtn') && out.afterS8Idx === 8, true, 'Step 8 highlights real #ppPbsDialog Procurement/Pareto/Edit controls and advances on PBS commit');
+  assert.equal(out.instrHealthMidSpot.includes('[data-hlt-push-gantt]') && out.afterS10Idx === 10, true, 'Step 10 goCurrent navigates to Health and highlights Delivery -> Gantt push action');
   assert.equal(out.instrSetupStartSpot === '#nav-data' && out.instrSetupMidSpot.includes('#subnav-people') && out.afterS11Idx === 11, true, 'Step 11 guides Setup tab -> People/Settings subtab and advances to Step 12');
   assert.equal(out.finished === true && out.completedCount >= 8, true, 'Completing Step 12 marks walkthrough finished');
   assert.equal(out.activeBeforeExit === true && out.activeAfterDemoExit === false, true, 'Exiting Demo Mode automatically stops walkthrough');

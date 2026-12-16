@@ -996,10 +996,6 @@
                 <p style="margin:0.25rem 0 0;font-size:0.78rem;color:var(--lp-text-soft);line-height:1.42;">Jump into a live 5-project portfolio: Roadmap, 3 Gantt schedules, 4 PBS trees, milestones &amp; burn radar.</p>
               </div>
               <span style="font-size:0.76rem;font-weight:800;color:var(--lp-brand-pill-text);">Isolated from Live DB &rarr;</span>
-            </button>
-            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-path-card is-clickable is-featured" onclick="launchFromShowcase('walkthrough')">
-              <div><span class="pp-lp-tag">&#9654; 12-STEP GUIDED TOUR</span><strong style="display:block;font-size:.95rem;margin-top:.4rem">Hands-On Demo Walkthrough</strong><p style="margin:.25rem 0 0;font-size:.78rem;color:var(--lp-text-soft);line-height:1.4">Guided missions with live action highlights on the Demo DB.</p></div>
-              <span style="font-size:.76rem;font-weight:800;color:var(--lp-brand-pill-text)">Start Guided Missions &rarr;</span>
             </button>`}
 
             <button type="button" id="ppLpBuildSetupBtn" class="pp-lp-path-card is-clickable" onclick="launchFromShowcase('setup')">
@@ -1044,6 +1040,19 @@
               <button type="button" id="ppLpEnterAppBtn" class="pp-lp-btn pp-lp-btn-action pp-lp-btn-sm" onclick="launchFromShowcase('workspace')">Enter Workspace &rarr;</button>
             </div>
           </div>
+
+          ${hideDemo ? '' : `
+          <div id="ppLpWalkthroughBox" class="pp-lp-wt-box pp-lp-desktop-only">
+            <div style="min-width:0;flex:1 1 26rem;">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                <span class="pp-lp-tag">&#9654; INTERACTIVE 12-STEP GUIDED WALKTHROUGH &middot; DESKTOP</span>
+                <span class="pp-lp-pill">Hands-On on Isolated Demo DB</span>
+              </div>
+              <strong style="display:block;font-size:1.05rem;color:var(--lp-text);">Learn PulsePlanSecure Step by Step with Live Target Highlights</strong>
+              <p style="margin:0.3rem 0 0;font-size:0.81rem;color:var(--lp-text-soft);line-height:1.48;">Practice every workflow directly inside the Demo Database — Capacity Roadmap balancing, Ctrl+Z Undo, Bottleneck Resolver, Projects &amp; Milestones filters, CPM Gantt &amp; MS Project XML, PBS v2 procurement &amp; Health &rarr; Gantt push, Weekly Ops Say-Do, Health Pareto, Setup &amp; Encrypted Sync — with pulsing highlights pointing directly to what to do next and why.</p>
+            </div>
+            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-btn pp-lp-btn-primary" style="flex-shrink:0;padding:0.75rem 1.25rem;font-size:0.88rem;" onclick="launchFromShowcase('walkthrough')">Start 12-Step Walkthrough &rarr;</button>
+          </div>`}
         </div>
       </section>`;
   }
