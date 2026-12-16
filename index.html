@@ -5467,12 +5467,9 @@ max-width: 190px;
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
-<!-- Keyboard Skip Link (WCAG 2.4.1 Bypass Blocks) -->
 <a href="#mainWorkspace" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-indigo-600 focus:text-white focus:text-xs focus:font-bold focus:shadow-lg">
 Skip to main workspace
 </a>
-
-<!-- ==================== FULLSCREEN LAUNCH SPLASH SCREEN ==================== -->
 <div id="ppBootSplash" class="pp-boot-splash" data-splash-theme="dark" role="dialog" aria-modal="true" aria-labelledby="ppSplashTitle">
 <div class="pp-splash-ambient" aria-hidden="true"></div>
 <div class="pp-splash-grid" aria-hidden="true"></div>
@@ -5514,11 +5511,8 @@ Skip to main workspace
 </div>
 </div>
 </div>
-
-<!-- ==================== TOP NAVIGATION HEADER (UNIFIED SINGLE-ROW BAR) ==================== -->
 <header class="relative z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
 <div class="layout-container w-full max-w-none mx-auto px-2.5 sm:px-5 lg:px-6 2xl:px-8 py-2 flex items-center justify-between gap-1.5 sm:gap-3">
-<!-- Brand Identity -->
 <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-hidden">
 <div class="w-8 h-8 md:w-9 md:h-9 rounded-xl shadow-sm shrink-0 overflow-hidden" aria-hidden="true">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" class="w-full h-full">
@@ -5546,8 +5540,6 @@ Skip to main workspace
 <p class="text-[11px] text-slate-500 hidden 2xl:block leading-none mt-0.5">Manpower, Milestones &amp; Org Health</p>
 </div>
 </div>
-
-<!-- Desktop Navigation Tabs (Hidden on Mobile — replaced by Fixed Bottom Tab Bar) -->
 <nav aria-label="Primary workspace navigation" class="hidden md:flex shrink-0">
 <div role="tablist" aria-label="Primary workspace views" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
 <button id="nav-matrix" type="button" role="tab" aria-controls="tab-matrix" aria-selected="true" tabindex="0" onclick="switchTab('matrix')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Roadmap<span class="hidden xl:inline"> Matrix</span></button>
@@ -5557,10 +5549,7 @@ Skip to main workspace
 <button id="nav-sync" type="button" role="tab" aria-controls="tab-sync" aria-selected="false" tabindex="-1" onclick="switchTab('sync')" class="px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"><span class="hidden xl:inline">Data &amp; </span>Sync</button>
 </div>
 </nav>
-
-<!-- Right Controls: Compact, Consistent Single-Row Style across Standard & Meeting View -->
 <div class="flex items-center gap-1.5 shrink-0">
-<!-- Mobile Quick Layout Switcher (Cards <-> 2D Grid) -->
 <button id="mobileLayoutToggleBtn" type="button" onclick="toggleMobileLayoutMode()" title="Switch between Mobile Period Cards and 2D Matrix Grid"
 class="md:hidden flex items-center gap-1 px-2.5 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer">
 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -5568,8 +5557,6 @@ class="md:hidden flex items-center gap-1 px-2.5 h-9 rounded-xl border border-sla
 </svg>
 <span id="mobileLayoutToggleLabel">Grid</span>
 </button>
-
-<!-- Genuine 1-Tap PWA Install Pill (revealed automatically when browser fires beforeinstallprompt) -->
 <button id="pwaInstallHeaderBtn" type="button" onclick="promptPwaInstall()" title="Install PulsePlan as an offline app on this device"
 class="hidden items-center gap-1 px-2.5 h-9 md:h-auto md:py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition whitespace-nowrap cursor-pointer">
 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -5577,23 +5564,17 @@ class="hidden items-center gap-1 px-2.5 h-9 md:h-auto md:py-1.5 rounded-xl borde
 </svg>
 <span>Install</span>
 </button>
-
-<!-- Quick Command Palette Trigger (Ctrl+K) -->
 <button id="btnCommandPalette" type="button" onclick="if (typeof openCommandPalette === 'function') openCommandPalette()" title="Quick Jump &amp; Actions (Ctrl+K)" aria-label="Open Command Palette (Ctrl+K)"
 class="hidden sm:flex items-center gap-1 px-2 h-9 md:h-auto md:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-medium text-slate-600 hover:text-indigo-700 transition cursor-pointer whitespace-nowrap">
 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
 <span class="hidden xl:inline">Jump</span>
 <kbd class="hidden 2xl:inline px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9.5px] font-mono text-slate-500">Ctrl+K</kbd>
 </button>
-
-<!-- Sync Indicator Pill (Compact, clicks to Sync tab) -->
 <button type="button" onclick="switchTab('sync')" title="Database Sync &amp; Storage Status"
 class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition whitespace-nowrap">
 <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true"></span>
 <span id="headerSyncText" class="hidden xl:inline">Local Only</span>
 </button>
-
-<!-- Unified Workspace, Theme, Sandbox & Help Menu Trigger -->
 <div id="headerMenuWrap" class="relative">
 <button id="headerMenuBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="headerWorkspacePopover" popovertarget="headerWorkspacePopover"
 title="Workspace menu: User, What-If, Demo Mode, Dark Mode &amp; User Manual (?)"
@@ -5603,10 +5584,7 @@ class="flex items-center gap-1.5 px-2 h-9 md:h-auto md:py-1 rounded-xl border bo
 <span id="headerMenuModeDot" class="hidden w-2 h-2 rounded-full shrink-0" aria-hidden="true"></span>
 <span id="headerMenuChevron" class="text-[10px] text-slate-400 shrink-0" aria-hidden="true">&#9662;</span>
 </button>
-
-<!-- Collapsible Workspace & Preferences Popover (Native Popover API) -->
 <div id="headerWorkspacePopover" popover="auto" class="hidden w-64 rounded-2xl border border-slate-200 bg-white shadow-xl p-2.5 space-y-2.5 text-xs">
-<!-- Group 1: User Account & Sign In -->
 <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
 <div class="flex items-center justify-between gap-2">
 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Account &amp; Access</span>
@@ -5633,8 +5611,6 @@ class="hidden w-full flex items-center justify-between gap-2 px-2.5 py-1.5 round
 <span class="text-[10px] font-bold">Lock</span>
 </button>
 </div>
-
-<!-- Group 2: Sandbox & Scenario Modes -->
 <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
 <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Workspace Mode</div>
 <button id="whatIfToggleBtn" type="button" aria-pressed="false" onclick="closeHeaderWorkspaceMenu(); toggleWhatIfMode();"
@@ -5656,8 +5632,6 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 <span class="text-[10px] text-slate-400">Sample</span>
 </button>
 </div>
-
-<!-- Group 3: Appearance & Help -->
 <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
 <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Appearance &amp; Help</div>
 <button id="darkModeToggleBtn" type="button" aria-pressed="false" onclick="toggleDarkMode()"
@@ -5749,8 +5723,6 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 </div>
 </div>
-
-<!-- Demo Mode Banner -->
 <div id="demoBanner" role="status" class="hidden bg-amber-50 border-t border-amber-200 text-amber-900 px-3 sm:px-5 lg:px-6 2xl:px-8 py-1.5">
 <div class="layout-container w-full max-w-none mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
 <div class="flex items-center gap-2">
@@ -5765,8 +5737,6 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 </div>
 </div>
-
-<!-- What-If Scenario Sandbox Banner -->
 <div id="whatIfBanner" role="status" class="hidden bg-violet-50 border-t border-violet-200 text-violet-900 px-3 sm:px-5 lg:px-6 2xl:px-8 py-1.5">
 <div class="layout-container w-full max-w-none mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
 <div class="flex flex-wrap items-center gap-2">
@@ -5779,8 +5749,6 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 </div>
 </div>
-
-<!-- Shared File External Update Banner -->
 <div id="externalUpdateBanner" role="alert" class="hidden bg-indigo-600 text-white px-4 lg:px-6 2xl:px-8 py-2">
 <div class="layout-container w-full max-w-none mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
 <div class="flex items-center gap-2">
@@ -5793,8 +5761,6 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 </div>
 </div>
-
-<!-- Sync File Missing / Reconnect Warning Banner (desktop FS-API aware) -->
 <div id="syncWarningBanner" role="alert" class="hidden border-t px-4 lg:px-6 2xl:px-8 py-2">
 <div class="layout-container w-full max-w-none mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
 <div class="flex items-center gap-2">
@@ -5807,11 +5773,7 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 </div>
 </header>
-
-<!-- ==================== FULL-SCREEN SIGNED-OUT / LOCKED WORKSPACE GATE ==================== -->
 <section id="ppLockedScreen" class="hidden" aria-label="Workspace signed out"></section>
-
-<!-- ==================== MAIN WORKSPACE CONTAINER ==================== -->
 <main id="mainWorkspace" tabindex="-1" class="layout-container w-full max-w-none mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8 pt-3 md:pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-6 space-y-4 md:space-y-5 focus:outline-none">
 <div id="ppMobilePdfDisclaimer" class="pp-mobile-pdf-disclaimer" role="note" aria-label="Mobile PBS and Gantt PDF notice">
 <div class="pp-mobile-pdf-disclaimer-body">
@@ -5819,28 +5781,19 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 <button type="button" class="pp-mobile-pdf-disclaimer-close" onclick="ppDismissMobilePdfDisclaimer()" aria-label="Dismiss mobile PBS and Gantt notice">&times;</button>
 </div>
-<!-- ==================== END OF PART 1/6 (STITCH PART 2/6 IMMEDIATELY BELOW) ==================== -->
-<!-- ==================== TAB 1: ROADMAP MATRIX ==================== -->
 <section id="tab-matrix" role="tabpanel" aria-labelledby="nav-matrix" class="space-y-3 md:space-y-4">
 <h2 class="sr-only">Roadmap Matrix</h2>
-
-<!-- COMPACT MOBILE CONTROL BAR (Pattern 2 — visible on <768px) -->
 <div id="mobileMatrixBar" class="md:hidden bg-white rounded-2xl border border-slate-200 p-1.5 shadow-xs flex items-center justify-between gap-1 min-w-0">
-<!-- Quick Axis Switcher -->
 <div role="group" aria-label="Mobile matrix row grouping" class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 shrink-0">
 <button id="m-axis-department" type="button" aria-pressed="true" onclick="setAxis('department')" class="px-2 h-9 rounded-lg text-[11px] font-bold transition">Depts</button>
 <button id="m-axis-project" type="button" aria-pressed="false" onclick="setAxis('project')" class="px-2 h-9 rounded-lg text-[11px] font-semibold transition">Projs</button>
 <button id="m-axis-timeline" type="button" aria-pressed="false" onclick="setAxis('timeline')" class="px-2 h-9 rounded-lg text-[11px] font-semibold transition">Timeline</button>
 </div>
-
 <div class="flex items-center gap-1 shrink-0">
-<!-- Jump to Today Button -->
 <button id="mobileTodayBtn" type="button" onclick="jumpToToday()" title="Jump to current period"
 class="h-9 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-700 text-[11px] font-bold transition shrink-0">
 Today
 </button>
-
-<!-- Filters & View Bottom Sheet Trigger -->
 <button id="mobileFiltersTriggerBtn" type="button" onclick="openMobileFiltersSheet()"
 class="h-9 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-bold flex items-center gap-1 transition shrink-0">
 <svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -5849,8 +5802,6 @@ class="h-9 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-10
 <span>View</span>
 <span id="mobileActiveFiltersBadge" class="hidden px-1 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold leading-none"></span>
 </button>
-
-<!-- Primary Quick-Add (+) Trigger -->
 <button type="button" onclick="openMobileQuickAddSheet()" aria-label="Quick actions: allocate, undo, milestone, snapshot, briefing, export"
 class="h-9 w-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-xs transition shrink-0">
 <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -5859,33 +5810,22 @@ class="h-9 w-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex item
 </button>
 </div>
 </div>
-
-<!-- Mobile Active Filter Reset Pill Bar -->
 <div id="mobileFilterResetBar" class="hidden md:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
 <span id="mobileFilterResetSummary" class="font-semibold truncate min-w-0">Filters active</span>
 <button type="button" onclick="clearMatrixFilters()" class="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-rose-50 text-rose-600 font-bold transition">Reset Filters</button>
 </div>
-
-<!-- UNIFIED DESKTOP CONTROL BAR + COLLAPSIBLE FILTERS & DISPLAY PANEL (visible on >=768px) -->
 <div id="desktopMatrixToolbar" class="hidden md:block bg-white rounded-2xl border border-slate-200 p-2.5 sm:px-3.5 sm:py-2.5 shadow-xs space-y-2.5">
-<!-- Primary Single-Row Bar: Core Navigation + Key Actions -->
 <div class="flex flex-wrap items-center justify-between gap-2">
-<!-- Left Cluster: Grouping, Scale, Timeline Nav & Horizon -->
 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-<!-- Axis Toggle -->
 <div role="group" aria-label="Matrix row grouping" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
 <button id="axis-department" type="button" aria-pressed="true" onclick="setAxis('department')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">By Dept</button>
 <button id="axis-project" type="button" aria-pressed="false" onclick="setAxis('project')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">By Project</button>
 <button id="axis-timeline" type="button" aria-pressed="false" onclick="setAxis('timeline')" title="Executive Gantt Timeline view derived automatically from allocations" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Timeline</button>
 </div>
-
-<!-- Time Unit Toggle -->
 <div role="group" aria-label="Time granularity" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
 <button id="time-month" type="button" aria-pressed="true" onclick="setTimeUnit('month')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Months</button>
 <button id="time-week" type="button" aria-pressed="false" onclick="setTimeUnit('week')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Weeks</button>
 </div>
-
-<!-- Date Navigation (Step by 1 period or Jump by Full Interval) -->
 <div role="group" aria-label="Navigate timeline" class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden text-xs">
 <button id="btnStepIntervalBack" type="button" onclick="shiftStartByInterval(-1)" title="Jump back by full visible interval (Shift + Left Arrow)" aria-label="Jump back by full interval" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold border-r border-slate-200 transition">&laquo;</button>
 <button type="button" onclick="shiftStartPeriod(-1)" title="Previous period (Left Arrow)" aria-label="Previous period" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold transition">&lsaquo;</button>
@@ -5893,8 +5833,6 @@ class="h-9 w-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex item
 <button type="button" onclick="shiftStartPeriod(1)" title="Next period (Right Arrow)" aria-label="Next period" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold transition">&rsaquo;</button>
 <button id="btnStepIntervalFwd" type="button" onclick="shiftStartByInterval(1)" title="Jump forward by full visible interval (Shift + Right Arrow)" aria-label="Jump forward by full interval" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold border-l border-slate-200 transition">&raquo;</button>
 </div>
-
-<!-- Unified Horizon Stepper (1-6 Standard View + 12/18/24 Simplified Overview) -->
 <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden text-xs" title="1–6: Standard View • 12/18/24: Simplified Overview (press 1-4 for quick switch)">
 <button type="button" onclick="stepHorizon(-1)" title="Show fewer periods" aria-label="Show fewer periods" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold transition">&minus;</button>
 <label for="horizonSelect" class="sr-only">Number of periods</label>
@@ -5912,10 +5850,7 @@ class="px-2 py-1.5 border-x border-slate-200 bg-slate-50 text-xs font-semibold t
 <button type="button" onclick="stepHorizon(1)" title="Show more periods" aria-label="Show more periods" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold transition">+</button>
 </div>
 </div>
-
-<!-- Right Cluster: Filters & Display, Undo/Redo, Allocate, Actions Popover & Present -->
 <div class="flex flex-wrap items-center gap-1.5">
-<!-- Weekly Meeting Mode Toggle & Dept-by-Dept Facilitator Focus -->
 <div role="group" aria-label="Meeting mode presets" class="present-hide inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200/80 gap-0.5">
 <button id="btnPresetWeeklyOps" type="button" aria-pressed="false" onclick="ppToggleWeeklyOps()"
 title="Toggle Monday Weekly Ops 2-week view (Last + This Week). Click again or press W to exit and restore your previous view."
@@ -5924,8 +5859,6 @@ class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-sl
 title="Enter distraction-free Weekly Facilitator Focus Mode (dept-by-dept walkthrough with [ / ])"
 class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">Facilitate</button>
 </div>
-
-<!-- Collapsible Filters & Display Settings Toggle -->
 <button id="matrixSettingsToggleBtn" type="button" aria-expanded="false" aria-controls="matrixSettingsDrawer" onclick="toggleMatrixSettingsDrawer()"
 title="Open or collapse Search, Spotlight, Filters, Row Labels, Size, Units &amp; Color Scheme"
 class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition">
@@ -5936,16 +5869,12 @@ class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-s
 <span id="matrixSettingsBadge" class="hidden px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold leading-none"></span>
 <span id="matrixSettingsChevron" class="text-[10px] text-slate-400 transition" aria-hidden="true">&#9662;</span>
 </button>
-
-<!-- Undo / Redo (hidden in Present fullscreen mode) -->
 <div role="group" aria-label="Undo and redo edits" class="present-hide inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
 <button id="btnUndo" type="button" onclick="undoLastChange()" disabled title="Undo (Ctrl+Z)" aria-label="Undo last change"
 class="px-2 py-1.5 hover:bg-slate-50 text-slate-700 disabled:opacity-25 disabled:pointer-events-none text-xs font-bold transition">&#8630;</button>
 <button id="btnRedo" type="button" onclick="redoLastChange()" disabled title="Redo (Ctrl+Y)" aria-label="Redo last undone change"
 class="px-2 py-1.5 hover:bg-slate-50 text-slate-700 border-l border-slate-200 disabled:opacity-25 disabled:pointer-events-none text-xs font-bold transition">&#8631;</button>
 </div>
-
-<!-- Unified Actions & Export Popover (Milestone, Snapshot, Print Slide, Vector PDF) -->
 <div id="roadmapActionsWrap" class="relative">
 <button id="roadmapActionsBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="roadmapActionsPopover" popovertarget="roadmapActionsPopover"
 title="Add Milestone, Save Snapshot, Print Slide, or Export Vector PDF"
@@ -5986,8 +5915,6 @@ class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg b
 </div>
 </div>
 </div>
-
-<!-- Lightweight Present / Fullscreen Mode Toggle (F) -->
 <button id="presentModeToggleBtn" type="button" aria-pressed="false" onclick="togglePresentMode()" title="Toggle distraction-free Fullscreen Presentation mode (F)"
 class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition whitespace-nowrap">
 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -5997,11 +5924,8 @@ class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-s
 </button>
 </div>
 </div>
-
-<!-- Collapsible Unified Filters & Display Panel (3 Logical Groups — Hidden by default) -->
 <div id="matrixSettingsDrawer" class="hidden pt-2.5 border-t border-slate-100 space-y-2.5 text-xs">
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-<!-- Group 1: Search, Filters & Spotlight -->
 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
 <div class="flex items-center justify-between">
 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Filter, Search &amp; Spotlight</span>
@@ -6050,8 +5974,6 @@ class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 
 class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition">Has Notes</button>
 </div>
 </div>
-
-<!-- Group 2: Display, Row Labels & Size -->
 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
 <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Display, Labels &amp; Size</div>
 <div role="group" aria-label="Cell card colour scheme" class="grid grid-cols-4 gap-1 rounded-lg bg-slate-200/60 p-0.5">
@@ -6096,8 +6018,6 @@ Drag: Move
 </button>
 </div>
 </div>
-
-<!-- Group 3: Units, Start Date & Presets -->
 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
 <div class="flex items-center justify-between">
 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Units, Start Date &amp; Presets</span>
@@ -6131,11 +6051,7 @@ class="hidden w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-
 </div>
 </div>
 </div>
-
-<!-- Active Matrix Status Strip (Spotlight / Hidden Inactive Rows / Quick Filters) -->
 <div id="matrixStatusStrip" role="status" aria-live="polite" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-950"></div>
-
-<!-- 6-Tier FTE Heat-Scale Legend -->
 <div id="fteColorLegend" role="note" aria-label="6-tier FTE capacity share legend" class="hidden flex flex-wrap items-center gap-2.5 sm:gap-3 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">
 <span class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">FTE % of Cap:</span>
 <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded" style="background:#64748b" aria-hidden="true"></span>0%</span>
@@ -6145,8 +6061,6 @@ class="hidden w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-
 <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded" style="background:#d97706" aria-hidden="true"></span>65-100%</span>
 <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded" style="background:#e11d48" aria-hidden="true"></span>&gt;100%</span>
 </div>
-
-<!-- Mod 4: 3-Level Demand Legend (Green / Yellow / Red) -->
 <div id="fte3ColorLegend" role="note" aria-label="3-level demand colour legend" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">
 <div id="fte3LegendLabels" class="flex flex-wrap items-center gap-2.5 sm:gap-3"></div>
 <div class="present-hide flex items-center gap-1.5 shrink-0">
@@ -6159,32 +6073,18 @@ class="hidden w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-
 </button>
 </div>
 </div>
-
-<!-- Weekly Meeting Facilitator Walkthrough Bar -->
 <div id="weeklyFacilitatorHost"></div>
-
-<!-- Weekly Allocation Tasks Say-Do & Meeting Filter Bar -->
 <div id="weeklyTaskSummaryHost"></div>
-
-<!-- PATTERN 1: MOBILE PERIOD-FOCUS CARD DECK (Rendered on <768px unless user toggles Grid) -->
 <div id="mobileMatrixDeck" class="hidden space-y-3">
-<!-- Dynamically rendered by renderMobileMatrixCards() -->
 </div>
-
-<!-- DESKTOP / LANDSCAPE 2D MATRIX TABLE CONTAINER -->
 <div id="desktopMatrixCard" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
 <div id="matrixWrapper" class="matrix-scroll matrix-snap-cols overflow-x-auto">
-<!-- Dynamically rendered by renderMatrix() -->
 </div>
 </div>
-
-<!-- FLOATING STICKY COLUMN HEADERS (shown only when matrix thead scrolls past top of viewport) -->
 <div id="matrixFloatingHeader" aria-hidden="true" class="hidden fixed top-0 z-[35] bg-white sticky-head-shadow border-b border-slate-200 overflow-hidden">
 <div id="matrixFloatingHeaderInner" class="overflow-x-auto no-scrollbar"></div>
 </div>
 </section>
-
-<!-- ==================== TAB 2: PROJECTS HUB ==================== -->
 <section id="tab-projects" role="tabpanel" aria-labelledby="nav-projects" class="hidden space-y-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div role="tablist" aria-label="Projects Hub sections" class="grid grid-cols-2 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
@@ -6193,8 +6093,6 @@ class="hidden w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-
 </div>
 <div id="projectsSubTabAction" class="w-full sm:w-auto"></div>
 </div>
-
-<!-- Portfolio Projects Panel (with unified Sidecars Bar anchor + Projects table) -->
 <div id="subtab-projects" role="tabpanel" aria-labelledby="projSubnav-portfolio" class="space-y-3">
 <h2 class="sr-only">Projects Portfolio</h2>
 <div id="ppProjectsSidecarHost" class="grid grid-cols-1 lg:grid-cols-2 gap-2 empty:hidden"></div>
@@ -6219,7 +6117,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <span id="projectsFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
 </div>
 </div>
-
 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
 <div class="overflow-x-auto">
 <table class="w-full text-left text-xs">
@@ -6241,8 +6138,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 </div>
 </div>
 </div>
-
-<!-- Milestones & MSP Monitor Panel -->
 <div id="subtab-milestones" role="tabpanel" aria-labelledby="projSubnav-milestones" class="hidden space-y-3">
 <h2 class="sr-only">Milestones &amp; MSP</h2>
 <div id="milestonesFilterBar" class="bg-white rounded-2xl border border-slate-200 p-2.5 sm:px-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -6283,7 +6178,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <span id="milestonesFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
 </div>
 </div>
-
 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
 <div class="overflow-x-auto">
 <table class="w-full text-left text-xs">
@@ -6306,10 +6200,7 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 </div>
 </div>
 </section>
-
-<!-- ==================== TAB 3: HEALTH & AUDIT ==================== -->
 <section id="tab-health" role="tabpanel" aria-labelledby="nav-health" class="hidden space-y-4 md:space-y-5">
-<!-- Health Sub-tabs Bar (4 Role-Clean Views) -->
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div role="tablist" aria-label="Health and Audit sections" class="pp-health-subtabs flex flex-wrap sm:inline-flex items-stretch gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
 <button id="healthSubnav-capacity" type="button" role="tab" aria-controls="healthKpis" aria-selected="true" tabindex="0" onclick="switchHealthSubTab('capacity')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-bold bg-indigo-600 text-white transition text-center">Capacity &amp; Tasks</button>
@@ -6318,16 +6209,9 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="snapshotsManagerCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Baselines &amp; Audit</button>
 </div>
 </div>
-
-<!-- KPI Cards -->
 <div id="healthKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4"></div>
-
-<!-- Static Mount Anchor: Weekly Say-Do Tasks Summary -->
 <div id="healthMountTasks"></div>
-
-<!-- Charts & Department Health Grid -->
 <div id="healthChartsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
-<!-- SVG Load vs Capacity Chart (with Touch-Friendly Selected Period Readout) -->
 <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div>
@@ -6344,8 +6228,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <div id="healthSvgChart" class="w-full overflow-x-auto"></div>
 <div id="healthChartReadout" role="status" aria-live="polite" class="hidden px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs font-semibold text-indigo-950 flex flex-wrap items-center justify-between gap-2"></div>
 </div>
-
-<!-- Per-Department Health Bars -->
 <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div>
 <h2 class="text-sm font-bold text-slate-900">Department Health (Avg &amp; Peak)</h2>
@@ -6354,8 +6236,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <div id="deptHealthList" class="space-y-3"></div>
 </div>
 </div>
-
-<!-- Department x Period Capacity Heatmap -->
 <div id="healthHeatmapCard" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div>
@@ -6371,8 +6251,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 </div>
 <div id="healthCapacityHeatmap" class="overflow-x-auto"></div>
 </div>
-
-<!-- Static Mount Anchor: Delivery & Schedule Risks (Gantt Schedule Health + PBS Lead-Time Risks — Non-Finance Accessible) -->
 <div id="healthMountDelivery" class="hidden space-y-4 md:space-y-5">
 <div id="healthMountGanttRollup"></div>
 <div id="healthMountPbsLeadtime"></div>
@@ -6380,14 +6258,10 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 No Gantt schedules or PBS lead-time deliverables found yet. Open any project in <strong>Projects &rarr; Portfolio</strong> to create PBS deliverables or a Gantt schedule.
 </div>
 </div>
-
-<!-- Static Mount Anchor: Budget & Drivers (Burn/External Costs + Pareto 80/20 — Finance-Gated) -->
 <div id="healthMountBudget" class="hidden space-y-4 md:space-y-5">
 <div id="healthMountBurn"></div>
 <div id="healthMountPareto"></div>
 </div>
-
-<!-- Unified Snapshots Manager (Baselines & Audit) -->
 <div id="snapshotsManagerCard" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
 <div class="flex flex-wrap items-start justify-between gap-3">
 <div>
@@ -6401,8 +6275,6 @@ No Gantt schedules or PBS lead-time deliverables found yet. Open any project in 
 </div>
 <div id="snapshotsList" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1"></div>
 </div>
-
-<!-- Mod 2: Upgraded Evolution & Snapshot Comparison -->
 <div id="healthEvolutionCard" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
 <div class="flex flex-wrap items-start justify-between gap-3">
 <div>
@@ -6414,8 +6286,6 @@ No Gantt schedules or PBS lead-time deliverables found yet. Open any project in 
 <button type="button" onclick="openSnapshotModal()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Freeze Baseline</button>
 </div>
 </div>
-
-<!-- A vs B Selector Fieldset -->
 <fieldset class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 text-xs">
 <legend class="sr-only">Snapshot comparison baseline and target selectors</legend>
 <div class="flex items-center gap-1.5 flex-1 min-w-0 sm:min-w-[200px]">
@@ -6425,10 +6295,8 @@ class="w-full min-w-0 px-2.5 py-2 md:py-1.5 rounded-xl border border-slate-200 b
 <option value="">Select Baseline Snapshot...</option>
 </select>
 </div>
-
 <button id="swapSnapshotsBtn" type="button" onclick="swapCompareSnapshots()" title="Swap Baseline (A) and Target (B)" aria-label="Swap Baseline A and Target B"
 class="self-center px-3 py-2 md:px-2.5 md:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-bold transition shrink-0">&#8644;</button>
-
 <div class="flex items-center gap-1.5 flex-1 min-w-0 sm:min-w-[200px]">
 <label for="compareTargetSelect" class="font-bold text-slate-600 whitespace-nowrap">Target (B):</label>
 <select id="compareTargetSelect" onchange="setCompareTarget(this.value)"
@@ -6436,17 +6304,12 @@ class="w-full min-w-0 px-2.5 py-2 md:py-1.5 rounded-xl border border-slate-200 b
 <option value="__CURRENT__">Current Active Plan</option>
 </select>
 </div>
-
 <label class="inline-flex items-center gap-1.5 px-3 py-2 md:px-2.5 md:py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer select-none shrink-0">
 <input id="chkCompareChangedOnly" type="checkbox" checked onchange="toggleCompareChangedOnly(this.checked)" class="rounded text-indigo-600" />
 <span class="font-semibold text-slate-700">Changed only</span>
 </label>
 </fieldset>
-
-<!-- Diff KPI Summary Cards -->
 <div id="snapshotCompareKpis" aria-live="polite" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
-
-<!-- Comparison Sub-View Tabs (wraps cleanly on narrow phones, single row on sm+) -->
 <div id="snapshotCompareTabs" role="tablist" aria-label="Snapshot comparison views" class="hidden flex flex-wrap sm:flex-nowrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
 <button id="snapTab-deptPeriod" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="true" tabindex="0" onclick="setSnapshotCompareTab('deptPeriod')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Period Heat-Diff</button>
 <button id="snapTab-project" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('project')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">By Project</button>
@@ -6454,12 +6317,8 @@ class="w-full min-w-0 px-2.5 py-2 md:py-1.5 rounded-xl border border-slate-200 b
 <button id="snapTab-milestones" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('milestones')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Milestones</button>
 <button id="snapTab-capacity" type="button" role="tab" aria-controls="snapshotCompareContent" aria-selected="false" tabindex="-1" onclick="setSnapshotCompareTab('capacity')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Capacity</button>
 </div>
-
-<!-- Comparison Table / Mobile Cards Output -->
 <div id="snapshotCompareContent"></div>
 </div>
-
-<!-- Change Log / Audit Trail -->
 <div id="healthChangeLogCard" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div>
@@ -6488,21 +6347,15 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <div id="changeLogTable" class="overflow-x-auto md:max-h-80 md:overflow-y-auto"></div>
 </div>
 </section>
-
-<!-- ==================== TAB 4: SETUP ==================== -->
 <section id="tab-data" role="tabpanel" aria-labelledby="nav-data" class="hidden space-y-4">
-<!-- Sub-tabs Bar (3 Clean Admin/Master-Data Sections) -->
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div role="tablist" aria-label="Setup sections" class="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
 <button id="subnav-departments" type="button" role="tab" aria-controls="subtab-departments" aria-selected="true" tabindex="0" onclick="switchDataSubTab('departments')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Departments &amp; Holidays</button>
 <button id="subnav-people" type="button" role="tab" aria-controls="subtab-people" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('people')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">People Directory</button>
 <button id="subnav-settings" type="button" role="tab" aria-controls="subtab-settings" aria-selected="false" tabindex="-1" onclick="switchDataSubTab('settings')" class="px-2.5 sm:px-3 py-2 md:py-1.5 rounded-lg text-xs font-semibold transition text-center whitespace-nowrap">Workspace Settings</button>
 </div>
-
 <div id="dataSubTabAction" class="w-full sm:w-auto"></div>
 </div>
-
-<!-- Departments Panel -->
 <div id="subtab-departments" role="tabpanel" aria-labelledby="subnav-departments" class="space-y-4">
 <h2 class="sr-only">Departments Setup</h2>
 <div class="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 sm:p-4 text-xs text-indigo-950 flex items-start gap-3">
@@ -6518,7 +6371,6 @@ Under the hood, PulsePlan stores each week&rsquo;s FTE rate and converts it to <
 </p>
 </div>
 </div>
-
 <div id="departmentsFilterBar" class="bg-white rounded-2xl border border-slate-200 p-2.5 sm:px-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
 <div class="relative flex-1 min-w-0 sm:max-w-xs">
 <label for="departmentsSearchInput" class="sr-only">Search departments by name, code, or manager</label>
@@ -6530,7 +6382,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 </div>
 <span id="departmentsFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0"></span>
 </div>
-
 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
 <div class="overflow-x-auto">
 <table class="w-full text-left text-xs">
@@ -6550,8 +6401,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 </table>
 </div>
 </div>
-
-<!-- Dedicated Active Variable Capacity Overrides Panel -->
 <div id="dataCapacityOverridesSection" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div class="flex flex-wrap items-start justify-between gap-2.5">
 <div class="min-w-0">
@@ -6579,14 +6428,10 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <div id="dataCapacityOverridesTable" class="overflow-x-auto"></div>
 </div>
 </div>
-
-<!-- People Directory Panel (Owners & Technical Leads) -->
 <div id="subtab-people" role="tabpanel" aria-labelledby="subnav-people" class="hidden space-y-4">
 <h2 class="sr-only">Owners &amp; Technical Leads Directory</h2>
 <div id="ppPeopleDirectoryMount"></div>
 </div>
-
-<!-- Settings Panel (Units, Thresholds, Appearance, Modules & Rolling Retention) -->
 <div id="subtab-settings" role="tabpanel" aria-labelledby="subnav-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs max-w-4xl space-y-6">
 <h2 class="sr-only">Workspace Settings</h2>
 <fieldset class="space-y-4">
@@ -6642,8 +6487,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 </div>
 </div>
 </fieldset>
-
-<!-- Mod 4 Fieldset: Appearance & 3-Level FTE Demand Colour Scheme -->
 <fieldset class="pt-5 border-t border-slate-100 space-y-3 text-xs">
 <legend class="text-sm font-bold text-slate-900">Appearance &amp; 3-Level Demand Colour Scheme</legend>
 <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -6710,11 +6553,7 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 </div>
 </div>
 </fieldset>
-
-<!-- Static Mount Anchor: Optional Workspace Modules -->
 <div id="setupMountModules" class="empty:hidden"></div>
-
-<!-- Mod 3 Fieldset: Rolling History & Export Retention Limits -->
 <fieldset class="pt-5 border-t border-slate-100 space-y-3 text-xs">
 <legend class="text-sm font-bold text-slate-900">Rolling Dump History &amp; File Retention Caps</legend>
 <p class="text-slate-500">Keeps synced and exported JSON files lean by automatically trimming oldest entries once each cap is reached.</p>
@@ -6737,16 +6576,12 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <span class="font-semibold text-slate-700">Automatically enforce rolling caps &amp; clean orphaned records on save/export</span>
 </label>
 </fieldset>
-
 <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
 <button type="button" onclick="saveSettingsFromTab()" class="w-full sm:w-auto px-5 py-2.5 md:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition">Save Settings</button>
 </div>
 </div>
 </section>
-
-<!-- ==================== TAB 5: DATA & SYNC ==================== -->
 <section id="tab-sync" role="tabpanel" aria-labelledby="nav-sync" class="hidden space-y-4 md:space-y-5">
-<!-- Sync Sub-tabs Bar (3 Clean Sections: Storage | Security & Access | Exports, Hygiene & Diagnostics) -->
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div role="tablist" aria-label="Data and Sync sections" class="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
 <button id="syncSubnav-storage" type="button" role="tab" aria-controls="syncPanel-storage" aria-selected="true" tabindex="0" onclick="switchSyncSubTab('storage')" class="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-600 text-white transition text-center whitespace-nowrap">Sync &amp; Storage</button>
@@ -6754,12 +6589,8 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <button id="syncSubnav-exports" type="button" role="tab" aria-controls="syncPanel-exports" aria-selected="false" tabindex="-1" onclick="switchSyncSubTab('exports')" class="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Exports &amp; Diagnostics</button>
 </div>
 </div>
-
-<!-- Sync Sub-Panel 1: Sync & Storage (4 Storage Connections + Live File Automation) -->
 <div id="syncPanel-storage" role="tabpanel" aria-labelledby="syncSubnav-storage" class="space-y-4 md:space-y-5">
-<!-- Full-Width 4-Tile Storage Strip: Main DB | Finance Vault | PBS Folder | Gantt Folder -->
 <div class="pp-sync-strip" aria-label="Connected workspace storage locations">
-<!-- Tile 1: Main DB Connection -->
 <div class="pp-sync-tile">
 <div class="space-y-1">
 <div class="flex items-center justify-between gap-2">
@@ -6778,8 +6609,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <button id="syncHeroUnlinkBtn" type="button" onclick="unlinkSharedFile()" class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer">Unlink</button>
 </div>
 </div>
-
-<!-- Tile 2: Separate Finance Vault -->
 <div id="syncHeroFinanceTile" class="pp-sync-tile">
 <div class="space-y-1">
 <div class="flex items-center justify-between gap-2">
@@ -6796,8 +6625,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <button type="button" id="syncHeroFinBtn" onclick="if (typeof ppOpenFinanceVaultModal === 'function') ppOpenFinanceVaultModal();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-[11px] font-semibold transition cursor-pointer">Open Finance Vault</button>
 </div>
 </div>
-
-<!-- Tile 3: PBS Sync Folder -->
 <div id="syncHeroPbsTile" class="pp-sync-tile">
 <div class="space-y-1">
 <div class="flex items-center justify-between gap-2">
@@ -6814,8 +6641,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <button type="button" id="syncHeroPbsBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link PBS Folder</button>
 </div>
 </div>
-
-<!-- Tile 4: Gantt Sync Folder (hidden automatically when Gantt module disabled) -->
 <div id="syncHeroGanttTile" class="pp-sync-tile">
 <div class="space-y-1">
 <div class="flex items-center justify-between gap-2">
@@ -6834,8 +6659,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 </div>
 </div>
 </div>
-
-<!-- Live File Sync Details & Automation Card -->
 <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
 <div class="flex items-start justify-between gap-3">
 <div>
@@ -6843,11 +6666,7 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <p class="text-xs text-slate-500 mt-0.5">Direct auto-save and conflict-protected live reload for Google Drive Desktop and shared network folders.</p>
 </div>
 </div>
-
-<!-- Connection Details Box -->
 <div id="syncFileStatusBox" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2"></div>
-
-<!-- Desktop File System Actions -->
 <div id="desktopFsSyncControls" class="space-y-3">
 <div class="flex flex-wrap gap-2">
 <button type="button" onclick="openSharedDatabaseFile()" class="pp-action-tile pp-action-tile-primary">
@@ -6859,8 +6678,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <button id="btnReconnectFile" type="button" onclick="reconnectRememberedFile()" class="hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">Reconnect File</button>
 <button id="btnUnlinkFile" type="button" onclick="unlinkSharedFile()" class="hidden pp-action-tile pp-action-tile-rose">Unlink</button>
 </div>
-
-<!-- Modern Toggle Switches & Poll Frequency -->
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 text-xs">
 <label class="pp-switch-row">
 <div>
@@ -6897,11 +6714,8 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 </div>
 </div>
 </div>
-
 <p id="fsApiNote" class="text-[11px] text-slate-400 pt-1"></p>
 </div>
-
-<!-- Admin-Only Workspace Reset Footer (inside Sync & Storage) -->
 <div id="syncDangerZone" class="bg-white rounded-2xl border border-rose-200/80 p-4 flex flex-wrap items-center justify-between gap-2 shadow-xs">
 <div>
 <div class="text-xs font-bold text-slate-800">Workspace Reset (Administrator)</div>
@@ -6912,8 +6726,6 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 </div>
 </div>
 </div>
-
-<!-- Sync Sub-Panel 2: Security & Access -->
 <div id="syncPanel-security" role="tabpanel" aria-labelledby="syncSubnav-security" class="hidden space-y-4 md:space-y-5">
 <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4 max-w-3xl">
 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -6934,17 +6746,11 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <button type="button" id="syncHeroTeamBtn" onclick="if (typeof ppOpenTeamAccessModal === 'function') ppOpenTeamAccessModal();" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">Team Users</button>
 <button type="button" id="syncHeroSwitchBtn" onclick="openUserSwitcherModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">Account</button>
 </div>
-<!-- Hidden compatibility anchor for 13-security-licence.js -->
 <div id="ppSyncTabEncBar" class="hidden"></div>
 </div>
-
-<!-- Static Mount Anchor: Team Access & RBAC Manager Card (Admin only) -->
 <div id="syncMountTeamAccess" class="empty:hidden"></div>
 </div>
-
-<!-- Sync Sub-Panel 3: Portable Exports, Hygiene & Diagnostics -->
 <div id="syncPanel-exports" role="tabpanel" aria-labelledby="syncSubnav-exports" class="hidden space-y-4 md:space-y-5">
-<!-- Portable Exports & Sharing Card -->
 <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div>
@@ -6970,8 +6776,6 @@ Manage Baselines &amp; Snapshots &rarr;
 <button id="ppExportIcsBtn" type="button" class="pp-action-tile min-h-[42px] text-center leading-tight">Milestones (.ics)</button>
 </div>
 </div>
-
-<!-- Mod 3 Full-Width Card: Rolling Dump History & Export Hygiene -->
 <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
 <div class="flex flex-wrap items-start justify-between gap-3">
 <div>
@@ -6986,11 +6790,7 @@ Manage Baselines &amp; Snapshots &rarr;
 <button type="button" onclick="compactDatabaseNow()" class="px-3 py-2 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Apply Limits &amp; Compact</button>
 </div>
 </div>
-
-<!-- Payload Breakdown with Semantic <dl> and <meter> Gauges -->
 <dl id="payloadBreakdownGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></dl>
-
-<!-- Quick Max-Records Controls -->
 <fieldset class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
 <legend class="sr-only">Rolling history maximum record limits</legend>
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -7024,8 +6824,6 @@ Manage Baselines &amp; Snapshots &rarr;
 <output id="compactOutputMsg" aria-live="polite" class="text-[11px] font-semibold text-emerald-700"></output>
 </div>
 </fieldset>
-
-<!-- Rolling Dump History Table -->
 <div class="space-y-2">
 <div class="flex items-center justify-between gap-2">
 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Recent Export &amp; Dump History (Rolling FIFO)</h3>
@@ -7034,8 +6832,6 @@ Manage Baselines &amp; Snapshots &rarr;
 <div id="dumpHistoryTable" class="overflow-x-auto max-h-56 overflow-y-auto"></div>
 </div>
 </div>
-
-<!-- Sync & File Open Diagnostics (Collapsible Debug Log) -->
 <details id="syncDebugDetails" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs">
 <summary class="no-marker flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
 <div class="flex items-center gap-2 min-w-0">
@@ -7063,8 +6859,6 @@ Manage Baselines &amp; Snapshots &rarr;
 </div>
 </section>
 </main>
-
-<!-- ==================== PATTERN 2: MOBILE APP-SHELL BOTTOM NAVIGATION BAR ==================== -->
 <nav id="mobileBottomNav" aria-label="Mobile workspace navigation"
 class="md:hidden bg-white border-t border-slate-200 mobile-bottom-nav">
 <div role="tablist" aria-label="Mobile workspace views" class="flex items-stretch gap-1 px-1.5 pt-1">
@@ -7107,10 +6901,6 @@ class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min
 </button>
 </div>
 </nav>
-
-<!-- ==================== NATIVE HTML5 <dialog> BOTTOM SHEETS (PATTERN 2) ==================== -->
-
-<!-- Sheet 1: Mobile View, Units, Colour Scheme & Filters -->
 <dialog id="mobileFiltersSheet" aria-labelledby="mobileFiltersTitle" class="mobile-sheet" onclick="if(event.target === this) this.close()">
 <div class="p-4 mobile-sheet-body space-y-4 text-xs">
 <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
@@ -7119,8 +6909,6 @@ class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 min
 <button type="button" onclick="document.getElementById('mobileFiltersSheet').close()"
 class="min-h-[40px] px-4 rounded-xl bg-indigo-600 text-white font-bold text-xs">Done</button>
 </div>
-
-<!-- Time & Manpower Units -->
 <div class="grid grid-cols-2 gap-3">
 <div class="space-y-1.5">
 <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Time Scale</div>
@@ -7138,8 +6926,6 @@ class="min-h-[40px] px-4 rounded-xl bg-indigo-600 text-white font-bold text-xs">
 </div>
 </div>
 </div>
-
-<!-- Card Colour Scheme (All 4 Modes incl. Mod 4 3-Level G/Y/R) -->
 <div class="space-y-1.5">
 <div class="flex items-center justify-between">
 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Card Colour Scheme</span>
@@ -7152,8 +6938,6 @@ class="min-h-[40px] px-4 rounded-xl bg-indigo-600 text-white font-bold text-xs">
 <button id="m-color-fte3" type="button" onclick="setCellColorMode('fte3')" class="py-2 rounded-lg text-xs font-semibold transition">3-Level</button>
 </div>
 </div>
-
-<!-- Timeline Jump & Horizon -->
 <div class="grid grid-cols-2 gap-3">
 <div class="space-y-1">
 <label for="mStartPeriodSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Start Period</label>
@@ -7175,8 +6959,6 @@ class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-se
 </select>
 </div>
 </div>
-
-<!-- Search & Spotlight -->
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 <div class="space-y-1">
 <label for="mMatrixSearchInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Search</label>
@@ -7197,8 +6979,6 @@ class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-se
 </select>
 </div>
 </div>
-
-<!-- Quick Filter Chips -->
 <div class="space-y-1.5">
 <div class="flex items-center justify-between gap-2">
 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Quick Filters</span>
@@ -7217,8 +6997,6 @@ class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700
 class="px-2.5 py-2 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-700 text-xs font-bold transition">Pipeline: ON</button>
 </div>
 </div>
-
-<!-- Department & Project Filters -->
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <div class="space-y-1">
 <label for="mFilterDeptSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Department Filter</label>
@@ -7231,8 +7009,6 @@ class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-se
 class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800"></select>
 </div>
 </div>
-
-<!-- Toggles Row: Inline Comments, Today Jump, Demo Sandbox -->
 <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
 <button id="mCommentsToggleBtn" type="button" onclick="toggleShowCellComments()"
 class="py-2.5 px-2 rounded-xl border text-xs font-bold transition">Comments: ON</button>
@@ -7243,8 +7019,6 @@ class="py-2.5 px-2 rounded-xl border text-xs font-bold transition">Demo: OFF</bu
 </div>
 </div>
 </dialog>
-
-<!-- Sheet 2: Mobile Quick Actions (+) -->
 <dialog id="mobileQuickAddSheet" aria-labelledby="mobileQuickAddTitle" class="mobile-sheet" onclick="if(event.target === this) this.close()">
 <div class="p-4 mobile-sheet-body space-y-3 text-xs">
 <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
@@ -7253,7 +7027,6 @@ class="py-2.5 px-2 rounded-xl border text-xs font-bold transition">Demo: OFF</bu
 <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close()"
 class="min-h-[36px] px-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Close</button>
 </div>
-<!-- Mobile Undo / Redo Parity -->
 <div class="grid grid-cols-2 gap-2">
 <button id="mBtnUndo" type="button" disabled onclick="document.getElementById('mobileQuickAddSheet').close(); undoLastChange();"
 class="min-h-[42px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 disabled:opacity-35 font-bold text-xs flex items-center justify-center gap-1.5 min-w-0">
@@ -7320,21 +7093,13 @@ class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-50 border border-indigo-200
 </div>
 </div>
 </dialog>
-
-<!-- Sheet 3: Touch Card Actions (Replaces Drag-and-Drop on Mobile) -->
 <dialog id="mobileCardActionSheet" aria-labelledby="mobileCardActionTitle" class="mobile-sheet" onclick="if(event.target === this) this.close()">
 <div id="mobileCardActionBody" class="p-4 mobile-sheet-body space-y-3 text-xs"></div>
 </dialog>
-
-<!-- ==================== TAILORED PRODUCT SHOWCASE LANDING OVERLAY ==================== -->
 <div id="ppLandingOverlay" class="hidden" role="region" aria-label="PulsePlanSecure Product Showcase"></div>
-
-<!-- ==================== MODAL DIALOG (Native HTML5 <dialog> Top-Layer) ==================== -->
 <dialog id="modalOverlay" aria-labelledby="modalTitle" class="hidden fixed inset-0 z-50 bg-transparent flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target === this) closeModal()">
 <div id="modalCard" class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain"></div>
 </dialog>
-
-<!-- ==================== TOAST & LIVE ANNOUNCER REGIONS ==================== -->
 <div id="ppSrAnnouncer" role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
 <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
   <script>
@@ -64668,8 +64433,8 @@ const isMob = () => (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMob
 const rs = (v) => (typeof v === 'function' ? String(v() || '') : String(v || ''));
 const undoN = () => { try { return _undoStack.length; } catch (_e) { return 0; } };
 const dOpen = (id) => Boolean($id(id)?.hasAttribute?.('open'));
-const pOpen = () => Boolean(dOpen('ppPbsDialog') || G.__ppPbsV2?.core?.state?.activeProjectId);
-const gOpen = () => Boolean(dOpen('ppGanttDialog') || G.__ppGantt?.core?.state?.activeProjectId);
+const pOpen = () => ($id('ppPbsDialog') ? dOpen('ppPbsDialog') : Boolean(G.__ppPbsV2?.core?.state?.activeProjectId));
+const gOpen = () => ($id('ppGanttDialog') ? dOpen('ppGanttDialog') : Boolean(G.__ppGantt?.core?.state?.activeProjectId));
 const gRev = () => G.__ppGantt?.core?.state?.activeDoc?.meta?.revision || G.__ppGantt?.core?.getCache?.()?.p_nova?.meta?.revision || 0;
 const pRev = () => G.__ppPbsV2?.core?.state?.activeDoc?.meta?.revision || G.__ppPbsV2?.core?.getCache?.()?.p_nova?.meta?.revision || 0;
 const tStat = () => { const a = db()?.allocationTasks || []; return { n: a.length, d: a.filter(t => t && t.done).length }; };
@@ -64688,72 +64453,76 @@ let spotEl = null, lSc = null, lastEv = null, dlgObs = null, oTg = null, sEv = f
 const tabGo = (t, fn) => () => { shut(); switchTab?.(t); fn?.(); };
 const prjGo = (s, fid) => tabGo('projects', () => { G.switchProjectsSubTab?.(s); fid && setTimeout(() => $id(fid)?.focus?.(), 30); });
 const sub = (label, spot, pin, done, o) => ({ label, spot, pin, done, gate: Boolean(o?.gate) });
-const step = (id, b, role, title, what, tip, go, subs, sn) => ({ id, b, role, title, what, tip, go, subs, sn });
+const step = (id, b, role, title, story, what, tip, go, subs, sn) => ({ id, b, role, title, story, what, tip, go, subs, sn });
 const tabIs = (t) => U()?.activeTab === t;
 const inPrj = (s) => tabIs('projects') && U()?.projectsSubTab === s;
 const clsSel = '#modalCard button[onclick*="closeModal"]';
 const gtSel = (a) => '#ppGanttDialog[open] [data-gt-act="' + a + '"]';
 const pbsSel = (s) => '#ppPbsDialog[open] ' + s;
 const STEPS = [
-step('portfolio', '1·Portfolio', 'PM', 'Find [NVA] Project Nova',
-'As PM, open Projects and search "Nova" to check owners, budgets & PBS/Gantt counters.',
-'Portfolio tracks owners, burn, PBS/Gantt counts & locks MSP when Gantt drives.',
+step('portfolio', '1·Portfolio', 'PM', 'Locate [NVA] Project Nova',
+'Act 1 (Project Manager): You are the PM for [NVA] Project Nova preparing for next week\'s review. Find Nova first.',
+'Open Projects and search "Nova" (or filter by status) to inspect its owner, budget burn & live PBS/Gantt counters.',
+'Portfolio Hub keeps row alignment steady across filters and shows which projects already have local Gantt/PBS plans (locking MSP import once Gantt drives).',
 prjGo('portfolio', 'projectsSearchInput'), [
-sub('Open Projects tab', '#nav-projects', 'Click Projects tab', () => tabIs('projects')),
-sub('Search "Nova" or click Status pill', '#projectsSearchInput,#projectsStatusFilterPills button', 'Type "Nova" or pick Status',
+sub('Open the Projects tab', '#nav-projects', 'Click Projects tab', () => tabIs('projects')),
+sub('Search "Nova" or click a Status pill', '#projectsSearchInput,#projectsStatusFilterPills button', 'Type "Nova" or pick Status',
 () => Boolean(tabIs('projects') && (String(U().projectsSearch || '').trim() || (U().projectsStatusFilter && U().projectsStatusFilter !== 'all'))), { gate: true }),
 ]),
-step('milestones', '2·Milestones', 'PM', 'Check Programme Gates',
-'Open Milestones & MSP and filter to check Nova delivery gates and baseline drift.',
-'Milestones tie long-lead PBS parts and Gantt schedules to programme drift alerts.',
+step('milestones', '2·Milestones', 'PM', 'Check Delivery Gates & Slippage',
+'Still as PM: before modifying Project Nova\'s hardware tree, verify upcoming delivery dates & baseline slippage.',
+'Switch to Milestones & MSP and filter via Search or Status pills to inspect Nova\'s upcoming programme gates.',
+'Linked milestones bridge PBS hardware procurement ETAs and CPM Gantt schedules into programme-wide slip alerts.',
 prjGo('milestones', 'milestonesSearchInput'), [
 sub('Switch to Milestones & MSP', '#projSubnav-milestones,#nav-projects', 'Click Milestones & MSP', () => inPrj('milestones')),
 sub('Filter via Search or Status', '#milestonesSearchInput,#milestonesStatusFilterPills button', 'Search or filter milestones',
 (_s, e) => inPrj('milestones') && (String(U()?.milestonesSearch || '').trim() !== '' || (U()?.milestonesStatusFilter && U().milestonesStatusFilter !== 'all') || e?.type === 'ms'), { gate: true }),
 ]),
-step('pbs', '3·PBS v2', 'PM', 'Update PBS, Procurement & Pareto',
-'Open Nova PBS, enable Procurement columns, edit & save a part, view Pareto, then close PBS.',
-'PBS rolls up Cost/Mass/Power cleanly and feeds Order Dates & Lead Times to Health.',
+step('pbs', '3·PBS v2', 'PM', 'Update Nova PBS, Procurement & Pareto',
+'Still as PM: return to Portfolio to update [NVA] Project Nova\'s Product Breakdown Structure with latest long-lead hardware updates.',
+'Switch back to Portfolio, open Nova PBS, show Procurement columns (Order Date & Lead Time), edit & save a row, check Pareto, then Close PBS.',
+'PBS prevents Cost/Mass/Power double-counting across parent assemblies and feeds Order Dates + Lead Times into Executive Health radar.',
 () => { if (U()?.projectsSearch) U().projectsSearch = ''; prjGo('portfolio')(); G.openProjectPbsModal?.('p_nova'); }, [
-sub('Open PBS on [NVA] Project Nova',
-() => (!tabIs('projects') ? '#nav-projects' : (!inPrj('portfolio') ? '#projSubnav-portfolio' : 'button[data-pp-pbs-btn="p_nova"]')),
-() => (!inPrj('portfolio') ? 'Click Portfolio' : 'Click PBS on [NVA] Nova'), (_s, e) => pOpen() || e?.type === 'pbs-commit'),
+sub('Switch back to Projects -> Portfolio', '#projSubnav-portfolio,#nav-projects', 'Click Portfolio sub-tab', () => inPrj('portfolio') || pOpen()),
+sub('Click PBS on [NVA] Project Nova', 'button[data-pp-pbs-btn="p_nova"]', 'Click PBS on [NVA] Project Nova', (_s, e) => pOpen() || e?.type === 'pbs-commit', { gate: true }),
 sub('Show Procurement columns (Order/Lead)', pbsSel('[data-pbs-col-group="proc"]'), 'Click + Procurement',
 (_s, e) => e?.type === 'pbs-proc' || Boolean($(pbsSel('[data-pbs-col-group="proc"][aria-pressed="true"]'))), { gate: true }),
-sub('Edit any PBS row & Save Changes',
+sub('Edit any PBS row & click Save Changes',
 () => ($id('ppPbsItemForm') ? '#ppPbsItemForm button[type="submit"]' : pbsSel('[data-pbs-edit]')),
 () => ($id('ppPbsItemForm') ? 'Adjust field & Save Changes' : 'Click Edit on a PBS row'),
 (s, e) => e?.type === 'pbs-commit' || pRev() > s.r, { gate: true }),
-sub('Open Pareto 80/20 Cost & Mass drivers', pbsSel('#ppPbsParetoBtn'), 'Click Pareto',
+sub('Click Pareto to inspect 80/20 Cost & Mass', pbsSel('#ppPbsParetoBtn'), 'Click Pareto',
 (_s, e) => e?.type === 'pbs-pareto' || Boolean($(pbsSel('#ppPbsParetoPanel'))), { gate: true }),
-sub('Close PBS back to Portfolio', pbsSel('#ppPbsCloseBtn'), 'Click Close to exit PBS', () => !pOpen(), { gate: true }),
+sub('Click Close to exit PBS & return to Portfolio', pbsSel('#ppPbsCloseBtn'), 'Click Close to exit PBS', (_s, e) => !pOpen() || e?.type === 'pbs-close', { gate: true }),
 ], () => ({ r: pRev() })),
-step('gantt', '4·CPM Gantt', 'PM', 'Review Gantt & Critical Path',
-'Open [NVA] Project Nova Gantt and toggle Critical Path, Driving Path, or Fit All.',
-'Critical Path marks 0-float chains in rose; Driving Path traces pinned constraints.',
+step('gantt', '4·CPM Gantt', 'PM', 'Review Nova Gantt & Critical Path',
+'Next as PM: review Project Nova\'s schedule after your PBS updates and verify critical & pinned driving chains.',
+'Open [NVA] Project Nova\'s Gantt and toggle Critical Path, Driving Path, or Fit All to inspect schedule constraints.',
+'Critical Path highlights zero-float chains in rose, while Driving Path exposes upstream work driving pinned milestones.',
 () => { if (U()?.projectsSearch) U().projectsSearch = ''; prjGo('portfolio')(); G.openProjectGanttModal?.('p_nova'); }, [
 sub('Open Gantt on [NVA] Nova', () => (!tabIs('projects') ? '#nav-projects' : (!inPrj('portfolio') ? '#projSubnav-portfolio' : 'button[data-pp-gantt-btn="p_nova"]')),
 'Click Gantt on [NVA] Nova', gOpen),
 sub('Toggle Critical, Driving, or Fit All', `${gtSel('toggle-crit')},${gtSel('toggle-driving')},${gtSel('fit-all')}`,
 'Click Critical, Driving, or Fit All', (s, e) => gOpen() && (gRev() > s.r || e?.type === 'gt-view'), { gate: true }),
 ], () => ({ r: gRev() })),
-step('gantt_loading', '5·Loading Check', 'PM', 'Spot 0-FTE Gaps & Close Gantt',
-'Run Loading Check to spot weeks with 0 Engineering FTE (or Flowchart/XML), then close Gantt for the Dept Lead.',
-'Loading Check compares Gantt workweeks vs. Roadmap FTEs before staffing gaps slip gates.',
-() => { if (!dOpen('ppGanttDialog')) { prjGo('portfolio')(); G.openProjectGanttModal?.('p_nova'); } }, [
+step('gantt_loading', '5·Loading Check', 'PM', 'Spot 0-FTE Gaps & Warn Dept Lead',
+'Still in Gantt: cross-check scheduled tasks against allocated FTEs—you notice weeks with 0 Engineering FTE planned!',
+'Run Loading Check (or Flowchart / MS Project XML), review any uncovered weeks, close the popup & close Gantt so you can alert the Engineering Lead.',
+'Loading Check catches resourcing blind spots early—where Gantt tasks exist on paper but nobody is allocated on the Roadmap.',
+() => { if (!gOpen()) { prjGo('portfolio')(); G.openProjectGanttModal?.('p_nova'); } }, [
 sub('Click Loading Check (or Flowchart/XML)', `${gtSel('loading-check')},${gtSel('open-flowchart')},${gtSel('open-xml')}`,
 'Click Loading Check to spot gaps', (_s, e) => Boolean($('[data-pp-gap-modal="1"],#ppGtFcViewport,#ppGtXmlImportForm')) || e?.type === 'gt-load' || e?.type === 'gt-tool'),
-sub('Close Loading Check & Close Gantt',
-() => ($('[data-pp-gap-modal="1"]') ? '[data-pp-gap-modal="1"] button[onclick="closeModal()"]' : ($id('modalCard') && isModalOpen?.() ? clsSel : '#ppGanttCloseBtn')),
-() => ($('[data-pp-gap-modal="1"]') ? 'Close Loading Check dialog' : 'Click x to Close Gantt'),
-() => !$('[data-pp-gap-modal="1"]') && !gOpen(), { gate: true }),
+sub('Review 0-FTE gaps & close the dialog', '[data-pp-gap-modal="1"] button[onclick="closeModal()"],[data-gt-act="close-overlay"]',
+'Close Loading Check dialog', () => !$('[data-pp-gap-modal="1"],#ppGtFcViewport,#ppGtXmlImportForm'), { gate: true }),
+sub('Click x on Gantt so you can alert Dept Lead', '#ppGanttCloseBtn', 'Click x to Close Gantt', (_s, e) => !gOpen() || e?.type === 'gt-close', { gate: true }),
 ]),
-step('roadmap_fte', '6·Roadmap FTE', 'Dept Lead', 'Fix Engineering FTE on Roadmap',
-'As Dept Lead after PM alert, open Roadmap, click a project card (not checkbox), edit FTE & Save.',
-'FTE edits recalculate team utilisation %, burn cost & overload headers in real time.',
+step('roadmap_fte', '6·Roadmap FTE', 'Dept Lead', 'Assign Engineering FTE on Roadmap',
+'Act 2 (Engineering Dept Lead): After the PM\'s heads-up, you switch to the Roadmap to book Engineering FTE on those uncovered periods.',
+'Go to Roadmap Matrix, click a project card (avoiding task checkboxes inside it!), adjust the FTE number & click Save Update.',
+'Editing FTE updates department utilisation %, project cost burn & red/amber capacity headers immediately across all views.',
 tabGo('matrix', () => { if (U()) { U().axis = 'department'; U().timeUnit = 'month'; renderAll?.(); } }), [
-sub('Go to Roadmap Matrix tab', '#nav-matrix', 'Click Roadmap tab', () => tabIs('matrix')),
-sub('Click a project card to edit FTE', '#matrixWrapper td[data-kb-dept="d_eng"] [onclick*="openAllocationModal"],#matrixWrapper [onclick*="openAllocationModal"]',
+sub('Go to the Roadmap Matrix tab', '#nav-matrix', 'Click Roadmap tab', () => tabIs('matrix')),
+sub('Click a project card to open Allocation Editor', '#matrixWrapper td[data-kb-dept="d_eng"] [onclick*="openAllocationModal"],#matrixWrapper [onclick*="openAllocationModal"]',
 'Click project card (not checkbox)', (s) => Boolean($id('modalCard')?.querySelector?.('[data-pp-alloc-modal="1"]')) || js(db()?.allocations) !== s.a, { gate: true }),
 sub('Change FTE & click Save Update',
 () => (($id('mAllocOptionalManpower') && !$id('mAllocOptionalManpower').open) ? '#mAllocOptionalManpower summary' : '#mAllocValue,#mAllocSaveBtn'),
@@ -64761,68 +64530,84 @@ sub('Change FTE & click Save Update',
 (s) => js(db()?.allocations) !== s.a, { gate: true }),
 ], () => ({ a: js(db()?.allocations) })),
 step('undo', '7·Undo', 'Dept Lead', 'Test Lossless Undo (Ctrl+Z)',
-'Need to revert that staffing change? Click Undo (or press Ctrl+Z) to roll back.',
-'Global Undo/Redo covers Roadmap, tasks, milestones, Gantt & PBS across open dialogs.',
+'Still as Engineering Lead: oops—wrong month or FTE number? Test PulsePlanSecure\'s lossless rollback.',
+'Click Undo in the toolbar (or press Ctrl+Z) to restore the exact prior allocation.',
+'Global Undo/Redo covers Roadmap edits, weekly tasks, milestones, Gantt bars & PBS—even inside open dialogs.',
 tabGo('matrix'), [sub('Click Undo (or press Ctrl+Z)', '#btnUndo', 'Click Undo (or Ctrl+Z)', (s, e) => e?.type === 'undo' || (s.n > 0 && undoN() < s.n))],
 () => ({ n: undoN() })),
-step('scenarios', '8·Bottlenecks', 'Dept Lead', 'Pipeline Toggle & Bottlenecks',
-'Check how tentative pipeline bids impact load, or click an overload badge for Bottleneck Resolver.',
-'Separating Committed vs. Pipeline load and trimming low-priority work avoids burnout.',
-tabGo('matrix', () => { const b = $('[onclick*="openBottleneckResolverModal"]'); if (b?.click) b.click(); else G.toggleIncludeTentative?.(); }),
-[sub('Toggle Pipeline or click overload badge', '[onclick*="openBottleneckResolverModal"],#tentativeToggleBtn', 'Click overload badge or Pipeline',
-(s, e) => Boolean(U() && Boolean(U().includeTentative) !== s.t) || Boolean($id('modalCard')?.textContent?.includes('Bottleneck')) || e?.type === 'b')],
-() => ({ t: Boolean(U()?.includeTentative) })),
-step('weekly_prep', '9·Weekly Prep', 'Dept Lead', 'Pre-Monday Prep: Weekly Tasks',
-'Before Monday sync, close popups, enable Weekly Ops, click "+ Task" to add work & tick a checkbox.',
-'Weekly Ops compares Last vs. This Week, auto-rolls missed items & scores Say-Do %.',
+step('scenarios', '8·Bottlenecks', 'Dept Lead', 'Fix Overloads & Toggle Pipeline',
+'Still as Dept Lead: spot a red overload week? Check whether cutting low-priority load or excluding tentative Pipeline bids cures it.',
+'Click a red "Fix" badge for Bottleneck Resolver, close it, open Filters & Display, then toggle "Pipeline: ON/OFF".',
+'Separating Committed vs. Pipeline bids lets leadership see true baseline demand before staffing tentative proposals (Live mode also adds What-If Sandbox).',
+tabGo('matrix', () => { const b = $('[onclick*="openBottleneckResolverModal"]'); if (b?.click) b.click(); else { const dr = $id('matrixSettingsDrawer'); if (dr && dr.classList.contains('hidden')) G.toggleMatrixSettingsDrawer?.(); } }), [
+sub('Click a red "Fix" badge for Bottleneck Resolver', '[onclick*="openBottleneckResolverModal"]', 'Click Fix on an overloaded week',
+(_s, e) => Boolean($id('modalCard')?.textContent?.includes('Bottleneck')) || e?.type === 'b'),
+sub('Close dialog & open Filters & Display', () => (isModalOpen?.() ? clsSel : '#matrixSettingsToggleBtn'),
+() => (isModalOpen?.() ? 'Close Bottleneck dialog' : 'Click Filters & Display'),
+(s) => !isModalOpen?.() && (Boolean($id('matrixSettingsDrawer') && !$id('matrixSettingsDrawer').classList.contains('hidden')) || Boolean(U() && Boolean(U().includeTentative) !== s.t)), { gate: true }),
+sub('Toggle "Pipeline: ON/OFF" inside Filters & Display', '#tentativeToggleBtn', 'Click Pipeline: ON/OFF',
+(s) => Boolean(U() && Boolean(U().includeTentative) !== s.t), { gate: true }),
+], () => ({ t: Boolean(U()?.includeTentative) })),
+step('weekly_prep', '9·Weekly Prep', 'Dept Lead', 'Pre-Monday Prep: Add & Tick Tasks',
+'Friday/Monday morning prep (Dept Lead): before the weekly review meeting, add your team\'s weekly deliverables and update task progress.',
+'Close filters/popups if open, click Weekly Ops (Last + This Week), click "+ Task" on any card to add a task, then tick a checkbox.',
+'Weekly Ops locks the grid onto Last Week vs. This Week, auto-rolling missed items forward and computing honest team Say-Do %.',
 tabGo('matrix', () => { !G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(true); }), [
-sub('Close popups & activate Weekly Ops', () => (isModalOpen?.() ? clsSel : '#btnPresetWeeklyOps,#nav-matrix'),
+sub('Close popups & click Weekly Ops (Last + This Week)', () => (isModalOpen?.() ? clsSel : '#btnPresetWeeklyOps,#nav-matrix'),
 () => (isModalOpen?.() ? 'Close popup first' : 'Click Weekly Ops'), () => !isModalOpen?.() && Boolean(G.ppIsWeeklyOpsActive?.())),
-sub('Click "+ Task", add task & press Enter', () => ($('.pp-task-quick-input') ? '.pp-task-quick-input,.pp-task-quick-save' : '#matrixWrapper .pp-task-add-btn'),
+sub('Click "+ Task", type deliverable & press Enter', () => ($('.pp-task-quick-input') ? '.pp-task-quick-input,.pp-task-quick-save' : '#matrixWrapper .pp-task-add-btn'),
 () => ($('.pp-task-quick-input') ? 'Type task & press Enter' : 'Click + Task on a card'), (s) => tStat().n > s.n, { gate: true }),
 sub('Tick any weekly task checkbox', '#matrixWrapper input.pp-task-cb', 'Tick a task checkbox', (s) => tStat().d !== s.d, { gate: true }),
 ], () => tStat()),
 step('facilitator', '10·Monday Sync', 'Facilitator', 'Facilitate Meeting & Minutes',
-'Monday morning! Start Facilitate, click Next > to step teams, then click Minutes for notes.',
-'Focus Mode steps departments cleanly and exports 2-level Markdown minutes in one click.',
-tabGo('matrix', () => { !G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(true); !facOn() && G.ppToggleWeeklyFacilitator?.(true); }), [
-sub('Click Facilitate for Focus Mode', '#btnWeeklyFacilitator', 'Click Facilitate',
-(s) => { if (!facOn()) return false; if (!s.fOn) { s.fOn = true; s.fd = facD(); } return true; }),
-sub('Step to next department ("Next >")', '#ppWeeklyFacilitatorBar button[onclick*="ppStepFacilitatorDept(1)"]', 'Click Next > department',
+'Act 3 (Monday Meeting Facilitator): Teams are gathered for the weekly standup! Switch from Weekly Ops into Facilitate focus mode to walk department by department.',
+'First click "Exit Weekly Ops" to restore the main toolbar, click "Facilitate", step through teams with "Next >", then click "Minutes".',
+'Focus Mode spotlights one department at a time with load KPIs, Say-Do % & blockers, then builds grouped Markdown minutes in one click.',
+tabGo('matrix', () => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); !facOn() && G.ppToggleWeeklyFacilitator?.(true); }), [
+sub('Click "Exit Weekly Ops" to restore toolbar', '#ppWeeklyOpsFocusBar button[onclick*="ppToggleWeeklyOps(false)"]', 'Click Exit Weekly Ops first',
+() => !U()?.weeklyOpsFocusMode || facOn()),
+sub('Click "Facilitate" to launch Focus Mode', '#btnWeeklyFacilitator', 'Click Facilitate',
+(s) => { if (!facOn()) return false; if (!s.fOn) { s.fOn = true; s.fd = facD(); } return true; }, { gate: true }),
+sub('Click "Next >" to review the next department', '#ppWeeklyFacilitatorBar button[onclick*="ppStepFacilitatorDept(1)"]', 'Click Next > department',
 (s, e) => e?.type === 'fac-next' || (facOn() && facD() !== s.fd), { gate: true }),
-sub('Click "Minutes" to review notes', '#ppWeeklyFacilitatorBar button[onclick*="ppCopyWeeklyMeetingMinutes"]', 'Click Minutes to open draft',
+sub('Click "Minutes" to edit & copy notes', '#ppWeeklyFacilitatorBar button[onclick*="ppCopyWeeklyMeetingMinutes"]', 'Click Minutes to open draft',
 (_s, e) => e?.type === 'fac-min' || Boolean($id('ppWeeklyMinutesText') || $id('modalCard')?.textContent?.includes('Minutes')), { gate: true }),
 ], () => ({ fOn: facOn(), fd: facD() })),
 step('health_audit', '11·Health & Audit', 'Executive', 'Inspect Pareto & Audit Trail',
-'As Executive, close Minutes, open Health & Audit, and check Budget & Drivers or Baselines & Audit.',
-'Leadership sees 80/20 cost Pareto charts, baselines, and timestamped audit logs together.',
-() => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); tabGo('health', () => G.switchHealthSubTab?.('capacity'))(); }, [
-sub('Close popups & open Health & Audit', () => (isModalOpen?.() ? clsSel : '#nav-health'),
-() => (isModalOpen?.() ? 'Close Minutes first' : 'Click Health & Audit'), () => !isModalOpen?.() && tabIs('health')),
-sub('Click Budget or Baselines & Audit', '#healthSubnav-budget,#healthSubnav-evolution', 'Click Budget or Baselines & Audit',
+'Act 4 (Executive / Director): After the meeting, review portfolio cost Pareto, baseline variance & audit logs.',
+'Close Minutes, click "Exit Focus" to restore top navigation, open Health & Audit, and click Budget & Drivers or Baselines & Audit.',
+'Executives get 80/20 burn Pareto charts, frozen baseline comparisons & a full timestamped audit trail without cluttering daily planning.',
+() => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); facOn() && G.ppToggleWeeklyFacilitator?.(false); tabGo('health', () => G.switchHealthSubTab?.('capacity'))(); }, [
+sub('Close Minutes & click "Exit Focus" to restore nav', () => (isModalOpen?.() ? clsSel : '#ppWeeklyFacilitatorBar button[onclick*="ppToggleWeeklyFacilitator(false)"]'),
+() => (isModalOpen?.() ? 'Close Minutes dialog first' : 'Click Exit Focus'), () => !isModalOpen?.() && !facOn()),
+sub('Open the Health & Audit tab', '#nav-health', 'Click Health & Audit', () => tabIs('health'), { gate: true }),
+sub('Click Budget & Drivers or Baselines & Audit', '#healthSubnav-budget,#healthSubnav-evolution', 'Click Budget or Baselines & Audit',
 (_s, e) => tabIs('health') && (U()?.healthSubTab === 'budget' || U()?.healthSubTab === 'evolution' || e?.type === 'hlt-aud'), { gate: true }),
 ]),
-step('health_push', '12·PBS -> Gantt', 'Executive', 'Push Long-Lead Item -> Gantt',
-'Open Delivery & Schedule in Health. Spot Nova long-lead parts risking Milestone 1 & click "-> Gantt"!',
-'One click turns a PBS Order Date + Lead Time into a Gantt procurement task linked FS.',
-() => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); tabGo('health', () => G.switchHealthSubTab?.('delivery'))(); }, [
-sub('Click Delivery & Schedule tab', '#healthSubnav-delivery,#nav-health', 'Click Delivery & Schedule', () => tabIs('health') && U()?.healthSubTab === 'delivery'),
-sub('Click "-> Gantt" on a PBS risk row', '#ppHealthPbsLeadCard button[data-hlt-push-gantt]', 'Click -> Gantt to push task',
+step('health_push', '12·PBS -> Gantt', 'Executive', 'Spot Risk & Push PBS -> Gantt',
+'Still as Executive: open Delivery & Schedule in Health—you spot Nova long-lead parts threatening Milestone 1 and push procurement straight onto Nova\'s Gantt!',
+'Click Delivery & Schedule, review ETA vs. Milestone dates, and click "-> Gantt" on any long-lead PBS row.',
+'One click closes the loop between engineering BOM and schedule by creating a Gantt procurement task linked FS to its milestone.',
+() => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); facOn() && G.ppToggleWeeklyFacilitator?.(false); tabGo('health', () => G.switchHealthSubTab?.('delivery'))(); }, [
+sub('Click Delivery & Schedule sub-tab', '#healthSubnav-delivery,#nav-health', 'Click Delivery & Schedule', () => tabIs('health') && U()?.healthSubTab === 'delivery'),
+sub('Click "-> Gantt" on a long-lead PBS row', '#ppHealthPbsLeadCard button[data-hlt-push-gantt]', 'Click -> Gantt to push task',
 (s, e) => tabIs('health') && U()?.healthSubTab === 'delivery' && (e?.type === 'hlt-push' || pbsGN() > s.pg), { gate: true }),
 ], () => ({ pg: pbsGN() })),
-step('setup', '13·Setup', 'Admin', 'Teams, People & Holidays',
-'As Admin, open Setup for department capacities & holidays, then check People or Settings.',
-'Company holidays sync to CPM Gantt calendars; Settings manages RBAC & modules.',
+step('setup', '13·Setup', 'Admin', 'Configure Teams, People & Holidays',
+'Act 5 (Workspace Admin): Finally, inspect where teams, rates, company shutdowns, user directory & optional modules are configured.',
+'Open Setup to inspect Departments & Holidays, then switch to People Directory or Workspace Settings.',
+'Company holidays defined here sync into CPM Gantt working calendars; Workspace Settings controls RBAC roles & optional Gantt/PBS modules.',
 tabGo('data', () => G.switchDataSubTab?.('departments')), [
-sub('Open Setup tab', '#nav-data', 'Click Setup tab', () => tabIs('data')),
-sub('Click People Directory or Settings', '#subnav-people,#subnav-settings', 'Click People or Settings',
+sub('Open the Setup tab', '#nav-data', 'Click Setup tab', () => tabIs('data')),
+sub('Click People Directory or Workspace Settings', '#subnav-people,#subnav-settings', 'Click People or Settings',
 (s, e) => tabIs('data') && (U()?.dataSubTab !== s.dsub || e?.type === 'setup-sub'), { gate: true }),
 ], () => ({ dsub: U()?.dataSubTab || 'departments' })),
 step('export_sync', '14·Sync & PDF', 'Admin', 'Encrypted Sync, Security & PDF',
-'Open Data & Sync for Sync & Storage (file link & Workspace Reset), then Security, Exports, or PDF.',
-'100% offline single file: zero servers, AES-256-GCM Split-DEK security & Vector PDFs.',
+'Still as Admin: finish by checking offline local file linking, Split-DEK AES-256-GCM encryption & board-ready Vector PDF packs.',
+'Open Data & Sync to see Sync & Storage (file link & Admin Reset), then check Security & Access, Exports & Diagnostics, or Export PDF.',
+'Everything runs 100% offline in one HTML file—zero servers, zero external calls, zero seat fees, with automatic encrypted sync & Vector PDFs.',
 tabGo('sync', () => G.switchSyncSubTab?.('storage')), [
-sub('Open Data & Sync tab', '#nav-sync', 'Click Data & Sync', () => tabIs('sync')),
+sub('Open the Data & Sync tab', '#nav-sync', 'Click Data & Sync', () => tabIs('sync')),
 sub('Open Security, Exports, or Export PDF', '#syncSubnav-security,#syncSubnav-exports,[onclick*="openExportPdfModal"]', 'Click Security, Exports, or PDF',
 (_s, e) => (tabIs('sync') && (U()?.syncSubTab === 'security' || U()?.syncSubTab === 'exports' || e?.type === 'sync-sub')) || Boolean($id('modalCard')?.textContent?.includes('PDF')), { gate: true }),
 ]),
@@ -64830,7 +64615,7 @@ sub('Open Security, Exports, or Export PDF', '#syncSubnav-security,#syncSubnav-e
 function css() {
 if (!D()?.head || $id('ppWtS')) return;
 const s = D().createElement('style'); s.id = 'ppWtS';
-s.textContent = '@keyframes wtPulse{0%,100%{box-shadow:0 0 0 4px rgba(13,148,136,.35)}50%{box-shadow:0 0 0 9px rgba(79,70,229,.22)}}.wt-sp{outline:2.5px solid #0d9488!important;outline-offset:2px;border-radius:6px;animation:wtPulse 1.45s infinite}#ppWtPin{position:fixed;left:0;top:0;margin:0;padding:.3rem .6rem;border:1.5px solid #14b8a6;border-radius:.5rem;background:#0f172a;color:#fff;font:700 11px/1.3 system-ui,sans-serif;box-shadow:0 8px 20px rgba(15,23,42,.38);pointer-events:none;z-index:2147483001;max-width:19rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppWtPin::after{content:"";position:absolute;left:18px;bottom:-6px;border-width:6px 6px 0;border-style:solid;border-color:#0f172a transparent transparent}#ppWtPin.below::after{bottom:auto;top:-6px;border-width:0 6px 6px;border-color:transparent transparent #0f172a}#ppWalkthroughCard{position:fixed;inset:auto 1rem 1rem auto;margin:0;padding:0;width:min(94vw,26rem);z-index:2147483000;border-radius:.9rem;border:1.5px solid #5eead4;background:#fff;color:#0f172a;box-shadow:0 18px 44px rgba(15,23,42,.34);font:12px/1.4 system-ui,sans-serif;overflow:hidden}#ppWalkthroughCard.min{width:auto}.wt-h,.wt-f,.wt-r{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.wt-h,.wt-f{justify-content:space-between}.wt-h{padding:.5rem .75rem;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:11.5px;font-weight:800}.wt-g{height:3px;background:#e2e8f0}.wt-g>div{height:100%;background:#14b8a6;transition:width .25s}.wt-b{padding:.65rem .78rem}.wt-rl{display:inline-block;padding:.08rem .42rem;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;margin-right:.35rem;vertical-align:middle}.wt-w{margin:.24rem 0 0;font-size:11.5px;color:#334155}.wt-st{list-style:none;margin:.45rem 0 0;padding:0;display:flex;flex-direction:column;gap:.24rem}.wt-li{display:flex;align-items:flex-start;gap:.38rem;padding:.26rem .45rem;border-radius:.45rem;font-size:11px;border:1px solid transparent;color:#64748b}.wt-li.cur{background:#f0fdfa;border-color:#5eead4;color:#0f172a;font-weight:700}.wt-li.ok{color:#059669}.wt-t{margin-top:.42rem;padding:.32rem .48rem;border-radius:.45rem;background:#f8fafc;color:#475569;font-size:11px;border:1px solid #e2e8f0}.wt-ok{margin-top:.38rem;padding:.3rem .48rem;border-radius:.45rem;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px}.wt-map{max-height:12rem;overflow-y:auto;margin:.42rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem}.wt-mp{text-align:left;padding:.26rem .42rem;border-radius:.4rem;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-mp.cur{border-color:#0d9488;background:#ccfbf1;color:#0f766e}.wt-f{padding:.42rem .75rem;border-top:1px solid #e2e8f0;background:#f8fafc}.wt-k{padding:.24rem .54rem;border-radius:.45rem;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}.wt-x{padding:1px 6px}.wt-k:disabled{opacity:.4;cursor:default}.wt-p{background:#0d9488;border-color:#0d9488;color:#fff}html.dark #ppWalkthroughCard{background:#0f172a;color:#e2e8f0;border-color:#115e59}html.dark .wt-rl{background:rgba(79,70,229,.28);color:#c7d2fe}html.dark .wt-w{color:#cbd5e1}html.dark .wt-li.cur{background:rgba(13,148,136,.2);border-color:#14b8a6;color:#f8fafc}html.dark .wt-t,html.dark .wt-f,html.dark .wt-mp{background:#1e293b;color:#cbd5e1;border-color:#334155}html.dark .wt-k{background:#0f172a;color:#e2e8f0;border-color:#475569}';
+s.textContent = '@keyframes wtPulse{0%,100%{box-shadow:0 0 0 4px rgba(13,148,136,.35)}50%{box-shadow:0 0 0 9px rgba(79,70,229,.22)}}.wt-sp{outline:2.5px solid #0d9488!important;outline-offset:2px;border-radius:6px;animation:wtPulse 1.45s infinite}#ppWtPin{position:fixed;left:0;top:0;margin:0;padding:.3rem .6rem;border:1.5px solid #14b8a6;border-radius:.5rem;background:#0f172a;color:#fff;font:700 11px/1.3 system-ui,sans-serif;box-shadow:0 8px 20px rgba(15,23,42,.38);pointer-events:none;z-index:2147483001;max-width:19rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppWtPin::after{content:"";position:absolute;left:18px;bottom:-6px;border-width:6px 6px 0;border-style:solid;border-color:#0f172a transparent transparent}#ppWtPin.below::after{bottom:auto;top:-6px;border-width:0 6px 6px;border-color:transparent transparent #0f172a}#ppWalkthroughCard{position:fixed;inset:auto 1rem 1rem auto;margin:0;padding:0;width:min(94vw,26.5rem);z-index:2147483000;border-radius:.9rem;border:1.5px solid #5eead4;background:#fff;color:#0f172a;box-shadow:0 18px 44px rgba(15,23,42,.34);font:12px/1.4 system-ui,sans-serif;overflow:hidden}#ppWalkthroughCard.min{width:auto}.wt-h,.wt-f,.wt-r{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.wt-h,.wt-f{justify-content:space-between}.wt-h{padding:.5rem .75rem;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:11.5px;font-weight:800}.wt-g{height:3px;background:#e2e8f0}.wt-g>div{height:100%;background:#14b8a6;transition:width .25s}.wt-b{padding:.62rem .78rem}.wt-rl{display:inline-block;padding:.08rem .42rem;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;margin-right:.35rem;vertical-align:middle}.wt-sc{margin:.28rem 0 0;padding:.26rem .46rem;border-radius:.42rem;background:#eef2ff;color:#312e81;font-size:11px;font-style:italic;border-left:2.5px solid #6366f1}.wt-w{margin:.26rem 0 0;font-size:11.5px;color:#334155}.wt-st{list-style:none;margin:.42rem 0 0;padding:0;display:flex;flex-direction:column;gap:.22rem}.wt-li{display:flex;align-items:flex-start;gap:.38rem;padding:.24rem .44rem;border-radius:.45rem;font-size:11px;border:1px solid transparent;color:#64748b}.wt-li.cur{background:#f0fdfa;border-color:#5eead4;color:#0f172a;font-weight:700}.wt-li.ok{color:#059669}.wt-t{margin-top:.4rem;padding:.3rem .46rem;border-radius:.45rem;background:#f8fafc;color:#475569;font-size:11px;border:1px solid #e2e8f0}.wt-ok{margin-top:.36rem;padding:.28rem .46rem;border-radius:.45rem;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px}.wt-map{max-height:12rem;overflow-y:auto;margin:.4rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.26rem}.wt-mp{text-align:left;padding:.24rem .4rem;border-radius:.4rem;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-mp.cur{border-color:#0d9488;background:#ccfbf1;color:#0f766e}.wt-f{padding:.42rem .75rem;border-top:1px solid #e2e8f0;background:#f8fafc}.wt-k{padding:.24rem .54rem;border-radius:.45rem;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}.wt-x{padding:1px 6px}.wt-k:disabled{opacity:.4;cursor:default}.wt-p{background:#0d9488;border-color:#0d9488;color:#fff}html.dark #ppWalkthroughCard{background:#0f172a;color:#e2e8f0;border-color:#115e59}html.dark .wt-rl{background:rgba(79,70,229,.28);color:#c7d2fe}html.dark .wt-sc{background:rgba(79,70,229,.18);color:#e0e7ff;border-left-color:#818cf8}html.dark .wt-w{color:#cbd5e1}html.dark .wt-li.cur{background:rgba(13,148,136,.2);border-color:#14b8a6;color:#f8fafc}html.dark .wt-t,html.dark .wt-f,html.dark .wt-mp{background:#1e293b;color:#cbd5e1;border-color:#334155}html.dark .wt-k{background:#0f172a;color:#e2e8f0;border-color:#475569}';
 D().head.appendChild(s);
 }
 function getHost() {
@@ -64945,7 +64730,7 @@ return `<li class="wt-li ${done ? 'ok' : (isCur ? 'cur' : '')}"><span>${done ? '
 }).join('')}</ul>`;
 c.innerHTML = H(
 `<span>Story &middot; ${esc(s.b)} (${st.idx + 1}/${total})</span><div class="wt-r">${B('map', st.mapOpen ? 'Hide Map' : 'Map', 'wt-x')}${B('min', '&minus;', 'wt-x')}${xBtn}</div>`,
-`<div><span class="wt-rl">${esc(s.role)}</span><strong>${esc(s.title)}</strong></div><p class="wt-w"><strong>What:</strong> ${esc(s.what)}</p>${mapHtml}${listHtml}<div class="wt-t"><strong>Why:</strong> ${esc(s.tip)}</div>${st.advancing ? '<div class="wt-ok">&#10003; Completed! Next mission...</div>' : ''}`,
+`<div><span class="wt-rl">${esc(s.role)}</span><strong>${esc(s.title)}</strong></div><div class="wt-sc">${esc(s.story)}</div><p class="wt-w"><strong>What to do:</strong> ${esc(s.what)}</p>${mapHtml}${listHtml}<div class="wt-t"><strong>Why it matters:</strong> ${esc(s.tip)}</div>${st.advancing ? '<div class="wt-ok">&#10003; Step completed! Next mission...</div>' : ''}`,
 `<div class="wt-r">${B('prev', '&larr; Back', '', !st.idx)}${B('skip', 'Skip &rarr;')}</div>${B('go', st.idx ? 'Go There' : 'Focus Target', 'wt-p')}`
 );
 }
@@ -65000,7 +64785,7 @@ if (/^(toggle-crit|toggle-driving|fit-all|edit-selected|edit-task)$/.test(g || '
 else if (g === 'loading-check') lastEv = { type: 'gt-load' };
 else if (/^(export-xml|open-xml|open-flowchart)$/.test(g || '')) lastEv = { type: 'gt-tool' };
 [
-[pbsSel('[data-pbs-col-group="proc"]'), 'pbs-proc'], ['#ppPbsParetoBtn', 'pbs-pareto'], ['#ppPbsCloseBtn', 'pbs-close'],
+[pbsSel('[data-pbs-col-group="proc"]'), 'pbs-proc'], ['#ppPbsParetoBtn', 'pbs-pareto'], ['#ppPbsCloseBtn', 'pbs-close'], ['#ppGanttCloseBtn', 'gt-close'],
 ['#ppWeeklyFacilitatorBar button[onclick*="ppStepFacilitatorDept"]', 'fac-next'],
 ['#ppWeeklyFacilitatorBar button[onclick*="ppCopyWeeklyMeetingMinutes"]', 'fac-min'],
 ['[onclick*="openBottleneckResolverModal"]', 'b'], ['#milestonesStatusFilterPills', 'ms'],
@@ -65015,7 +64800,11 @@ if (isMob()) { stopDemoWalkthrough(); return; }
 if (spotEl) placePin(spotEl, rs(evalSubs(STEPS[st.idx], st.snap || {}, null).curSub?.pin));
 };
 D()?.addEventListener?.('scroll', onView, true);
-D()?.addEventListener?.('close', () => st.active && setTimeout(() => { evaluate(); draw(null, true); }, 10), true);
+D()?.addEventListener?.('close', () => {
+if (!st.active) return;
+evaluate(); draw(null, true);
+setTimeout(() => { if (st.active) { evaluate(); draw(null, true); } }, 15);
+}, true);
 G.addEventListener?.('resize', onView);
 }
 function startDemoWalkthrough(opts = {}) {
@@ -65030,7 +64819,7 @@ demoDB = createSampleDemoDB();
 try { G.ppResetDemoGanttCache?.(); G.ppResetDemoPbsCache?.(); } catch (_e) {}
 }
 shut();
-if (U()) { U().axis = 'department'; U().timeUnit = 'month'; U().projectsSearch = ''; U().projectsStatusFilter = 'all'; }
+if (U()) { U().weeklyOpsFocusMode = false; U().weeklyFacilitatorMode = false; U().axis = 'department'; U().timeUnit = 'month'; U().projectsSearch = ''; U().projectsStatusFilter = 'all'; }
 try { switchTab?.('matrix'); } catch (_e) {}
 wire(); clearAdv();
 st.active = true; st.finished = st.minimized = st.mapOpen = false;
@@ -65049,7 +64838,7 @@ if (G.__PP_TEST_MODE__) {
 G.__ppWalkthroughTestApi = {
 start: startDemoWalkthrough, stop: stopDemoWalkthrough,
 getState: () => ({ active: st.active, idx: st.idx, subIdx: st.subIdx, subDone: st.subDone.slice(), advancing: st.advancing, finished: st.finished, minimized: st.minimized, completed: Array.from(st.completed) }),
-getSteps: () => STEPS.map(s => ({ id: s.id, role: s.role, title: s.title, what: s.what, tip: s.tip, subCount: s.subs.length })),
+getSteps: () => STEPS.map(s => ({ id: s.id, role: s.role, story: s.story, title: s.title, what: s.what, tip: s.tip, subCount: s.subs.length })),
 getActiveInstruction: () => {
 if (!st.active) return null;
 const s = STEPS[st.idx], res = evalSubs(s, st.snap || {}, lastEv);

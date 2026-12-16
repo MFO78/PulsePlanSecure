@@ -860,7 +860,9 @@ function build() {
   const rawAppCss = fs.readFileSync(path.join(SRC_DIR, 'styles', 'app.css'), 'utf8');
   const appCss = skipMinify ? rawAppCss : minifyCss(rawAppCss);
   const rawBodyHtml = fs.readFileSync(path.join(SRC_DIR, 'html', 'body.html'), 'utf8');
-  const bodyHtml = skipMinify ? rawBodyHtml : rawBodyHtml.replace(/^[ \t]+/gm, '');
+  const bodyHtml = skipMinify
+    ? rawBodyHtml
+    : rawBodyHtml.replace(/<!--(?!\s*\[)[\s\S]*?-->/g, '').replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n');
   const jsDir = path.join(SRC_DIR, 'js');
   const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
   const jsChunks = jsFiles.map(f => ({

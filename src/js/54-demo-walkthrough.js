@@ -9,8 +9,8 @@
   const rs = (v) => (typeof v === 'function' ? String(v() || '') : String(v || ''));
   const undoN = () => { try { return _undoStack.length; } catch (_e) { return 0; } };
   const dOpen = (id) => Boolean($id(id)?.hasAttribute?.('open'));
-  const pOpen = () => Boolean(dOpen('ppPbsDialog') || G.__ppPbsV2?.core?.state?.activeProjectId);
-  const gOpen = () => Boolean(dOpen('ppGanttDialog') || G.__ppGantt?.core?.state?.activeProjectId);
+  const pOpen = () => ($id('ppPbsDialog') ? dOpen('ppPbsDialog') : Boolean(G.__ppPbsV2?.core?.state?.activeProjectId));
+  const gOpen = () => ($id('ppGanttDialog') ? dOpen('ppGanttDialog') : Boolean(G.__ppGantt?.core?.state?.activeProjectId));
   const gRev = () => G.__ppGantt?.core?.state?.activeDoc?.meta?.revision || G.__ppGantt?.core?.getCache?.()?.p_nova?.meta?.revision || 0;
   const pRev = () => G.__ppPbsV2?.core?.state?.activeDoc?.meta?.revision || G.__ppPbsV2?.core?.getCache?.()?.p_nova?.meta?.revision || 0;
   const tStat = () => { const a = db()?.allocationTasks || []; return { n: a.length, d: a.filter(t => t && t.done).length }; };
@@ -29,7 +29,7 @@
   const tabGo = (t, fn) => () => { shut(); switchTab?.(t); fn?.(); };
   const prjGo = (s, fid) => tabGo('projects', () => { G.switchProjectsSubTab?.(s); fid && setTimeout(() => $id(fid)?.focus?.(), 30); });
   const sub = (label, spot, pin, done, o) => ({ label, spot, pin, done, gate: Boolean(o?.gate) });
-  const step = (id, b, role, title, what, tip, go, subs, sn) => ({ id, b, role, title, what, tip, go, subs, sn });
+  const step = (id, b, role, title, story, what, tip, go, subs, sn) => ({ id, b, role, title, story, what, tip, go, subs, sn });
   const tabIs = (t) => U()?.activeTab === t;
   const inPrj = (s) => tabIs('projects') && U()?.projectsSubTab === s;
   const clsSel = '#modalCard button[onclick*="closeModal"]';
@@ -37,65 +37,69 @@
   const pbsSel = (s) => '#ppPbsDialog[open] ' + s;
 
   const STEPS = [
-    step('portfolio', '1·Portfolio', 'PM', 'Find [NVA] Project Nova',
-      'As PM, open Projects and search "Nova" to check owners, budgets & PBS/Gantt counters.',
-      'Portfolio tracks owners, burn, PBS/Gantt counts & locks MSP when Gantt drives.',
+    step('portfolio', '1·Portfolio', 'PM', 'Locate [NVA] Project Nova',
+      'Act 1 (Project Manager): You are the PM for [NVA] Project Nova preparing for next week\'s review. Find Nova first.',
+      'Open Projects and search "Nova" (or filter by status) to inspect its owner, budget burn & live PBS/Gantt counters.',
+      'Portfolio Hub keeps row alignment steady across filters and shows which projects already have local Gantt/PBS plans (locking MSP import once Gantt drives).',
       prjGo('portfolio', 'projectsSearchInput'), [
-        sub('Open Projects tab', '#nav-projects', 'Click Projects tab', () => tabIs('projects')),
-        sub('Search "Nova" or click Status pill', '#projectsSearchInput,#projectsStatusFilterPills button', 'Type "Nova" or pick Status',
+        sub('Open the Projects tab', '#nav-projects', 'Click Projects tab', () => tabIs('projects')),
+        sub('Search "Nova" or click a Status pill', '#projectsSearchInput,#projectsStatusFilterPills button', 'Type "Nova" or pick Status',
           () => Boolean(tabIs('projects') && (String(U().projectsSearch || '').trim() || (U().projectsStatusFilter && U().projectsStatusFilter !== 'all'))), { gate: true }),
       ]),
-    step('milestones', '2·Milestones', 'PM', 'Check Programme Gates',
-      'Open Milestones & MSP and filter to check Nova delivery gates and baseline drift.',
-      'Milestones tie long-lead PBS parts and Gantt schedules to programme drift alerts.',
+    step('milestones', '2·Milestones', 'PM', 'Check Delivery Gates & Slippage',
+      'Still as PM: before modifying Project Nova\'s hardware tree, verify upcoming delivery dates & baseline slippage.',
+      'Switch to Milestones & MSP and filter via Search or Status pills to inspect Nova\'s upcoming programme gates.',
+      'Linked milestones bridge PBS hardware procurement ETAs and CPM Gantt schedules into programme-wide slip alerts.',
       prjGo('milestones', 'milestonesSearchInput'), [
         sub('Switch to Milestones & MSP', '#projSubnav-milestones,#nav-projects', 'Click Milestones & MSP', () => inPrj('milestones')),
         sub('Filter via Search or Status', '#milestonesSearchInput,#milestonesStatusFilterPills button', 'Search or filter milestones',
           (_s, e) => inPrj('milestones') && (String(U()?.milestonesSearch || '').trim() !== '' || (U()?.milestonesStatusFilter && U().milestonesStatusFilter !== 'all') || e?.type === 'ms'), { gate: true }),
       ]),
-    step('pbs', '3·PBS v2', 'PM', 'Update PBS, Procurement & Pareto',
-      'Open Nova PBS, enable Procurement columns, edit & save a part, view Pareto, then close PBS.',
-      'PBS rolls up Cost/Mass/Power cleanly and feeds Order Dates & Lead Times to Health.',
+    step('pbs', '3·PBS v2', 'PM', 'Update Nova PBS, Procurement & Pareto',
+      'Still as PM: return to Portfolio to update [NVA] Project Nova\'s Product Breakdown Structure with latest long-lead hardware updates.',
+      'Switch back to Portfolio, open Nova PBS, show Procurement columns (Order Date & Lead Time), edit & save a row, check Pareto, then Close PBS.',
+      'PBS prevents Cost/Mass/Power double-counting across parent assemblies and feeds Order Dates + Lead Times into Executive Health radar.',
       () => { if (U()?.projectsSearch) U().projectsSearch = ''; prjGo('portfolio')(); G.openProjectPbsModal?.('p_nova'); }, [
-        sub('Open PBS on [NVA] Project Nova',
-          () => (!tabIs('projects') ? '#nav-projects' : (!inPrj('portfolio') ? '#projSubnav-portfolio' : 'button[data-pp-pbs-btn="p_nova"]')),
-          () => (!inPrj('portfolio') ? 'Click Portfolio' : 'Click PBS on [NVA] Nova'), (_s, e) => pOpen() || e?.type === 'pbs-commit'),
+        sub('Switch back to Projects -> Portfolio', '#projSubnav-portfolio,#nav-projects', 'Click Portfolio sub-tab', () => inPrj('portfolio') || pOpen()),
+        sub('Click PBS on [NVA] Project Nova', 'button[data-pp-pbs-btn="p_nova"]', 'Click PBS on [NVA] Project Nova', (_s, e) => pOpen() || e?.type === 'pbs-commit', { gate: true }),
         sub('Show Procurement columns (Order/Lead)', pbsSel('[data-pbs-col-group="proc"]'), 'Click + Procurement',
           (_s, e) => e?.type === 'pbs-proc' || Boolean($(pbsSel('[data-pbs-col-group="proc"][aria-pressed="true"]'))), { gate: true }),
-        sub('Edit any PBS row & Save Changes',
+        sub('Edit any PBS row & click Save Changes',
           () => ($id('ppPbsItemForm') ? '#ppPbsItemForm button[type="submit"]' : pbsSel('[data-pbs-edit]')),
           () => ($id('ppPbsItemForm') ? 'Adjust field & Save Changes' : 'Click Edit on a PBS row'),
           (s, e) => e?.type === 'pbs-commit' || pRev() > s.r, { gate: true }),
-        sub('Open Pareto 80/20 Cost & Mass drivers', pbsSel('#ppPbsParetoBtn'), 'Click Pareto',
+        sub('Click Pareto to inspect 80/20 Cost & Mass', pbsSel('#ppPbsParetoBtn'), 'Click Pareto',
           (_s, e) => e?.type === 'pbs-pareto' || Boolean($(pbsSel('#ppPbsParetoPanel'))), { gate: true }),
-        sub('Close PBS back to Portfolio', pbsSel('#ppPbsCloseBtn'), 'Click Close to exit PBS', () => !pOpen(), { gate: true }),
+        sub('Click Close to exit PBS & return to Portfolio', pbsSel('#ppPbsCloseBtn'), 'Click Close to exit PBS', (_s, e) => !pOpen() || e?.type === 'pbs-close', { gate: true }),
       ], () => ({ r: pRev() })),
-    step('gantt', '4·CPM Gantt', 'PM', 'Review Gantt & Critical Path',
-      'Open [NVA] Project Nova Gantt and toggle Critical Path, Driving Path, or Fit All.',
-      'Critical Path marks 0-float chains in rose; Driving Path traces pinned constraints.',
+    step('gantt', '4·CPM Gantt', 'PM', 'Review Nova Gantt & Critical Path',
+      'Next as PM: review Project Nova\'s schedule after your PBS updates and verify critical & pinned driving chains.',
+      'Open [NVA] Project Nova\'s Gantt and toggle Critical Path, Driving Path, or Fit All to inspect schedule constraints.',
+      'Critical Path highlights zero-float chains in rose, while Driving Path exposes upstream work driving pinned milestones.',
       () => { if (U()?.projectsSearch) U().projectsSearch = ''; prjGo('portfolio')(); G.openProjectGanttModal?.('p_nova'); }, [
         sub('Open Gantt on [NVA] Nova', () => (!tabIs('projects') ? '#nav-projects' : (!inPrj('portfolio') ? '#projSubnav-portfolio' : 'button[data-pp-gantt-btn="p_nova"]')),
           'Click Gantt on [NVA] Nova', gOpen),
         sub('Toggle Critical, Driving, or Fit All', `${gtSel('toggle-crit')},${gtSel('toggle-driving')},${gtSel('fit-all')}`,
           'Click Critical, Driving, or Fit All', (s, e) => gOpen() && (gRev() > s.r || e?.type === 'gt-view'), { gate: true }),
       ], () => ({ r: gRev() })),
-    step('gantt_loading', '5·Loading Check', 'PM', 'Spot 0-FTE Gaps & Close Gantt',
-      'Run Loading Check to spot weeks with 0 Engineering FTE (or Flowchart/XML), then close Gantt for the Dept Lead.',
-      'Loading Check compares Gantt workweeks vs. Roadmap FTEs before staffing gaps slip gates.',
-      () => { if (!dOpen('ppGanttDialog')) { prjGo('portfolio')(); G.openProjectGanttModal?.('p_nova'); } }, [
+    step('gantt_loading', '5·Loading Check', 'PM', 'Spot 0-FTE Gaps & Warn Dept Lead',
+      'Still in Gantt: cross-check scheduled tasks against allocated FTEs—you notice weeks with 0 Engineering FTE planned!',
+      'Run Loading Check (or Flowchart / MS Project XML), review any uncovered weeks, close the popup & close Gantt so you can alert the Engineering Lead.',
+      'Loading Check catches resourcing blind spots early—where Gantt tasks exist on paper but nobody is allocated on the Roadmap.',
+      () => { if (!gOpen()) { prjGo('portfolio')(); G.openProjectGanttModal?.('p_nova'); } }, [
         sub('Click Loading Check (or Flowchart/XML)', `${gtSel('loading-check')},${gtSel('open-flowchart')},${gtSel('open-xml')}`,
           'Click Loading Check to spot gaps', (_s, e) => Boolean($('[data-pp-gap-modal="1"],#ppGtFcViewport,#ppGtXmlImportForm')) || e?.type === 'gt-load' || e?.type === 'gt-tool'),
-        sub('Close Loading Check & Close Gantt',
-          () => ($('[data-pp-gap-modal="1"]') ? '[data-pp-gap-modal="1"] button[onclick="closeModal()"]' : ($id('modalCard') && isModalOpen?.() ? clsSel : '#ppGanttCloseBtn')),
-          () => ($('[data-pp-gap-modal="1"]') ? 'Close Loading Check dialog' : 'Click x to Close Gantt'),
-          () => !$('[data-pp-gap-modal="1"]') && !gOpen(), { gate: true }),
+        sub('Review 0-FTE gaps & close the dialog', '[data-pp-gap-modal="1"] button[onclick="closeModal()"],[data-gt-act="close-overlay"]',
+          'Close Loading Check dialog', () => !$('[data-pp-gap-modal="1"],#ppGtFcViewport,#ppGtXmlImportForm'), { gate: true }),
+        sub('Click x on Gantt so you can alert Dept Lead', '#ppGanttCloseBtn', 'Click x to Close Gantt', (_s, e) => !gOpen() || e?.type === 'gt-close', { gate: true }),
       ]),
-    step('roadmap_fte', '6·Roadmap FTE', 'Dept Lead', 'Fix Engineering FTE on Roadmap',
-      'As Dept Lead after PM alert, open Roadmap, click a project card (not checkbox), edit FTE & Save.',
-      'FTE edits recalculate team utilisation %, burn cost & overload headers in real time.',
+    step('roadmap_fte', '6·Roadmap FTE', 'Dept Lead', 'Assign Engineering FTE on Roadmap',
+      'Act 2 (Engineering Dept Lead): After the PM\'s heads-up, you switch to the Roadmap to book Engineering FTE on those uncovered periods.',
+      'Go to Roadmap Matrix, click a project card (avoiding task checkboxes inside it!), adjust the FTE number & click Save Update.',
+      'Editing FTE updates department utilisation %, project cost burn & red/amber capacity headers immediately across all views.',
       tabGo('matrix', () => { if (U()) { U().axis = 'department'; U().timeUnit = 'month'; renderAll?.(); } }), [
-        sub('Go to Roadmap Matrix tab', '#nav-matrix', 'Click Roadmap tab', () => tabIs('matrix')),
-        sub('Click a project card to edit FTE', '#matrixWrapper td[data-kb-dept="d_eng"] [onclick*="openAllocationModal"],#matrixWrapper [onclick*="openAllocationModal"]',
+        sub('Go to the Roadmap Matrix tab', '#nav-matrix', 'Click Roadmap tab', () => tabIs('matrix')),
+        sub('Click a project card to open Allocation Editor', '#matrixWrapper td[data-kb-dept="d_eng"] [onclick*="openAllocationModal"],#matrixWrapper [onclick*="openAllocationModal"]',
           'Click project card (not checkbox)', (s) => Boolean($id('modalCard')?.querySelector?.('[data-pp-alloc-modal="1"]')) || js(db()?.allocations) !== s.a, { gate: true }),
         sub('Change FTE & click Save Update',
           () => (($id('mAllocOptionalManpower') && !$id('mAllocOptionalManpower').open) ? '#mAllocOptionalManpower summary' : '#mAllocValue,#mAllocSaveBtn'),
@@ -103,68 +107,84 @@
           (s) => js(db()?.allocations) !== s.a, { gate: true }),
       ], () => ({ a: js(db()?.allocations) })),
     step('undo', '7·Undo', 'Dept Lead', 'Test Lossless Undo (Ctrl+Z)',
-      'Need to revert that staffing change? Click Undo (or press Ctrl+Z) to roll back.',
-      'Global Undo/Redo covers Roadmap, tasks, milestones, Gantt & PBS across open dialogs.',
+      'Still as Engineering Lead: oops—wrong month or FTE number? Test PulsePlanSecure\'s lossless rollback.',
+      'Click Undo in the toolbar (or press Ctrl+Z) to restore the exact prior allocation.',
+      'Global Undo/Redo covers Roadmap edits, weekly tasks, milestones, Gantt bars & PBS—even inside open dialogs.',
       tabGo('matrix'), [sub('Click Undo (or press Ctrl+Z)', '#btnUndo', 'Click Undo (or Ctrl+Z)', (s, e) => e?.type === 'undo' || (s.n > 0 && undoN() < s.n))],
       () => ({ n: undoN() })),
-    step('scenarios', '8·Bottlenecks', 'Dept Lead', 'Pipeline Toggle & Bottlenecks',
-      'Check how tentative pipeline bids impact load, or click an overload badge for Bottleneck Resolver.',
-      'Separating Committed vs. Pipeline load and trimming low-priority work avoids burnout.',
-      tabGo('matrix', () => { const b = $('[onclick*="openBottleneckResolverModal"]'); if (b?.click) b.click(); else G.toggleIncludeTentative?.(); }),
-      [sub('Toggle Pipeline or click overload badge', '[onclick*="openBottleneckResolverModal"],#tentativeToggleBtn', 'Click overload badge or Pipeline',
-        (s, e) => Boolean(U() && Boolean(U().includeTentative) !== s.t) || Boolean($id('modalCard')?.textContent?.includes('Bottleneck')) || e?.type === 'b')],
-      () => ({ t: Boolean(U()?.includeTentative) })),
-    step('weekly_prep', '9·Weekly Prep', 'Dept Lead', 'Pre-Monday Prep: Weekly Tasks',
-      'Before Monday sync, close popups, enable Weekly Ops, click "+ Task" to add work & tick a checkbox.',
-      'Weekly Ops compares Last vs. This Week, auto-rolls missed items & scores Say-Do %.',
+    step('scenarios', '8·Bottlenecks', 'Dept Lead', 'Fix Overloads & Toggle Pipeline',
+      'Still as Dept Lead: spot a red overload week? Check whether cutting low-priority load or excluding tentative Pipeline bids cures it.',
+      'Click a red "Fix" badge for Bottleneck Resolver, close it, open Filters & Display, then toggle "Pipeline: ON/OFF".',
+      'Separating Committed vs. Pipeline bids lets leadership see true baseline demand before staffing tentative proposals (Live mode also adds What-If Sandbox).',
+      tabGo('matrix', () => { const b = $('[onclick*="openBottleneckResolverModal"]'); if (b?.click) b.click(); else { const dr = $id('matrixSettingsDrawer'); if (dr && dr.classList.contains('hidden')) G.toggleMatrixSettingsDrawer?.(); } }), [
+        sub('Click a red "Fix" badge for Bottleneck Resolver', '[onclick*="openBottleneckResolverModal"]', 'Click Fix on an overloaded week',
+          (_s, e) => Boolean($id('modalCard')?.textContent?.includes('Bottleneck')) || e?.type === 'b'),
+        sub('Close dialog & open Filters & Display', () => (isModalOpen?.() ? clsSel : '#matrixSettingsToggleBtn'),
+          () => (isModalOpen?.() ? 'Close Bottleneck dialog' : 'Click Filters & Display'),
+          (s) => !isModalOpen?.() && (Boolean($id('matrixSettingsDrawer') && !$id('matrixSettingsDrawer').classList.contains('hidden')) || Boolean(U() && Boolean(U().includeTentative) !== s.t)), { gate: true }),
+        sub('Toggle "Pipeline: ON/OFF" inside Filters & Display', '#tentativeToggleBtn', 'Click Pipeline: ON/OFF',
+          (s) => Boolean(U() && Boolean(U().includeTentative) !== s.t), { gate: true }),
+      ], () => ({ t: Boolean(U()?.includeTentative) })),
+    step('weekly_prep', '9·Weekly Prep', 'Dept Lead', 'Pre-Monday Prep: Add & Tick Tasks',
+      'Friday/Monday morning prep (Dept Lead): before the weekly review meeting, add your team\'s weekly deliverables and update task progress.',
+      'Close filters/popups if open, click Weekly Ops (Last + This Week), click "+ Task" on any card to add a task, then tick a checkbox.',
+      'Weekly Ops locks the grid onto Last Week vs. This Week, auto-rolling missed items forward and computing honest team Say-Do %.',
       tabGo('matrix', () => { !G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(true); }), [
-        sub('Close popups & activate Weekly Ops', () => (isModalOpen?.() ? clsSel : '#btnPresetWeeklyOps,#nav-matrix'),
+        sub('Close popups & click Weekly Ops (Last + This Week)', () => (isModalOpen?.() ? clsSel : '#btnPresetWeeklyOps,#nav-matrix'),
           () => (isModalOpen?.() ? 'Close popup first' : 'Click Weekly Ops'), () => !isModalOpen?.() && Boolean(G.ppIsWeeklyOpsActive?.())),
-        sub('Click "+ Task", add task & press Enter', () => ($('.pp-task-quick-input') ? '.pp-task-quick-input,.pp-task-quick-save' : '#matrixWrapper .pp-task-add-btn'),
+        sub('Click "+ Task", type deliverable & press Enter', () => ($('.pp-task-quick-input') ? '.pp-task-quick-input,.pp-task-quick-save' : '#matrixWrapper .pp-task-add-btn'),
           () => ($('.pp-task-quick-input') ? 'Type task & press Enter' : 'Click + Task on a card'), (s) => tStat().n > s.n, { gate: true }),
         sub('Tick any weekly task checkbox', '#matrixWrapper input.pp-task-cb', 'Tick a task checkbox', (s) => tStat().d !== s.d, { gate: true }),
       ], () => tStat()),
     step('facilitator', '10·Monday Sync', 'Facilitator', 'Facilitate Meeting & Minutes',
-      'Monday morning! Start Facilitate, click Next > to step teams, then click Minutes for notes.',
-      'Focus Mode steps departments cleanly and exports 2-level Markdown minutes in one click.',
-      tabGo('matrix', () => { !G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(true); !facOn() && G.ppToggleWeeklyFacilitator?.(true); }), [
-        sub('Click Facilitate for Focus Mode', '#btnWeeklyFacilitator', 'Click Facilitate',
-          (s) => { if (!facOn()) return false; if (!s.fOn) { s.fOn = true; s.fd = facD(); } return true; }),
-        sub('Step to next department ("Next >")', '#ppWeeklyFacilitatorBar button[onclick*="ppStepFacilitatorDept(1)"]', 'Click Next > department',
+      'Act 3 (Monday Meeting Facilitator): Teams are gathered for the weekly standup! Switch from Weekly Ops into Facilitate focus mode to walk department by department.',
+      'First click "Exit Weekly Ops" to restore the main toolbar, click "Facilitate", step through teams with "Next >", then click "Minutes".',
+      'Focus Mode spotlights one department at a time with load KPIs, Say-Do % & blockers, then builds grouped Markdown minutes in one click.',
+      tabGo('matrix', () => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); !facOn() && G.ppToggleWeeklyFacilitator?.(true); }), [
+        sub('Click "Exit Weekly Ops" to restore toolbar', '#ppWeeklyOpsFocusBar button[onclick*="ppToggleWeeklyOps(false)"]', 'Click Exit Weekly Ops first',
+          () => !U()?.weeklyOpsFocusMode || facOn()),
+        sub('Click "Facilitate" to launch Focus Mode', '#btnWeeklyFacilitator', 'Click Facilitate',
+          (s) => { if (!facOn()) return false; if (!s.fOn) { s.fOn = true; s.fd = facD(); } return true; }, { gate: true }),
+        sub('Click "Next >" to review the next department', '#ppWeeklyFacilitatorBar button[onclick*="ppStepFacilitatorDept(1)"]', 'Click Next > department',
           (s, e) => e?.type === 'fac-next' || (facOn() && facD() !== s.fd), { gate: true }),
-        sub('Click "Minutes" to review notes', '#ppWeeklyFacilitatorBar button[onclick*="ppCopyWeeklyMeetingMinutes"]', 'Click Minutes to open draft',
+        sub('Click "Minutes" to edit & copy notes', '#ppWeeklyFacilitatorBar button[onclick*="ppCopyWeeklyMeetingMinutes"]', 'Click Minutes to open draft',
           (_s, e) => e?.type === 'fac-min' || Boolean($id('ppWeeklyMinutesText') || $id('modalCard')?.textContent?.includes('Minutes')), { gate: true }),
       ], () => ({ fOn: facOn(), fd: facD() })),
     step('health_audit', '11·Health & Audit', 'Executive', 'Inspect Pareto & Audit Trail',
-      'As Executive, close Minutes, open Health & Audit, and check Budget & Drivers or Baselines & Audit.',
-      'Leadership sees 80/20 cost Pareto charts, baselines, and timestamped audit logs together.',
-      () => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); tabGo('health', () => G.switchHealthSubTab?.('capacity'))(); }, [
-        sub('Close popups & open Health & Audit', () => (isModalOpen?.() ? clsSel : '#nav-health'),
-          () => (isModalOpen?.() ? 'Close Minutes first' : 'Click Health & Audit'), () => !isModalOpen?.() && tabIs('health')),
-        sub('Click Budget or Baselines & Audit', '#healthSubnav-budget,#healthSubnav-evolution', 'Click Budget or Baselines & Audit',
+      'Act 4 (Executive / Director): After the meeting, review portfolio cost Pareto, baseline variance & audit logs.',
+      'Close Minutes, click "Exit Focus" to restore top navigation, open Health & Audit, and click Budget & Drivers or Baselines & Audit.',
+      'Executives get 80/20 burn Pareto charts, frozen baseline comparisons & a full timestamped audit trail without cluttering daily planning.',
+      () => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); facOn() && G.ppToggleWeeklyFacilitator?.(false); tabGo('health', () => G.switchHealthSubTab?.('capacity'))(); }, [
+        sub('Close Minutes & click "Exit Focus" to restore nav', () => (isModalOpen?.() ? clsSel : '#ppWeeklyFacilitatorBar button[onclick*="ppToggleWeeklyFacilitator(false)"]'),
+          () => (isModalOpen?.() ? 'Close Minutes dialog first' : 'Click Exit Focus'), () => !isModalOpen?.() && !facOn()),
+        sub('Open the Health & Audit tab', '#nav-health', 'Click Health & Audit', () => tabIs('health'), { gate: true }),
+        sub('Click Budget & Drivers or Baselines & Audit', '#healthSubnav-budget,#healthSubnav-evolution', 'Click Budget or Baselines & Audit',
           (_s, e) => tabIs('health') && (U()?.healthSubTab === 'budget' || U()?.healthSubTab === 'evolution' || e?.type === 'hlt-aud'), { gate: true }),
       ]),
-    step('health_push', '12·PBS -> Gantt', 'Executive', 'Push Long-Lead Item -> Gantt',
-      'Open Delivery & Schedule in Health. Spot Nova long-lead parts risking Milestone 1 & click "-> Gantt"!',
-      'One click turns a PBS Order Date + Lead Time into a Gantt procurement task linked FS.',
-      () => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); tabGo('health', () => G.switchHealthSubTab?.('delivery'))(); }, [
-        sub('Click Delivery & Schedule tab', '#healthSubnav-delivery,#nav-health', 'Click Delivery & Schedule', () => tabIs('health') && U()?.healthSubTab === 'delivery'),
-        sub('Click "-> Gantt" on a PBS risk row', '#ppHealthPbsLeadCard button[data-hlt-push-gantt]', 'Click -> Gantt to push task',
+    step('health_push', '12·PBS -> Gantt', 'Executive', 'Spot Risk & Push PBS -> Gantt',
+      'Still as Executive: open Delivery & Schedule in Health—you spot Nova long-lead parts threatening Milestone 1 and push procurement straight onto Nova\'s Gantt!',
+      'Click Delivery & Schedule, review ETA vs. Milestone dates, and click "-> Gantt" on any long-lead PBS row.',
+      'One click closes the loop between engineering BOM and schedule by creating a Gantt procurement task linked FS to its milestone.',
+      () => { G.ppIsWeeklyOpsActive?.() && G.ppToggleWeeklyOps?.(false); facOn() && G.ppToggleWeeklyFacilitator?.(false); tabGo('health', () => G.switchHealthSubTab?.('delivery'))(); }, [
+        sub('Click Delivery & Schedule sub-tab', '#healthSubnav-delivery,#nav-health', 'Click Delivery & Schedule', () => tabIs('health') && U()?.healthSubTab === 'delivery'),
+        sub('Click "-> Gantt" on a long-lead PBS row', '#ppHealthPbsLeadCard button[data-hlt-push-gantt]', 'Click -> Gantt to push task',
           (s, e) => tabIs('health') && U()?.healthSubTab === 'delivery' && (e?.type === 'hlt-push' || pbsGN() > s.pg), { gate: true }),
       ], () => ({ pg: pbsGN() })),
-    step('setup', '13·Setup', 'Admin', 'Teams, People & Holidays',
-      'As Admin, open Setup for department capacities & holidays, then check People or Settings.',
-      'Company holidays sync to CPM Gantt calendars; Settings manages RBAC & modules.',
+    step('setup', '13·Setup', 'Admin', 'Configure Teams, People & Holidays',
+      'Act 5 (Workspace Admin): Finally, inspect where teams, rates, company shutdowns, user directory & optional modules are configured.',
+      'Open Setup to inspect Departments & Holidays, then switch to People Directory or Workspace Settings.',
+      'Company holidays defined here sync into CPM Gantt working calendars; Workspace Settings controls RBAC roles & optional Gantt/PBS modules.',
       tabGo('data', () => G.switchDataSubTab?.('departments')), [
-        sub('Open Setup tab', '#nav-data', 'Click Setup tab', () => tabIs('data')),
-        sub('Click People Directory or Settings', '#subnav-people,#subnav-settings', 'Click People or Settings',
+        sub('Open the Setup tab', '#nav-data', 'Click Setup tab', () => tabIs('data')),
+        sub('Click People Directory or Workspace Settings', '#subnav-people,#subnav-settings', 'Click People or Settings',
           (s, e) => tabIs('data') && (U()?.dataSubTab !== s.dsub || e?.type === 'setup-sub'), { gate: true }),
       ], () => ({ dsub: U()?.dataSubTab || 'departments' })),
     step('export_sync', '14·Sync & PDF', 'Admin', 'Encrypted Sync, Security & PDF',
-      'Open Data & Sync for Sync & Storage (file link & Workspace Reset), then Security, Exports, or PDF.',
-      '100% offline single file: zero servers, AES-256-GCM Split-DEK security & Vector PDFs.',
+      'Still as Admin: finish by checking offline local file linking, Split-DEK AES-256-GCM encryption & board-ready Vector PDF packs.',
+      'Open Data & Sync to see Sync & Storage (file link & Admin Reset), then check Security & Access, Exports & Diagnostics, or Export PDF.',
+      'Everything runs 100% offline in one HTML file—zero servers, zero external calls, zero seat fees, with automatic encrypted sync & Vector PDFs.',
       tabGo('sync', () => G.switchSyncSubTab?.('storage')), [
-        sub('Open Data & Sync tab', '#nav-sync', 'Click Data & Sync', () => tabIs('sync')),
+        sub('Open the Data & Sync tab', '#nav-sync', 'Click Data & Sync', () => tabIs('sync')),
         sub('Open Security, Exports, or Export PDF', '#syncSubnav-security,#syncSubnav-exports,[onclick*="openExportPdfModal"]', 'Click Security, Exports, or PDF',
           (_s, e) => (tabIs('sync') && (U()?.syncSubTab === 'security' || U()?.syncSubTab === 'exports' || e?.type === 'sync-sub')) || Boolean($id('modalCard')?.textContent?.includes('PDF')), { gate: true }),
       ]),
@@ -173,7 +193,7 @@
   function css() {
     if (!D()?.head || $id('ppWtS')) return;
     const s = D().createElement('style'); s.id = 'ppWtS';
-    s.textContent = '@keyframes wtPulse{0%,100%{box-shadow:0 0 0 4px rgba(13,148,136,.35)}50%{box-shadow:0 0 0 9px rgba(79,70,229,.22)}}.wt-sp{outline:2.5px solid #0d9488!important;outline-offset:2px;border-radius:6px;animation:wtPulse 1.45s infinite}#ppWtPin{position:fixed;left:0;top:0;margin:0;padding:.3rem .6rem;border:1.5px solid #14b8a6;border-radius:.5rem;background:#0f172a;color:#fff;font:700 11px/1.3 system-ui,sans-serif;box-shadow:0 8px 20px rgba(15,23,42,.38);pointer-events:none;z-index:2147483001;max-width:19rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppWtPin::after{content:"";position:absolute;left:18px;bottom:-6px;border-width:6px 6px 0;border-style:solid;border-color:#0f172a transparent transparent}#ppWtPin.below::after{bottom:auto;top:-6px;border-width:0 6px 6px;border-color:transparent transparent #0f172a}#ppWalkthroughCard{position:fixed;inset:auto 1rem 1rem auto;margin:0;padding:0;width:min(94vw,26rem);z-index:2147483000;border-radius:.9rem;border:1.5px solid #5eead4;background:#fff;color:#0f172a;box-shadow:0 18px 44px rgba(15,23,42,.34);font:12px/1.4 system-ui,sans-serif;overflow:hidden}#ppWalkthroughCard.min{width:auto}.wt-h,.wt-f,.wt-r{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.wt-h,.wt-f{justify-content:space-between}.wt-h{padding:.5rem .75rem;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:11.5px;font-weight:800}.wt-g{height:3px;background:#e2e8f0}.wt-g>div{height:100%;background:#14b8a6;transition:width .25s}.wt-b{padding:.65rem .78rem}.wt-rl{display:inline-block;padding:.08rem .42rem;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;margin-right:.35rem;vertical-align:middle}.wt-w{margin:.24rem 0 0;font-size:11.5px;color:#334155}.wt-st{list-style:none;margin:.45rem 0 0;padding:0;display:flex;flex-direction:column;gap:.24rem}.wt-li{display:flex;align-items:flex-start;gap:.38rem;padding:.26rem .45rem;border-radius:.45rem;font-size:11px;border:1px solid transparent;color:#64748b}.wt-li.cur{background:#f0fdfa;border-color:#5eead4;color:#0f172a;font-weight:700}.wt-li.ok{color:#059669}.wt-t{margin-top:.42rem;padding:.32rem .48rem;border-radius:.45rem;background:#f8fafc;color:#475569;font-size:11px;border:1px solid #e2e8f0}.wt-ok{margin-top:.38rem;padding:.3rem .48rem;border-radius:.45rem;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px}.wt-map{max-height:12rem;overflow-y:auto;margin:.42rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem}.wt-mp{text-align:left;padding:.26rem .42rem;border-radius:.4rem;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-mp.cur{border-color:#0d9488;background:#ccfbf1;color:#0f766e}.wt-f{padding:.42rem .75rem;border-top:1px solid #e2e8f0;background:#f8fafc}.wt-k{padding:.24rem .54rem;border-radius:.45rem;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}.wt-x{padding:1px 6px}.wt-k:disabled{opacity:.4;cursor:default}.wt-p{background:#0d9488;border-color:#0d9488;color:#fff}html.dark #ppWalkthroughCard{background:#0f172a;color:#e2e8f0;border-color:#115e59}html.dark .wt-rl{background:rgba(79,70,229,.28);color:#c7d2fe}html.dark .wt-w{color:#cbd5e1}html.dark .wt-li.cur{background:rgba(13,148,136,.2);border-color:#14b8a6;color:#f8fafc}html.dark .wt-t,html.dark .wt-f,html.dark .wt-mp{background:#1e293b;color:#cbd5e1;border-color:#334155}html.dark .wt-k{background:#0f172a;color:#e2e8f0;border-color:#475569}';
+    s.textContent = '@keyframes wtPulse{0%,100%{box-shadow:0 0 0 4px rgba(13,148,136,.35)}50%{box-shadow:0 0 0 9px rgba(79,70,229,.22)}}.wt-sp{outline:2.5px solid #0d9488!important;outline-offset:2px;border-radius:6px;animation:wtPulse 1.45s infinite}#ppWtPin{position:fixed;left:0;top:0;margin:0;padding:.3rem .6rem;border:1.5px solid #14b8a6;border-radius:.5rem;background:#0f172a;color:#fff;font:700 11px/1.3 system-ui,sans-serif;box-shadow:0 8px 20px rgba(15,23,42,.38);pointer-events:none;z-index:2147483001;max-width:19rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppWtPin::after{content:"";position:absolute;left:18px;bottom:-6px;border-width:6px 6px 0;border-style:solid;border-color:#0f172a transparent transparent}#ppWtPin.below::after{bottom:auto;top:-6px;border-width:0 6px 6px;border-color:transparent transparent #0f172a}#ppWalkthroughCard{position:fixed;inset:auto 1rem 1rem auto;margin:0;padding:0;width:min(94vw,26.5rem);z-index:2147483000;border-radius:.9rem;border:1.5px solid #5eead4;background:#fff;color:#0f172a;box-shadow:0 18px 44px rgba(15,23,42,.34);font:12px/1.4 system-ui,sans-serif;overflow:hidden}#ppWalkthroughCard.min{width:auto}.wt-h,.wt-f,.wt-r{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.wt-h,.wt-f{justify-content:space-between}.wt-h{padding:.5rem .75rem;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:11.5px;font-weight:800}.wt-g{height:3px;background:#e2e8f0}.wt-g>div{height:100%;background:#14b8a6;transition:width .25s}.wt-b{padding:.62rem .78rem}.wt-rl{display:inline-block;padding:.08rem .42rem;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;margin-right:.35rem;vertical-align:middle}.wt-sc{margin:.28rem 0 0;padding:.26rem .46rem;border-radius:.42rem;background:#eef2ff;color:#312e81;font-size:11px;font-style:italic;border-left:2.5px solid #6366f1}.wt-w{margin:.26rem 0 0;font-size:11.5px;color:#334155}.wt-st{list-style:none;margin:.42rem 0 0;padding:0;display:flex;flex-direction:column;gap:.22rem}.wt-li{display:flex;align-items:flex-start;gap:.38rem;padding:.24rem .44rem;border-radius:.45rem;font-size:11px;border:1px solid transparent;color:#64748b}.wt-li.cur{background:#f0fdfa;border-color:#5eead4;color:#0f172a;font-weight:700}.wt-li.ok{color:#059669}.wt-t{margin-top:.4rem;padding:.3rem .46rem;border-radius:.45rem;background:#f8fafc;color:#475569;font-size:11px;border:1px solid #e2e8f0}.wt-ok{margin-top:.36rem;padding:.28rem .46rem;border-radius:.45rem;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px}.wt-map{max-height:12rem;overflow-y:auto;margin:.4rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.26rem}.wt-mp{text-align:left;padding:.24rem .4rem;border-radius:.4rem;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-mp.cur{border-color:#0d9488;background:#ccfbf1;color:#0f766e}.wt-f{padding:.42rem .75rem;border-top:1px solid #e2e8f0;background:#f8fafc}.wt-k{padding:.24rem .54rem;border-radius:.45rem;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}.wt-x{padding:1px 6px}.wt-k:disabled{opacity:.4;cursor:default}.wt-p{background:#0d9488;border-color:#0d9488;color:#fff}html.dark #ppWalkthroughCard{background:#0f172a;color:#e2e8f0;border-color:#115e59}html.dark .wt-rl{background:rgba(79,70,229,.28);color:#c7d2fe}html.dark .wt-sc{background:rgba(79,70,229,.18);color:#e0e7ff;border-left-color:#818cf8}html.dark .wt-w{color:#cbd5e1}html.dark .wt-li.cur{background:rgba(13,148,136,.2);border-color:#14b8a6;color:#f8fafc}html.dark .wt-t,html.dark .wt-f,html.dark .wt-mp{background:#1e293b;color:#cbd5e1;border-color:#334155}html.dark .wt-k{background:#0f172a;color:#e2e8f0;border-color:#475569}';
     D().head.appendChild(s);
   }
 
@@ -299,7 +319,7 @@
         }).join('')}</ul>`;
         c.innerHTML = H(
           `<span>Story &middot; ${esc(s.b)} (${st.idx + 1}/${total})</span><div class="wt-r">${B('map', st.mapOpen ? 'Hide Map' : 'Map', 'wt-x')}${B('min', '&minus;', 'wt-x')}${xBtn}</div>`,
-          `<div><span class="wt-rl">${esc(s.role)}</span><strong>${esc(s.title)}</strong></div><p class="wt-w"><strong>What:</strong> ${esc(s.what)}</p>${mapHtml}${listHtml}<div class="wt-t"><strong>Why:</strong> ${esc(s.tip)}</div>${st.advancing ? '<div class="wt-ok">&#10003; Completed! Next mission...</div>' : ''}`,
+          `<div><span class="wt-rl">${esc(s.role)}</span><strong>${esc(s.title)}</strong></div><div class="wt-sc">${esc(s.story)}</div><p class="wt-w"><strong>What to do:</strong> ${esc(s.what)}</p>${mapHtml}${listHtml}<div class="wt-t"><strong>Why it matters:</strong> ${esc(s.tip)}</div>${st.advancing ? '<div class="wt-ok">&#10003; Step completed! Next mission...</div>' : ''}`,
           `<div class="wt-r">${B('prev', '&larr; Back', '', !st.idx)}${B('skip', 'Skip &rarr;')}</div>${B('go', st.idx ? 'Go There' : 'Focus Target', 'wt-p')}`
         );
       }
@@ -359,7 +379,7 @@
       else if (g === 'loading-check') lastEv = { type: 'gt-load' };
       else if (/^(export-xml|open-xml|open-flowchart)$/.test(g || '')) lastEv = { type: 'gt-tool' };
       [
-        [pbsSel('[data-pbs-col-group="proc"]'), 'pbs-proc'], ['#ppPbsParetoBtn', 'pbs-pareto'], ['#ppPbsCloseBtn', 'pbs-close'],
+        [pbsSel('[data-pbs-col-group="proc"]'), 'pbs-proc'], ['#ppPbsParetoBtn', 'pbs-pareto'], ['#ppPbsCloseBtn', 'pbs-close'], ['#ppGanttCloseBtn', 'gt-close'],
         ['#ppWeeklyFacilitatorBar button[onclick*="ppStepFacilitatorDept"]', 'fac-next'],
         ['#ppWeeklyFacilitatorBar button[onclick*="ppCopyWeeklyMeetingMinutes"]', 'fac-min'],
         ['[onclick*="openBottleneckResolverModal"]', 'b'], ['#milestonesStatusFilterPills', 'ms'],
@@ -374,7 +394,11 @@
       if (spotEl) placePin(spotEl, rs(evalSubs(STEPS[st.idx], st.snap || {}, null).curSub?.pin));
     };
     D()?.addEventListener?.('scroll', onView, true);
-    D()?.addEventListener?.('close', () => st.active && setTimeout(() => { evaluate(); draw(null, true); }, 10), true);
+    D()?.addEventListener?.('close', () => {
+      if (!st.active) return;
+      evaluate(); draw(null, true);
+      setTimeout(() => { if (st.active) { evaluate(); draw(null, true); } }, 15);
+    }, true);
     G.addEventListener?.('resize', onView);
   }
 
@@ -390,7 +414,7 @@
       try { G.ppResetDemoGanttCache?.(); G.ppResetDemoPbsCache?.(); } catch (_e) {}
     }
     shut();
-    if (U()) { U().axis = 'department'; U().timeUnit = 'month'; U().projectsSearch = ''; U().projectsStatusFilter = 'all'; }
+    if (U()) { U().weeklyOpsFocusMode = false; U().weeklyFacilitatorMode = false; U().axis = 'department'; U().timeUnit = 'month'; U().projectsSearch = ''; U().projectsStatusFilter = 'all'; }
     try { switchTab?.('matrix'); } catch (_e) {}
     wire(); clearAdv();
     st.active = true; st.finished = st.minimized = st.mapOpen = false;
@@ -411,7 +435,7 @@
     G.__ppWalkthroughTestApi = {
       start: startDemoWalkthrough, stop: stopDemoWalkthrough,
       getState: () => ({ active: st.active, idx: st.idx, subIdx: st.subIdx, subDone: st.subDone.slice(), advancing: st.advancing, finished: st.finished, minimized: st.minimized, completed: Array.from(st.completed) }),
-      getSteps: () => STEPS.map(s => ({ id: s.id, role: s.role, title: s.title, what: s.what, tip: s.tip, subCount: s.subs.length })),
+      getSteps: () => STEPS.map(s => ({ id: s.id, role: s.role, story: s.story, title: s.title, what: s.what, tip: s.tip, subCount: s.subs.length })),
       getActiveInstruction: () => {
         if (!st.active) return null;
         const s = STEPS[st.idx], res = evalSubs(s, st.snap || {}, lastEv);

@@ -15403,7 +15403,22 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
         contains: (c) => lpCls.has(c),
       },
     };
-    document.getElementById = (id) => (id === 'ppLandingOverlay' ? lpStub : prevGetById.call(document, id));
+    const mkDlg = (id) => {
+      let open = false;
+      return {
+        id,
+        tagName: 'DIALOG',
+        hasAttribute: (a) => a === 'open' && open,
+        setOpen: (v) => { open = Boolean(v); },
+        close: () => { open = false; },
+        contains: () => false,
+        appendChild() {},
+        querySelector: () => null,
+      };
+    };
+    const pbsDlgStub = mkDlg('ppPbsDialog');
+    const ganttDlgStub = mkDlg('ppGanttDialog');
+    document.getElementById = (id) => (id === 'ppLandingOverlay' ? lpStub : (id === 'ppPbsDialog' ? pbsDlgStub : (id === 'ppGanttDialog' ? ganttDlgStub : prevGetById.call(document, id))));
 
     try {
       // Showcase Launch page renders #ppLpWalkthroughBox OUTSIDE .pp-lp-launch-paths and at bottom
@@ -15427,7 +15442,7 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       const showcaseClosed = !isLandingShowcaseOpen();
       const inDemoOnLaunch = ui.demoMode === true;
       const steps = wt.getSteps();
-      const allHaveExplanations = steps.length === 14 && steps.every(s => s.role && s.what && s.what.length > 20 && s.tip && s.tip.length > 15);
+      const allHaveExplanations = steps.length === 14 && steps.every(s => s.role && s.story && s.story.length > 20 && s.what && s.what.length > 20 && s.tip && s.tip.length > 15);
       const rolesPresent = ['PM', 'Dept Lead', 'Facilitator', 'Executive', 'Admin'].every(r => steps.some(s => s.role === r));
       const s0 = wt.getState();
       const instr0 = wt.getActiveInstruction();
@@ -15454,8 +15469,13 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       wt.evaluate();
       const afterS2 = wt.getState(); // idx 2 (pbs)
 
-      // Step 3 (PM): All 5 PBS actions (Open PBS -> + Procurement -> Edit & Save -> Pareto -> Close PBS)
-      const instrPbs0 = wt.getActiveInstruction();
+      // Step 3 (PM): Explicitly asks to return to Portfolio -> click PBS -> + Procurement -> Edit/Save -> Pareto -> Close PBS
+      // Regression: even if activeProjectId stays set, closing #ppPbsDialog completes Close PBS cleanly
+      const instrPbsPort = wt.getActiveInstruction();
+      ui.projectsSubTab = 'portfolio';
+      wt.evaluate();
+      const instrPbsOpenBtn = wt.getActiveInstruction();
+      pbsDlgStub.setOpen(true);
       globalThis.__ppPbsV2.core.state.activeProjectId = 'p_nova';
       wt.evaluate();
       const instrPbs1 = wt.getActiveInstruction();
@@ -15465,11 +15485,13 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       const instrPbs3 = wt.getActiveInstruction();
       wt.emitForTest('pbs-pareto');
       const instrPbs4 = wt.getActiveInstruction();
-      globalThis.__ppPbsV2.core.state.activeProjectId = '';
+      pbsDlgStub.setOpen(false);
       wt.evaluate();
+      globalThis.__ppPbsV2.core.state.activeProjectId = '';
       const afterS3 = wt.getState(); // idx 3 (gantt)
 
-      // Step 4 & 5 (PM): Gantt Critical/Driving + Loading Check + Close Gantt -> Step 6 (roadmap_fte)
+      // Step 4 & 5 (PM): Gantt Critical/Driving + Loading Check + Close Gantt (even if activeProjectId stays set!) -> Step 6 (roadmap_fte)
+      ganttDlgStub.setOpen(true);
       globalThis.__ppGantt.core.state.activeProjectId = 'p_nova';
       wt.evaluate();
       const instrGantt1 = wt.getActiveInstruction();
@@ -15477,8 +15499,9 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       const afterS4 = wt.getState(); // idx 4 (gantt_loading)
       wt.emitForTest('gt-load');
       const instrLoadClose = wt.getActiveInstruction();
-      globalThis.__ppGantt.core.state.activeProjectId = '';
+      ganttDlgStub.setOpen(false);
       wt.evaluate();
+      globalThis.__ppGantt.core.state.activeProjectId = '';
       const afterS5 = wt.getState(); // idx 5 (roadmap_fte)
 
       // Act 2 (Dept Lead): Step 6 Roadmap FTE (verify NEVER points at .pp-task-cb / #matrixWrapper input!)
@@ -15491,9 +15514,12 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       wt.evaluate();
       const afterS6 = wt.getState(); // idx 6 (undo)
 
-      // Step 7 & 8 (Dept Lead): Undo + Bottlenecks/Pipeline toggle -> Step 9 (weekly_prep)
+      // Step 7 & 8 (Dept Lead): Undo + Fix Bottleneck -> Filters & Display -> Pipeline toggle -> Step 9 (weekly_prep)
       globalThis.ppHooks.emit('history:changed', { action: 'undo' });
       const afterS7 = wt.getState(); // idx 7 (scenarios)
+      const instrScen0 = wt.getActiveInstruction();
+      wt.emitForTest('b');
+      const instrScen1 = wt.getActiveInstruction();
       ui.includeTentative = !ui.includeTentative;
       wt.evaluate();
       const afterS8 = wt.getState(); // idx 8 (weekly_prep)
@@ -15510,7 +15536,11 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       wt.evaluate();
       const afterS9 = wt.getState(); // idx 9 (facilitator)
 
-      // Act 3 (Facilitator): Step 10 Facilitate -> Next Dept -> Minutes -> Step 11 (health_audit)
+      // Act 3 (Facilitator): Step 10 explicitly guides Exit Weekly Ops -> Facilitate -> Next Dept -> Minutes -> Step 11 (health_audit)
+      const instrFacExitOps = wt.getActiveInstruction();
+      ppToggleWeeklyOps(false);
+      wt.evaluate();
+      const instrFacOpenBtn = wt.getActiveInstruction();
       ppToggleWeeklyFacilitator(true);
       wt.evaluate();
       const instrFac1 = wt.getActiveInstruction();
@@ -15520,10 +15550,15 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
       wt.emitForTest('fac-min');
       const afterS10 = wt.getState(); // idx 10 (health_audit)
 
-      // Act 4 (Executive): Step 11 Health Budget/Audit -> Step 12 Delivery + real PBS -> Gantt push
+      // Act 4 (Executive): Step 11 explicitly guides Exit Focus -> Health & Audit -> Budget/Audit -> Step 12 Delivery + real PBS -> Gantt push
+      const instrHltExitFocus = wt.getActiveInstruction();
+      ppToggleWeeklyFacilitator(false);
+      wt.evaluate();
+      const instrHltNav = wt.getActiveInstruction();
       ui.activeTab = 'health';
       ui.healthSubTab = 'capacity';
       wt.evaluate();
+      const instrHltSub = wt.getActiveInstruction();
       ui.healthSubTab = 'budget';
       wt.evaluate();
       const afterS11 = wt.getState(); // idx 11 (health_push)
@@ -15577,19 +15612,28 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
         afterS1Idx: afterS1.idx,
         instrMsMidSpot: instrMsMid?.spot || '',
         afterS2Idx: afterS2.idx,
-        pbsFlowOk: instrPbs0?.subIndex === 0 && instrPbs1?.subIndex === 1 && instrPbs1?.spot.includes('data-pbs-col-group="proc"')
-          && instrPbs2?.subIndex === 2 && instrPbs2?.spot.includes('data-pbs-edit')
-          && instrPbs3?.subIndex === 3 && instrPbs3?.spot.includes('#ppPbsParetoBtn')
-          && instrPbs4?.subIndex === 4 && instrPbs4?.spot.includes('#ppPbsCloseBtn')
+        pbsFlowOk: instrPbsPort?.spot.includes('#projSubnav-portfolio')
+          && instrPbsOpenBtn?.spot.includes('data-pp-pbs-btn="p_nova"')
+          && instrPbs1?.spot.includes('data-pbs-col-group="proc"')
+          && instrPbs2?.spot.includes('data-pbs-edit')
+          && instrPbs3?.spot.includes('#ppPbsParetoBtn')
+          && instrPbs4?.spot.includes('#ppPbsCloseBtn')
           && afterS3.idx === 3,
         ganttFlowOk: instrGantt1?.spot.includes('toggle-crit') && afterS4.idx === 4 && instrLoadClose?.spot === '#ppGanttCloseBtn' && afterS5.idx === 5,
         roadmapAvoidsTaskCheckbox,
         afterS6Idx: afterS6.idx,
         afterS7Idx: afterS7.idx,
-        afterS8Idx: afterS8.idx,
+        scenariosFlowOk: instrScen0?.spot.includes('openBottleneckResolverModal') && instrScen1?.spot.includes('#matrixSettingsToggleBtn') && afterS8.idx === 8,
         weeklyFlowOk: instrWk1?.subIndex === 1 && instrWk1?.spot.includes('pp-task-add-btn') && instrWk2?.subIndex === 2 && instrWk2?.spot.includes('pp-task-cb') && afterS9.idx === 9,
-        facFlowOk: instrFac1?.subIndex === 1 && instrFac1?.spot.includes('ppStepFacilitatorDept') && instrFac2?.subIndex === 2 && instrFac2?.spot.includes('ppCopyWeeklyMeetingMinutes') && afterS10.idx === 10,
-        afterS11Idx: afterS11.idx,
+        facFlowOk: instrFacExitOps?.spot.includes('ppToggleWeeklyOps(false)')
+          && instrFacOpenBtn?.spot.includes('#btnWeeklyFacilitator')
+          && instrFac1?.spot.includes('ppStepFacilitatorDept')
+          && instrFac2?.spot.includes('ppCopyWeeklyMeetingMinutes')
+          && afterS10.idx === 10,
+        healthExitOk: instrHltExitFocus?.spot.includes('ppToggleWeeklyFacilitator(false)')
+          && instrHltNav?.spot === '#nav-health'
+          && instrHltSub?.spot.includes('#healthSubnav-budget')
+          && afterS11.idx === 11,
         healthPushOk: instrHealthPush?.spot.includes('data-hlt-push-gantt') && afterS12.idx === 12,
         setupSyncOk: instrSetupMid?.spot.includes('#subnav-people') && afterS13.idx === 13 && instrSyncMid?.spot.includes('#syncSubnav-security') && afterS14.finished === true && afterS14.completed.length >= 12,
         activeBeforeExit,
@@ -15625,12 +15669,12 @@ test('14-Step Interactive Role Story Walkthrough: all areas, Step 1/PBS/Loading/
   assert.equal(out.allHaveExplanations && out.rolesPresent, true, 'Every step includes role persona plus clear What + Why copy across all 5 roles');
   assert.equal(out.s0Idx === 0 && out.instr0Pin.length > 0 && out.afterForceSkipIdx === 1, true, 'Starts at Step 1 and Skip advances unconditionally even during pending advance');
   assert.equal(out.instrP1MidSpot.includes('#projectsSearchInput') && out.afterS1Idx === 1 && out.instrMsMidSpot.includes('#milestonesSearchInput') && out.afterS2Idx === 2, true, 'Act 1 (PM): Portfolio search & Milestones filter advance to PBS v2');
-  assert.equal(out.pbsFlowOk, true, 'Step 3 (PM): PBS enforces all 5 actions (open -> Procurement -> Edit/Save -> Pareto -> Close)');
-  assert.equal(out.ganttFlowOk, true, 'Steps 4-5 (PM): Gantt Critical/Driving + Loading Check + Close Gantt transition to Dept Lead Roadmap');
-  assert.equal(out.roadmapAvoidsTaskCheckbox && out.afterS6Idx === 6 && out.afterS7Idx === 7 && out.afterS8Idx === 8, true, 'Act 2 (Dept Lead): Roadmap card targets Allocation Editor (never .pp-task-cb), Undo & Pipeline toggle advance');
+  assert.equal(out.pbsFlowOk, true, 'Step 3 (PM): PBS explicitly returns to Portfolio, opens #ppPbsDialog, enforces Procurement/Edit/Pareto & closes via dialog open state');
+  assert.equal(out.ganttFlowOk, true, 'Steps 4-5 (PM): Gantt Critical/Driving + Loading Check + Close #ppGanttDialog transition to Dept Lead Roadmap');
+  assert.equal(out.roadmapAvoidsTaskCheckbox && out.afterS6Idx === 6 && out.afterS7Idx === 7 && out.scenariosFlowOk, true, 'Act 2 (Dept Lead): Roadmap avoids .pp-task-cb, Undo works, and Step 8 guides Fix -> Filters & Display -> Pipeline toggle');
   assert.equal(out.weeklyFlowOk, true, 'Step 9 (Dept Lead): Pre-Monday Weekly Ops + Task creation & checkbox completion advance to Facilitator');
-  assert.equal(out.facFlowOk, true, 'Act 3 (Facilitator): Facilitate bar -> Next dept -> Minutes draft advance to Executive Health');
-  assert.equal(out.afterS11Idx === 11 && out.healthPushOk, true, 'Act 4 (Executive): Health Audit + Delivery -> real ppPushPbsItemToGantt advances to Admin Setup');
+  assert.equal(out.facFlowOk, true, 'Act 3 (Facilitator): Guides Exit Weekly Ops -> Facilitate -> Next dept -> Minutes draft cleanly');
+  assert.equal(out.healthExitOk && out.healthPushOk, true, 'Act 4 (Executive): Guides Exit Focus -> Health & Audit -> Delivery & real ppPushPbsItemToGantt');
   assert.equal(out.setupSyncOk, true, 'Act 5 (Admin): Setup People/Settings & Sync/PDF complete all 14 story steps');
   assert.equal(out.activeBeforeExit === true && out.activeAfterDemoExit === false, true, 'Exiting Demo Mode automatically stops walkthrough');
   assert.equal(out.liveUntouched, true, 'Walkthrough leaves Live DB completely untouched');
