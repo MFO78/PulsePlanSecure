@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulseplan-v10.1.0-secure-icons-211e4e03';
+const CACHE_NAME = 'pulseplan-v10.1.0-secure-icons-8b1f16ee';
 const ASSETS = [
   './',
   './manifest.webmanifest',

@@ -1045,13 +1045,13 @@
           <div id="ppLpWalkthroughBox" class="pp-lp-wt-box pp-lp-desktop-only">
             <div style="min-width:0;flex:1 1 26rem;">
               <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
-                <span class="pp-lp-tag">&#9654; INTERACTIVE 12-STEP GUIDED WALKTHROUGH &middot; DESKTOP</span>
-                <span class="pp-lp-pill">Hands-On on Isolated Demo DB</span>
+                <span class="pp-lp-tag">&#9654; 14-STEP ROLE-BASED STORY WALKTHROUGH &middot; DESKTOP</span>
+                <span class="pp-lp-pill">PM &rarr; Dept Lead &rarr; Facilitator &rarr; Executive &rarr; Admin</span>
               </div>
-              <strong style="display:block;font-size:1.05rem;color:var(--lp-text);">Learn PulsePlanSecure Step by Step with Live Target Highlights</strong>
-              <p style="margin:0.3rem 0 0;font-size:0.81rem;color:var(--lp-text-soft);line-height:1.48;">Practice every workflow directly inside the Demo Database — Capacity Roadmap balancing, Ctrl+Z Undo, Bottleneck Resolver, Projects &amp; Milestones filters, CPM Gantt &amp; MS Project XML, PBS v2 procurement &amp; Health &rarr; Gantt push, Weekly Ops Say-Do, Health Pareto, Setup &amp; Encrypted Sync — with pulsing highlights pointing directly to what to do next and why.</p>
+              <strong style="display:block;font-size:1.05rem;color:var(--lp-text);">Follow a Real End-to-End Case Across Every Workspace Module</strong>
+              <p style="margin:0.3rem 0 0;font-size:0.81rem;color:var(--lp-text-soft);line-height:1.48;">Work hands-on in the Demo Database from Portfolio, Milestones, PBS Procurement/Pareto &amp; CPM Gantt Loading Check as a PM, to Roadmap FTE balancing, Undo &amp; Weekly Tasks as Engineering Lead, Monday Facilitate &amp; Minutes, Executive Health Audit &amp; PBS &rarr; Gantt push, through Setup &amp; Encrypted Sync.</p>
             </div>
-            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-btn pp-lp-btn-primary" style="flex-shrink:0;padding:0.75rem 1.25rem;font-size:0.88rem;" onclick="launchFromShowcase('walkthrough')">Start 12-Step Walkthrough &rarr;</button>
+            <button type="button" id="ppLpStartWalkthroughBtn" class="pp-lp-btn pp-lp-btn-primary" style="flex-shrink:0;padding:0.75rem 1.25rem;font-size:0.88rem;" onclick="launchFromShowcase('walkthrough')">Start 14-Step Story Walkthrough &rarr;</button>
           </div>`}
         </div>
       </section>`;
