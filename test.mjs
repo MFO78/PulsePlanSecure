@@ -3275,9 +3275,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v10.1-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v10.2-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.1.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.1.0');
+  assert.ok(swText.includes('pulseplan-v10.2.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.2.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3378,11 +3378,12 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.1-secure vers
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v10.1-secure', 'PP_BUILD_INFO.version updated to v10.1-secure');
-  assert.ok(out.buildId.includes('v10.1'), 'PULSEPLAN_BUILD_ID updated to v10.1');
-  assert.ok(out.wnTitle.includes('v10.1-secure'), 'Manual What\'s New title updated to v10.1-secure');
+  assert.equal(out.appVersion, 'v10.2-secure', 'PP_BUILD_INFO.version updated to v10.2-secure');
+  assert.ok(out.buildId.includes('v10.2'), 'PULSEPLAN_BUILD_ID updated to v10.2');
+  assert.ok(out.wnTitle.includes('v10.2-secure'), 'Manual What\'s New title updated to v10.2-secure');
   assert.ok(
-    out.wnBody.includes('v10.1-secure Highlights')
+    out.wnBody.includes('v10.2-secure Highlights')
+    && out.wnBody.includes('v10.1-secure')
     && out.wnBody.includes('v10.0-secure')
     && out.wnBody.includes('v9.2-secure')
     && out.wnBody.includes('Weekly Ops Focus Mode')
@@ -3392,7 +3393,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.1-secure vers
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes v10.1-secure highlights and historical v10.0/v9 updates'
+    'Manual What\'s New includes v10.2-secure highlights and historical v10.1/v10.0/v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -7466,7 +7467,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v10.1.0-secure-icons')
+    swText.includes('pulseplan-v10.2.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
@@ -7482,6 +7483,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
     const prevTimeUnit = ui.timeUnit;
     const prevHorizon = ui.horizon;
     const prevGetById = document.getElementById;
+    const prevCreateEl = document.createElement;
     const prevShowModal = showModal;
     const prevInnerWidth = window.innerWidth;
 
@@ -9321,9 +9323,9 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
   }
 });
 
-test('v10.1 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
+test('v10.2 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.1.0-secure-icons'), 'sw.js cache name updated to v10.1.0');
+  assert.ok(swText.includes('pulseplan-v10.2.0-secure-icons'), 'sw.js cache name updated to v10.2.0');
 
   const prevGetById = sandbox.document.getElementById;
   const elMap = new Map();
@@ -9414,14 +9416,15 @@ test('v10.1 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
         manualTitle,
         manualBody,
         hasProjectsSection: Boolean(projectsSec),
+        pwZeroCloudSec: MANUAL_SECTIONS.find(s => s && s.id === 'passwords-zero-cloud') || null,
         wnTitle: wn ? wn.title : '',
         wnBody: wn ? wn.bodyHtml : '',
         ganttMentions: wn ? (wn.bodyHtml.match(/Per-Project Gantt Schedule/g) || []).length : 0,
       };
     })()`, sandbox);
 
-    assert.equal(out.appVersion, 'v10.1-secure', 'PP_BUILD_INFO.version is v10.1-secure');
-    assert.ok(out.buildId.includes('v10.1'), 'PULSEPLAN_BUILD_ID reflects v10.1');
+    assert.equal(out.appVersion, 'v10.2-secure', 'PP_BUILD_INFO.version is v10.2-secure');
+    assert.ok(out.buildId.includes('v10.2'), 'PULSEPLAN_BUILD_ID reflects v10.2');
     assert.deepEqual([...out.codes], ['AIC', 'ATL', 'CLD', 'EPR', 'NVA'], 'Demo project codes remain sorted & intact');
     assert.equal(out.extLen, 5, 'Demo externalCosts keeps expected 5 entries');
     assert.ok(out.peopleLen >= 8, 'Demo People Directory populated');
@@ -9440,9 +9443,10 @@ test('v10.1 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
     assert.ok(html.includes('id="welcomeGuideBtn"') && html.includes('Visual Quick Guide'), 'Header menu exposes Visual Quick Guide button');
 
     assert.equal(out.hasProjectsSection, true, 'User Manual includes dedicated Projects Hub (PBS & Gantt) section');
-    assert.ok(out.wnTitle.includes('v10.1-secure') && out.wnBody.includes('v10.1-secure Highlights'), 'What\'s New updated for v10.1-secure');
+    assert.ok(out.pwZeroCloudSec && out.pwZeroCloudSec.bodyHtml.includes('Data Sovereignty') && out.pwZeroCloudSec.bodyHtml.includes('Air-Gap') && out.pwZeroCloudSec.bodyHtml.includes('Delegated Administrator') && out.pwZeroCloudSec.bodyHtml.includes('cannot be decrypted'), 'User Manual includes Passwords & Zero-Cloud section explaining recovery and zero-cloud benefits');
+    assert.ok(out.wnTitle.includes('v10.2-secure') && out.wnBody.includes('v10.2-secure Highlights'), 'What\'s New updated for v10.2-secure');
     assert.equal(out.ganttMentions, 1, 'Per-Project Gantt Schedule appears once in What\'s New without duplicate patch');
-    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit'), 'User Manual reflects 5-tab v10.0 structure');
+    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.2 features');
   } finally {
     sandbox.document.getElementById = prevGetById;
   }
@@ -9694,7 +9698,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     })()`, sandbox);
 
     assert.equal(out.openNow, true, 'openLandingShowcase opens landing overlay cleanly');
-    assert.ok(out.highTechHtml.includes('v10.1-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.1 branding & 4-sector selector');
+    assert.ok(out.highTechHtml.includes('v10.2-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.2 branding & 4-sector selector');
     assert.ok(!out.highTechHtml.includes('id="ppLpFooterExitBtn"') && !out.highTechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.mechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.comparePageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"'), 'Launch view is isolated to Step 6 so steps 1-5 stay focused');
     assert.ok(out.comparePageHtml.includes('id="ppLpViewCompare" class="pp-lp-panel is-active"') && out.comparePageHtml.includes('Step 5 of 6'), 'Step 5 renders dedicated Compare tab cleanly');
     assert.ok(out.lastPageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && out.lastPageHtml.includes('Step 6 of 6') && out.lastPageHtml.includes('ppLpEnterAppBtn') && out.lastPageHtml.includes('ppLpUserNameInput') && out.lastPageHtml.includes('ppLpExploreDemoBtn') && out.lastPageHtml.includes('ppLpBuildSetupBtn') && out.lastPageHtml.includes('ppLpOpenGuideBtn') && out.lastPageHtml.includes('ppLpOpenManualBtn'), 'Step 6 renders dedicated Launch view with purple action strip');
@@ -11266,7 +11270,7 @@ test('Quick Wins 1-5: lock/RBAC guards on Gantt/Matrix/Sync/Tasks/UserSwitcher, 
   const expectedSwHash = createHash('sha256').update(html).digest('hex').slice(0, 8);
   const swTextNow = fs.readFileSync('sw.js', 'utf8');
   assert.equal(
-    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.1.0-secure-icons-${expectedSwHash}';`),
+    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.2.0-secure-icons-${expectedSwHash}';`),
     true,
     'sw.js CACHE_NAME carries the auto-stamped 8-char index.html content hash'
   );
@@ -13779,7 +13783,7 @@ test('v10.1 suite: ppHooks, Gantt-Roadmap gaps/seed, Weekly Ops Gantt pull & syn
   assert.equal(fs.existsSync('scripts/smoke-browser.mjs'), true, 'Playwright smoke script exists at scripts/smoke-browser.mjs');
   const smokeSrc = fs.readFileSync('scripts/smoke-browser.mjs', 'utf8');
   assert.ok(smokeSrc.includes('chromium.launch') && smokeSrc.includes('dataProjectsBody'), 'Smoke script covers real browser portfolio checks');
-  assert.equal(html.includes('v10.1-secure'), true, 'Compiled index.html splash pill carries v10.1-secure');
+  assert.equal(html.includes('v10.2-secure'), true, 'Compiled index.html splash pill carries v10.2-secure');
   assert.equal(html.includes('id="milestonesSourceFilter"') && html.includes('id="departmentsFilterBar"') && html.includes('id="changeLogTypeFilter"'), true, 'Compiled HTML includes v10.1 filter bars');
 
   const out = vm.runInContext(`(() => {
@@ -15747,6 +15751,7 @@ test('Full-DB encrypted snapshots, Admin-only restore, detailed grouped Change L
     const prevPass = ppSyncPassphrase;
     const prevFinKey = ppFinanceVaultKey;
     const prevGetById = document.getElementById;
+    const prevCreateEl = document.createElement;
     const prevShowModal = showModal;
     const authApi = globalThis.__ppAuthRbacTestApi;
     const dirApi = globalThis.__ppSetupDirTestApi;
@@ -15930,6 +15935,559 @@ test('Full-DB encrypted snapshots, Admin-only restore, detailed grouped Change L
   assert.equal(res.emptyKeyBlocked, true, 'Encrypted v2 snapshot creation refuses missing encryption passphrase');
   assert.equal(res.fullRestoredOk, true, 'Admin full-DB snapshot restore recovers Departments, Projects, PBS (with unitCost), and Gantt');
   assert.equal(res.pbsDisabledFlag && res.pushBlockedWhenPbsOff, true, 'Disabling PBS module cleanly gates PBS actions without deleting data');
+});
+
+test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, By-Owner Say-Do/WIP, Trend, Filters, Inline Actions, CSV & Audit Log', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const prevLive = liveDB;
+    const prevWhatIf = whatIfDB;
+    const prevDemo = ui.demoMode;
+    const prevWiMode = ui.whatIfMode;
+    const prevPresent = ui.presentationMode;
+    const prevUnit = ui.timeUnit;
+    const prevTab = ui.activeTab;
+    const prevHealthSub = ui.healthSubTab;
+    const prevGetById = document.getElementById;
+    const authApi = globalThis.__ppAuthRbacTestApi;
+
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.presentationMode = false;
+    ui.timeUnit = 'week';
+    ui.activeTab = 'health';
+    ui.healthSubTab = 'capacity';
+    whatIfDB = null;
+    authApi.ppApplyAuthenticatedSession('open');
+    ppHealthClearSessionCheckedTasks(false);
+    ppHealthResetTasksFilters();
+
+    const nowWk = getCurrentWeekKey();
+    const prevWk = addWeeksToWeekKey(nowWk, -1);
+    const prev2Wk = addWeeksToWeekKey(nowWk, -2);
+    const nextWk = addWeeksToWeekKey(nowWk, 1);
+
+    let cardHtml = '';
+    const cardHost = {
+      id: 'ppHealthTasksCard',
+      get outerHTML() { return cardHtml; },
+      set outerHTML(v) { cardHtml = String(v || ''); },
+      remove() { cardHtml = ''; },
+    };
+    let modalTasksHtml = '';
+    const mAllocDeptEl = { value: 'd1' };
+    const mAllocProjEl = { value: 'prj1' };
+    const mAllocPeriodEl = { value: nowWk };
+    const mAllocTasksWrapEl = {
+      get innerHTML() { return modalTasksHtml; },
+      set innerHTML(v) { modalTasksHtml = String(v || ''); },
+    };
+
+    try {
+      const db = createEmptyDB();
+      db.peopleDirectory = [
+        { id: 'ppl_m', name: 'Marco Rossi', code: 'MR' },
+        { id: 'ppl_p', name: 'Priya Nair', code: 'PN' },
+        { id: 'ppl_l', name: 'Luca Lead', code: 'LL' },
+      ];
+      db.departments = [{
+        id: 'd1', code: 'ENG', name: 'Engineering', fte: 5, dayRate: 500,
+        manager: 'Marco Rossi', lead: 'Luca Lead', colorIdx: 0,
+      }];
+      db.projects = [{
+        id: 'prj1', code: 'PRJ1', name: 'Alpha', status: 'Active', archived: false, tentative: false,
+      }];
+      db.allocationTasks = [
+        { id: 't_d1', deptId: 'd1', projectId: 'prj1', originWeek: prevWk, currentWeek: prevWk, text: 'Prev Done Marco', done: true, doneWeek: prevWk, rollCount: 0, dropped: false, owner: 'Marco Rossi' },
+        { id: 't_d2', deptId: 'd1', projectId: 'prj1', originWeek: prevWk, currentWeek: prevWk, text: 'Prev Done Priya', done: true, doneWeek: prevWk, rollCount: 0, dropped: false, owner: 'Priya Nair' },
+        { id: 't_roll', deptId: 'd1', projectId: 'prj1', originWeek: prev2Wk, currentWeek: prev2Wk, text: 'Rolled Blocker Task', done: false, rollCount: 0, dropped: false, owner: 'Marco Rossi', blocked: true, blockerNote: 'Vendor signoff', carryReason: 'Waiting PO' },
+        { id: 't_open', deptId: 'd1', projectId: 'prj1', originWeek: nowWk, currentWeek: nowWk, text: 'Current Unassigned Task', done: false, rollCount: 0, dropped: false, owner: '' },
+        { id: 't_fut', deptId: 'd1', projectId: 'prj1', originWeek: nextWk, currentWeek: nextWk, text: 'Upcoming Priya Deliverable', done: false, rollCount: 0, dropped: false, owner: 'Priya Nair' },
+      ];
+      liveDB = db;
+
+      document.getElementById = (id) => {
+        if (id === 'ppHealthTasksCard') return cardHost;
+        if (id === 'mAllocDept') return mAllocDeptEl;
+        if (id === 'mAllocProj') return mAllocProjEl;
+        if (id === 'mAllocPeriod') return mAllocPeriodEl;
+        if (id === 'mAllocTasksWrap') return mAllocTasksWrapEl;
+        return prevGetById.call(document, id);
+      };
+
+      // 1. Inline Roadmap cell pill includes [CODE] @Owner
+      const cellTasks = ppGetCellTasks('d1', 'prj1', nowWk, 'week', db, nowWk);
+      const cellHtml = ppRenderInlineCellTasksHtml('d1', 'prj1', nowWk, cellTasks);
+      const inlineHasCodeAndAt = cellHtml.includes('[MR] @Marco Rossi');
+
+      // 2. Allocation modal owner picker includes People Directory codes + dept.lead
+      ppRenderAllocModalTasks();
+      const modalHasLeadAndCodes = modalTasksHtml.includes('[MR] @Marco Rossi')
+        && modalTasksHtml.includes('[LL] @Luca Lead')
+        && modalTasksHtml.includes('[PN] @Priya Nair');
+
+      // 3. Initial Health widget render + By-Owner reconciliation + 8-week trend
+      cardHtml = ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects);
+      const ownerBreakdown = ppComputeOwnerTaskBreakdown(db, [prevWk, nowWk], 'week', ['d1'], ['prj1'], nowWk);
+      const sumOwnerSayDoDone = ownerBreakdown.reduce((s, r) => s + r.sayDoDone, 0);
+      const sumOwnerSayDoDenom = ownerBreakdown.reduce((s, r) => s + r.sayDoDenominator, 0);
+      const sumOwnerOpen = ownerBreakdown.reduce((s, r) => s + r.open, 0);
+      const trend = ppComputeWeeklySayDoTrend(db, 8, ['d1'], ['prj1'], 'all', nowWk);
+      const prevWkTrend = trend.weeks.find(w => w.weekKey === prevWk);
+      const prev2WkTrend = trend.weeks.find(w => w.weekKey === prev2Wk);
+
+      const initialHasAllSections = cardHtml.includes('data-pp-health-tasks-table="owners"')
+        && !cardHtml.includes('data-pp-health-tasks-table="rolled"')
+        && cardHtml.includes('data-pp-health-tasks-table="open"')
+        && cardHtml.includes('Open &amp; Rolled Tasks (3)')
+        && cardHtml.includes(prev2Wk + ' &rarr; ' + nowWk)
+        && cardHtml.includes('data-pp-health-saydo-trend')
+        && cardHtml.includes('Window Say-Do: 2/3 (67%)')
+        && cardHtml.includes('>3 Open<')
+        && cardHtml.includes('1 Rolled Open')
+        && cardHtml.includes('Rolled (1)')
+        && cardHtml.includes('1 Aging')
+        && cardHtml.includes('1 Blocked')
+        && cardHtml.includes('1 Unassigned')
+        && cardHtml.includes('[MR]')
+        && cardHtml.includes('[PN]')
+        && cardHtml.includes('Vendor signoff')
+        && cardHtml.includes('Waiting PO');
+
+      // 4. Filter interactions via ppRefreshHealthTasksCard
+      ppHealthSetTasksOwner('Priya Nair');
+      const filteredPriyaOk = cardHtml.includes('Upcoming Priya Deliverable')
+        && !cardHtml.includes('Current Unassigned Task')
+        && !cardHtml.includes('Rolled Blocker Task');
+
+      ppHealthResetTasksFilters();
+      ppHealthSetTasksStatus('rolled');
+      const filteredRolledChipOk = cardHtml.includes('Rolled Blocker Task')
+        && !cardHtml.includes('Upcoming Priya Deliverable')
+        && !cardHtml.includes('Current Unassigned Task');
+
+      ppHealthResetTasksFilters();
+      ppHealthSetTasksStatus('blocked');
+      const filteredBlockedOk = cardHtml.includes('Rolled Blocker Task') && !cardHtml.includes('Upcoming Priya Deliverable');
+
+      ppHealthResetTasksFilters();
+      ppHealthSetTasksSearch('unassigned');
+      const filteredSearchOk = cardHtml.includes('Current Unassigned Task') && !cardHtml.includes('Rolled Blocker Task');
+
+      ppHealthResetTasksFilters();
+      ppHealthToggleOwnerFilter('__unassigned__');
+      const toggledUnassignedOk = cardHtml.includes('Current Unassigned Task') && !cardHtml.includes('Upcoming Priya Deliverable');
+
+      ppHealthResetTasksFilters();
+      ppHealthSetTasksView('open');
+      const viewOnlyOpenOk = cardHtml.includes('data-pp-health-tasks-table="open"')
+        && !cardHtml.includes('data-pp-health-tasks-table="owners"')
+        && !cardHtml.includes('data-pp-health-tasks-table="rolled"');
+
+      ppHealthResetTasksFilters();
+
+      // 5. CSV Export content check
+      const csvOut = ppHealthBuildTasksCsv(db, db.allocationTasks.filter(t => !t.done && !t.dropped), nowWk);
+      const csvOk = csvOut.startsWith('\\ufeffTask,Owner,Owner Code,Department,Project')
+        && csvOut.includes('Rolled Blocker Task,Marco Rossi,MR,[ENG] Engineering,[PRJ1] Alpha')
+        && csvOut.includes(',Rolled,2,Yes,Vendor signoff,Waiting PO');
+
+      // 6. Inline actions + Stay-Checked-Until-Menu-Switch + Lock guard + Structured recordChange audit logging
+      db.changeLog = [];
+      ppHealthSetTaskOwner('t_open', 'Priya Nair');
+      const afterAssignOwner = db.allocationTasks.find(t => t.id === 't_open')?.owner;
+      ppHealthToggleTaskBlocked('t_open');
+      const afterBlockOn = db.allocationTasks.find(t => t.id === 't_open')?.blocked === true;
+      ppHealthDeferTask('t_open');
+      const afterDeferWk = db.allocationTasks.find(t => t.id === 't_open')?.currentWeek;
+      ppUpdateAllocationTaskText('t_open', 'Updated Priya Deliverable');
+      ppHealthToggleTaskDone('t_open');
+      const afterDone = db.allocationTasks.find(t => t.id === 't_open')?.done === true;
+
+      // Checked task remains visible & checked in place until user switches menu
+      const stayedCheckedHtml = ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects);
+      const stayedCheckedInTable = stayedCheckedHtml.includes('Updated Priya Deliverable')
+        && stayedCheckedHtml.includes('&#10003; Done')
+        && stayedCheckedHtml.includes('data-task-id="t_open"')
+        && stayedCheckedHtml.includes('Open &amp; Rolled Tasks (3)');
+
+      // Switching Health sub-tab clears session-checked tasks so they drop off the open table
+      switchHealthSubTab('delivery');
+      const clearedAfterSubTabHtml = ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects);
+      const clearedAfterMenuChange = !clearedAfterSubTabHtml.includes('Updated Priya Deliverable')
+        && clearedAfterSubTabHtml.includes('Open &amp; Rolled Tasks (2)');
+
+      // Re-test checking + switching main tab clears as well
+      switchHealthSubTab('capacity');
+      ppHealthToggleTaskDone('t_fut');
+      const futStayed = ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects).includes('Upcoming Priya Deliverable');
+      switchTab('matrix');
+      const clearedAfterMainTab = !ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects).includes('Upcoming Priya Deliverable');
+      ppHealthToggleTaskDone('t_fut'); // reopen t_fut for lock guard check below
+      ppHealthClearSessionCheckedTasks(false);
+
+      const added = ppAddAllocationTask('d1', 'prj1', nowWk, 'Audit Logged Task', 'week', { owner: 'Marco Rossi' });
+      ppDeleteAllocationTask(added.id);
+
+      const taskLogs = (db.changeLog || []).filter(e => e && e.type === 'Task');
+      const auditLoggedOk = taskLogs.length >= 7
+        && taskLogs.every(e => e.entity === 'ENG \u2192 PRJ1' && Array.isArray(e.details) && e.details.length > 0)
+        && taskLogs.some(e => e.details.some(d => d.field === 'Owner' && d.after === 'Priya Nair'))
+        && taskLogs.some(e => e.details.some(d => d.field === 'Target Week' && d.after === nextWk))
+        && taskLogs.some(e => e.details.some(d => d.field === 'Deleted Task' && d.before === 'Audit Logged Task'));
+
+      // Lock / presentation mode guard blocks mutations
+      ui.presentationMode = true;
+      const blockedWhenLocked = ppHealthToggleTaskDone('t_fut') === null
+        && ppHealthSetTaskOwner('t_fut', 'Marco Rossi') === null
+        && ppHealthToggleTaskBlocked('t_fut') === null
+        && ppHealthDeferTask('t_fut') === null
+        && db.allocationTasks.find(t => t.id === 't_fut')?.owner === 'Priya Nair';
+      ui.presentationMode = false;
+
+      return {
+        inlineHasCodeAndAt,
+        modalHasLeadAndCodes,
+        initialHasAllSections,
+        reconcilesSayDo: sumOwnerSayDoDone === 2 && sumOwnerSayDoDenom === 3 && sumOwnerOpen === 3,
+        trendOk: Boolean(prev2WkTrend && prev2WkTrend.done === 0 && prev2WkTrend.missed === 1 && prev2WkTrend.pct === 0 && prevWkTrend && prevWkTrend.done === 2 && prevWkTrend.missed === 1 && prevWkTrend.pct === 67 && trend.totalDone === 2 && trend.totalCommitted === 4 && trend.avgPct === 50),
+        filteredPriyaOk,
+        filteredRolledChipOk,
+        filteredBlockedOk,
+        filteredSearchOk,
+        toggledUnassignedOk,
+        viewOnlyOpenOk,
+        csvOk,
+        inlineMutateOk: afterAssignOwner === 'Priya Nair' && afterBlockOn && afterDeferWk === nextWk && afterDone,
+        stayCheckedUntilMenuOk: stayedCheckedInTable && clearedAfterMenuChange && futStayed && clearedAfterMainTab,
+        auditLoggedOk,
+        blockedWhenLocked,
+      };
+    } finally {
+      ppHealthClearSessionCheckedTasks(false);
+      ppHealthResetTasksFilters();
+      liveDB = prevLive;
+      whatIfDB = prevWhatIf;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWiMode;
+      ui.presentationMode = prevPresent;
+      ui.timeUnit = prevUnit;
+      ui.activeTab = prevTab;
+      ui.healthSubTab = prevHealthSub;
+      document.getElementById = prevGetById;
+      authApi.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(out.inlineHasCodeAndAt, true, 'Roadmap inline task pill displays [CODE] @Owner while keeping @Name');
+  assert.equal(out.modalHasLeadAndCodes, true, 'Allocation modal owner dropdown includes dept.lead and People Directory codes');
+  assert.equal(out.initialHasAllSections, true, 'Health Tasks card renders single unified Open & Rolled Tasks table (no duplicate rolled table), By-Owner summary, Trend, blockerNote, and carryReason');
+  assert.equal(out.reconcilesSayDo, true, 'By-Owner breakdown reconciles Window Say-Do numerator/denominator and Open WIP exactly');
+  assert.equal(out.trendOk, true, '8-week Say-Do trend accurately computes closed-week completion rates and overall average');
+  assert.equal(out.filteredPriyaOk && out.filteredRolledChipOk && out.filteredBlockedOk && out.filteredSearchOk && out.toggledUnassignedOk && out.viewOnlyOpenOk, true, 'Owner dropdown, Rolled/Blocked chips, search, owner-row toggle, and section views filter Health task tables cleanly');
+  assert.equal(out.csvOk, true, 'CSV export includes BOM, headers, Owner, Owner Code, Dept, Project, Rolled status, Blocker Note, and Carry-Over Reason');
+  assert.equal(out.inlineMutateOk, true, 'Health card inline actions assign owner, toggle blocked, defer +1w, and toggle done');
+  assert.equal(out.stayCheckedUntilMenuOk, true, 'Checked tasks stay visible & checked in place until switching Health sub-tab or main tab');
+  assert.equal(out.auditLoggedOk, true, 'Task CRUD mutations write structured entity + details entries into db.changeLog via recordChange');
+  assert.equal(out.blockedWhenLocked, true, 'Health task inline actions are blocked in presentation / read-only mode');
+});
+
+test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pills, +Note beside +Task, Quick-Allocate pillboxes & Facilitator Blocked/Note capture', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const prevLive = liveDB;
+    const prevWhatIf = whatIfDB;
+    const prevDemo = ui.demoMode;
+    const prevWiMode = ui.whatIfMode;
+    const prevPresent = ui.presentationMode;
+    const prevAxis = ui.axis;
+    const prevUnit = ui.timeUnit;
+    const prevMUnit = ui.manpowerUnit;
+    const prevHor = ui.horizon;
+    const prevStartWk = ui.startWeek;
+    const prevFac = ui.weeklyFacilitatorMode;
+    const prevWops = ui.weeklyOpsFocusMode;
+    const prevInnerW = window.innerWidth;
+    const prevGetById = document.getElementById;
+    const prevCreateEl = document.createElement;
+    const prevShowModal = showModal;
+    const authApi = globalThis.__ppAuthRbacTestApi;
+
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    ui.presentationMode = false;
+    ui.axis = 'department';
+    ui.timeUnit = 'week';
+    ui.manpowerUnit = 'fte';
+    ui.horizon = 2;
+    ui.weeklyFacilitatorMode = false;
+    ui.weeklyOpsFocusMode = false;
+    whatIfDB = null;
+    authApi.ppApplyAuthenticatedSession('open');
+
+    const nowWk = getCurrentWeekKey();
+    const prevWk = addWeeksToWeekKey(nowWk, -1);
+    ui.startWeek = prevWk;
+
+    const makeBox = (id, width = 1200) => ({
+      id,
+      innerHTML: '',
+      scrollLeft: 0,
+      scrollTop: 0,
+      clientWidth: width,
+      value: '',
+      textContent: '',
+      style: { display: '', scrollPaddingLeft: '', setProperty: () => {} },
+      classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+      setAttribute: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getBoundingClientRect: () => ({ left: 0, width, top: 0, bottom: 700, height: 700 }),
+    });
+    const matrixWrapper = makeBox('matrixWrapper', 1200);
+    const mobileMatrixDeck = makeBox('mobileMatrixDeck', 390);
+    const matrixSummaryEl = makeBox('matrixSummaryStrip', 1200);
+    const facKindEl = { value: 'task' };
+    const facProjEl = { value: 'p1' };
+    const facWeekEl = { value: nowWk };
+    const facOwnerEl = { value: '' };
+    const facBlockedEl = { checked: false };
+    const facTextEl = { value: '' };
+
+    try {
+      const db = createEmptyDB();
+      db.peopleDirectory = [
+        { id: 'ppl1', name: 'Marco Rossi', code: 'MR' },
+        { id: 'ppl2', name: 'Luca Lead', code: 'LL' },
+      ];
+      db.departments = [{ id: 'd1', code: 'ENG', name: 'Engineering', fte: 5, dayRate: 500, manager: 'Marco Rossi', lead: 'Luca Lead', colorIdx: 0 }];
+      db.projects = [
+        { id: 'p1', code: 'PRJ1', name: 'Alpha', status: 'Active', archived: false, tentative: false, color: '#4f46e5' },
+        { id: 'p_adm', code: 'ADM', name: 'Admin & Support', status: 'Active', category: 'admin', archived: false, tentative: false, color: '#0284c7' },
+      ];
+      db.allocations = {};
+      setAllocationForPeriod('d1', 'p1', prevWk, 'week', 0.5, db);
+      setAllocationForPeriod('d1', 'p1', nowWk, 'week', 0.5, db);
+      db.allocationTasks = [
+        { id: 't_norm', deptId: 'd1', projectId: 'p1', originWeek: nowWk, currentWeek: nowWk, text: 'Ship firmware', done: false, rollCount: 0, dropped: false, owner: 'Marco Rossi' },
+        { id: 't_unass', deptId: 'd1', projectId: 'p1', originWeek: nowWk, currentWeek: nowWk, text: 'Review BOM', done: false, rollCount: 0, dropped: false, owner: '' },
+        { id: 't_drop', deptId: 'd1', projectId: 'p1', originWeek: nowWk, currentWeek: nowWk, text: 'Old item', done: false, rollCount: 0, dropped: true },
+      ];
+      liveDB = db;
+
+      document.getElementById = (id) => {
+        if (id === 'matrixWrapper') return matrixWrapper;
+        if (id === 'mobileMatrixDeck') return mobileMatrixDeck;
+        if (id === 'matrixSummaryStrip') return matrixSummaryEl;
+        if (id === 'ppFacCapKind') return facKindEl;
+        if (id === 'ppFacCapProj') return facProjEl;
+        if (id === 'ppFacCapWeek') return facWeekEl;
+        if (id === 'ppFacCapOwner') return facOwnerEl;
+        if (id === 'ppFacCapBlocked') return facBlockedEl;
+        if (id === 'ppFacCapText') return facTextEl;
+        return prevGetById.call(document, id);
+      };
+
+      // 1. Inline task pills: div row, Owner/+Owner, Block/Blocked+blockerNote, Drop/Restore, + Note beside + Task
+      const cellTasks = ppGetCellTasks('d1', 'p1', nowWk, 'week', db, nowWk);
+      const cellHtml = ppRenderInlineCellTasksHtml('d1', 'p1', nowWk, cellTasks, null, false, false);
+      const hasInlineTaskPills = cellHtml.includes('<div class="pp-task-row"')
+        && !cellHtml.includes('<label class="pp-task-row"')
+        && cellHtml.includes('ppOpenInlineTaskOwnerMenu')
+        && cellHtml.includes('[MR] @Marco Rossi')
+        && cellHtml.includes('>+ Owner<')
+        && cellHtml.includes('ppInlineToggleTaskBlocked')
+        && cellHtml.includes('>Block<')
+        && cellHtml.includes('ppToggleDropAllocationTask')
+        && cellHtml.includes('>Drop<')
+        && cellHtml.includes('>Restore<')
+        && cellHtml.includes('ppOpenInlineTaskInput')
+        && cellHtml.includes('>+ Task<')
+        && cellHtml.includes('ppOpenInlineNoteInput')
+        && cellHtml.includes('>+ Note<');
+
+      // Empty task list cell also shows + Note beside + Task
+      const emptyCellHtml = ppRenderInlineCellTasksHtml('d1', 'p1', prevWk, [], null, false, false);
+      const emptyCellHasTaskAndNote = emptyCellHtml.includes('ppOpenInlineTaskInput') && emptyCellHtml.includes('ppOpenInlineNoteInput');
+
+      // 2. Toggle block & save inline cell note (with audit log + lock guard)
+      ppInlineToggleTaskBlocked('t_norm');
+      const blockedAfter = db.allocationTasks.find(t => t.id === 't_norm')?.blocked === true;
+      const blockedHtml = ppRenderInlineCellTasksHtml('d1', 'p1', nowWk, ppGetCellTasks('d1', 'p1', nowWk, 'week', db, nowWk), null, false, false);
+      const blockedHasNoteTrigger = blockedHtml.includes('ppOpenInlineTaskBlockerNote') && blockedHtml.includes('>Blocked<');
+
+      db.changeLog = [];
+      const noteSaved = ppSaveInlineCellNote('d1', 'p1', nowWk, 'Weekly standup note');
+      const noteStored = db.comments[getCommentKey('d1', 'p1', nowWk)] === 'Weekly standup note';
+      const noteLogged = (db.changeLog || []).some(e => e.type === 'Comment' && e.entity === 'ENG \u2192 PRJ1' && Array.isArray(e.details) && e.details[0]?.after === 'Weekly standup note');
+      const cellWithNoteHtml = ppRenderInlineCellTasksHtml('d1', 'p1', nowWk, ppGetCellTasks('d1', 'p1', nowWk, 'week', db, nowWk), null, false, false);
+      const editNoteLabelShown = cellWithNoteHtml.includes('&#9998; Note');
+
+      // 3. Matrix Desktop (Dept + Project axes) & Mobile render + Quick Alloc pillbox beside + Add
+      window.innerWidth = 1440;
+      ui.axis = 'department';
+      renderMatrix();
+      const deptMatrixOk = matrixWrapper.innerHTML.includes('ppOpenInlineQuickAlloc')
+        && matrixWrapper.innerHTML.includes('>+ Quick Alloc<')
+        && matrixWrapper.innerHTML.includes('>+ Add<')
+        && matrixWrapper.innerHTML.includes('focus-visible:opacity-100');
+
+      ui.axis = 'project';
+      renderMatrix();
+      const projMatrixOk = matrixWrapper.innerHTML.includes('ppOpenInlineQuickAlloc')
+        && matrixWrapper.innerHTML.includes('>+ Quick Alloc<')
+        && matrixWrapper.innerHTML.includes('+ Add');
+
+      window.innerWidth = 390;
+      ui.axis = 'department';
+      renderMobileMatrixCards();
+      const mobDeptOk = mobileMatrixDeck.innerHTML.includes('ppOpenInlineQuickAlloc') && mobileMatrixDeck.innerHTML.includes('>+ Quick<');
+      ui.axis = 'project';
+      renderMobileMatrixCards();
+      const mobProjOk = mobileMatrixDeck.innerHTML.includes('ppOpenInlineQuickAlloc') && mobileMatrixDeck.innerHTML.includes('>+ Quick<');
+      window.innerWidth = 1440;
+      ui.axis = 'department';
+
+      // 4. ppQuickInlineAllocate writes FTE, Days & Admin Notes without modal + respects lock/presentMode
+      const prevFteRes = ppQuickInlineAllocate('d1', 'p1', prevWk, 1.0);
+      const prevFteAfter = getAllocationForPeriod('d1', 'p1', prevWk, 'week', db.allocations).avgFte;
+      const adminQuickRes = ppQuickInlineAllocate('d1', 'p_adm', nowWk, 0, { noteText: 'Quick admin triage' });
+      const adminNoteStored = db.comments[getCommentKey('d1', 'p_adm', nowWk)] === 'Quick admin triage';
+
+      ui.presentMode = true;
+      const quickBlockedInPresent = ppQuickInlineAllocate('d1', 'p1', prevWk, 0.25).ok === false;
+      ui.presentMode = false;
+
+      // 5. Facilitator Quick Action bar includes lead/code + Task/Note selector + Blocked toggle
+      ui.weeklyFacilitatorMode = true;
+      const facBarHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, nowWk], db.projects);
+      const facBarHasControls = facBarHtml.includes('id="ppFacCapKind"')
+        && facBarHtml.includes('id="ppFacCapBlocked"')
+        && facBarHtml.includes('[LL] @Luca Lead')
+        && facBarHtml.includes('[MR] @Marco Rossi');
+
+      facKindEl.value = 'task';
+      facProjEl.value = 'p1';
+      facWeekEl.value = nowWk;
+      facOwnerEl.value = 'Luca Lead';
+      facBlockedEl.checked = true;
+      facTextEl.value = 'Escalated lead task';
+      const capTask = ppCaptureFacilitatorAction();
+      const facTaskOk = Boolean(capTask && capTask.owner === 'Luca Lead' && capTask.blocked === true && facBlockedEl.checked === false);
+
+      facKindEl.value = 'note';
+      facTextEl.value = 'Meeting decision note';
+      const capNote = ppCaptureFacilitatorAction();
+      const facNoteOk = Boolean(capNote && capNote.kind === 'note' && String(db.comments[getCommentKey('d1', 'p1', nowWk)] || '').includes('Meeting decision note'));
+
+      // 6. Triage modal width (max-w-xl), Live auto-bullets on + Note textarea, and Inline Rolled Note outside Triage
+      let capturedTriageWidth = '';
+      showModal = (_html, widthCls) => { capturedTriageWidth = widthCls || ''; };
+      ppOpenCarryOverTriageModal();
+      const triageCompactOk = capturedTriageWidth === 'max-w-xl';
+
+      const createdStubs = [];
+      document.createElement = (tag) => {
+        const el = prevCreateEl.call(document, tag);
+        el.tagName = String(tag || '').toUpperCase();
+        el._attrs = {};
+        el._listeners = {};
+        el.dataset = {};
+        el.setAttribute = (k, v) => { el._attrs[k] = String(v); };
+        el.getAttribute = (k) => (k in el._attrs ? el._attrs[k] : null);
+        el.addEventListener = (evt, fn) => {
+          el._listeners[evt] = el._listeners[evt] || [];
+          el._listeners[evt].push(fn);
+        };
+        createdStubs.push(el);
+        return el;
+      };
+      const fakeSlot = {
+        querySelector: () => null,
+        appendChild: (el) => el,
+      };
+      ppOpenInlineNoteInput('d1', 'p1', nowWk, {
+        stopPropagation: () => {},
+        preventDefault: () => {},
+        currentTarget: { closest: () => fakeSlot },
+      });
+      document.createElement = prevCreateEl;
+      const inlineTa = createdStubs.find(el => el.tagName === 'TEXTAREA') || null;
+      const inlineNoteHasBulletAttr = Boolean(inlineTa && ((inlineTa.getAttribute && inlineTa.getAttribute('data-bullet-notes') === 'true') || inlineTa.dataset?.bulletNotes === 'true'));
+      let inlineBulletLiveOk = false;
+      if (inlineTa && globalThis.__ppRoadmapBulletsTestApi) {
+        // Test live-transform capability AND that Enter does not call stopPropagation so 29a document listener handles bullets live
+        const dRes = globalThis.__ppRoadmapBulletsTestApi.transformDashSpaceOnInput('- ', 2, 2);
+        const eRes = globalThis.__ppRoadmapBulletsTestApi.transformEnterKey(dRes.value + 'First bullet', (dRes.value + 'First bullet').length, (dRes.value + 'First bullet').length);
+        const fakeKeyEv = { key: 'Enter', ctrlKey: false, metaKey: false, stopPropCalled: false, preventDefault: () => {}, stopPropagation() { this.stopPropCalled = true; } };
+        if (typeof inlineTa._listeners?.keydown?.[0] === 'function') inlineTa._listeners.keydown[0](fakeKeyEv);
+        inlineBulletLiveOk = inlineNoteHasBulletAttr && Boolean(dRes && eRes && eRes.value.includes('\\u2022 First bullet\\n\\u2022 ') && !fakeKeyEv.stopPropCalled);
+      }
+
+      // Rolled open task shows inline Add rolled note... in both Roadmap & Health outside of Triage
+      db.allocationTasks.push({ id: 't_rolled_note', deptId: 'd1', projectId: 'p1', originWeek: prevWk, currentWeek: prevWk, text: 'Rolled check item', done: false, rollCount: 0, dropped: false, blocked: true });
+      ppAutoRolloverAllocationTasks(db, nowWk);
+      const rolledCellHtml = ppRenderInlineCellTasksHtml('d1', 'p1', nowWk, ppGetCellTasks('d1', 'p1', nowWk, 'week', db, nowWk), null, false, false);
+      const roadmapHasRollNote = rolledCellHtml.includes('ppOpenInlineTaskRollNote') && rolledCellHtml.includes('Add rolled note...');
+      const healthRolledHtml = ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects);
+      const healthHasRollAndBlockNote = healthRolledHtml.includes('ppOpenInlineTaskRollNote')
+        && healthRolledHtml.includes('Add rolled note...')
+        && healthRolledHtml.includes('ppOpenInlineTaskBlockerNote')
+        && healthRolledHtml.includes('Add blocker note...');
+
+      return {
+        hasInlineTaskPills,
+        emptyCellHasTaskAndNote,
+        blockedAfter,
+        blockedHasNoteTrigger,
+        noteSaved,
+        noteStored,
+        noteLogged,
+        editNoteLabelShown,
+        deptMatrixOk,
+        projMatrixOk,
+        mobDeptOk,
+        mobProjOk,
+        quickAllocFteOk: prevFteRes.ok === true && Math.abs(prevFteAfter - 1.0) < 0.001,
+        adminQuickOk: adminQuickRes.ok === true && adminNoteStored,
+        quickBlockedInPresent,
+        facBarHasControls,
+        facTaskOk,
+        facNoteOk,
+        triageCompactOk,
+        inlineNoteHasBulletAttr,
+        inlineBulletLiveOk,
+        roadmapHasRollNote,
+        healthHasRollAndBlockNote,
+      };
+    } finally {
+      liveDB = prevLive;
+      whatIfDB = prevWhatIf;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWiMode;
+      ui.presentationMode = prevPresent;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevUnit;
+      ui.manpowerUnit = prevMUnit;
+      ui.horizon = prevHor;
+      ui.startWeek = prevStartWk;
+      ui.weeklyFacilitatorMode = prevFac;
+      ui.weeklyOpsFocusMode = prevWops;
+      window.innerWidth = prevInnerW;
+      document.getElementById = prevGetById;
+      document.createElement = prevCreateEl;
+      showModal = prevShowModal;
+      authApi.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(out.hasInlineTaskPills && out.emptyCellHasTaskAndNote, true, 'Roadmap cells render interactive Owner/Block/Drop task pills and + Note beside + Task');
+  assert.equal(out.blockedAfter && out.blockedHasNoteTrigger, true, 'Inline Block pill toggles blocked state and exposes inline blocker note editor trigger');
+  assert.equal(out.noteSaved && out.noteStored && out.noteLogged && out.editNoteLabelShown, true, 'Inline + Note saves direct cell notes, logs audit Comment entry, and flips pill to edit mode');
+  assert.equal(out.deptMatrixOk && out.projMatrixOk && out.mobDeptOk && out.mobProjOk, true, 'Desktop By-Dept/By-Project and Mobile cards render Quick Alloc pillbox beside + Add');
+  assert.equal(out.quickAllocFteOk && out.adminQuickOk && out.quickBlockedInPresent, true, 'ppQuickInlineAllocate writes FTE allocations & Admin notes directly and respects presentationMode guard');
+  assert.equal(out.facBarHasControls && out.facTaskOk && out.facNoteOk, true, 'Facilitator Quick Action bar includes lead/codes, Blocked toggle, and Task/Note capture');
+  assert.equal(out.triageCompactOk, true, 'Triage modal opens with compact max-w-xl width');
+  assert.equal(out.inlineNoteHasBulletAttr && out.inlineBulletLiveOk, true, 'Inline + Note textarea enables data-bullet-notes live auto-bullets');
+  assert.equal(out.roadmapHasRollNote && out.healthHasRollAndBlockNote, true, 'Rolled & blocked open tasks expose inline Add rolled note and Add blocker note editors in Roadmap and Health');
 });
 
 let passed = 0;

@@ -119,7 +119,11 @@
         showToast('Access to this section is restricted by your Administrator.', 'warning');
         return;
       }
+      const prevTab = ui.activeTab;
       ui.activeTab = tab;
+      if (prevTab !== tab && typeof ppHealthClearSessionCheckedTasks === 'function') {
+        ppHealthClearSessionCheckedTasks(false);
+      }
       persistUIPrefs();
       renderAll();
       if (isMobileViewport()) {

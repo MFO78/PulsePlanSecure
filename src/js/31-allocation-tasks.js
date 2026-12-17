@@ -16,6 +16,14 @@
   let modalTaskContextKey = '';
   let modalTaskSelectMode = false;
   let modalSelectedTaskIds = new Set();
+  const healthTasksState = {
+    view: 'all',
+    owner: 'all',
+    status: 'all',
+    search: '',
+  };
+  const healthSessionCheckedTaskIds = new Set();
+  let lastHealthWidgetCtx = null;
 
   function injectTaskStyles() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -61,7 +69,7 @@
       .pp-task-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .16rem; }
       .pp-task-txt { display: block; min-width: 0; overflow-wrap: break-word; word-break: normal; font-weight: 500; }
       .pp-task-txt.is-done { text-decoration: line-through; opacity: .80; }
-      .pp-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem; min-width: 0; }
+      .pp-task-meta, .pp-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem; min-width: 0; }
       .pp-task-txt.is-dropped { text-decoration: line-through; font-style: italic; opacity: .52; }
       .pp-task-row.is-missed-trace { opacity: .82; }
       .pp-task-missed-icon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-top: 1px; font-size: 11px; font-weight: 800; color: #e11d48; flex-shrink: 0; line-height: 1; }
@@ -72,12 +80,24 @@
       .pp-task-roll-1 { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
       .pp-task-roll-2 { background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
       .pp-task-roll-done { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
-      .pp-task-add-btn { display: inline-flex; align-items: center; gap: .18rem; padding: .1rem .34rem; border-radius: .35rem; font-size: 10px; font-weight: 700; cursor: pointer; opacity: .78; transition: opacity .12s, background .12s; }
-      .pp-task-add-btn:hover { opacity: 1; }
+      .pp-task-add-btn, .pp-note-add-btn { display: inline-flex; align-items: center; gap: .18rem; padding: .1rem .34rem; border-radius: .35rem; font-size: 10px; font-weight: 700; cursor: pointer; opacity: .78; transition: opacity .12s, background .12s; }
+      .pp-task-add-btn:hover, .pp-note-add-btn:hover { opacity: 1; }
       .pp-task-quick-wrap { display: flex; align-items: center; gap: .25rem; margin-top: .25rem; }
       .pp-task-quick-input { flex: 1 1 auto; min-width: 0; padding: .2rem .38rem; border-radius: .38rem; border: 1px solid #6366f1; background: #ffffff; color: #0f172a; font-size: 11px; outline: none; }
       .pp-task-quick-save { padding: .18rem .42rem; border-radius: .38rem; background: #4f46e5; color: #ffffff; font-size: 10px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
       .pp-task-quick-save:hover { background: #4338ca; }
+      .pp-note-quick-wrap { display: flex; flex-direction: column; gap: .25rem; margin-top: .28rem; }
+      .pp-note-quick-ta { width: 100%; resize: vertical; min-height: 44px; line-height: 1.35; font-family: inherit; }
+      .pp-note-quick-actions { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; }
+      .pp-task-pill-btn { cursor: pointer; transition: filter .12s, transform .1s, opacity .12s; }
+      .pp-task-pill-btn:hover { filter: brightness(.95); }
+      .pp-task-action-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: rgba(248, 250, 252, .92); color: #475569; border: 1px solid #cbd5e1; cursor: pointer; transition: opacity .12s, background .12s, color .12s, border-color .12s; }
+      .pp-task-action-pill:hover { background: #eef2ff; color: #3730a3; border-color: #a5b4fc; }
+      .pp-task-pill-subtle { opacity: .68; }
+      .pp-task-row:hover .pp-task-pill-subtle, .pp-task-pill-subtle:hover, .pp-task-pill-subtle:focus-visible { opacity: 1; }
+      .pp-task-inline-select { font-size: 10px; font-weight: 700; padding: 0 .25rem; border-radius: .35rem; border: 1px solid #6366f1; background: #ffffff; color: #0f172a; max-width: 150px; outline: none; }
+      .pp-task-blocker-line { display: block; font-size: 9.5px; line-height: 1.25; color: #be123c; opacity: .92; margin-top: 1px; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; }
+      .pp-task-blocker-line:hover { text-decoration: underline; opacity: 1; }
       .pp-saydo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .85rem; margin-bottom: .6rem; border-radius: .85rem; border: 1px solid #e2e8f0; background: #ffffff; font-size: 11.5px; }
       .pp-saydo-pill { display: inline-flex; align-items: center; gap: .25rem; padding: .18rem .52rem; border-radius: 9999px; font-size: 10.5px; font-weight: 700; border: 1px solid transparent; }
       .pp-saydo-filter { cursor: pointer; background: #f8fafc; color: #475569; border-color: #cbd5e1; transition: all .12s; }
@@ -85,7 +105,8 @@
       .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
       .pp-task-owner-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
       .pp-task-blocked-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 800; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
-      .pp-task-reason-line { display: block; font-size: 9.5px; line-height: 1.25; color: #9f1239; opacity: .9; margin-top: 1px; }
+      .pp-task-reason-line { display: block; font-size: 9.5px; line-height: 1.25; color: #b45309; opacity: .92; margin-top: 1px; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; }
+      .pp-task-reason-line:hover { text-decoration: underline; opacity: 1; }
       html.dark .pp-cell-tasks-accent, body.dark .pp-cell-tasks-accent { background: rgba(15, 23, 42, .65); border-color: #334155; color: #e2e8f0; }
       html.dark .pp-task-quick-input, body.dark .pp-task-quick-input { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
       html.dark .pp-task-roll-1, body.dark .pp-task-roll-1 { background: rgba(217, 119, 6, .28); color: #fde68a; border-color: #d97706; }
@@ -98,8 +119,15 @@
       html.dark .pp-saydo-filter:hover, body.dark .pp-saydo-filter:hover { background: #334155; color: #ffffff; }
       html.dark .pp-saydo-filter.is-active, body.dark .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #6366f1; }
       html.dark .pp-task-owner-pill, body.dark .pp-task-owner-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+      html.dark .pp-task-action-pill, body.dark .pp-task-action-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+      html.dark .pp-task-action-pill:hover, body.dark .pp-task-action-pill:hover { background: #334155; color: #ffffff; border-color: #818cf8; }
+      html.dark .pp-task-inline-select, body.dark .pp-task-inline-select { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
+      html.dark .pp-task-blocker-line, body.dark .pp-task-blocker-line { color: #fda4af; }
       html.dark .pp-task-blocked-pill, body.dark .pp-task-blocked-pill { background: rgba(225, 29, 72, .28); color: #fda4af; border-color: #e11d48; }
-      html.dark .pp-task-reason-line, body.dark .pp-task-reason-line { color: #fda4af; }
+      html.dark .pp-task-reason-line, body.dark .pp-task-reason-line { color: #fcd34d; }
+      .pp-ht-trend-bar { width: 100%; border-radius: .3rem .3rem 0 0; min-height: 3px; transition: height .18s ease; }
+      .pp-ht-sec-hdr { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .55rem; border-radius: .65rem; background: #f8fafc; border: 1px solid #e2e8f0; }
+      html.dark .pp-ht-sec-hdr, body.dark .pp-ht-sec-hdr { background: rgba(15, 23, 42, .55); border-color: #334155; }
     `;
     document.head.appendChild(style);
   }
@@ -112,6 +140,91 @@
     if (isValidWeekKey(overrideWeek)) return overrideWeek.trim();
     if (typeof getCurrentWeekKey === 'function') return getCurrentWeekKey();
     return '2026-W01';
+  }
+
+  function normalizeOwnerKey(name) {
+    const clean = String(name || '').trim();
+    return clean ? clean.toLowerCase() : '__unassigned__';
+  }
+
+  function buildPeopleLookup(db) {
+    const map = new Map();
+    if (!db || !Array.isArray(db.peopleDirectory)) return map;
+    db.peopleDirectory.forEach(p => {
+      if (!p || !p.name) return;
+      const cleanName = String(p.name).trim();
+      if (!cleanName) return;
+      const key = cleanName.toLowerCase();
+      const cleanCode = String(p.code || '').trim().toUpperCase();
+      const prev = map.get(key);
+      if (!prev || (!prev.code && cleanCode)) {
+        map.set(key, { name: cleanName, code: cleanCode });
+      }
+    });
+    return map;
+  }
+
+  function collectCandidateOwners(db, taskDeptId, extraOwner = '') {
+    const peopleLookup = buildPeopleLookup(db);
+    const out = [];
+    const seen = new Set();
+    const pushName = (rawName) => {
+      const clean = String(rawName || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const entry = peopleLookup.get(key);
+      out.push({ name: clean, code: entry ? entry.code : '' });
+    };
+    const deptObj = taskDeptId ? (db?.departments || []).find(d => d && d.id === taskDeptId) : null;
+    if (deptObj && deptObj.manager) pushName(deptObj.manager);
+    if (deptObj && deptObj.lead) pushName(deptObj.lead);
+    (db?.peopleDirectory || []).forEach(p => pushName(p && p.name));
+    if (extraOwner) pushName(extraOwner);
+    return out;
+  }
+
+  function formatOwnerLabelPlain(ownerName, peopleLookup, emptyLabel = 'Unassigned') {
+    const clean = String(ownerName || '').trim();
+    if (!clean) return emptyLabel;
+    const entry = peopleLookup ? peopleLookup.get(clean.toLowerCase()) : null;
+    return entry && entry.code ? `[${entry.code}] ${clean}` : clean;
+  }
+
+  function formatOwnerBadgeHtml(ownerName, peopleLookup, opts = {}) {
+    const clean = String(ownerName || '').trim();
+    if (!clean) {
+      return opts.emptyHtml || `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800">Unassigned</span>`;
+    }
+    const entry = peopleLookup ? peopleLookup.get(clean.toLowerCase()) : null;
+    const codeTag = entry && entry.code
+      ? `<span class="font-mono text-[9.5px] font-extrabold opacity-80">[${escapeHtml(entry.code)}]</span> `
+      : '';
+    return `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-100">${codeTag}${escapeHtml(clean)}</span>`;
+  }
+
+  function buildOwnerOptionsHtml(db, selectedOwner, taskDeptId, opts = {}) {
+    const owners = collectCandidateOwners(db, taskDeptId, selectedOwner);
+    const selKey = String(selectedOwner || '').trim().toLowerCase();
+    const unassignedLabel = opts.unassignedLabel || 'Owner: Unassigned';
+    const prefix = opts.prefixAt !== false ? '@' : '';
+    return `<option value="">${escapeHtml(unassignedLabel)}</option>` + owners.map(o => {
+      const isSel = selKey && o.name.toLowerCase() === selKey;
+      const lbl = `${o.code ? `[${o.code}] ` : ''}${prefix}${o.name}`;
+      return `<option value="${escapeHtml(o.name)}" ${isSel ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+    }).join('');
+  }
+
+  function logTaskChange(summary, entity = '', details = null) {
+    if (typeof recordChange === 'function') {
+      const meta = {};
+      if (entity) meta.entity = entity;
+      if (Array.isArray(details) && details.length > 0) meta.details = details;
+      recordChange('Task', summary, Object.keys(meta).length ? meta : null);
+      return true;
+    }
+    return false;
   }
 
   /* Exact signed ISO week difference (wEnd - wStart). Positive if wEnd is after wStart. */
@@ -312,24 +425,8 @@
     return true;
   }
 
-  /* Computes Say-Do completion and rollover statistics across visible periods, departments, and projects.
-   * True Say-Do scores closed past weeks (< todayWeek) without penalizing current-week / future planned tasks. */
-  function ppComputeWeeklyTaskStats(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
-    const nowWk = safeTodayWeek(todayWeek);
+  function resolveTaskPeriodWindow(periods, timeUnit, nowWk) {
     const lastWeek = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, -1) : '';
-    const empty = {
-      total: 0, activeTotal: 0, done: 0, open: 0, missedOut: 0, dropped: 0, rolledOpen: 0, agingOpen: 0, blockedOpen: 0,
-      sayDoPct: 0, sayDoDone: 0, sayDoDenominator: 0, sayDoBasis: 'closed',
-      closedWeeksCount: 0, closedDone: 0, closedMissed: 0, closedTotal: 0, closedSayDoPct: 0,
-      lastWeek, lastWeekDone: 0, lastWeekMissed: 0, lastWeekTotal: 0, lastWeekSayDoPct: 0,
-      currentWeek: nowWk,
-      currentWeekTotal: 0, currentWeekDone: 0, currentWeekOpen: 0, currentWeekSayDoPct: 0,
-      topAgingTasks: [], allVisibleTasks: [],
-    };
-    if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return empty;
-    const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
-    const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
-
     let periodWeekSet = null;
     let periodWeekArr = null;
     if (Array.isArray(periods) && periods.length) {
@@ -343,15 +440,181 @@
       });
       periodWeekArr = Array.from(periodWeekSet);
     }
-
     const closedWeeks = periodWeekArr ? periodWeekArr.filter(wk => ppWeeksBetweenIsoWeeks(wk, nowWk) > 0) : [];
-    const closedWeekSet = new Set(closedWeeks);
+    return { nowWk, lastWeek, periodWeekSet, periodWeekArr, closedWeeks, closedWeekSet: new Set(closedWeeks) };
+  }
 
-    let total = 0; let done = 0; let open = 0; let missedOut = 0; let dropped = 0; let rolledOpen = 0; let agingOpen = 0; let blockedOpen = 0;
-    let cwDone = 0; let cwOpen = 0;
-    let closedDone = 0; let closedMissed = 0;
-    let lastWeekDone = 0; let lastWeekMissed = 0;
-    const allVisibleTasks = [];
+  function createTaskStatsBucket() {
+    return {
+      total: 0, done: 0, open: 0, missedOut: 0, dropped: 0, rolledOpen: 0, agingOpen: 0, blockedOpen: 0,
+      cwDone: 0, cwOpen: 0, closedDone: 0, closedMissed: 0, lastWeekDone: 0, lastWeekMissed: 0,
+      allVisibleTasks: [],
+    };
+  }
+
+  function accumulateTaskIntoBucket(b, eff, win) {
+    if (!eff.dropped) {
+      if (win.lastWeek) {
+        if (eff.done && eff.currentWeek === win.lastWeek) b.lastWeekDone++;
+        else if (ppIsTaskMissedInWeek(eff, win.lastWeek, win.nowWk)) b.lastWeekMissed++;
+      }
+      if (win.closedWeeks.length) {
+        if (eff.done && win.closedWeekSet.has(eff.currentWeek)) {
+          b.closedDone++;
+        } else if (win.closedWeeks.some(wk => ppIsTaskMissedInWeek(eff, wk, win.nowWk))) {
+          b.closedMissed++;
+        }
+      }
+    }
+
+    const inWindowByCurrent = !win.periodWeekSet || win.periodWeekSet.has(eff.currentWeek);
+    if (inWindowByCurrent) {
+      b.total++;
+      b.allVisibleTasks.push(eff);
+      if (eff.dropped) {
+        b.dropped++;
+      } else if (eff.done) {
+        b.done++;
+        if (eff.currentWeek === win.nowWk) b.cwDone++;
+      } else {
+        b.open++;
+        if (eff.rollCount > 0) b.rolledOpen++;
+        if (eff.rollCount >= 2) b.agingOpen++;
+        if (eff.blocked) b.blockedOpen++;
+        if (eff.currentWeek === win.nowWk) b.cwOpen++;
+      }
+    } else if (win.periodWeekArr && !eff.dropped && win.periodWeekArr.some(wk => ppIsTaskMissedInWeek(eff, wk, win.nowWk))) {
+      // Task was active in the viewed past window and left unperformed (rolled forward past it)
+      b.total++;
+      b.missedOut++;
+    }
+  }
+
+  function finalizeTaskStatsBucket(b, win, forcedBasis = null) {
+    const activeTotal = b.done + b.open + b.missedOut;
+    const cwTotal = b.cwDone + b.cwOpen;
+    const cwSayDoPct = cwTotal > 0 ? Math.round((b.cwDone / cwTotal) * 100) : 0;
+    const closedTotal = b.closedDone + b.closedMissed;
+    const closedSayDoPct = closedTotal > 0 ? Math.round((b.closedDone / closedTotal) * 100) : 0;
+    const lastWeekTotal = b.lastWeekDone + b.lastWeekMissed;
+    const lastWeekSayDoPct = lastWeekTotal > 0 ? Math.round((b.lastWeekDone / lastWeekTotal) * 100) : 0;
+
+    let sayDoPct = 0;
+    let sayDoDone = 0;
+    let sayDoDenominator = 0;
+    let sayDoBasis = forcedBasis || 'window';
+    if (sayDoBasis === 'closed' || (!forcedBasis && win.closedWeeks.length > 0 && closedTotal > 0)) {
+      sayDoPct = closedSayDoPct;
+      sayDoDone = b.closedDone;
+      sayDoDenominator = closedTotal;
+      sayDoBasis = 'closed';
+    } else if (sayDoBasis === 'current' || (!forcedBasis && cwTotal > 0)) {
+      sayDoPct = cwSayDoPct;
+      sayDoDone = b.cwDone;
+      sayDoDenominator = cwTotal;
+      sayDoBasis = 'current';
+    } else {
+      sayDoPct = activeTotal > 0 ? Math.round((b.done / activeTotal) * 100) : 0;
+      sayDoDone = b.done;
+      sayDoDenominator = activeTotal;
+      sayDoBasis = 'window';
+    }
+
+    const topAgingTasks = b.allVisibleTasks
+      .filter(t => !t.done && !t.dropped && t.rollCount > 0)
+      .sort((a, b2) => (b2.rollCount - a.rollCount) || String(a.originWeek).localeCompare(String(b2.originWeek)))
+      .slice(0, 8);
+
+    return {
+      total: b.total,
+      activeTotal,
+      done: b.done,
+      open: b.open,
+      missedOut: b.missedOut,
+      dropped: b.dropped,
+      rolledOpen: b.rolledOpen,
+      agingOpen: b.agingOpen,
+      blockedOpen: b.blockedOpen,
+      sayDoPct,
+      sayDoDone,
+      sayDoDenominator,
+      sayDoBasis,
+      closedWeeksCount: win.closedWeeks.length,
+      closedDone: b.closedDone,
+      closedMissed: b.closedMissed,
+      closedTotal,
+      closedSayDoPct,
+      lastWeek: win.lastWeek,
+      lastWeekDone: b.lastWeekDone,
+      lastWeekMissed: b.lastWeekMissed,
+      lastWeekTotal,
+      lastWeekSayDoPct,
+      currentWeek: win.nowWk,
+      currentWeekTotal: cwTotal,
+      currentWeekDone: b.cwDone,
+      currentWeekOpen: b.cwOpen,
+      currentWeekSayDoPct: cwSayDoPct,
+      topAgingTasks,
+      allVisibleTasks: b.allVisibleTasks,
+    };
+  }
+
+  /* Computes Say-Do completion and rollover statistics across visible periods, departments, and projects.
+   * True Say-Do scores closed past weeks (< todayWeek) without penalizing current-week / future planned tasks. */
+  function ppComputeWeeklyTaskStats(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
+    const nowWk = safeTodayWeek(todayWeek);
+    const win = resolveTaskPeriodWindow(periods, timeUnit, nowWk);
+    if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) {
+      return finalizeTaskStatsBucket(createTaskStatsBucket(), win);
+    }
+    const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
+    const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
+    const totalBucket = createTaskStatsBucket();
+
+    db.allocationTasks.forEach(raw => {
+      if (!raw) return;
+      if (deptSet && !deptSet.has(raw.deptId)) return;
+      if (projSet && !projSet.has(raw.projectId)) return;
+      const eff = ppGetEffectiveTaskState(raw, nowWk);
+      if (!eff) return;
+      accumulateTaskIntoBucket(totalBucket, eff, win);
+    });
+
+    return finalizeTaskStatsBucket(totalBucket, win);
+  }
+
+  /* Computes per-owner Say-Do execution (matched to window basis) & full open WIP counts (rolled, aging, blocked). */
+  function ppComputeOwnerTaskBreakdown(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
+    if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return [];
+    const nowWk = safeTodayWeek(todayWeek);
+    const win = resolveTaskPeriodWindow(periods, timeUnit, nowWk);
+    const allWin = resolveTaskPeriodWindow(null, timeUnit, nowWk);
+    const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
+    const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
+    const peopleLookup = buildPeopleLookup(db);
+
+    const overallWinBucket = createTaskStatsBucket();
+    const groups = new Map();
+    const ensureGroup = (rawOwner) => {
+      const clean = String(rawOwner || '').trim();
+      const key = normalizeOwnerKey(clean);
+      let g = groups.get(key);
+      if (!g) {
+        const person = key !== '__unassigned__' ? peopleLookup.get(key) : null;
+        g = {
+          ownerKey: key,
+          ownerName: key === '__unassigned__' ? 'Unassigned' : (person ? person.name : clean),
+          ownerCode: person ? person.code : '',
+          isUnassigned: key === '__unassigned__',
+          winBucket: createTaskStatsBucket(),
+          allBucket: createTaskStatsBucket(),
+          thisWeekOpen: 0,
+          upcomingOpen: 0,
+        };
+        groups.set(key, g);
+      }
+      return g;
+    };
 
     db.allocationTasks.forEach(raw => {
       if (!raw) return;
@@ -360,109 +623,99 @@
       const eff = ppGetEffectiveTaskState(raw, nowWk);
       if (!eff) return;
 
-      if (!eff.dropped) {
-        if (lastWeek) {
-          if (eff.done && eff.currentWeek === lastWeek) lastWeekDone++;
-          else if (ppIsTaskMissedInWeek(eff, lastWeek, nowWk)) lastWeekMissed++;
-        }
-        if (closedWeeks.length) {
-          if (eff.done && closedWeekSet.has(eff.currentWeek)) {
-            closedDone++;
-          } else if (closedWeeks.some(wk => ppIsTaskMissedInWeek(eff, wk, nowWk))) {
-            closedMissed++;
-          }
-        }
-      }
-
-      const inWindowByCurrent = !periodWeekSet || periodWeekSet.has(eff.currentWeek);
-      if (inWindowByCurrent) {
-        total++;
-        allVisibleTasks.push(eff);
-        if (eff.dropped) {
-          dropped++;
-        } else if (eff.done) {
-          done++;
-          if (eff.currentWeek === nowWk) cwDone++;
-        } else {
-          open++;
-          if (eff.rollCount > 0) rolledOpen++;
-          if (eff.rollCount >= 2) agingOpen++;
-          if (eff.blocked) blockedOpen++;
-          if (eff.currentWeek === nowWk) cwOpen++;
-        }
-      } else if (periodWeekArr && !eff.dropped && periodWeekArr.some(wk => ppIsTaskMissedInWeek(eff, wk, nowWk))) {
-        // Task was active in the viewed past window and left unperformed (rolled forward past it)
-        total++;
-        missedOut++;
+      accumulateTaskIntoBucket(overallWinBucket, eff, win);
+      const g = ensureGroup(eff.owner);
+      accumulateTaskIntoBucket(g.winBucket, eff, win);
+      accumulateTaskIntoBucket(g.allBucket, eff, allWin);
+      if (!eff.done && !eff.dropped) {
+        if (eff.currentWeek === nowWk) g.thisWeekOpen++;
+        else if (ppWeeksBetweenIsoWeeks(nowWk, eff.currentWeek) > 0) g.upcomingOpen++;
       }
     });
 
-    const activeTotal = done + open + missedOut;
-    const cwTotal = cwDone + cwOpen;
-    const cwSayDoPct = cwTotal > 0 ? Math.round((cwDone / cwTotal) * 100) : 0;
-    const closedTotal = closedDone + closedMissed;
-    const closedSayDoPct = closedTotal > 0 ? Math.round((closedDone / closedTotal) * 100) : 0;
-    const lastWeekTotal = lastWeekDone + lastWeekMissed;
-    const lastWeekSayDoPct = lastWeekTotal > 0 ? Math.round((lastWeekDone / lastWeekTotal) * 100) : 0;
+    const overallWin = finalizeTaskStatsBucket(overallWinBucket, win);
+    const rows = [];
+    groups.forEach(g => {
+      const winStats = finalizeTaskStatsBucket(g.winBucket, win, overallWin.sayDoBasis);
+      const allStats = finalizeTaskStatsBucket(g.allBucket, allWin);
+      if (allStats.total === 0 && winStats.sayDoDenominator === 0) return;
+      rows.push({
+        ownerKey: g.ownerKey,
+        ownerName: g.ownerName,
+        ownerCode: g.ownerCode,
+        isUnassigned: g.isUnassigned,
+        sayDoDone: winStats.sayDoDone,
+        sayDoDenominator: winStats.sayDoDenominator,
+        sayDoPct: winStats.sayDoPct,
+        sayDoBasis: winStats.sayDoBasis,
+        done: allStats.done,
+        open: allStats.open,
+        rolledOpen: allStats.rolledOpen,
+        agingOpen: allStats.agingOpen,
+        blockedOpen: allStats.blockedOpen,
+        thisWeekOpen: g.thisWeekOpen,
+        upcomingOpen: g.upcomingOpen,
+        total: allStats.total,
+      });
+    });
 
-    let sayDoPct = 0;
-    let sayDoDone = 0;
-    let sayDoDenominator = 0;
-    let sayDoBasis = 'window';
-    if (closedWeeks.length > 0 && closedTotal > 0) {
-      sayDoPct = closedSayDoPct;
-      sayDoDone = closedDone;
-      sayDoDenominator = closedTotal;
-      sayDoBasis = 'closed';
-    } else if (cwTotal > 0) {
-      sayDoPct = cwSayDoPct;
-      sayDoDone = cwDone;
-      sayDoDenominator = cwTotal;
-      sayDoBasis = 'current';
-    } else {
-      sayDoPct = activeTotal > 0 ? Math.round((done / activeTotal) * 100) : 0;
-      sayDoDone = done;
-      sayDoDenominator = activeTotal;
-      sayDoBasis = 'window';
+    rows.sort((a, b) =>
+      (b.open - a.open)
+      || (b.rolledOpen - a.rolledOpen)
+      || (b.blockedOpen - a.blockedOpen)
+      || (b.sayDoDenominator - a.sayDoDenominator)
+      || a.ownerName.localeCompare(b.ownerName)
+    );
+    return rows;
+  }
+
+  /* Computes weekly closed Say-Do % trend over the last N closed ISO weeks (excluding current open week). */
+  function ppComputeWeeklySayDoTrend(db, weekCount = 8, visibleDeptIds, visibleProjIds, ownerFilter = 'all', todayWeek) {
+    const nowWk = safeTodayWeek(todayWeek);
+    const count = Math.max(2, Math.min(16, Math.floor(Number(weekCount) || 8)));
+    const weekKeys = [];
+    for (let offset = -count; offset <= -1; offset++) {
+      const wk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, offset) : '';
+      if (isValidWeekKey(wk)) weekKeys.push(wk);
+    }
+    const buckets = new Map(weekKeys.map(wk => [wk, { weekKey: wk, shortLabel: wk.split('-')[1] || wk, done: 0, missed: 0, total: 0, pct: null }]));
+    const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
+    const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
+    const cleanOwner = String(ownerFilter || 'all').trim();
+    const ownerNorm = (cleanOwner && cleanOwner !== 'all') ? normalizeOwnerKey(cleanOwner === '__unassigned__' ? '' : cleanOwner) : 'all';
+
+    if (db && Array.isArray(db.allocationTasks) && weekKeys.length) {
+      db.allocationTasks.forEach(raw => {
+        if (!raw) return;
+        if (deptSet && !deptSet.has(raw.deptId)) return;
+        if (projSet && !projSet.has(raw.projectId)) return;
+        if (ownerNorm !== 'all' && normalizeOwnerKey(raw.owner) !== ownerNorm) return;
+        const eff = ppGetEffectiveTaskState(raw, nowWk);
+        if (!eff || eff.dropped) return;
+
+        weekKeys.forEach(wk => {
+          const entry = buckets.get(wk);
+          if (eff.done && eff.currentWeek === wk) {
+            entry.done++;
+          } else if (ppIsTaskMissedInWeek(eff, wk, nowWk)) {
+            entry.missed++;
+          }
+        });
+      });
     }
 
-    const topAgingTasks = allVisibleTasks
-      .filter(t => !t.done && !t.dropped && t.rollCount > 0)
-      .sort((a, b) => (b.rollCount - a.rollCount) || String(a.originWeek).localeCompare(String(b.originWeek)))
-      .slice(0, 8);
-
-    return {
-      total,
-      activeTotal,
-      done,
-      open,
-      missedOut,
-      dropped,
-      rolledOpen,
-      agingOpen,
-      blockedOpen,
-      sayDoPct,
-      sayDoDone,
-      sayDoDenominator,
-      sayDoBasis,
-      closedWeeksCount: closedWeeks.length,
-      closedDone,
-      closedMissed,
-      closedTotal,
-      closedSayDoPct,
-      lastWeek,
-      lastWeekDone,
-      lastWeekMissed,
-      lastWeekTotal,
-      lastWeekSayDoPct,
-      currentWeek: nowWk,
-      currentWeekTotal: cwTotal,
-      currentWeekDone: cwDone,
-      currentWeekOpen: cwOpen,
-      currentWeekSayDoPct: cwSayDoPct,
-      topAgingTasks,
-      allVisibleTasks,
-    };
+    let totalDone = 0;
+    let totalCommitted = 0;
+    const weeks = weekKeys.map(wk => {
+      const entry = buckets.get(wk);
+      entry.total = entry.done + entry.missed;
+      entry.pct = entry.total > 0 ? Math.round((entry.done / entry.total) * 100) : null;
+      totalDone += entry.done;
+      totalCommitted += entry.total;
+      return entry;
+    });
+    const avgPct = totalCommitted > 0 ? Math.round((totalDone / totalCommitted) * 100) : null;
+    return { weeks, avgPct, totalDone, totalCommitted };
   }
 
   function renderRollBadgeHtml(task) {
@@ -481,6 +734,8 @@
     injectTaskStyles();
     const list = Array.isArray(cellTasks) ? cellTasks : [];
     const isMonth = typeof ui !== 'undefined' && ui && ui.timeUnit === 'month';
+    const liveDb = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const peopleLookup = buildPeopleLookup(liveDb);
 
     const active = list.filter(t => t.isMissedTrace || !t.dropped);
     const doneCnt = active.filter(t => !t.isMissedTrace && t.done).length;
@@ -504,6 +759,7 @@
     const safeP = escapeHtml(projId);
     const safePk = escapeHtml(periodKey);
     const containerKey = `${deptId}::${projId}::${periodKey}`;
+    const isLocked = Boolean(isPresent) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
 
     const rowsHtml = list.map(t => {
       if (t.isMissedTrace) {
@@ -520,40 +776,96 @@
         </div>`;
       }
       const safeId = escapeHtml(t.id);
+      const cbDomId = `ppTaskCb_${safeId}`;
       const wkTag = isMonth && t.currentWeek ? `<span class="pp-task-wk-tag">${escapeHtml(t.currentWeek.split('-')[1] || t.currentWeek)}</span>` : '';
       const txtCls = t.dropped ? 'is-dropped' : (t.done ? 'is-done' : '');
+      const ownerEntry = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
+      const ownerCode = ownerEntry && ownerEntry.code ? ownerEntry.code : '';
+      const ownerText = `${ownerCode ? `[${ownerCode}] ` : ''}@${t.owner}`;
+
       const ownerBadge = t.owner
-        ? `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(t.owner)}">@${escapeHtml(t.owner)}</span>`
+        ? (!isLocked && !t.dropped
+            ? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)} (click to change)">${escapeHtml(ownerText)}</button>`
+            : `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)}">${escapeHtml(ownerText)}</span>`)
         : '';
-      const blockedBadge = (t.blocked && !t.done && !t.dropped)
-        ? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
+
+      const addOwnerAction = (!t.owner && !t.done && !t.dropped && !isLocked)
+        ? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Assign owner from directory">+ Owner</button>`
         : '';
+
+      const blockedMetaBadge = (t.blocked && !t.done && !t.dropped)
+        ? (!isLocked
+            ? `<button type="button" class="pp-task-blocked-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="true" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote + ' (click to unblock)' : 'Blocked — click to unblock')}">Blocked</button>`
+            : `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`)
+        : '';
+
+      const blockActionPill = (!t.blocked && !t.done && !t.dropped && !isLocked)
+        ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="false" title="Flag task as blocked">Block</button>`
+        : '';
+
+      const restoreMetaPill = (t.dropped && !t.done && !isLocked)
+        ? `<button type="button" class="pp-task-action-pill" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Restore dropped task so it tracks again">Restore</button>`
+        : '';
+
+      const dropActionPill = (!t.dropped && !t.done && !isLocked)
+        ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Drop/cancel task so it stops rolling over">Drop</button>`
+        : '';
+
       const rollBadge = renderRollBadgeHtml(t);
-      const metaBadges = `${blockedBadge}${ownerBadge}${rollBadge}`;
+      const metaBadges = `${blockedMetaBadge}${ownerBadge}${restoreMetaPill}${rollBadge}`;
       const metaHtml = metaBadges ? `<span class="pp-task-meta">${metaBadges}</span>` : '';
+      const actionPills = `${blockActionPill}${addOwnerAction}${dropActionPill}`;
+      const actionsHtml = actionPills ? `<span class="pp-task-actions">${actionPills}</span>` : '';
+      const blockerLineHtml = (t.blocked && !t.done && !t.dropped)
+        ? (!isLocked
+            ? `<button type="button" class="pp-task-blocker-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`
+            : (t.blockerNote ? `<span class="pp-task-blocker-line">&#9888; ${escapeHtml(t.blockerNote)}</span>` : ''))
+        : '';
+      const rollNoteLineHtml = (!t.done && !t.dropped && ((Number(t.rollCount) || 0) > 0 || Boolean(t.carryReason)))
+        ? (!isLocked
+            ? `<button type="button" class="pp-task-reason-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`
+            : (t.carryReason ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''))
+        : '';
       const statusTip = t.dropped
         ? 'Dropped task (will not roll over)'
         : (t.done
             ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}`
-            : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Reason: ' + t.carryReason : ''}`);
-      return `<label class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-        <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isPresent || t.dropped ? 'disabled' : ''}
+            : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Rolled note: ' + t.carryReason : ''}`);
+      return `<div class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+        <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped ? 'disabled' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
         <span class="pp-task-body">
-          <span class="pp-task-txt ${txtCls}">${wkTag}${escapeHtml(t.text)}${t.carryReason && !t.done && !t.dropped ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''}</span>
+          <label for="${cbDomId}" class="pp-task-txt ${txtCls} ${isLocked || t.dropped ? '' : 'cursor-pointer'}">${wkTag}${escapeHtml(t.text)}</label>
+          ${blockerLineHtml}
+          ${rollNoteLineHtml}
           ${metaHtml}
+          ${actionsHtml}
         </span>
-      </label>`;
+      </div>`;
     }).join('');
 
     const addBtnStyle = filledTheme
       ? `color:${filledTheme.commentText}; background-color:${filledTheme.chipBg};`
       : 'color:#4338ca; background-color:rgba(79,70,229,.08);';
 
-    const quickAddBtn = !isPresent
-      ? `<button type="button" class="pp-task-add-btn ${list.length ? '' : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100'}" style="${addBtnStyle}"
+    const existingDirectNote = (liveDb && typeof getCommentKey === 'function' && liveDb.comments)
+      ? String(liveDb.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
+      : '';
+
+    const quickAddBtn = !isLocked
+      ? `<button type="button" class="pp-task-add-btn" style="${addBtnStyle}"
            onclick="ppOpenInlineTaskInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
            title="Add a weekly checkable task directly to this allocation">+ Task</button>`
+      : '';
+
+    const quickNoteBtn = !isLocked
+      ? `<button type="button" class="pp-note-add-btn" style="${addBtnStyle}"
+           onclick="ppOpenInlineNoteInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
+           title="${existingDirectNote ? 'Edit cell note inline' : 'Add a cell note inline'}">${existingDirectNote ? '&#9998; Note' : '+ Note'}</button>`
+      : '';
+
+    const inlineActionsPairHtml = (quickAddBtn || quickNoteBtn)
+      ? `<span class="inline-flex items-center gap-1">${quickAddBtn}${quickNoteBtn}</span>`
       : '';
 
     const taskSize = (typeof ui !== 'undefined' && ui && (ui.noteSize === 'sm' || ui.noteSize === 'lg')) ? ui.noteSize : 'md';
@@ -561,14 +873,14 @@
     const headerHtml = list.length
       ? `<div class="flex items-center justify-between gap-1 mb-1 pp-task-hdr font-bold" style="opacity:.82">
            <span>Tasks ${doneCnt}/${active.length}${missedTagHtml}</span>
-           ${quickAddBtn}
+           ${inlineActionsPairHtml}
          </div>`
       : '';
 
     if (!list.length) {
-      if (isPresent) return '';
-      return `<div class="mt-1 flex items-center justify-between" data-pp-task-slot="${escapeHtml(containerKey)}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-        ${quickAddBtn}
+      if (isLocked) return '';
+      return `<div class="mt-1 space-y-1" data-pp-task-slot="${escapeHtml(containerKey)}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+        <div class="flex items-center gap-1 desktop-hover-reveal opacity-0 group-hover/pill:opacity-100">${quickAddBtn}${quickNoteBtn}</div>
       </div>`;
     }
 
@@ -763,10 +1075,15 @@
 
     const d = (db.departments || []).find(x => x.id === deptId);
     const p = (db.projects || []).find(x => x.id === projId);
-    if (typeof addChangeLog === 'function') {
-      addChangeLog('Task', `Added task [${d ? d.code : deptId} -> ${p ? p.code : projId} · ${wk}]: ${cleanText.slice(0, 80)}`);
-    }
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const entity = `${d ? d.code : deptId} \u2192 ${p ? p.code : projId}`;
+    const addDetails = [
+      { field: 'Task', before: '', after: cleanText },
+      { field: 'Week', before: '', after: wk },
+      ...(owner ? [{ field: 'Owner', before: '', after: owner }] : []),
+      ...(blocked ? [{ field: 'Blocked', before: 'No', after: blockerNote ? `Yes (${blockerNote})` : 'Yes' }] : []),
+    ];
+    const logged = logTaskChange(`Added task [${d ? d.code : deptId} -> ${p ? p.code : projId} · ${wk}]: ${cleanText.slice(0, 80)}`, entity, addDetails);
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return task;
@@ -799,10 +1116,19 @@
     }
     stampDeptCheckInIfAvailable(task.deptId, db);
 
-    if (typeof addChangeLog === 'function') {
-      addChangeLog('Task', `${task.done ? 'Completed' : 'Reopened'} task (${task.currentWeek}${task.rollCount ? ` ↻${task.rollCount}` : ''}): ${task.text.slice(0, 80)}`);
-    }
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const wasDone = Boolean(task.done);
+    const d = (db.departments || []).find(x => x.id === task.deptId);
+    const p = (db.projects || []).find(x => x.id === task.projectId);
+    const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+    const logged = logTaskChange(
+      `${task.done ? 'Completed' : 'Reopened'} task (${task.currentWeek}${task.rollCount ? ` \u21bb${task.rollCount}` : ''}): ${task.text.slice(0, 80)}`,
+      entity,
+      [
+        { field: 'Status', before: wasDone ? 'Open' : 'Done', after: task.done ? 'Done' : 'Open' },
+        { field: 'Week', before: '', after: task.currentWeek },
+      ]
+    );
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return task;
@@ -830,10 +1156,16 @@
     task.updatedAt = new Date().toISOString();
     stampDeptCheckInIfAvailable(task.deptId, db);
 
-    if (typeof addChangeLog === 'function') {
-      addChangeLog('Task', `${task.dropped ? 'Dropped' : 'Restored'} task (${task.currentWeek}): ${task.text.slice(0, 80)}`);
-    }
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const wasDropped = Boolean(task.dropped);
+    const d = (db.departments || []).find(x => x.id === task.deptId);
+    const p = (db.projects || []).find(x => x.id === task.projectId);
+    const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+    const logged = logTaskChange(
+      `${task.dropped ? 'Dropped' : 'Restored'} task (${task.currentWeek}): ${task.text.slice(0, 80)}`,
+      entity,
+      [{ field: 'Status', before: wasDropped ? 'Open' : 'Dropped', after: task.dropped ? 'Dropped' : 'Open' }]
+    );
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return task;
@@ -847,28 +1179,35 @@
     if (!task) return null;
 
     let changed = false;
-    const applyStr = (field, maxLen) => {
+    const metaDetails = [];
+    const applyStr = (field, label, maxLen) => {
       if (!Object.prototype.hasOwnProperty.call(patch, field)) return false;
       const next = String(patch[field] || '').trim().slice(0, maxLen);
       const prev = String(task[field] || '');
       if (next === prev) return false;
       if (next) task[field] = next;
       else delete task[field];
+      metaDetails.push({ field: label, before: prev || '—', after: next || '—' });
       return true;
     };
 
     if (typeof pushUndoState === 'function') pushUndoState('Update Task Metadata');
-    if (applyStr('owner', 80)) changed = true;
-    if (applyStr('blockerNote', 200)) changed = true;
-    if (applyStr('carryReason', 200)) changed = true;
+    if (applyStr('owner', 'Owner', 80)) changed = true;
+    if (applyStr('blockerNote', 'Blocker Note', 200)) changed = true;
+    if (applyStr('carryReason', 'Carry-Over Reason', 200)) changed = true;
     if (Object.prototype.hasOwnProperty.call(patch, 'blocked')) {
       const nextBlk = Boolean(patch.blocked);
-      if (Boolean(task.blocked) !== nextBlk) {
+      const prevBlk = Boolean(task.blocked);
+      if (prevBlk !== nextBlk) {
         if (nextBlk) task.blocked = true;
         else {
           delete task.blocked;
-          if (!Object.prototype.hasOwnProperty.call(patch, 'blockerNote')) delete task.blockerNote;
+          if (!Object.prototype.hasOwnProperty.call(patch, 'blockerNote') && task.blockerNote) {
+            metaDetails.push({ field: 'Blocker Note', before: task.blockerNote, after: '—' });
+            delete task.blockerNote;
+          }
         }
+        metaDetails.push({ field: 'Blocked', before: prevBlk ? 'Yes' : 'No', after: nextBlk ? 'Yes' : 'No' });
         changed = true;
       }
     }
@@ -876,11 +1215,12 @@
 
     task.updatedAt = new Date().toISOString();
     stampDeptCheckInIfAvailable(task.deptId, db);
-    if (typeof addChangeLog === 'function') {
-      const tag = task.blocked ? ' [BLOCKED]' : (task.owner ? ` [@${task.owner}]` : '');
-      addChangeLog('Task', `Updated task metadata${tag}: ${task.text.slice(0, 80)}`);
-    }
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const tag = task.blocked ? ' [BLOCKED]' : (task.owner ? ` [@${task.owner}]` : '');
+    const d = (db.departments || []).find(x => x.id === task.deptId);
+    const p = (db.projects || []).find(x => x.id === task.projectId);
+    const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+    const logged = logTaskChange(`Updated task metadata${tag}: ${task.text.slice(0, 80)}`, entity, metaDetails);
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return task;
@@ -907,10 +1247,15 @@
     task.updatedAt = new Date().toISOString();
     stampDeptCheckInIfAvailable(task.deptId, db);
 
-    if (typeof addChangeLog === 'function') {
-      addChangeLog('Task', `Deferred task (${prevWk} -> ${targetWk}): ${task.text.slice(0, 80)}`);
-    }
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const d = (db.departments || []).find(x => x.id === task.deptId);
+    const p = (db.projects || []).find(x => x.id === task.projectId);
+    const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+    const logged = logTaskChange(
+      `Deferred task (${prevWk} -> ${targetWk}): ${task.text.slice(0, 80)}`,
+      entity,
+      [{ field: 'Target Week', before: prevWk, after: targetWk }]
+    );
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return task;
@@ -924,9 +1269,18 @@
     const task = db.allocationTasks.find(t => t && t.id === taskId);
     if (!task || task.text === clean) return task;
     if (typeof pushUndoState === 'function') pushUndoState('Edit Task');
+    const prevText = task.text;
     task.text = clean;
     task.updatedAt = new Date().toISOString();
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const d = (db.departments || []).find(x => x.id === task.deptId);
+    const p = (db.projects || []).find(x => x.id === task.projectId);
+    const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+    const logged = logTaskChange(
+      `Edited task (${task.currentWeek}): ${clean.slice(0, 80)}`,
+      entity,
+      [{ field: 'Task Text', before: prevText, after: clean }]
+    );
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return task;
@@ -942,10 +1296,15 @@
     const removed = db.allocationTasks[idx];
     if (typeof pushUndoState === 'function') pushUndoState('Delete Task');
     db.allocationTasks.splice(idx, 1);
-    if (typeof addChangeLog === 'function') {
-      addChangeLog('Task', `Deleted task (${removed.currentWeek}): ${removed.text.slice(0, 80)}`);
-    }
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    const d = (db.departments || []).find(x => x.id === removed.deptId);
+    const p = (db.projects || []).find(x => x.id === removed.projectId);
+    const entity = `${d ? d.code : removed.deptId} \u2192 ${p ? p.code : removed.projectId}`;
+    const logged = logTaskChange(
+      `Deleted task (${removed.currentWeek}): ${removed.text.slice(0, 80)}`,
+      entity,
+      [{ field: 'Deleted Task', before: removed.text, after: '' }]
+    );
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return true;
@@ -963,7 +1322,7 @@
       if (typeof openAllocationModal === 'function') openAllocationModal(deptId, projId, periodKey);
       return;
     }
-    const existingInput = slot.querySelector('.pp-task-quick-input');
+    const existingInput = slot.querySelector('.pp-task-quick-input:not(.pp-note-quick-ta)');
     if (existingInput) { existingInput.focus(); return; }
 
     const wrap = document.createElement('div');
@@ -1002,6 +1361,254 @@
     inp.focus();
   }
 
+  function ppInlineToggleTaskBlocked(taskId, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (!task) return null;
+    return ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
+  }
+
+  function ppOpenInlineTaskOwnerMenu(taskId, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+    if (!task || !triggerEl || !triggerEl.parentElement) return false;
+
+    const existingSel = triggerEl.parentElement.querySelector('select.pp-task-inline-select');
+    if (existingSel) { existingSel.focus(); return true; }
+
+    const sel = document.createElement('select');
+    sel.className = 'pp-task-inline-select';
+    sel.setAttribute('aria-label', `Assign owner for ${task.text || 'task'}`);
+    sel.innerHTML = buildOwnerOptionsHtml(db, task.owner || '', task.deptId);
+
+    const stopEv = (e) => e.stopPropagation();
+    sel.addEventListener('click', stopEv);
+    sel.addEventListener('mousedown', stopEv);
+
+    let committed = false;
+    const restoreBtn = () => {
+      if (sel.parentElement) sel.replaceWith(triggerEl);
+    };
+    sel.addEventListener('change', (e) => {
+      e.stopPropagation();
+      committed = true;
+      ppUpdateAllocationTaskMeta(taskId, { owner: sel.value });
+    });
+    sel.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); committed = true; restoreBtn(); }
+    });
+    sel.addEventListener('blur', () => {
+      if (!committed) restoreBtn();
+    });
+
+    triggerEl.replaceWith(sel);
+    sel.focus();
+    return true;
+  }
+
+  function openInlineTaskMetaNoteEditor(taskId, ev, opts) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+    const containerEl = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('.pp-task-body, td')) || null;
+    if (!task || !containerEl) return false;
+
+    const { field, dataAttr, placeholder, ariaLabel, includeBlockedTrue } = opts;
+    const existing = containerEl.querySelector(`.pp-task-quick-input[${dataAttr}="1"]`);
+    if (existing) { existing.focus(); return true; }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'pp-task-quick-wrap';
+    wrap.setAttribute('onclick', 'event.stopPropagation()');
+    wrap.setAttribute('onmousedown', 'event.stopPropagation()');
+
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'pp-task-quick-input';
+    inp.setAttribute(dataAttr, '1');
+    inp.maxLength = 200;
+    inp.value = task[field] || '';
+    inp.placeholder = placeholder;
+    inp.setAttribute('aria-label', ariaLabel);
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'pp-task-quick-save';
+    saveBtn.textContent = 'Save';
+
+    const commit = () => {
+      const val = inp.value.trim();
+      wrap.remove();
+      const patch = { [field]: val };
+      if (includeBlockedTrue) patch.blocked = true;
+      ppUpdateAllocationTaskMeta(taskId, patch);
+    };
+
+    inp.addEventListener('click', (e) => e.stopPropagation());
+    inp.addEventListener('mousedown', (e) => e.stopPropagation());
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); wrap.remove(); }
+    });
+    saveBtn.addEventListener('click', (e) => { e.stopPropagation(); commit(); });
+
+    wrap.appendChild(inp);
+    wrap.appendChild(saveBtn);
+    triggerEl.insertAdjacentElement('afterend', wrap);
+    inp.focus();
+    return true;
+  }
+
+  function ppOpenInlineTaskBlockerNote(taskId, ev) {
+    return openInlineTaskMetaNoteEditor(taskId, ev, {
+      field: 'blockerNote',
+      dataAttr: 'data-pp-blocker-edit',
+      placeholder: 'Blocker dependency / escalation...',
+      ariaLabel: 'Edit blocker note',
+      includeBlockedTrue: true,
+    });
+  }
+
+  function ppOpenInlineTaskRollNote(taskId, ev) {
+    return openInlineTaskMetaNoteEditor(taskId, ev, {
+      field: 'carryReason',
+      dataAttr: 'data-pp-rollnote-edit',
+      placeholder: 'Why rolled / next step...',
+      ariaLabel: 'Edit rolled note',
+      includeBlockedTrue: false,
+    });
+  }
+
+  function ppSaveInlineCellNote(deptId, projId, periodKey, text) {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db || !deptId || !projId || !periodKey) return false;
+    if (typeof getCommentKey !== 'function' || typeof setCellProjectComment !== 'function') return false;
+
+    const cKey = getCommentKey(deptId, projId, periodKey);
+    const prev = String((db.comments && db.comments[cKey]) || '').trim();
+    const next = String(text || '').trim();
+    if (prev === next) return false;
+
+    if (typeof pushUndoState === 'function') pushUndoState('Update Cell Note');
+    setCellProjectComment(deptId, projId, periodKey, next, db);
+    const d = (db.departments || []).find(x => x && x.id === deptId);
+    const p = (db.projects || []).find(x => x && x.id === projId);
+    const dCode = d ? d.code : deptId;
+    const pCode = p ? p.code : projId;
+    const entity = `${dCode} \u2192 ${pCode}`;
+    const summary = next
+      ? `${prev ? 'Updated' : 'Added'} note [${dCode} -> ${pCode} · ${periodKey}]: ${next.slice(0, 80)}`
+      : `Cleared note [${dCode} -> ${pCode} · ${periodKey}]`;
+    let logged = false;
+    if (typeof recordChange === 'function') {
+      recordChange('Comment', summary, {
+        entity,
+        details: [{ field: 'Note', before: prev || '—', after: next || '—' }],
+      });
+      logged = true;
+    }
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
+    if (typeof renderAll === 'function') renderAll();
+    refreshOpenCellDetailModalIfAny();
+    return true;
+  }
+
+  function ppOpenInlineNoteInput(deptId, projId, periodKey, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+
+    const slotKey = `${deptId}::${projId}::${periodKey}`;
+    const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+    const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-task-slot]'))
+      || document.querySelector(`[data-pp-task-slot="${CSS.escape(slotKey)}"]`);
+    if (!slot) {
+      if (typeof openAllocationModal === 'function') openAllocationModal(deptId, projId, periodKey);
+      return false;
+    }
+
+    const existingWrap = slot.querySelector('.pp-note-quick-wrap');
+    if (existingWrap) { existingWrap.remove(); return true; }
+
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const curNote = (db && typeof getCommentKey === 'function' && db.comments)
+      ? String(db.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
+      : '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'pp-note-quick-wrap';
+    wrap.setAttribute('onclick', 'event.stopPropagation()');
+    wrap.setAttribute('onmousedown', 'event.stopPropagation()');
+
+    const ta = document.createElement('textarea');
+    ta.rows = 2;
+    ta.className = 'pp-task-quick-input pp-note-quick-ta';
+    ta.setAttribute('data-bullet-notes', 'true');
+    if (ta.dataset) ta.dataset.bulletNotes = 'true';
+    ta.value = curNote;
+    ta.placeholder = 'Note for this cell (start line with "- " for bullets; Ctrl+Enter saves)...';
+    ta.maxLength = 800;
+    ta.setAttribute('aria-label', 'Cell note');
+
+    const actRow = document.createElement('div');
+    actRow.className = 'pp-note-quick-actions';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'pp-task-quick-save';
+    saveBtn.textContent = 'Save Note';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'pp-task-action-pill';
+    cancelBtn.textContent = 'Cancel';
+
+    const commitNote = (valOverride) => {
+      const nextVal = valOverride !== undefined ? valOverride : ta.value;
+      const saved = ppSaveInlineCellNote(deptId, projId, periodKey, nextVal);
+      if (!saved) wrap.remove();
+    };
+
+    ta.addEventListener('click', (e) => e.stopPropagation());
+    ta.addEventListener('mousedown', (e) => e.stopPropagation());
+    ta.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); commitNote(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); wrap.remove(); }
+    });
+    saveBtn.addEventListener('click', (e) => { e.stopPropagation(); commitNote(); });
+    cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); wrap.remove(); });
+
+    if (curNote) {
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'pp-task-action-pill';
+      clearBtn.textContent = 'Clear';
+      clearBtn.addEventListener('click', (e) => { e.stopPropagation(); commitNote(''); });
+      actRow.appendChild(clearBtn);
+    }
+    actRow.appendChild(cancelBtn);
+    actRow.appendChild(saveBtn);
+
+    wrap.appendChild(ta);
+    wrap.appendChild(actRow);
+    slot.appendChild(wrap);
+    ta.focus();
+    return true;
+  }
+
   /* ---------- Allocation Modal Task Editor ---------- */
   function ppRenderAllocModalTasks() {
     injectTaskStyles();
@@ -1034,24 +1641,6 @@
     const blockedOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && Boolean(t.blocked)).length;
     const targetWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
     const allLiveSelected = liveTasks.length > 0 && liveTasks.every(t => modalSelectedTaskIds.has(t.id));
-
-    const buildOwnerOptionsHtml = (selectedOwner, taskDeptId) => {
-      const names = [];
-      const seen = new Set();
-      const pushName = (rawName) => {
-        const clean = String(rawName || '').trim();
-        if (!clean || seen.has(clean.toLowerCase())) return;
-        seen.add(clean.toLowerCase());
-        names.push(clean);
-      };
-      const deptObj = (db.departments || []).find(d => d && d.id === taskDeptId);
-      if (deptObj && deptObj.manager) pushName(deptObj.manager);
-      (db.peopleDirectory || []).forEach(p => pushName(p && p.name));
-      if (selectedOwner) pushName(selectedOwner);
-      return `<option value="">Owner: Unassigned</option>` + names.map(n =>
-        `<option value="${escapeHtml(n)}" ${selectedOwner === n ? 'selected' : ''}>@${escapeHtml(n)}</option>`
-      ).join('');
-    };
 
     const rowsHtml = tasks.length
       ? tasks.map(t => {
@@ -1105,8 +1694,8 @@
             </div>
             ${showMetaRow ? `<div class="flex flex-wrap items-center gap-1.5 pl-5 text-[10px]">
               <select aria-label="Task owner" onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"
-                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[140px]">
-                ${buildOwnerOptionsHtml(t.owner || '', t.deptId)}
+                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[165px]">
+                ${buildOwnerOptionsHtml(db, t.owner || '', t.deptId)}
               </select>
               ${!t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
                 class="px-1.5 py-0.5 rounded-lg border font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-700'}">
@@ -1307,12 +1896,14 @@
     if (!matching.length) return;
     if (typeof pushUndoState === 'function') pushUndoState(`Delete ${matching.length} weekly task${matching.length === 1 ? '' : 's'}`);
     db.allocationTasks = db.allocationTasks.filter(t => !t || !idSet.has(t.id));
-    if (typeof addChangeLog === 'function') {
-      addChangeLog('Task', `Bulk deleted ${matching.length} weekly task(s)`);
-    }
+    const logged = logTaskChange(
+      `Bulk deleted ${matching.length} weekly task(s)`,
+      'Tasks',
+      [{ field: 'Deleted Count', before: String(matching.length), after: '0' }]
+    );
     modalSelectedTaskIds.clear();
     modalTaskSelectMode = false;
-    if (typeof touchDBAndSave === 'function') touchDBAndSave();
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     ppRenderAllocModalTasks();
@@ -1370,43 +1961,616 @@
   }
 
   /* ---------- Health & Evolution Say-Do Summary Card ---------- */
+  function isHealthTaskEditLocked() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return true;
+    if (typeof ui !== 'undefined' && ui && ui.presentationMode) return true;
+    return false;
+  }
+
+  function getHealthTaskFilterContext(db) {
+    const ctx = lastHealthWidgetCtx || {};
+    const deptSet = Array.isArray(ctx.deptIds) ? new Set(ctx.deptIds) : null;
+    const projSet = Array.isArray(ctx.projIds) ? new Set(ctx.projIds) : null;
+    const filteredDepts = (db.departments || []).filter(d => d && (!deptSet || deptSet.has(d.id)));
+    const filteredProjs = (db.projects || []).filter(p => p && !p.archived && (!projSet || projSet.has(p.id)));
+    const periods = Array.isArray(ctx.periods) && ctx.periods.length
+      ? ctx.periods
+      : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+    return { periods, filteredDepts, filteredProjs };
+  }
+
+  function matchesHealthTaskFilter(t, peopleLookup, deptMap, projMap, nowWk) {
+    if (!t || t.dropped) return false;
+    const isSessionChecked = Boolean(t.done && healthSessionCheckedTaskIds.has(t.id));
+    if (t.done && !isSessionChecked) return false;
+    if (healthTasksState.owner === '__unassigned__') {
+      if (t.owner) return false;
+    } else if (healthTasksState.owner !== 'all') {
+      if (normalizeOwnerKey(t.owner) !== normalizeOwnerKey(healthTasksState.owner)) return false;
+    }
+
+    const st = healthTasksState.status;
+    if (st === 'rolled' && (Number(t.rollCount) || 0) <= 0) return false;
+    if (st === 'blocked' && !t.blocked) return false;
+    if (st === 'thisWeek' && t.currentWeek !== nowWk) return false;
+    if (st === 'upcoming' && ppWeeksBetweenIsoWeeks(nowWk, t.currentWeek) <= 0) return false;
+
+    const q = String(healthTasksState.search || '').trim().toLowerCase();
+    if (q) {
+      const d = deptMap.get(t.deptId);
+      const p = projMap.get(t.projectId);
+      const person = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
+      const hay = [
+        t.text, t.owner, person ? person.code : '',
+        d ? d.code : '', d ? d.name : '',
+        p ? p.code : '', p ? p.name : '',
+        t.originWeek, t.currentWeek, t.blockerNote, t.carryReason,
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }
+
+  function sortHealthTaskRows(a, b) {
+    return String(a.currentWeek || '').localeCompare(String(b.currentWeek || ''))
+      || ((b.blocked ? 1 : 0) - (a.blocked ? 1 : 0))
+      || ((Number(b.rollCount) || 0) - (Number(a.rollCount) || 0))
+      || String(a.text || '').localeCompare(String(b.text || ''));
+  }
+
+  function computeFilteredHealthTaskLists(db, deptIds, projIds) {
+    const nowWk = safeTodayWeek();
+    const allStats = ppComputeWeeklyTaskStats(db, null, ui.timeUnit, deptIds, projIds, nowWk);
+    const peopleLookup = buildPeopleLookup(db);
+    const deptMap = new Map((db.departments || []).map(d => [d.id, d]));
+    const projMap = new Map((db.projects || []).map(p => [p.id, p]));
+    const openTasks = allStats.allVisibleTasks.filter(t => !t.done && !t.dropped);
+    const tableCandidates = allStats.allVisibleTasks.filter(t => !t.dropped && (!t.done || healthSessionCheckedTaskIds.has(t.id)));
+    const filteredOpen = tableCandidates
+      .filter(t => matchesHealthTaskFilter(t, peopleLookup, deptMap, projMap, nowWk))
+      .sort(sortHealthTaskRows);
+    const filteredOpenForCsv = openTasks
+      .filter(t => matchesHealthTaskFilter(t, peopleLookup, deptMap, projMap, nowWk))
+      .sort(sortHealthTaskRows);
+    return { nowWk, allStats, openTasks, filteredOpen, filteredOpenForCsv, peopleLookup, deptMap, projMap };
+  }
+
+  function renderHealthTaskMainCellHtml(t, isLocked) {
+    const safeId = escapeHtml(t.id);
+    const blkPill = t.blocked && !t.done
+      ? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
+      : '';
+    const canEditNotes = !isLocked && !t.done && !t.dropped;
+    const isRolled = (Number(t.rollCount) || 0) > 0;
+    const notesParts = [];
+    if (t.blocked) {
+      if (canEditNotes) {
+        notesParts.push(`<button type="button" class="pp-task-blocker-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? 'Blocker: ' + escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`);
+      } else if (t.blockerNote) {
+        notesParts.push(`<span class="text-rose-700 dark:text-rose-300">&#9888; Blocker: ${escapeHtml(t.blockerNote)}</span>`);
+      }
+    }
+    if (isRolled || t.carryReason) {
+      if (canEditNotes) {
+        notesParts.push(`<button type="button" class="pp-task-reason-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`);
+      } else if (t.carryReason) {
+        notesParts.push(`<span class="text-amber-800 dark:text-amber-300">&#8627; ${escapeHtml(t.carryReason)}</span>`);
+      }
+    }
+    const subNotesHtml = notesParts.length
+      ? `<div class="text-[10.5px] leading-snug mt-0.5 flex flex-wrap gap-x-2">${notesParts.join('')}</div>`
+      : '';
+    const cbHtml = !isLocked
+      ? `<input type="checkbox" class="pp-task-cb mt-0.5" ${t.done ? 'checked' : ''} data-task-id="${safeId}" onchange="ppHealthToggleTaskDone(this.dataset.taskId)" aria-label="${t.done ? 'Reopen task' : 'Mark task done'}: ${escapeHtml(t.text)}" />`
+      : '';
+    const txtCls = t.done ? 'font-semibold line-through opacity-65 text-slate-500 dark:text-slate-400 break-words' : 'font-semibold text-slate-800 dark:text-slate-100 break-words';
+    return `<td class="py-1.5 pr-2 align-top" data-sort-value="${escapeHtml(t.text)}">
+      <div class="flex items-start gap-1.5 min-w-[180px]">
+        ${cbHtml}
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="${txtCls}">${escapeHtml(t.text)}</span>
+            ${blkPill}
+          </div>
+          ${subNotesHtml}
+        </div>
+      </div>
+    </td>`;
+  }
+
+  function renderHealthTaskOwnerCellHtml(t, db, peopleLookup, isLocked) {
+    const safeId = escapeHtml(t.id);
+    const sortVal = formatOwnerLabelPlain(t.owner, peopleLookup, 'Unassigned');
+    if (isLocked) {
+      return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="${escapeHtml(sortVal)}">${formatOwnerBadgeHtml(t.owner, peopleLookup)}</td>`;
+    }
+    return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="${escapeHtml(sortVal)}">
+      <select data-task-id="${safeId}" onchange="ppHealthSetTaskOwner(this.dataset.taskId, this.value)" aria-label="Reassign owner for ${escapeHtml(t.text)}"
+        class="px-1.5 py-0.5 rounded-lg border ${t.owner ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200' : 'border-amber-300 bg-amber-50/70 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200'} text-[11px] font-semibold max-w-[170px]">
+        ${buildOwnerOptionsHtml(db, t.owner || '', t.deptId, { unassignedLabel: 'Unassigned', prefixAt: false })}
+      </select>
+    </td>`;
+  }
+
+  function renderHealthTaskActionsCellHtml(t, isLocked) {
+    if (isLocked) {
+      return `<td class="py-1.5 text-right whitespace-nowrap text-[10px] text-slate-400">Read-only</td>`;
+    }
+    const safeId = escapeHtml(t.id);
+    const safeDept = escapeHtml(t.deptId);
+    const safeProj = escapeHtml(t.projectId);
+    const safeWk = escapeHtml(t.currentWeek);
+    if (t.done) {
+      return `<td class="py-1.5 text-right whitespace-nowrap align-top">
+        <div class="inline-flex items-center justify-end gap-1">
+          <button type="button" data-dept-id="${safeDept}" data-proj-id="${safeProj}" data-week="${safeWk}"
+            onclick="ppHealthOpenTaskCell(this.dataset.deptId, this.dataset.projId, this.dataset.week)" title="Open allocation modal for this deliverable"
+            class="px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 text-[10px] font-bold">Cell</button>
+        </div>
+      </td>`;
+    }
+    return `<td class="py-1.5 text-right whitespace-nowrap align-top">
+      <div class="inline-flex items-center justify-end gap-1">
+        <button type="button" data-task-id="${safeId}" onclick="ppHealthToggleTaskBlocked(this.dataset.taskId)" aria-pressed="${t.blocked ? 'true' : 'false'}"
+          title="${t.blocked ? 'Clear blocked flag' : 'Flag task as blocked'}"
+          class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200' : 'border-slate-200 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}">${t.blocked ? 'Unblock' : 'Block'}</button>
+        <button type="button" data-task-id="${safeId}" onclick="ppHealthDeferTask(this.dataset.taskId)" title="Defer task by 1 week"
+          class="px-1.5 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 text-[10px] font-bold">+1w</button>
+        <button type="button" data-dept-id="${safeDept}" data-proj-id="${safeProj}" data-week="${safeWk}"
+          onclick="ppHealthOpenTaskCell(this.dataset.deptId, this.dataset.projId, this.dataset.week)" title="Open allocation modal for this deliverable"
+          class="px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 text-[10px] font-bold">Cell</button>
+      </div>
+    </td>`;
+  }
+
+  function renderHealthTaskStatusCellHtml(t, nowWk) {
+    const rollN = Number(t.rollCount) || 0;
+    if (t.done) {
+      const donePill = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800">&#10003; Done</span>`;
+      const rollBadge = rollN > 0 ? renderRollBadgeHtml(t) : '';
+      return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="-1"><div class="inline-flex items-center gap-1">${donePill}${rollBadge}</div></td>`;
+    }
+    const isThisWk = t.currentWeek === nowWk;
+    const isFuture = ppWeeksBetweenIsoWeeks(nowWk, t.currentWeek) > 0;
+    const sortRank = (t.blocked ? 1000 : 0) + (rollN > 0 ? 500 + rollN : (isThisWk ? 200 : (isFuture ? 100 : 50)));
+    let timingBadge = '';
+    if (rollN > 0) {
+      timingBadge = renderRollBadgeHtml(t);
+    } else if (isThisWk) {
+      timingBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:border-teal-800">This Wk</span>`;
+    } else if (isFuture) {
+      timingBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">Upcoming</span>`;
+    } else {
+      timingBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-600">Open</span>`;
+    }
+    const blkBadge = t.blocked ? `<span class="pp-task-blocked-pill">Blocked</span>` : '';
+    return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="${sortRank}"><div class="inline-flex items-center gap-1">${timingBadge}${blkBadge}</div></td>`;
+  }
+
   function ppRenderHealthTasksWidget(db, periods, filteredDepts, filteredProjs) {
     injectTaskStyles();
     if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return '';
     const deptIds = (filteredDepts || db.departments || []).map(d => d.id);
     const projIds = (filteredProjs || db.projects || []).map(p => p.id);
-    const stats = ppComputeWeeklyTaskStats(db, periods, ui.timeUnit, deptIds, projIds);
-    const allStats = ppComputeWeeklyTaskStats(db, null, ui.timeUnit, deptIds, projIds);
+    lastHealthWidgetCtx = { periods: Array.isArray(periods) ? [...periods] : null, deptIds, projIds };
+
+    const nowWk = safeTodayWeek();
+    const stats = ppComputeWeeklyTaskStats(db, periods, ui.timeUnit, deptIds, projIds, nowWk);
+    const {
+      allStats, openTasks, filteredOpen, peopleLookup, deptMap, projMap,
+    } = computeFilteredHealthTaskLists(db, deptIds, projIds);
     if (allStats.total === 0) return '';
 
-    const deptMap = new Map((db.departments || []).map(d => [d.id, d]));
-    const projMap = new Map((db.projects || []).map(p => [p.id, p]));
-    const agingRows = allStats.topAgingTasks.map(t => {
-      const d = deptMap.get(t.deptId);
-      const p = projMap.get(t.projectId);
-      return `<tr class="border-t border-slate-100 dark:border-slate-700">
-        <td class="py-1.5 pr-2 font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(t.text)}</td>
-        <td class="py-1.5 pr-2 text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
-        <td class="py-1.5 pr-2 text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
-        <td class="py-1.5 pr-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(t.originWeek)} &rarr; ${escapeHtml(t.currentWeek)}</td>
-        <td class="py-1.5 text-right whitespace-nowrap">${renderRollBadgeHtml(t)}</td>
+    const isLocked = isHealthTaskEditLocked();
+    const ownerRows = ppComputeOwnerTaskBreakdown(db, periods, ui.timeUnit, deptIds, projIds, nowWk);
+    const trend = ppComputeWeeklySayDoTrend(db, 8, deptIds, projIds, healthTasksState.owner, nowWk);
+    const unassignedOpenCount = openTasks.filter(t => !t.owner).length;
+    const rolledOpenCount = openTasks.filter(t => (Number(t.rollCount) || 0) > 0).length;
+
+    const ownerFilterOptionsList = [];
+    const seenOwnerFilter = new Set();
+    const pushOwnerOpt = (rawName, codeHint = '') => {
+      const clean = String(rawName || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seenOwnerFilter.has(key)) return;
+      seenOwnerFilter.add(key);
+      const entry = peopleLookup.get(key);
+      ownerFilterOptionsList.push({ name: entry ? entry.name : clean, code: (entry && entry.code) || codeHint || '' });
+    };
+    (db.peopleDirectory || []).forEach(p => pushOwnerOpt(p && p.name, p && p.code));
+    ownerRows.forEach(r => { if (!r.isUnassigned) pushOwnerOpt(r.ownerName, r.ownerCode); });
+    ownerFilterOptionsList.sort((a, b) => a.name.localeCompare(b.name));
+
+    const curOwnerKey = healthTasksState.owner === 'all'
+      ? 'all'
+      : (healthTasksState.owner === '__unassigned__' ? '__unassigned__' : normalizeOwnerKey(healthTasksState.owner));
+    const ownerSelectOptsHtml = `<option value="all" ${curOwnerKey === 'all' ? 'selected' : ''}>Owner: All (${ownerRows.length})</option>`
+      + `<option value="__unassigned__" ${curOwnerKey === '__unassigned__' ? 'selected' : ''}>Unassigned (${unassignedOpenCount})</option>`
+      + ownerFilterOptionsList.map(o => {
+          const isSel = curOwnerKey === o.name.toLowerCase();
+          const lbl = o.code ? `[${o.code}] ${o.name}` : o.name;
+          return `<option value="${escapeHtml(o.name)}" ${isSel ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+        }).join('');
+
+    const hasActiveFilters = curOwnerKey !== 'all' || healthTasksState.status !== 'all' || Boolean(String(healthTasksState.search || '').trim());
+    const triageTotal = (allStats.rolledOpen || 0) + (allStats.blockedOpen || 0);
+    const scopeDeptAttr = (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') ? `'${escapeHtml(ui.filterDept)}'` : `'all'`;
+
+    const viewTabBtn = (mode, label) => {
+      const on = healthTasksState.view === mode;
+      return `<button type="button" data-pp-ht-view="${mode}" onclick="ppHealthSetTasksView('${mode}')" aria-pressed="${on ? 'true' : 'false'}"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}">${label}</button>`;
+    };
+
+    const statusChipBtn = (mode, label) => {
+      const on = healthTasksState.status === mode;
+      return `<button type="button" data-pp-ht-status="${mode}" onclick="ppHealthSetTasksStatus('${mode}')" aria-pressed="${on ? 'true' : 'false'}"
+        class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition ${on ? 'bg-slate-800 text-white border-slate-800 dark:bg-indigo-600 dark:border-indigo-500' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}">${label}</button>`;
+    };
+
+    // 8-Week Closed Say-Do Trend Mini-Chart
+    const trendBarsHtml = trend.weeks.map(w => {
+      const barH = w.pct !== null ? Math.max(4, Math.round((w.pct / 100) * 32)) : 3;
+      const barColor = w.pct === null
+        ? 'bg-slate-200 dark:bg-slate-700'
+        : (w.pct >= 80 ? 'bg-emerald-500' : (w.pct >= 50 ? 'bg-amber-500' : 'bg-rose-500'));
+      const tip = w.total > 0 ? `${w.weekKey}: ${w.done}/${w.total} (${w.pct}%)` : `${w.weekKey}: No closed tasks`;
+      return `<div class="flex-1 min-w-[26px] flex flex-col items-center gap-0.5" title="${escapeHtml(tip)}">
+        <span class="text-[9px] font-bold tabular-nums ${w.pct === null ? 'text-slate-300 dark:text-slate-600' : 'text-slate-600 dark:text-slate-300'}">${w.pct !== null ? `${w.pct}%` : '—'}</span>
+        <div class="w-full h-8 flex items-end justify-center px-0.5">
+          <div class="pp-ht-trend-bar ${barColor}" style="height:${barH}px"></div>
+        </div>
+        <span class="text-[9px] font-mono text-slate-400">${escapeHtml(w.shortLabel)}</span>
+      </div>`;
+    }).join('');
+
+    const trendOwnerNote = curOwnerKey !== 'all'
+      ? ` (${escapeHtml(curOwnerKey === '__unassigned__' ? 'Unassigned' : healthTasksState.owner)})`
+      : '';
+    const trendHtml = `<div data-pp-health-saydo-trend class="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap items-center gap-3">
+      <div class="min-w-[140px]">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">8-Week Say-Do Trend${trendOwnerNote}</div>
+        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+          ${trend.avgPct !== null ? `${trend.avgPct}% avg <span class="text-[10.5px] font-normal text-slate-500">(${trend.totalDone}/${trend.totalCommitted})</span>` : '<span class="text-[11px] font-normal text-slate-400">No closed weeks yet</span>'}
+        </div>
+      </div>
+      <div class="flex-1 flex items-end gap-1.5 min-w-[220px]">${trendBarsHtml}</div>
+    </div>`;
+
+    // Section 1: By-Owner Execution & WIP Summary Table
+    const ownerTableRowsHtml = ownerRows.map(r => {
+      const activeRow = curOwnerKey === r.ownerKey;
+      const sayDoBadge = r.sayDoDenominator > 0
+        ? `<div class="inline-flex items-center gap-1.5">
+            <span class="font-bold tabular-nums ${r.sayDoPct >= 80 ? 'text-emerald-700 dark:text-emerald-300' : (r.sayDoPct >= 50 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300')}">${r.sayDoDone}/${r.sayDoDenominator} (${r.sayDoPct}%)</span>
+            <span class="hidden sm:inline-block w-10 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><span class="block h-full ${r.sayDoPct >= 80 ? 'bg-emerald-500' : (r.sayDoPct >= 50 ? 'bg-amber-500' : 'bg-rose-500')}" style="width:${Math.min(100, r.sayDoPct)}%"></span></span>
+          </div>`
+        : '<span class="text-slate-400">—</span>';
+      const ownerSortVal = r.isUnassigned ? 'zzz_Unassigned' : (r.ownerCode ? `[${r.ownerCode}] ${r.ownerName}` : r.ownerName);
+      const ownerFilterVal = r.isUnassigned ? '__unassigned__' : r.ownerName;
+      return `<tr class="border-t border-slate-100 dark:border-slate-700 ${activeRow ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'}">
+        <td class="py-1.5 pr-2" data-sort-value="${escapeHtml(ownerSortVal)}">
+          <button type="button" data-owner-key="${escapeHtml(ownerFilterVal)}" onclick="ppHealthToggleOwnerFilter(this.dataset.ownerKey)"
+            title="Click to filter task tables by ${escapeHtml(r.ownerName)}"
+            class="inline-flex items-center gap-1 text-left font-semibold rounded-md px-1 py-0.5 transition ${activeRow ? 'ring-1 ring-indigo-500 bg-white dark:bg-slate-900' : 'hover:underline'}">
+            ${formatOwnerBadgeHtml(r.isUnassigned ? '' : r.ownerName, peopleLookup)}
+          </button>
+        </td>
+        <td class="py-1.5 pr-2 whitespace-nowrap" data-sort-value="${r.sayDoDenominator > 0 ? r.sayDoPct : -1}">${sayDoBadge}</td>
+        <td class="py-1.5 pr-2 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100" data-sort-value="${r.open}">${r.open}</td>
+        <td class="py-1.5 pr-2 text-right font-semibold tabular-nums ${r.rolledOpen > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'}" data-sort-value="${r.rolledOpen}">${r.rolledOpen}</td>
+        <td class="py-1.5 pr-2 text-right font-semibold tabular-nums ${r.agingOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.agingOpen}">${r.agingOpen}</td>
+        <td class="py-1.5 text-right font-semibold tabular-nums ${r.blockedOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.blockedOpen}">${r.blockedOpen}</td>
       </tr>`;
     }).join('');
 
+    const showOwnersSec = healthTasksState.view === 'all' || healthTasksState.view === 'owners';
+    const showOpenSec = healthTasksState.view === 'all' || healthTasksState.view === 'open';
+
+    const ownersSectionHtml = showOwnersSec ? `<div class="space-y-1.5">
+      <div class="pp-ht-sec-hdr">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">By Owner — Execution &amp; Open WIP (${ownerRows.length})</span>
+        <span class="text-[10px] text-slate-400">Click an owner to filter tasks below</span>
+      </div>
+      <div class="overflow-x-auto max-h-[280px] overflow-y-auto">
+        <table data-pp-health-tasks-table="owners" class="w-full text-xs text-left">
+          <thead>
+            <tr class="text-[10px] uppercase tracking-wider text-slate-400">
+              <th class="pb-1.5 pr-2">Owner</th>
+              <th class="pb-1.5 pr-2">Window Say-Do</th>
+              <th class="pb-1.5 pr-2 text-right">Open WIP</th>
+              <th class="pb-1.5 pr-2 text-right">Rolled</th>
+              <th class="pb-1.5 pr-2 text-right">Aging (&ge;2&times;)</th>
+              <th class="pb-1.5 text-right">Blocked</th>
+            </tr>
+          </thead>
+          <tbody>${ownerTableRowsHtml}</tbody>
+        </table>
+      </div>
+    </div>` : '';
+
+    // Section 2: Unified Open & Rolled Tasks Table (keeps newly checked rows visible until menu switch)
+    const openRowsHtml = filteredOpen.map(t => {
+      const d = deptMap.get(t.deptId);
+      const p = projMap.get(t.projectId);
+      const isRolled = (Number(t.rollCount) || 0) > 0;
+      const weekCellHtml = isRolled && t.originWeek && t.originWeek !== t.currentWeek
+        ? `${escapeHtml(t.originWeek)} &rarr; ${escapeHtml(t.currentWeek)}`
+        : escapeHtml(t.currentWeek);
+      const rowCls = t.done
+        ? 'border-t border-slate-100 dark:border-slate-700 bg-emerald-50/40 dark:bg-emerald-950/20'
+        : 'border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/50';
+      return `<tr class="${rowCls}">
+        ${renderHealthTaskMainCellHtml(t, isLocked)}
+        ${renderHealthTaskOwnerCellHtml(t, db, peopleLookup, isLocked)}
+        <td class="py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
+        <td class="py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
+        <td class="py-1.5 pr-2 align-top font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap" data-sort-value="${escapeHtml(t.currentWeek)}">${weekCellHtml}</td>
+        ${renderHealthTaskStatusCellHtml(t, nowWk)}
+        ${renderHealthTaskActionsCellHtml(t, isLocked)}
+      </tr>`;
+    }).join('');
+
+    const openSectionHtml = showOpenSec ? `<div class="space-y-1.5">
+      <div class="pp-ht-sec-hdr">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">&#9744; Open &amp; Rolled Tasks (${filteredOpen.length})</span>
+        <span class="text-[10px] text-slate-400">Rolled tasks stay highlighted with &#8635;; checked tasks stay visible until you switch menus</span>
+      </div>
+      ${openRowsHtml
+        ? `<div class="overflow-x-auto max-h-[420px] overflow-y-auto"><table data-pp-health-tasks-table="open" class="w-full text-xs text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-400"><th class="pb-1.5 pr-2">Open Task</th><th class="pb-1.5 pr-2">Owner</th><th class="pb-1.5 pr-2">Department</th><th class="pb-1.5 pr-2">Project</th><th class="pb-1.5 pr-2">Week</th><th class="pb-1.5 pr-2">Status</th><th class="pb-1.5 text-right">Actions</th></tr></thead><tbody>${openRowsHtml}</tbody></table></div>`
+        : `<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold px-1">${hasActiveFilters ? 'No open or rolled tasks match the active filters.' : '&#10003; All deliverables in the selected scope are completed.'}</div>`}
+    </div>` : '';
+
     return `<div id="ppHealthTasksCard" class="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Weekly Task Execution (Say-Do &amp; Rollover Tracker)</h3>
-          <p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate and unchecked tasks automatically carried forward across weeks.</p>
+          <p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate, owner accountability, open WIP, and rolled tasks still open.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
-          <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
-          ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
+        <div class="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+          <span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
+          <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold">${openTasks.length} Open</span>
+          <span class="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
+          ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
+          ${allStats.blockedOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 font-extrabold">${allStats.blockedOpen} Blocked</span>` : ''}
+          ${unassignedOpenCount > 0 ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-bold">${unassignedOpenCount} Unassigned</span>` : ''}
+          ${!isLocked && triageTotal > 0 ? `<button type="button" onclick="typeof ppOpenCarryOverTriageModal==='function'&&ppOpenCarryOverTriageModal(${scopeDeptAttr})" title="Open Rolled & Blocker Triage Queue" class="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Triage (${triageTotal})</button>` : ''}
+          <button type="button" onclick="ppHealthExportTasksCsv()" title="Export filtered open tasks to CSV" class="px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">Export CSV</button>
         </div>
       </div>
-      ${agingRows ? `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-400"><th class="pb-1.5 pr-2">Carried-Over Open Task</th><th class="pb-1.5 pr-2">Department</th><th class="pb-1.5 pr-2">Project</th><th class="pb-1.5 pr-2">Origin &rarr; Current</th><th class="pb-1.5 text-right">Rolls</th></tr></thead><tbody>${agingRows}</tbody></table></div>` : '<div class="text-xs text-emerald-700 font-semibold">&#10003; No carried-over open tasks in the selected scope.</div>'}
+
+      ${trendHtml}
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Task tracker view">
+          ${viewTabBtn('all', 'All Sections')}
+          ${viewTabBtn('owners', `By Owner (${ownerRows.length})`)}
+          ${viewTabBtn('open', `Open & Rolled (${filteredOpen.length})`)}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select id="ppHealthTasksOwnerFilter" onchange="ppHealthSetTasksOwner(this.value)" aria-label="Filter tasks by owner"
+            class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+            ${ownerSelectOptsHtml}
+          </select>
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filter open tasks by status">
+            ${statusChipBtn('all', 'All Open')}
+            ${statusChipBtn('rolled', `Rolled (${rolledOpenCount})`)}
+            ${statusChipBtn('blocked', 'Blocked')}
+            ${statusChipBtn('thisWeek', 'This Wk')}
+            ${statusChipBtn('upcoming', 'Upcoming')}
+          </div>
+          <input id="ppHealthTasksSearch" type="search" value="${escapeHtml(healthTasksState.search)}" oninput="ppHealthSetTasksSearch(this.value)"
+            placeholder="Search tasks, owners..." aria-label="Search open tasks"
+            class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-800 dark:text-slate-100 w-40 sm:w-44" />
+          ${hasActiveFilters ? `<button type="button" onclick="ppHealthResetTasksFilters()" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10.5px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Reset</button>` : ''}
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        ${ownersSectionHtml}
+        ${openSectionHtml}
+      </div>
     </div>`;
+  }
+
+  /* ---------- Health Tasks Widget Interactive Handlers & CSV Export ---------- */
+  function ppRefreshHealthTasksCard() {
+    if (typeof document === 'undefined') return false;
+    const card = document.getElementById('ppHealthTasksCard');
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!card || !db) return false;
+
+    const activeEl = document.activeElement;
+    const keepSearchFocus = activeEl && activeEl.id === 'ppHealthTasksSearch';
+    const selStart = keepSearchFocus && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+    const selEnd = keepSearchFocus && typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null;
+
+    const { periods, filteredDepts, filteredProjs } = getHealthTaskFilterContext(db);
+    const html = ppRenderHealthTasksWidget(db, periods, filteredDepts, filteredProjs);
+    if (html) {
+      card.outerHTML = html;
+      if (keepSearchFocus) {
+        const nextSearch = document.getElementById('ppHealthTasksSearch');
+        if (nextSearch && typeof nextSearch.focus === 'function') {
+          nextSearch.focus();
+          if (selStart !== null && typeof nextSearch.setSelectionRange === 'function') {
+            try { nextSearch.setSelectionRange(selStart, selEnd); } catch (_e) {}
+          }
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function ppHealthSetTasksView(view) {
+    if (view === 'rolled') {
+      healthTasksState.view = 'open';
+      healthTasksState.status = 'rolled';
+    } else {
+      healthTasksState.view = ['all', 'owners', 'open'].includes(view) ? view : 'all';
+    }
+    ppRefreshHealthTasksCard();
+  }
+
+  function ppHealthSetTasksOwner(owner) {
+    healthTasksState.owner = owner ? String(owner) : 'all';
+    ppRefreshHealthTasksCard();
+  }
+
+  function ppHealthToggleOwnerFilter(ownerKey) {
+    if (!ownerKey) return;
+    const cur = healthTasksState.owner === 'all'
+      ? 'all'
+      : (healthTasksState.owner === '__unassigned__' ? '__unassigned__' : normalizeOwnerKey(healthTasksState.owner));
+    const target = ownerKey === '__unassigned__' ? '__unassigned__' : normalizeOwnerKey(ownerKey);
+    healthTasksState.owner = (cur === target) ? 'all' : ownerKey;
+    ppRefreshHealthTasksCard();
+  }
+
+  function ppHealthSetTasksStatus(status) {
+    healthTasksState.status = ['all', 'rolled', 'blocked', 'thisWeek', 'upcoming'].includes(status) ? status : 'all';
+    ppRefreshHealthTasksCard();
+  }
+
+  function ppHealthSetTasksSearch(query) {
+    healthTasksState.search = String(query || '').slice(0, 120);
+    ppRefreshHealthTasksCard();
+  }
+
+  function ppHealthResetTasksFilters() {
+    healthTasksState.view = 'all';
+    healthTasksState.owner = 'all';
+    healthTasksState.status = 'all';
+    healthTasksState.search = '';
+    ppRefreshHealthTasksCard();
+  }
+
+  function ppHealthToggleTaskDone(taskId) {
+    if (isHealthTaskEditLocked() || !taskId) return null;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    const wasDone = Boolean(task && task.done);
+    if (!wasDone) healthSessionCheckedTaskIds.add(taskId);
+    else healthSessionCheckedTaskIds.delete(taskId);
+    const res = ppToggleAllocationTask(taskId);
+    if (!res) {
+      if (!wasDone) healthSessionCheckedTaskIds.delete(taskId);
+      else healthSessionCheckedTaskIds.add(taskId);
+    }
+    return res;
+  }
+
+  function ppHealthClearSessionCheckedTasks(refreshCard = false) {
+    if (!healthSessionCheckedTaskIds.size) return false;
+    healthSessionCheckedTaskIds.clear();
+    if (refreshCard) ppRefreshHealthTasksCard();
+    return true;
+  }
+
+  function ppHealthSetTaskOwner(taskId, owner) {
+    if (isHealthTaskEditLocked() || !taskId) return null;
+    return ppUpdateAllocationTaskMeta(taskId, { owner: owner || '' });
+  }
+
+  function ppHealthToggleTaskBlocked(taskId) {
+    if (isHealthTaskEditLocked() || !taskId) return null;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (!task) return null;
+    return ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
+  }
+
+  function ppHealthDeferTask(taskId) {
+    if (isHealthTaskEditLocked() || !taskId) return null;
+    const res = ppDeferAllocationTask(taskId, 1);
+    if (res && typeof showToast === 'function') {
+      showToast(`Deferred task to ${res.currentWeek}`, 'info', { undoable: true });
+    }
+    return res;
+  }
+
+  function ppHealthOpenTaskCell(deptId, projId, currentWeek) {
+    if (isHealthTaskEditLocked() || !deptId || !projId) return false;
+    if (typeof openAllocationModal !== 'function') return false;
+    let targetPeriod = currentWeek || '';
+    if (typeof ui !== 'undefined' && ui && ui.timeUnit === 'month' && isValidWeekKey(currentWeek) && typeof isoWeekKeyToMonday === 'function') {
+      const mon = isoWeekKeyToMonday(currentWeek);
+      if (mon && !Number.isNaN(mon.getTime())) {
+        const y = mon.getUTCFullYear();
+        const m = String(mon.getUTCMonth() + 1).padStart(2, '0');
+        targetPeriod = `${y}-${m}`;
+      }
+    }
+    openAllocationModal(deptId, projId, targetPeriod);
+    return true;
+  }
+
+  function csvQuoteField(val) {
+    const s = String(val ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function ppHealthBuildTasksCsv(db, tasks, todayWeek) {
+    const nowWk = safeTodayWeek(todayWeek);
+    const peopleLookup = buildPeopleLookup(db);
+    const deptMap = new Map(((db && db.departments) || []).map(d => [d.id, d]));
+    const projMap = new Map(((db && db.projects) || []).map(p => [p.id, p]));
+    const headers = [
+      'Task', 'Owner', 'Owner Code', 'Department', 'Project',
+      'Origin Week', 'Target Week', 'Status', 'Rolls', 'Blocked', 'Blocker Note', 'Carry-Over Reason',
+    ];
+    const rows = [headers.map(csvQuoteField).join(',')];
+    (tasks || []).forEach(raw => {
+      if (!raw) return;
+      const t = ppGetEffectiveTaskState(raw, nowWk) || raw;
+      const d = deptMap.get(t.deptId);
+      const p = projMap.get(t.projectId);
+      const person = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
+      const rollN = Number(t.rollCount) || 0;
+      const statusLabel = t.done
+        ? 'Done'
+        : (t.dropped
+            ? 'Dropped'
+            : (rollN > 0 ? 'Rolled' : (t.currentWeek === nowWk ? 'This Week' : (ppWeeksBetweenIsoWeeks(nowWk, t.currentWeek) > 0 ? 'Upcoming' : 'Open'))));
+      rows.push([
+        t.text || '',
+        t.owner || 'Unassigned',
+        person ? (person.code || '') : '',
+        d ? `[${d.code}] ${d.name}` : (t.deptId || ''),
+        p ? `[${p.code}] ${p.name}` : (t.projectId || ''),
+        t.originWeek || '',
+        t.currentWeek || '',
+        statusLabel,
+        rollN,
+        t.blocked ? 'Yes' : 'No',
+        t.blockerNote || '',
+        t.carryReason || '',
+      ].map(csvQuoteField).join(','));
+    });
+    return '\ufeff' + rows.join('\r\n');
+  }
+
+  async function ppHealthExportTasksCsv() {
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db) return null;
+    const ctx = lastHealthWidgetCtx || {};
+    const deptIds = Array.isArray(ctx.deptIds) ? ctx.deptIds : (db.departments || []).map(d => d.id);
+    const projIds = Array.isArray(ctx.projIds) ? ctx.projIds : (db.projects || []).filter(p => p && !p.archived).map(p => p.id);
+    const { nowWk, filteredOpenForCsv } = computeFilteredHealthTaskLists(db, deptIds, projIds);
+    const exportList = filteredOpenForCsv;
+    if (!exportList.length) {
+      if (typeof showToast === 'function') showToast('No matching open tasks to export.', 'warning');
+      return null;
+    }
+    const csv = ppHealthBuildTasksCsv(db, exportList, nowWk);
+    const filename = `pulseplan-weekly-tasks-${nowWk}.csv`;
+    if (typeof shareOrDownloadFile === 'function' && typeof Blob !== 'undefined') {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      await shareOrDownloadFile(blob, filename, 'text/csv', 'PulsePlan Weekly Tasks Export');
+    }
+    return csv;
   }
 
   // Expose public API cleanly on globalThis
@@ -1419,6 +2583,8 @@
   globalThis.ppGetCellTasks = ppGetCellTasks;
   globalThis.ppMatchesTaskFilter = ppMatchesTaskFilter;
   globalThis.ppComputeWeeklyTaskStats = ppComputeWeeklyTaskStats;
+  globalThis.ppComputeOwnerTaskBreakdown = ppComputeOwnerTaskBreakdown;
+  globalThis.ppComputeWeeklySayDoTrend = ppComputeWeeklySayDoTrend;
   globalThis.ppRenderInlineCellTasksHtml = ppRenderInlineCellTasksHtml;
   globalThis.ppRenderWeeklyTaskSummaryBar = ppRenderWeeklyTaskSummaryBar;
   globalThis.ppRenderRowTaskSummaryHtml = ppRenderRowTaskSummaryHtml;
@@ -1448,4 +2614,25 @@
   globalThis.ppMoveOrCopyCellTasks = ppMoveOrCopyCellTasks;
   globalThis.ppShiftProjectAllocationTasks = ppShiftProjectAllocationTasks;
   globalThis.ppRenderHealthTasksWidget = ppRenderHealthTasksWidget;
+  globalThis.ppRefreshHealthTasksCard = ppRefreshHealthTasksCard;
+  globalThis.ppHealthSetTasksView = ppHealthSetTasksView;
+  globalThis.ppHealthSetTasksOwner = ppHealthSetTasksOwner;
+  globalThis.ppHealthToggleOwnerFilter = ppHealthToggleOwnerFilter;
+  globalThis.ppHealthSetTasksStatus = ppHealthSetTasksStatus;
+  globalThis.ppHealthSetTasksSearch = ppHealthSetTasksSearch;
+  globalThis.ppHealthResetTasksFilters = ppHealthResetTasksFilters;
+  globalThis.ppHealthToggleTaskDone = ppHealthToggleTaskDone;
+  globalThis.ppHealthClearSessionCheckedTasks = ppHealthClearSessionCheckedTasks;
+  globalThis.ppHealthSetTaskOwner = ppHealthSetTaskOwner;
+  globalThis.ppHealthToggleTaskBlocked = ppHealthToggleTaskBlocked;
+  globalThis.ppHealthDeferTask = ppHealthDeferTask;
+  globalThis.ppHealthOpenTaskCell = ppHealthOpenTaskCell;
+  globalThis.ppHealthBuildTasksCsv = ppHealthBuildTasksCsv;
+  globalThis.ppHealthExportTasksCsv = ppHealthExportTasksCsv;
+  globalThis.ppInlineToggleTaskBlocked = ppInlineToggleTaskBlocked;
+  globalThis.ppOpenInlineTaskOwnerMenu = ppOpenInlineTaskOwnerMenu;
+  globalThis.ppOpenInlineTaskBlockerNote = ppOpenInlineTaskBlockerNote;
+  globalThis.ppOpenInlineTaskRollNote = ppOpenInlineTaskRollNote;
+  globalThis.ppSaveInlineCellNote = ppSaveInlineCellNote;
+  globalThis.ppOpenInlineNoteInput = ppOpenInlineNoteInput;
 })();

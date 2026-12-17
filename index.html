@@ -56,6 +56,7 @@ img, video { max-width: 100%; height: auto; }
 .bg-amber-50\/50 { background-color: rgba(255, 251, 235, 0.5); }
 .bg-amber-50\/60 { background-color: rgba(255, 251, 235, 0.6); }
 .bg-amber-50\/70 { background-color: rgba(255, 251, 235, 0.7); }
+.bg-amber-50\/75 { background-color: rgba(255, 251, 235, 0.75); }
 .bg-amber-50\/80 { background-color: rgba(255, 251, 235, 0.8); }
 .bg-amber-500 { background-color: #f59e0b; }
 .bg-amber-600 { background-color: #d97706; }
@@ -66,6 +67,7 @@ img, video { max-width: 100%; height: auto; }
 .bg-emerald-50\/50 { background-color: rgba(236, 253, 245, 0.5); }
 .bg-emerald-50\/60 { background-color: rgba(236, 253, 245, 0.6); }
 .bg-emerald-50\/70 { background-color: rgba(236, 253, 245, 0.7); }
+.bg-emerald-50\/75 { background-color: rgba(236, 253, 245, 0.75); }
 .bg-emerald-50\/80 { background-color: rgba(236, 253, 245, 0.8); }
 .bg-emerald-500 { background-color: #10b981; }
 .bg-emerald-600 { background-color: #059669; }
@@ -139,6 +141,7 @@ img, video { max-width: 100%; height: auto; }
 .border-emerald-200 { border-color: #a7f3d0; }
 .border-emerald-300 { border-color: #6ee7b7; }
 .border-indigo-200 { border-color: #c7d2fe; }
+.border-indigo-200\/90 { border-color: rgba(199, 210, 254, 0.9); }
 .border-indigo-300 { border-color: #a5b4fc; }
 .border-indigo-400 { border-color: #818cf8; }
 .border-indigo-600 { border-color: #4f46e5; }
@@ -251,6 +254,8 @@ img, video { max-width: 100%; height: auto; }
 .max-h-72 { max-height: 18rem; }
 .max-h-80 { max-height: 20rem; }
 .max-h-96 { max-height: 24rem; }
+.max-h-\[280px\] { max-height: 280px; }
+.max-h-\[420px\] { max-height: 420px; }
 .max-h-\[42dvh\] { max-height: 42dvh; }
 .max-h-\[440px\] { max-height: 440px; }
 .max-h-\[55dvh\] { max-height: 55dvh; }
@@ -266,6 +271,8 @@ img, video { max-width: 100%; height: auto; }
 .max-w-\[140px\] { max-width: 140px; }
 .max-w-\[155px\] { max-width: 155px; }
 .max-w-\[160px\] { max-width: 160px; }
+.max-w-\[165px\] { max-width: 165px; }
+.max-w-\[170px\] { max-width: 170px; }
 .max-w-\[175px\] { max-width: 175px; }
 .max-w-\[180px\] { max-width: 180px; }
 .max-w-\[62px\] { max-width: 62px; }
@@ -292,7 +299,10 @@ img, video { max-width: 100%; height: auto; }
 .min-w-\[150px\] { min-width: 150px; }
 .min-w-\[160px\] { min-width: 160px; }
 .min-w-\[170px\] { min-width: 170px; }
+.min-w-\[180px\] { min-width: 180px; }
 .min-w-\[200px\] { min-width: 200px; }
+.min-w-\[220px\] { min-width: 220px; }
+.min-w-\[26px\] { min-width: 26px; }
 .min-w-\[28px\] { min-width: 28px; }
 .min-w-\[480px\] { min-width: 480px; }
 .min-w-\[56px\] { min-width: 56px; }
@@ -315,6 +325,7 @@ img, video { max-width: 100%; height: auto; }
 .relative { position: relative; }
 .ring-1 { box-shadow: 0 0 0 1px var(--tw-ring-color, rgba(59, 130, 246, 0.5)); }
 .ring-2 { box-shadow: 0 0 0 2px var(--tw-ring-color, rgba(59, 130, 246, 0.5)); }
+.ring-indigo-500 { --tw-ring-color: #6366f1; }
 .ring-slate-100 { --tw-ring-color: #f1f5f9; }
 .ring-white\/40 { --tw-ring-color: rgba(255, 255, 255, 0.4); }
 .ring-white\/70 { --tw-ring-color: rgba(255, 255, 255, 0.7); }
@@ -372,6 +383,7 @@ img, video { max-width: 100%; height: auto; }
 .text-emerald-800 { color: #065f46; }
 .text-emerald-900 { color: #064e3b; }
 .text-emerald-900\/75 { color: rgba(6, 78, 59, 0.75); }
+.text-emerald-950 { color: #022c22; }
 .text-indigo-100 { color: #e0e7ff; }
 .text-indigo-300 { color: #a5b4fc; }
 .text-indigo-400 { color: #818cf8; }
@@ -436,11 +448,13 @@ img, video { max-width: 100%; height: auto; }
 .w-16 { width: 4rem; }
 .w-2 { width: 0.5rem; }
 .w-2\.5 { width: 0.625rem; }
+.w-20 { width: 5rem; }
 .w-24 { width: 6rem; }
 .w-3 { width: 0.75rem; }
 .w-3\.5 { width: 0.875rem; }
 .w-4 { width: 1rem; }
 .w-4\.5 { width: 1.125rem; }
+.w-40 { width: 10rem; }
 .w-5 { width: 1.25rem; }
 .w-56 { width: 14rem; }
 .w-6 { width: 1.5rem; }
@@ -573,22 +587,59 @@ img, video { max-width: 100%; height: auto; }
 .right-4 { right: 1rem; }
 .top-0 { top: 0px; }
 .top-1\.5 { top: 0.375rem; }
+html.dark .dark\:bg-amber-900\/50 { background-color: rgba(120, 53, 15, 0.5); }
 html.dark .dark\:bg-amber-950\/20 { background-color: rgba(69, 26, 3, 0.2); }
+html.dark .dark\:bg-amber-950\/30 { background-color: rgba(69, 26, 3, 0.3); }
+html.dark .dark\:bg-amber-950\/40 { background-color: rgba(69, 26, 3, 0.4); }
+html.dark .dark\:bg-emerald-950\/20 { background-color: rgba(2, 44, 34, 0.2); }
+html.dark .dark\:bg-emerald-950\/40 { background-color: rgba(2, 44, 34, 0.4); }
+html.dark .dark\:bg-indigo-600 { background-color: #4f46e5; }
+html.dark .dark\:bg-indigo-950\/30 { background-color: rgba(30, 27, 75, 0.3); }
+html.dark .dark\:bg-indigo-950\/40 { background-color: rgba(30, 27, 75, 0.4); }
+html.dark .dark\:bg-indigo-950\/50 { background-color: rgba(30, 27, 75, 0.5); }
 html.dark .dark\:bg-rose-950\/20 { background-color: rgba(76, 5, 25, 0.2); }
+html.dark .dark\:bg-rose-950\/40 { background-color: rgba(76, 5, 25, 0.4); }
+html.dark .dark\:bg-rose-950\/50 { background-color: rgba(76, 5, 25, 0.5); }
+html.dark .dark\:bg-rose-950\/60 { background-color: rgba(76, 5, 25, 0.6); }
+html.dark .dark\:bg-slate-700 { background-color: #334155; }
+html.dark .dark\:bg-slate-800 { background-color: #1e293b; }
 html.dark .dark\:bg-slate-800\/60 { background-color: rgba(30, 41, 59, 0.6); }
 html.dark .dark\:bg-slate-800\/80 { background-color: rgba(30, 41, 59, 0.8); }
 html.dark .dark\:bg-slate-900 { background-color: #0f172a; }
+html.dark .dark\:bg-slate-900\/40 { background-color: rgba(15, 23, 42, 0.4); }
+html.dark .dark\:bg-slate-950 { background-color: #020617; }
+html.dark .dark\:bg-teal-950\/40 { background-color: rgba(4, 47, 46, 0.4); }
+html.dark .dark\:border-amber-700 { border-color: #b45309; }
+html.dark .dark\:border-amber-800 { border-color: #92400e; }
 html.dark .dark\:border-amber-800\/60 { border-color: rgba(146, 64, 14, 0.6); }
 html.dark .dark\:border-amber-800\/70 { border-color: rgba(146, 64, 14, 0.7); }
+html.dark .dark\:border-emerald-800 { border-color: #065f46; }
+html.dark .dark\:border-indigo-500 { border-color: #6366f1; }
 html.dark .dark\:border-indigo-800 { border-color: #3730a3; }
+html.dark .dark\:border-rose-700 { border-color: #be123c; }
 html.dark .dark\:border-rose-800\/70 { border-color: rgba(159, 18, 57, 0.7); }
 html.dark .dark\:border-rose-900\/50 { border-color: rgba(136, 19, 55, 0.5); }
+html.dark .dark\:border-slate-600 { border-color: #475569; }
 html.dark .dark\:border-slate-700 { border-color: #334155; }
+html.dark .dark\:border-slate-700\/80 { border-color: rgba(51, 65, 85, 0.8); }
+html.dark .dark\:border-teal-800 { border-color: #115e59; }
 html.dark .dark\:text-amber-200 { color: #fde68a; }
+html.dark .dark\:text-amber-300 { color: #fcd34d; }
+html.dark .dark\:text-emerald-200 { color: #a7f3d0; }
+html.dark .dark\:text-emerald-300 { color: #6ee7b7; }
+html.dark .dark\:text-indigo-200 { color: #c7d2fe; }
 html.dark .dark\:text-indigo-300 { color: #a5b4fc; }
+html.dark .dark\:text-rose-200 { color: #fecdd3; }
+html.dark .dark\:text-rose-300 { color: #fda4af; }
 html.dark .dark\:text-slate-100 { color: #f1f5f9; }
 html.dark .dark\:text-slate-200 { color: #e2e8f0; }
 html.dark .dark\:text-slate-300 { color: #cbd5e1; }
+html.dark .dark\:text-slate-400 { color: #94a3b8; }
+html.dark .dark\:text-slate-600 { color: #475569; }
+html.dark .dark\:text-teal-200 { color: #99f6e4; }
+html.dark .dark\:hover\:bg-slate-800:hover { background-color: #1e293b; }
+html.dark .dark\:hover\:bg-slate-800\/50:hover { background-color: rgba(30, 41, 59, 0.5); }
+html.dark .dark\:hover\:bg-slate-800\/60:hover { background-color: rgba(30, 41, 59, 0.6); }
 .group\/cell:hover .group-hover\/cell\:opacity-100 { opacity: 1; }
 .group\/col:hover .group-hover\/col\:opacity-100 { opacity: 1; }
 .group\/pill:hover .group-hover\/pill\:opacity-100 { opacity: 1; }
@@ -609,6 +660,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 .hover\:bg-indigo-50\/70:hover { background-color: rgba(238, 242, 255, 0.7); }
 .hover\:bg-indigo-700:hover { background-color: #4338ca; }
 .hover\:bg-rose-100:hover { background-color: #ffe4e6; }
+.hover\:bg-rose-200:hover { background-color: #fecdd3; }
 .hover\:bg-rose-50:hover { background-color: #fff1f2; }
 .hover\:bg-rose-600:hover { background-color: #e11d48; }
 .hover\:bg-rose-700:hover { background-color: #be123c; }
@@ -620,6 +672,7 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 .hover\:bg-slate-200:hover { background-color: #e2e8f0; }
 .hover\:bg-slate-200\/80:hover { background-color: rgba(226, 232, 240, 0.8); }
 .hover\:bg-slate-50:hover { background-color: #f8fafc; }
+.hover\:bg-slate-50\/60:hover { background-color: rgba(248, 250, 252, 0.6); }
 .hover\:bg-slate-50\/70:hover { background-color: rgba(248, 250, 252, 0.7); }
 .hover\:bg-slate-800:hover { background-color: #1e293b; }
 .hover\:bg-teal-100:hover { background-color: #ccfbf1; }
@@ -717,12 +770,14 @@ html.dark .dark\:text-slate-300 { color: #cbd5e1; }
 .sm\:text-xl { font-size: 1.25rem; line-height: 1.75rem; }
 .sm\:text-xs { font-size: 0.75rem; line-height: 1rem; }
 .sm\:w-36 { width: 9rem; }
+.sm\:w-44 { width: 11rem; }
 .sm\:w-48 { width: 12rem; }
 .sm\:w-52 { width: 13rem; }
 .sm\:w-8 { width: 2rem; }
 .sm\:w-auto { width: auto; }
 .sm\:flex { display: flex; }
 .sm\:inline { display: inline; }
+.sm\:inline-block { display: inline-block; }
 .sm\:inline-flex { display: inline-flex; }
 .sm\:p-4 { padding: 1rem; }
 .sm\:p-5 { padding: 1.25rem; }
@@ -5564,7 +5619,7 @@ Skip to main workspace
 <circle class="pp-splash-beacon" cx="33.5" cy="20.5" r="2.3" fill="#34d399"/>
 </svg>
 </div>
-<div class="pp-splash-pill">v10.1-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
+<div class="pp-splash-pill">v10.2-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
 <h2 id="ppSplashTitle" class="pp-splash-title">PulsePlanSecure</h2>
 <p class="pp-splash-motto">Plan Every Team, Schedule &amp; Cost &mdash; 100% Local, Zero Cloud.</p>
 <div id="ppSplashMobileNotice" class="pp-splash-mobile-notice" role="note" aria-label="Mobile screen notice">
@@ -7226,7 +7281,7 @@ yellowFte: 1.0,
 redFte: 2.5,
 style: 'glass', 
 };
-const PULSEPLAN_BUILD_ID = '2026-12-15-v10.1';
+const PULSEPLAN_BUILD_ID = '2026-12-17-v10.2';
 const ppHooks = (typeof globalThis !== 'undefined' && globalThis.ppHooks) ? globalThis.ppHooks : (() => {
 const _listeners = Object.create(null);
 const bus = {
@@ -11071,13 +11126,17 @@ return `
 <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${mobileFixBtn}
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No allocations in this period.</p>'}
-<div class="grid grid-cols-3 gap-1.5 pt-1">
+<div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+<div class="grid grid-cols-4 gap-1.5">
+<button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${selectedPk}', event)"
+                      class="min-h-[40px] px-1 rounded-xl bg-indigo-600 text-white text-[11px] font-bold truncate">+ Quick</button>
 <button type="button" onclick="openAllocationModal('${row.id}', '', '${selectedPk}')"
-                    class="min-h-[40px] px-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold truncate">+ Allocate</button>
+                      class="min-h-[40px] px-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold truncate">+ Allocate</button>
 <button type="button" onclick="openCapacityModal('${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold truncate">Capacity</button>
+                      class="min-h-[40px] px-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold truncate">Capacity</button>
 <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold truncate">Notes</button>
+                      class="min-h-[40px] px-1 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold truncate">Notes</button>
+</div>
 </div>
 </div>
 </details>`;
@@ -11232,11 +11291,15 @@ return `
 <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No departments assigned in this period.</p>'}
                 ${msHtml}
-<div class="grid grid-cols-2 gap-1.5 pt-1">
+<div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+<div class="grid grid-cols-3 gap-1.5">
+<button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${selectedPk}', event)"
+                      class="min-h-[40px] px-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
 <button type="button" onclick="openAllocationModal('', '${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold truncate">+ Assign Dept</button>
+                      class="min-h-[40px] px-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold truncate">+ Assign Dept</button>
 <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+                      class="min-h-[40px] px-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+</div>
 </div>
 </div>
 </details>`;
@@ -12306,7 +12369,7 @@ return `
 </div>
 <div class="flex items-center gap-1 shrink-0">
                           ${spotlightBtn}
-<span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+<span ${!isPresent && !isAdminProj && isTasksOnly ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${!isPresent && !isAdminProj && isTasksOnly ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
                           ${delProjBtn}
 </div>
 </div>
@@ -12325,7 +12388,7 @@ return `
 </div>
 <div class="flex items-center gap-1 shrink-0">
                         ${spotlightBtn}
-<span class="text-[10px] font-bold ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+<span ${!isPresent && !isAdminProj && isTasksOnly ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0 ${!isPresent && !isAdminProj && isTasksOnly ? 'cursor-text hover:underline' : ''}">${noteKindLbl}</span>
                         ${delProjBtn}
 </div>
 </div>
@@ -12447,11 +12510,16 @@ const addBtnVisCls = pills
 ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
 : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
 const addBtnHtml = !isPresent
-? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '', '${pk}')"
-                   title="Allocate a project to ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
-<span>+ Add</span>
-</button>`
+? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
+<div class="flex items-center gap-1 ${addBtnVisCls} transition">
+<button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
+                       title="Quick-allocate a project inline without opening the Allocate modal"
+                       class="flex-1 py-1 px-1.5 rounded-lg border border-indigo-200/90 bg-indigo-50/70 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700 focus-visible:opacity-100 transition truncate">+ Quick Alloc</button>
+<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '', '${pk}')"
+                       title="Open full allocation menu for ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
+                       class="py-1 px-2 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 focus-visible:opacity-100 transition shrink-0">+ Add</button>
+</div>
+</div>`
 : '';
 return `
 <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 ${cellToneCls} transition cursor-pointer"
@@ -12917,7 +12985,7 @@ return `
 <span class="truncate font-bold">${escapeHtml(d.name)}</span>
 </div>
 <div class="flex items-center gap-1 shrink-0">
-<span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+<span ${!isPresent && !isAdminProjRow && isTasksOnly ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${!isPresent && !isAdminProjRow && isTasksOnly ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
                           ${delProjAxisBtn}
 </div>
 </div>
@@ -12931,7 +12999,7 @@ return `
 <div class="flex items-center justify-between gap-1.5">
 <span class="truncate font-semibold text-slate-700">${escapeHtml(d.name)}</span>
 <div class="flex items-center gap-1 shrink-0">
-<span class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+<span ${!isPresent && !isAdminProjRow && isTasksOnly ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0 ${!isPresent && !isAdminProjRow && isTasksOnly ? 'cursor-text hover:underline' : ''}">${noteKindLbl}</span>
                         ${delProjAxisBtn}
 </div>
 </div>
@@ -13044,10 +13112,17 @@ const addBtnVisCls = (pills || msHtml)
 ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
 : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
 const addBtnHtml = !isPresent
-? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('', '${row.id}', '${pk}')"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
-<span>${isAdminProjRow ? '+ Add Note' : '+ Add'}</span>
-</button>`
+? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
+<div class="flex items-center gap-1 ${addBtnVisCls} transition">
+<button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
+                       title="${isAdminProjRow ? 'Quick-log a note or task inline' : 'Quick-assign a department inline without opening the Allocate modal'}"
+                       class="flex-1 py-1 px-1.5 rounded-lg border border-indigo-200/90 bg-indigo-50/70 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700 focus-visible:opacity-100 transition truncate">+ Quick Alloc</button>
+<button type="button" onclick="event.stopPropagation(); openAllocationModal('', '${row.id}', '${pk}')"
+                       class="py-1 px-2 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 focus-visible:opacity-100 transition shrink-0">
+                       ${isAdminProjRow ? '+ Add Note' : '+ Add'}
+</button>
+</div>
+</div>`
 : '';
 return `
 <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 matrix-cell-normal transition cursor-pointer"
@@ -13596,6 +13671,229 @@ span.appendChild(input);
 input.focus();
 input.select();
 }
+function getQuickAllocPresets() {
+if (ui.manpowerUnit === 'days') return ui.timeUnit === 'month' ? [5, 10, 20] : [1, 2.5, 5];
+if (ui.manpowerUnit === 'hours') return ui.timeUnit === 'month' ? [40, 80, 160] : [8, 20, 40];
+return [0.25, 0.5, 1];
+}
+function ppQuickInlineAllocate(deptId, projId, periodKey, displayValue, opts = {}) {
+if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return { ok: false, reason: 'locked' };
+const db = getActiveDB();
+if (!db || !deptId || !projId || !periodKey) return { ok: false, reason: 'invalid' };
+const d = (db.departments || []).find(x => x && x.id === deptId);
+const p = (db.projects || []).find(x => x && x.id === projId);
+if (!d || !p) return { ok: false, reason: 'not_found' };
+if (isNonFteProject(p)) {
+const noteTxt = String(opts.noteText || '').trim();
+const taskTxt = String(opts.taskText || '').trim();
+if (noteTxt && typeof ppSaveInlineCellNote === 'function') {
+ppSaveInlineCellNote(deptId, projId, periodKey, noteTxt);
+return { ok: true, mode: 'admin', kind: 'note' };
+}
+if (taskTxt && typeof ppAddAllocationTask === 'function') {
+ppAddAllocationTask(deptId, projId, periodKey, taskTxt, ui.timeUnit);
+return { ok: true, mode: 'admin', kind: 'task' };
+}
+return { ok: false, reason: 'empty_admin_entry' };
+}
+const raw = parseFloat(displayValue);
+if (isNaN(raw) || raw <= 0) return { ok: false, reason: 'invalid_value' };
+const cur = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
+const prevDisp = cur.hasData ? formatValue(fteToDisplayValue(cur.avgFte, periodKey, ui.timeUnit)) : '0';
+const fteVal = displayValueToFte(raw, periodKey, ui.timeUnit, ui.manpowerUnit);
+const nextDispStr = formatValue(raw);
+pushUndoState(`Quick allocate [${d.code} -> ${p.code}]`);
+setAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, fteVal, db);
+if (typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
+recordChange('Allocation', `Quick allocated [${d.code} -> ${p.code}] ${nextDispStr} in ${periodKey}`, {
+entity: `${d.code} \u2192 ${p.code}`,
+details: [
+{ field: 'Allocation', before: prevDisp, after: nextDispStr },
+{ field: 'Period', before: '', after: periodKey },
+],
+});
+if (typeof triggerHaptic === 'function') triggerHaptic(8);
+renderAll();
+showToast(`Allocated [${d.code} \u2192 ${p.code}] ${nextDispStr}`, 'success', { undoable: true });
+return { ok: true, fte: fteVal, displayValue: raw };
+}
+function ppOpenInlineQuickAlloc(axis, fixedRowId, periodKey, ev) {
+if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return false;
+const slotKey = `${axis}::${fixedRowId}::${periodKey}`;
+const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-quick-alloc-slot]'))
+|| document.querySelector(`[data-pp-quick-alloc-slot="${CSS.escape(slotKey)}"]`);
+if (!slot) return false;
+const existing = slot.querySelector('.pp-quick-alloc-box');
+if (existing) { existing.remove(); return true; }
+document.querySelectorAll('.pp-quick-alloc-box').forEach(el => el.remove());
+const db = getActiveDB();
+const prevPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, -1) : addWeeksToWeekKey(periodKey, -1);
+const isDeptAxis = axis === 'department';
+const candidates = isDeptAxis
+? getSortedProjects(db).filter(p => p && !p.archived && (ui.includeTentative || !p.tentative))
+: getSortedDepartments(db);
+if (!candidates.length) {
+if (typeof showToast === 'function') showToast(`No ${isDeptAxis ? 'projects' : 'departments'} available to allocate.`, 'warning');
+return false;
+}
+const prevPills = [];
+const allocRows = [];
+candidates.forEach(item => {
+const dId = isDeptAxis ? fixedRowId : item.id;
+const pId = isDeptAxis ? item.id : fixedRowId;
+const curAlloc = getAllocationForPeriod(dId, pId, periodKey, ui.timeUnit, db.allocations);
+const prevAlloc = prevPk ? getAllocationForPeriod(dId, pId, prevPk, ui.timeUnit, db.allocations) : { hasData: false };
+const projObj = isDeptAxis ? item : (db.projects || []).find(pr => pr && pr.id === pId);
+if (!curAlloc.hasData && prevAlloc.hasData && projObj && !isNonFteProject(projObj) && prevPills.length < 4) {
+const dispNum = Math.round(fteToDisplayValue(prevAlloc.avgFte, periodKey, ui.timeUnit, ui.manpowerUnit) * 100) / 100;
+if (dispNum > 0) prevPills.push({ deptId: dId, projId: pId, code: item.code, dispNum, label: formatValue(dispNum) });
+}
+allocRows.push({ item, allocated: curAlloc.hasData });
+});
+allocRows.sort((a, b) => (a.allocated ? 1 : 0) - (b.allocated ? 1 : 0));
+const presets = getQuickAllocPresets();
+const defaultVal = presets[1] ?? presets[0];
+const { step } = getManpowerStep(ui.manpowerUnit);
+const box = document.createElement('div');
+box.className = 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
+box.setAttribute('onclick', 'event.stopPropagation()');
+box.setAttribute('onmousedown', 'event.stopPropagation()');
+if (prevPills.length) {
+const copyBar = document.createElement('div');
+copyBar.className = 'flex flex-wrap items-center gap-1';
+const copyLbl = document.createElement('span');
+copyLbl.className = 'text-[9.5px] font-bold uppercase tracking-wider text-slate-400';
+copyLbl.textContent = 'Copy prev:';
+copyBar.appendChild(copyLbl);
+prevPills.forEach(pp => {
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'px-1.5 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-[9.5px] transition';
+btn.textContent = `${pp.code} ${pp.label}`;
+btn.title = `Allocate ${pp.code} with ${pp.label} (copied from ${prevPk})`;
+btn.addEventListener('click', (e) => {
+e.stopPropagation();
+ppQuickInlineAllocate(pp.deptId, pp.projId, periodKey, pp.dispNum);
+});
+copyBar.appendChild(btn);
+});
+box.appendChild(copyBar);
+}
+const sel = document.createElement('select');
+sel.className = 'w-full px-1.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100';
+sel.setAttribute('aria-label', isDeptAxis ? 'Select project to quick-allocate' : 'Select department to quick-assign');
+allocRows.forEach(({ item, allocated }) => {
+const opt = document.createElement('option');
+opt.value = item.id;
+opt.textContent = `[${item.code}] ${item.name}${allocated ? ' (set)' : ''}`;
+sel.appendChild(opt);
+});
+sel.addEventListener('click', (e) => e.stopPropagation());
+box.appendChild(sel);
+const ctrlArea = document.createElement('div');
+ctrlArea.className = 'space-y-1';
+box.appendChild(ctrlArea);
+const getTargetIds = () => (isDeptAxis ? [fixedRowId, sel.value] : [sel.value, fixedRowId]);
+const renderControlsForSelection = () => {
+ctrlArea.innerHTML = '';
+const [dId, pId] = getTargetIds();
+const projObj = (db.projects || []).find(pr => pr && pr.id === pId);
+const isAdminTarget = Boolean(projObj && isNonFteProject(projObj));
+if (isAdminTarget) {
+const row = document.createElement('div');
+row.className = 'flex items-center gap-1';
+const noteInp = document.createElement('input');
+noteInp.type = 'text';
+noteInp.placeholder = 'Admin note... (Enter)';
+noteInp.maxLength = 300;
+noteInp.className = 'flex-1 min-w-0 px-1.5 py-1 rounded-lg border border-indigo-300 bg-white dark:bg-slate-950 text-[11px]';
+const commitAdmin = () => {
+if (!noteInp.value.trim()) { noteInp.focus(); return; }
+ppQuickInlineAllocate(dId, pId, periodKey, 0, { noteText: noteInp.value.trim() });
+};
+noteInp.addEventListener('keydown', (e) => {
+e.stopPropagation();
+if (e.key === 'Enter') { e.preventDefault(); commitAdmin(); }
+else if (e.key === 'Escape') { e.preventDefault(); box.remove(); }
+});
+const addBtn = document.createElement('button');
+addBtn.type = 'button';
+addBtn.className = 'px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0';
+addBtn.textContent = 'Save';
+addBtn.addEventListener('click', (e) => { e.stopPropagation(); commitAdmin(); });
+const closeBtn = document.createElement('button');
+closeBtn.type = 'button';
+closeBtn.className = 'px-1.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 text-[10px] font-bold shrink-0';
+closeBtn.textContent = '\u00d7';
+closeBtn.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); });
+row.appendChild(noteInp);
+row.appendChild(addBtn);
+row.appendChild(closeBtn);
+ctrlArea.appendChild(row);
+return;
+}
+const presetRow = document.createElement('div');
+presetRow.className = 'flex flex-wrap items-center gap-1';
+presets.forEach(pVal => {
+const pBtn = document.createElement('button');
+pBtn.type = 'button';
+pBtn.className = 'px-1.5 py-0.5 rounded-full border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] transition';
+pBtn.textContent = formatValue(pVal);
+pBtn.title = `Set immediately to ${formatValue(pVal)}`;
+pBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+const [cdId, cpId] = getTargetIds();
+ppQuickInlineAllocate(cdId, cpId, periodKey, pVal);
+});
+presetRow.appendChild(pBtn);
+});
+ctrlArea.appendChild(presetRow);
+const inpRow = document.createElement('div');
+inpRow.className = 'flex items-center gap-1';
+const valInp = document.createElement('input');
+valInp.type = 'number';
+valInp.step = String(step);
+valInp.min = '0';
+valInp.value = String(defaultVal);
+valInp.setAttribute('aria-label', `Quick allocate ${unitShortLabel()}`);
+valInp.className = 'w-20 min-w-0 px-1.5 py-1 rounded-lg border border-indigo-300 bg-white dark:bg-slate-950 text-[11px] font-bold tabular-nums';
+const commitVal = () => {
+const [cdId, cpId] = getTargetIds();
+ppQuickInlineAllocate(cdId, cpId, periodKey, valInp.value);
+};
+valInp.addEventListener('keydown', (e) => {
+e.stopPropagation();
+if (e.key === 'Enter') { e.preventDefault(); commitVal(); }
+else if (e.key === 'Escape') { e.preventDefault(); box.remove(); }
+});
+const addBtn = document.createElement('button');
+addBtn.type = 'button';
+addBtn.className = 'flex-1 px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px]';
+addBtn.textContent = 'Set';
+addBtn.addEventListener('click', (e) => { e.stopPropagation(); commitVal(); });
+const closeBtn = document.createElement('button');
+closeBtn.type = 'button';
+closeBtn.className = 'px-1.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 text-[10px] font-bold shrink-0';
+closeBtn.textContent = '\u00d7';
+closeBtn.title = 'Close';
+closeBtn.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); });
+inpRow.appendChild(valInp);
+inpRow.appendChild(addBtn);
+inpRow.appendChild(closeBtn);
+ctrlArea.appendChild(inpRow);
+};
+sel.addEventListener('change', (e) => { e.stopPropagation(); renderControlsForSelection(); });
+renderControlsForSelection();
+slot.appendChild(box);
+const focusTarget = box.querySelector('select') || box.querySelector('input');
+if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
+return true;
+}
+globalThis.ppQuickInlineAllocate = ppQuickInlineAllocate;
+globalThis.ppOpenInlineQuickAlloc = ppOpenInlineQuickAlloc;
 let _lastHealthChartStats = [];
 function selectHealthChartBar(idx) {
 ui.selectedChartPeriodIdx = idx;
@@ -13617,8 +13915,12 @@ readout.innerHTML = `
 triggerHaptic(6);
 }
 function switchHealthSubTab(subTab) {
+const prev = ui.healthSubTab;
 const next = ['capacity', 'delivery', 'budget', 'evolution'].includes(subTab) ? subTab : 'capacity';
 ui.healthSubTab = next;
+if (prev !== next && typeof ppHealthClearSessionCheckedTasks === 'function') {
+ppHealthClearSessionCheckedTasks(true);
+}
 persistUIPrefs();
 syncHealthSubTabVisibility();
 }
@@ -23385,7 +23687,7 @@ const installed = typeof isPwaInstalled === 'function' ? isPwaInstalled() : fals
 const canNativeInstall = Boolean(deferredPwaPrompt) && !installed;
 const checkedAttr = (isAutoFirstRun || ui.welcomeSeen) ? 'checked' : '';
 const hasFs = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
-const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.0-secure';
+const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.2-secure';
 showModal(`
 <div class="p-4 sm:p-6 space-y-4 text-xs">
 <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
@@ -23901,7 +24203,11 @@ renderAll();
 showToast('Access to this section is restricted by your Administrator.', 'warning');
 return;
 }
+const prevTab = ui.activeTab;
 ui.activeTab = tab;
+if (prevTab !== tab && typeof ppHealthClearSessionCheckedTasks === 'function') {
+ppHealthClearSessionCheckedTasks(false);
+}
 persistUIPrefs();
 renderAll();
 if (isMobileViewport()) {
@@ -24984,7 +25290,7 @@ badge: 'Basics',
 keywords: 'getting started demo live database fte days hours weekly pro rata 5-tab roadmap projects health setup data sync visual guide',
 bodyHtml: `
 <p class="text-slate-600 leading-relaxed">
-<strong>PulsePlanSecure v10.1</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
+<strong>PulsePlanSecure v10.2</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
             All data lives locally in your browser or inside AES-256-GCM encrypted <code class="px-1 py-0.5 rounded bg-slate-100 font-mono">.json</code> files synced via OneDrive, Google Drive Desktop, SharePoint, or a company network folder.
 </p>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -25010,23 +25316,23 @@ bodyHtml: `
 id: 'roadmap',
 title: 'Unified Roadmap Matrix & Weekly Ops',
 badge: 'Roadmap',
-keywords: 'roadmap matrix department project weeks months fte color accent fill 3-level glass solid transparent drag drop copy period range comments capacity override bottleneck owner tasks say-do triage weekly ops',
+keywords: 'roadmap matrix department project weeks months fte color accent fill 3-level glass solid transparent drag drop copy period range comments capacity override bottleneck owner tasks say-do triage weekly ops quick alloc inline note block drop rolled note auto bullets',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-<div class="font-bold text-slate-900">Clean Meeting-Ready Canvas with Weekly Ops Focus Mode</div>
+<div class="font-bold text-slate-900">Clean Meeting-Ready Canvas with Weekly Ops &amp; Facilitate Modes</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
 <li>&bull; <strong>Grouping, Timeline &amp; Sorting:</strong> Switch rows between <strong>By Dept</strong> (capacity vs. load), <strong>By Project</strong> (effort across teams with <strong>&#9888; Over</strong> badges), and <strong>Timeline</strong> (Executive Gantt bars with effort intensity &amp; milestone diamonds).</li>
-<li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Focus Mode</strong>.</li>
-<li>&bull; <strong>Weekly Task Checklists, Gantt Pull &amp; Owners:</strong> Track per-cell tasks with <code class="px-1 rounded bg-white font-mono">@Owner</code> badges, Blocked escalation alerts, carry reasons, and automatic rollover. Inside any cell modal, click <strong>&darr; Pull Gantt</strong> to import overlapping active Gantt tasks and sync completion back to Gantt <code class="px-1 rounded bg-white font-mono">% Done</code>.</li>
+<li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners.</li>
+<li>&bull; <strong>Inline Task Pillboxes, Rolled/Blocker Notes &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), and <strong>Drop / Restore</strong> pills. Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
 <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
 </ul>
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-<div class="font-bold text-slate-900">Fast Editing, Bottleneck Fix &amp; 3-Level Glass vs. Solid Finish</div>
+<div class="font-bold text-slate-900">Fast Inline Editing, Quick Allocate &amp; 3-Level Glass vs. Solid Finish</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
-<li>&bull; <strong>Inline Edit, Keyboard Grid Navigation &amp; Hover Steppers:</strong> Click any card value to edit inline, or navigate Roadmap cells with <strong>Arrow Keys</strong> and press <code class="px-1 rounded bg-white font-mono">Enter</code> / <code class="px-1 rounded bg-white font-mono">F2</code> for instant inline editing. Use subtle <strong>+ Add</strong> controls on empty cells, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
+<li>&bull; <strong>+ Quick Alloc Pillboxes, Inline Edit &amp; Hover Steppers:</strong> Click <strong>+ Quick Alloc</strong> (beside <strong>+ Add</strong>) on any cell or mobile card to allocate in one click using <strong>Copy prev</strong> pills, project/dept dropdowns, preset effort pills, or Admin quick notes&mdash;without opening the Allocate modal. Click any value (including <code class="px-1 rounded bg-white font-mono">0 FTE</code> task cards) to edit inline, navigate with <strong>Arrow Keys + Enter/F2</strong>, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
 <li>&bull; <strong>One-Click Bottleneck Resolver:</strong> Click <strong>Fix</strong> on any overallocated (&gt;100%) cell to trim, defer +1 period, or add a temporary contractor buffer (1-click Undoable).</li>
 <li>&bull; <strong>4 Card Colour Schemes (incl. Glass vs. Solid 3-Level):</strong> Choose <strong>Accent</strong>, <strong>Fill</strong>, <strong>By FTE</strong> (6-tier heat scale), or <strong>3-Level</strong> (Green / Yellow / Red demand tiers). Open <strong>&#9881; Tune</strong> to configure thresholds and switch between the modern semi-transparent <strong>Glass</strong> finish and the high-opacity <strong>Solid</strong> finish.</li>
 </ul>
@@ -25093,7 +25399,7 @@ bodyHtml: `
 id: 'powertools',
 title: 'Shift Schedule, What-If, Setup & People Directory',
 badge: 'Setup & Tools',
-keywords: 'shift project slip delay holiday shutdown company holidays people directory owners tech leads capacity range budget archive completed what-if scenario sandbox clone saved views presets csv excel paste import',
+keywords: 'shift project slip delay holiday shutdown company holidays people directory owners tech leads code manager lead optional pbs module capacity range budget archive completed what-if scenario sandbox clone saved views presets csv excel paste import',
 bodyHtml: `
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -25106,11 +25412,11 @@ bodyHtml: `
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
 <div class="font-bold text-slate-900">Setup &rarr; Departments, Holidays &amp; People Directory</div>
-<p class="text-slate-600 leading-relaxed">Manage and search departments (capacity, day rate, manager), grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, <strong>Company Holidays</strong> (auto-synced into project Gantt calendars), and the searchable/role-filtered <strong>People Directory</strong> (Owners &amp; Technical Leads) under the <strong>Setup</strong> tab.</p>
+<p class="text-slate-600 leading-relaxed">Assign separate Department <strong>Manager</strong> and <strong>Lead</strong> dropdowns populated from the People Directory, configure capacity, day rate, grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, and <strong>Company Holidays</strong> (auto-synced into Gantt calendars), and edit People <strong>Name + Code</strong> (<code class="px-1 rounded bg-white font-mono">[CODE]</code>) inline with automatic rename propagation across Projects, Departments, and Tasks.</p>
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-<div class="font-bold text-slate-900">Units, Thresholds &amp; Cost Budgets</div>
-<p class="text-slate-600 leading-relaxed">Configure working days/hours per week, utilisation thresholds, currency, retention caps, and optional Per-Project Gantt module enablement inside <strong>Setup</strong>. Budgets compare <strong>Labour + External Consultants + PBS Materials</strong> everywhere.</p>
+<div class="font-bold text-slate-900">Units, Thresholds &amp; Optional Workspace Modules</div>
+<p class="text-slate-600 leading-relaxed">Configure working days/hours per week, utilisation thresholds, currency, and toggle optional workspace modules (<strong>Per-Project Gantt</strong> and <strong>Product Breakdown Structure (PBS)</strong>) inside <strong>Setup &rarr; Units &amp; Modules</strong>. Budgets compare <strong>Labour + External Consultants + PBS Materials</strong> everywhere.</p>
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
 <div class="font-bold text-slate-900">Executive Briefing &amp; Saved Views</div>
@@ -25126,16 +25432,16 @@ bodyHtml: `
 id: 'health',
 title: 'Health Tab: Capacity, Delivery, Budget & Baselines',
 badge: 'Health',
-keywords: 'health kpi chart heatmap capacity delivery gantt pbs lead time risk budget pareto cost split baselines audit snapshot comparison diff changelog',
+keywords: 'health kpi chart heatmap capacity delivery gantt pbs lead time risk budget pareto cost split baselines audit snapshot comparison diff changelog say-do trend owner breakdown open rolled tasks csv export grouped admin restore',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
 <div class="font-bold text-slate-900">4 Focused Health Sub-Tabs (With Project Filter Sync)</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
-<li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, interactive Load vs. Variable Capacity bar charts, the clickable <strong>Department &times; Period Heatmap</strong>, and Say-Do Weekly Execution trends.</li>
+<li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, Load vs. Capacity charts, clickable Heatmap, and the upgraded <strong>Weekly Task Execution Tracker</strong> featuring an <strong>8-Week Say-Do Trend</strong>, <strong>By-Owner</strong> Say-Do/WIP summary, a unified <strong>Open &amp; Rolled Tasks</strong> table (with inline Owner/Block/Rolled Note/Defer/Done actions that stay checked until switching menus), Owner/Status/Search filters, and <strong>CSV export</strong>.</li>
 <li>&bull; <strong>Delivery &amp; Schedule:</strong> Inspect the interactive <strong>Portfolio Master Gantt</strong> (also embeddable in Vector PDFs), live <strong>Gantt Schedule Health Rollup</strong>, <strong>Gantt &harr; Roadmap Loading Check</strong>, and <strong>PBS Procurement Lead-Time Risks</strong> with one-click <strong>&rarr; Gantt</strong> procurement task creation.</li>
 <li>&bull; <strong>Budget &amp; Drivers:</strong> Inspect <strong>Burn &amp; Budget Analysis</strong> (Labour + External Consultants + PBS Materials), multi-period consultant attribution, <strong>Spending Split</strong>, and interactive <strong>80/20 Pareto</strong> charts.</li>
-<li>&bull; <strong>Baselines &amp; Audit:</strong> Pin official quarterly snapshots, compare any <strong>Baseline (A)</strong> against the Live plan or Snapshot (B) across 5 diff views (incl. Show/Hide Notes), audit the searchable &amp; category-filtered <strong>Change Log</strong>, and review the <strong>What Changed Since Last Open</strong> digest when reopening shared files.</li>
+<li>&bull; <strong>Baselines &amp; Audit:</strong> Pin/save full-DB encrypted snapshots (with <strong>Admin-only restore</strong> and Finance-gated values), compare <strong>Baseline (A)</strong> against Live or Snapshot (B), inspect the <strong>Grouped / Flat</strong> Audit &amp; <strong>Change Log</strong> (with expandable before/after field diffs across Roadmap, Tasks, Notes, Gantt, PBS, Setup &amp; External Costs, Finance-gated), and review the <strong>What Changed Since Last Open</strong> digest.</li>
 </ul>
 </div>
 </div>`,
@@ -25151,7 +25457,7 @@ bodyHtml: `
 <div class="font-bold text-slate-900">Shared Folder Auto-Sync &amp; Pre-Write Conflict Guard</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
 <li>&bull; Link a shared <code class="px-1 rounded bg-white font-mono">.json</code> file in OneDrive, Google Drive Desktop, SharePoint, or a network folder from <strong>Data &amp; Sync</strong>. Edits auto-save with AES-256-GCM encryption and teammate changes auto-reload.</li>
-<li>&bull; <strong>Sync Hub Folders &amp; Finance Vault:</strong> Optionally connect a dedicated <strong>Finance Vault</strong> (Split-DEK encrypted rates &amp; budgets), <strong>PBS Folder</strong> (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>), and <strong>Gantt Folder</strong> (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>) under the same session passphrase.</li>
+<li>&bull; <strong>Sync Hub Folders, Encrypted Snapshots &amp; Audit Sidecars:</strong> Optionally connect a dedicated <strong>Finance Vault</strong> (Split-DEK encrypted rates &amp; budgets), <strong>PBS Folder</strong> (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>), <strong>Gantt Folder</strong> (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>), and encrypted full-database <strong>Snapshot v2</strong> (<code class="px-1 rounded bg-white font-mono">.json</code>) / <strong>Audit Log v1</strong> sidecar files under the same session passphrase (with Admin-only restore &amp; Finance-gated financials).</li>
 <li>&bull; <strong>Pre-Write Conflict Guard:</strong> Before writing, PulsePlanSecure verifies disk timestamps and surfaces a 3-way auto-merge or Sync Conflict dialog if a teammate saved concurrently.</li>
 </ul>
 </div>
@@ -25159,7 +25465,7 @@ bodyHtml: `
 <div class="font-bold text-slate-900">Multi-User RBAC, Vector PDF &amp; Retention Hygiene</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
 <li>&bull; <strong>Per-Tab User Access Control:</strong> Provision accounts in <strong>Data &amp; Sync &rarr; Security &amp; Access Control</strong> with independent checkboxes for <em>Roadmap</em>, <em>Projects</em>, <em>Health</em>, <em>Setup</em>, <em>Data &amp; Sync</em>, <em>Finance Access</em>, and delegated <em>Administrator</em> rights.</li>
-<li>&bull; <strong>Vector PDF &amp; Retention Caps:</strong> Generate executive PDF decks with Pareto charts and comments appendices, and keep JSON files lean with rolling retention caps + <strong>Archive Trimmed &amp; Prune</strong>.</li>
+<li>&bull; <strong>Vector PDF &amp; Rolling Dump Retention (Data &amp; Sync):</strong> Generate executive PDF decks with Pareto charts and comments appendices, and configure <strong>Rolling Dump History &amp; File Retention Caps</strong> (including <em>Max Dump History 5&ndash;100</em> with hover <code class="px-1 rounded bg-white font-mono">?</code> guide) cleanly in <strong>Data &amp; Sync</strong>.</li>
 </ul>
 </div>
 </div>`,
@@ -25224,7 +25530,7 @@ showModal(`
 <div>
 <div class="flex items-center gap-2">
 <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlanSecure User Manual</h2>
-<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.1 &bull; Offline-Ready</span>
+<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.2 &bull; Offline-Ready</span>
 </div>
 <p class="text-[11px] text-slate-500 mt-0.5">Complete guide to the 5-tab workspace, Roadmap, Projects (PBS &amp; Gantt), Health, Setup, and Encrypted Sync.</p>
 </div>
@@ -26979,7 +27285,7 @@ renderAll();
 showToast(`Created [${res.project.code}] ${res.project.name}`, 'success', { undoable: true });
 }
 const PP_BUILD_INFO = {
-version: 'v10.1-secure',
+version: 'v10.2-secure',
 sha: '__PP_BUILD_SHA__',
 builtAt: '__PP_BUILD_DATE__',
 };
@@ -27013,6 +27319,40 @@ bodyHtml: `
 <p class="text-slate-600 leading-relaxed">
                 View the full software licence and data-privacy terms anytime via <strong>Appearance &amp; Help &rarr; User Licence</strong> in the workspace menu.
 </p>
+</div>
+</div>`,
+});
+MANUAL_SECTIONS.push({
+id: 'passwords-zero-cloud',
+title: 'Password Recovery & Why Zero-Cloud Matters',
+badge: 'Passwords & Zero-Cloud',
+keywords: 'forgot password recover recovery reset master admin delegated user lost passphrase zero cloud local first offline air gap privacy gdpr sovereignty no subscription backdoor security lockout',
+bodyHtml: `
+<div class="space-y-3">
+<div class="p-3 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-1.5">
+<div class="font-bold text-emerald-950">Why Zero-Cloud Is an Advantage</div>
+<ul class="space-y-1 text-slate-700 leading-relaxed">
+<li>&bull; <strong>Complete Data Sovereignty &amp; IP Protection:</strong> Roadmaps, budgets, PBS BOMs, and Gantt schedules never touch external vendor servers&mdash;files live strictly on your machine or your own corporate storage (OneDrive, SharePoint, Google Drive Desktop, or LAN), eliminating third-party cloud breaches and data harvesting.</li>
+<li>&bull; <strong>Offline &amp; Air-Gap Ready:</strong> Runs 100% locally in the browser with <code class="px-1 rounded bg-white font-mono">connect-src 'none'</code>, ideal for regulated R&amp;D, defence, aerospace, travel, and restricted corporate environments.</li>
+<li>&bull; <strong>True Zero-Knowledge Encryption:</strong> Every linked file, Finance Vault, PBS/Gantt sidecar, Snapshot v2, and Audit Log v1 is encrypted locally with <strong>AES-256-GCM</strong> and <strong>PBKDF2-SHA-256 (250,000 iterations)</strong>&mdash;no cloud host, vendor, or backdoor can ever read your data.</li>
+<li>&bull; <strong>Zero SaaS Lock-In, Outages, or Seat Fees:</strong> One self-contained workspace you control permanently, with zero per-seat subscription costs, forced cloud migrations, or service downtime.</li>
+</ul>
+</div>
+<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+<div class="font-bold text-slate-900">What Happens If You Forget a Password &amp; How to Recover</div>
+<ul class="space-y-1.5 text-slate-600 leading-relaxed">
+<li>&bull; <strong>Team Member (Standard User or Delegated Admin) forgets their password &mdash; Fully recoverable:</strong> Ask the <strong>Main Administrator</strong> (or another <strong>Delegated Administrator</strong>) to sign in, open <strong>Data &amp; Sync &rarr; Security &amp; Access Control</strong>, and issue a temporary password (minimum 8 characters). On next sign-in you will set a fresh personal password with zero data loss.</li>
+<li>&bull; <strong>Main Administrator forgets the Master Password, while a Delegated Admin still works &mdash; Data recoverable:</strong> A <strong>Delegated Administrator</strong> can still sign in with their own password (unwrapping the internal Main DB key, plus the Finance Vault key if Finance Access is enabled) to export and migrate everything into a new database with a fresh Main Administrator password. <em>(Changing the Main Admin password directly requires the Main Administrator session.)</em></li>
+<li>&bull; <strong>Main Administrator forgets the Master Password and nobody else can sign in &mdash; Cannot be decrypted:</strong> Because there is no central server or recovery backdoor, encrypted <code class="px-1 rounded bg-white font-mono">.json</code> files cannot be decrypted without a valid passphrase. Your options are restoring an earlier backup or snapshot whose passphrase you know, or starting a new database.</li>
+</ul>
+</div>
+<div class="p-3 rounded-xl bg-amber-50/75 border border-amber-200 space-y-1.5">
+<div class="font-bold text-amber-950">Best Practices to Prevent Lockout</div>
+<ul class="space-y-1 text-slate-700 leading-relaxed">
+<li>&bull; Store the <strong>Main Administrator password</strong> in a trusted password manager or a sealed offline safe copy.</li>
+<li>&bull; When a team depends on a shared database, provision at least one backup <strong>Delegated Administrator</strong> account (with <strong>Finance Access</strong> enabled) as an emergency recovery fallback.</li>
+<li>&bull; Keep periodic encrypted backups or snapshots with a documented recovery passphrase stored separately.</li>
+</ul>
 </div>
 </div>`,
 });
@@ -28797,13 +29137,22 @@ bodyHtml: `
 });
 MANUAL_SECTIONS.push({
 id: 'whatsnew',
-title: "What's New in PulsePlanSecure v10.1-secure",
+title: "What's New in PulsePlanSecure v10.2-secure",
 badge: "What's New",
-keywords: 'changelog release notes whats new v10.1 v10.0 v10 v9 v9.2 v9.1 v9.0 secure cross-module loading check master portfolio gantt pbs procurement push weekly ops pull milestone filters source badge bulk status shift gantt driver msp lock table sort preserve what-if isolation digest keyboard navigation command palette',
+keywords: 'changelog release notes whats new v10.2 v10.1 v10.0 v10 v9 v9.2 v9.1 v9.0 secure quick alloc inline pills block drop owner rolled note auto bullets open rolled tasks say-do trend encrypted snapshots audit log grouped changelog admin restore people code manager lead pbs toggle retention tooltip cross-module loading check master portfolio gantt',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-teal-50/75 border border-teal-200 space-y-1.5">
-<div class="font-bold text-teal-950">v10.1-secure Highlights</div>
+<div class="font-bold text-teal-950">v10.2-secure Highlights</div>
+<ul class="space-y-1.5 text-slate-700 leading-relaxed">
+<li>&bull; <strong>Direct Inline Roadmap, Weekly Ops &amp; Facilitate Editing (Minimal Modal Need):</strong> Manage weekly execution straight inside cards via interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (with clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), and <strong>Drop / Restore</strong> pills. Use <strong>+ Note</strong> beside <strong>+ Task</strong> for inline notes with live WhatsApp-style <code class="px-1 rounded bg-white font-mono">- </code> bullet lists as you type; use <strong>+ Quick Alloc</strong> beside <strong>+ Add</strong> (Desktop &amp; Mobile) for 1-click <strong>Copy prev</strong> pills, presets, and Admin notes; click <code class="px-1 rounded bg-white font-mono">0 FTE</code> badges to enter effort inline; use the compact <strong>Triage</strong> dialog; and capture blocked tasks or notes right from the Facilitator bar.</li>
+<li>&bull; <strong>Upgraded Weekly Task Execution Tracker (Health &rarr; Capacity &amp; Tasks):</strong> View a single unified <strong>Open &amp; Rolled Tasks</strong> table (newly checked items stay visible &amp; checked until switching menus), a clickable <strong>By-Owner</strong> Say-Do &amp; Open WIP table with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> badges, an <strong>8-Week Closed Say-Do Trend</strong> strip, inline Blocker/Rolled note editing, Owner/Status/Search filters, and one-click <strong>CSV export</strong>.</li>
+<li>&bull; <strong>Full-DB Encrypted Snapshots, Audit Sidecar &amp; Detailed Grouped Change Log:</strong> Save and restore complete workspace backups in separate AES-256-GCM encrypted snapshot files (<code class="px-1 rounded bg-white font-mono">pulseplan-snapshot-v2</code>, <strong>Admin-only restore</strong>), persist a separate encrypted audit sidecar (<code class="px-1 rounded bg-white font-mono">pulseplan-auditlog-v1</code>), enforce <strong>Finance-gated</strong> visibility across snapshots and audit logs, and browse a <strong>Grouped / Flat + Expand All</strong> Change Log capturing detailed field diffs across Roadmap, Tasks, Notes, Gantt, PBS, Setup, and External Costs.</li>
+<li>&bull; <strong>People Codes, Separate Dept Manager &amp; Lead, Optional PBS Module &amp; Retention Polish:</strong> Edit People <strong>Name + Code</strong> inline (auto-propagating renames across Projects, Departments &amp; Tasks), pick Department <strong>Manager</strong> and <strong>Lead</strong> separately, enable/disable <strong>PBS</strong> under Optional Workspace Modules, and manage <strong>Rolling Dump History &amp; File Retention Caps</strong> cleanly in <strong>Data &amp; Sync</strong> with a hover <code class="px-1 rounded bg-white font-mono">?</code> guide on <em>Max Dump History (5&ndash;100)</em>.</li>
+</ul>
+</div>
+<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+<div class="font-bold text-slate-900">Previous release (v10.1-secure)</div>
 <ul class="space-y-1.5 text-slate-700 leading-relaxed">
 <li>&bull; <strong>Projects Hub Overhaul (Portfolio Checkboxes, Milestones Search/Filters &amp; Gantt-Driven MSP Lock):</strong> Filtering in <strong>Projects &rarr; Portfolio</strong> now preserves bulk-select checkboxes and row action buttons cleanly; <strong>Projects &rarr; Milestones &amp; MSP</strong> adds search plus Project, Department, Drift, Source (<strong>Gantt / MSP / Manual</strong>), and Status filters, source pills, <strong>Open Gantt</strong> jumps, driver edit warnings, and bulk <strong>Status Change / Shift Weeks</strong>; and the Portfolio <strong>MSP</strong> button automatically disables (with an explanatory hover tooltip) whenever a local Gantt has tasks, re-enabling if all Gantt tasks are removed.</li>
 <li>&bull; <strong>Cross-Module Loop Closers (Gantt &harr; Roadmap, Weekly Ops &amp; PBS):</strong> Run <strong>Gantt &harr; Roadmap Loading Check</strong> from any Gantt toolbar, Health, or <code class="px-1 rounded bg-white font-mono">Ctrl+K</code> to spot scheduled Gantt weeks with <code class="px-1 rounded bg-white font-mono">0 FTE</code> and seed capacity in one click; pull active Gantt tasks directly into <strong>Weekly Ops</strong> cell checklists (syncing completion back to Gantt <code class="px-1 rounded bg-white font-mono">% Done</code>); and push long-lead items from <strong>PBS Lead-Time Risks</strong> straight into project Gantt schedules via <strong>&rarr; Gantt</strong>.</li>
@@ -45233,6 +45582,14 @@ const ISO_WEEK_RE = /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
 let modalTaskContextKey = '';
 let modalTaskSelectMode = false;
 let modalSelectedTaskIds = new Set();
+const healthTasksState = {
+view: 'all',
+owner: 'all',
+status: 'all',
+search: '',
+};
+const healthSessionCheckedTaskIds = new Set();
+let lastHealthWidgetCtx = null;
 function injectTaskStyles() {
 if (typeof document === 'undefined' || !document.head) return;
 if (document.getElementById('ppAllocTaskStyles')) return;
@@ -45277,7 +45634,7 @@ style.textContent = `
       .pp-task-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .16rem; }
       .pp-task-txt { display: block; min-width: 0; overflow-wrap: break-word; word-break: normal; font-weight: 500; }
       .pp-task-txt.is-done { text-decoration: line-through; opacity: .80; }
-      .pp-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem; min-width: 0; }
+      .pp-task-meta, .pp-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem; min-width: 0; }
       .pp-task-txt.is-dropped { text-decoration: line-through; font-style: italic; opacity: .52; }
       .pp-task-row.is-missed-trace { opacity: .82; }
       .pp-task-missed-icon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-top: 1px; font-size: 11px; font-weight: 800; color: #e11d48; flex-shrink: 0; line-height: 1; }
@@ -45288,12 +45645,24 @@ style.textContent = `
       .pp-task-roll-1 { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
       .pp-task-roll-2 { background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
       .pp-task-roll-done { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
-      .pp-task-add-btn { display: inline-flex; align-items: center; gap: .18rem; padding: .1rem .34rem; border-radius: .35rem; font-size: 10px; font-weight: 700; cursor: pointer; opacity: .78; transition: opacity .12s, background .12s; }
-      .pp-task-add-btn:hover { opacity: 1; }
+      .pp-task-add-btn, .pp-note-add-btn { display: inline-flex; align-items: center; gap: .18rem; padding: .1rem .34rem; border-radius: .35rem; font-size: 10px; font-weight: 700; cursor: pointer; opacity: .78; transition: opacity .12s, background .12s; }
+      .pp-task-add-btn:hover, .pp-note-add-btn:hover { opacity: 1; }
       .pp-task-quick-wrap { display: flex; align-items: center; gap: .25rem; margin-top: .25rem; }
       .pp-task-quick-input { flex: 1 1 auto; min-width: 0; padding: .2rem .38rem; border-radius: .38rem; border: 1px solid #6366f1; background: #ffffff; color: #0f172a; font-size: 11px; outline: none; }
       .pp-task-quick-save { padding: .18rem .42rem; border-radius: .38rem; background: #4f46e5; color: #ffffff; font-size: 10px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
       .pp-task-quick-save:hover { background: #4338ca; }
+      .pp-note-quick-wrap { display: flex; flex-direction: column; gap: .25rem; margin-top: .28rem; }
+      .pp-note-quick-ta { width: 100%; resize: vertical; min-height: 44px; line-height: 1.35; font-family: inherit; }
+      .pp-note-quick-actions { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; }
+      .pp-task-pill-btn { cursor: pointer; transition: filter .12s, transform .1s, opacity .12s; }
+      .pp-task-pill-btn:hover { filter: brightness(.95); }
+      .pp-task-action-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: rgba(248, 250, 252, .92); color: #475569; border: 1px solid #cbd5e1; cursor: pointer; transition: opacity .12s, background .12s, color .12s, border-color .12s; }
+      .pp-task-action-pill:hover { background: #eef2ff; color: #3730a3; border-color: #a5b4fc; }
+      .pp-task-pill-subtle { opacity: .68; }
+      .pp-task-row:hover .pp-task-pill-subtle, .pp-task-pill-subtle:hover, .pp-task-pill-subtle:focus-visible { opacity: 1; }
+      .pp-task-inline-select { font-size: 10px; font-weight: 700; padding: 0 .25rem; border-radius: .35rem; border: 1px solid #6366f1; background: #ffffff; color: #0f172a; max-width: 150px; outline: none; }
+      .pp-task-blocker-line { display: block; font-size: 9.5px; line-height: 1.25; color: #be123c; opacity: .92; margin-top: 1px; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; }
+      .pp-task-blocker-line:hover { text-decoration: underline; opacity: 1; }
       .pp-saydo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .85rem; margin-bottom: .6rem; border-radius: .85rem; border: 1px solid #e2e8f0; background: #ffffff; font-size: 11.5px; }
       .pp-saydo-pill { display: inline-flex; align-items: center; gap: .25rem; padding: .18rem .52rem; border-radius: 9999px; font-size: 10.5px; font-weight: 700; border: 1px solid transparent; }
       .pp-saydo-filter { cursor: pointer; background: #f8fafc; color: #475569; border-color: #cbd5e1; transition: all .12s; }
@@ -45301,7 +45670,8 @@ style.textContent = `
       .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
       .pp-task-owner-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
       .pp-task-blocked-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 800; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
-      .pp-task-reason-line { display: block; font-size: 9.5px; line-height: 1.25; color: #9f1239; opacity: .9; margin-top: 1px; }
+      .pp-task-reason-line { display: block; font-size: 9.5px; line-height: 1.25; color: #b45309; opacity: .92; margin-top: 1px; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; }
+      .pp-task-reason-line:hover { text-decoration: underline; opacity: 1; }
       html.dark .pp-cell-tasks-accent, body.dark .pp-cell-tasks-accent { background: rgba(15, 23, 42, .65); border-color: #334155; color: #e2e8f0; }
       html.dark .pp-task-quick-input, body.dark .pp-task-quick-input { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
       html.dark .pp-task-roll-1, body.dark .pp-task-roll-1 { background: rgba(217, 119, 6, .28); color: #fde68a; border-color: #d97706; }
@@ -45314,8 +45684,15 @@ style.textContent = `
       html.dark .pp-saydo-filter:hover, body.dark .pp-saydo-filter:hover { background: #334155; color: #ffffff; }
       html.dark .pp-saydo-filter.is-active, body.dark .pp-saydo-filter.is-active { background: #4f46e5; color: #ffffff; border-color: #6366f1; }
       html.dark .pp-task-owner-pill, body.dark .pp-task-owner-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+      html.dark .pp-task-action-pill, body.dark .pp-task-action-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+      html.dark .pp-task-action-pill:hover, body.dark .pp-task-action-pill:hover { background: #334155; color: #ffffff; border-color: #818cf8; }
+      html.dark .pp-task-inline-select, body.dark .pp-task-inline-select { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
+      html.dark .pp-task-blocker-line, body.dark .pp-task-blocker-line { color: #fda4af; }
       html.dark .pp-task-blocked-pill, body.dark .pp-task-blocked-pill { background: rgba(225, 29, 72, .28); color: #fda4af; border-color: #e11d48; }
-      html.dark .pp-task-reason-line, body.dark .pp-task-reason-line { color: #fda4af; }
+      html.dark .pp-task-reason-line, body.dark .pp-task-reason-line { color: #fcd34d; }
+      .pp-ht-trend-bar { width: 100%; border-radius: .3rem .3rem 0 0; min-height: 3px; transition: height .18s ease; }
+      .pp-ht-sec-hdr { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .55rem; border-radius: .65rem; background: #f8fafc; border: 1px solid #e2e8f0; }
+      html.dark .pp-ht-sec-hdr, body.dark .pp-ht-sec-hdr { background: rgba(15, 23, 42, .55); border-color: #334155; }
     `;
 document.head.appendChild(style);
 }
@@ -45326,6 +45703,84 @@ function safeTodayWeek(overrideWeek) {
 if (isValidWeekKey(overrideWeek)) return overrideWeek.trim();
 if (typeof getCurrentWeekKey === 'function') return getCurrentWeekKey();
 return '2026-W01';
+}
+function normalizeOwnerKey(name) {
+const clean = String(name || '').trim();
+return clean ? clean.toLowerCase() : '__unassigned__';
+}
+function buildPeopleLookup(db) {
+const map = new Map();
+if (!db || !Array.isArray(db.peopleDirectory)) return map;
+db.peopleDirectory.forEach(p => {
+if (!p || !p.name) return;
+const cleanName = String(p.name).trim();
+if (!cleanName) return;
+const key = cleanName.toLowerCase();
+const cleanCode = String(p.code || '').trim().toUpperCase();
+const prev = map.get(key);
+if (!prev || (!prev.code && cleanCode)) {
+map.set(key, { name: cleanName, code: cleanCode });
+}
+});
+return map;
+}
+function collectCandidateOwners(db, taskDeptId, extraOwner = '') {
+const peopleLookup = buildPeopleLookup(db);
+const out = [];
+const seen = new Set();
+const pushName = (rawName) => {
+const clean = String(rawName || '').trim();
+if (!clean) return;
+const key = clean.toLowerCase();
+if (seen.has(key)) return;
+seen.add(key);
+const entry = peopleLookup.get(key);
+out.push({ name: clean, code: entry ? entry.code : '' });
+};
+const deptObj = taskDeptId ? (db?.departments || []).find(d => d && d.id === taskDeptId) : null;
+if (deptObj && deptObj.manager) pushName(deptObj.manager);
+if (deptObj && deptObj.lead) pushName(deptObj.lead);
+(db?.peopleDirectory || []).forEach(p => pushName(p && p.name));
+if (extraOwner) pushName(extraOwner);
+return out;
+}
+function formatOwnerLabelPlain(ownerName, peopleLookup, emptyLabel = 'Unassigned') {
+const clean = String(ownerName || '').trim();
+if (!clean) return emptyLabel;
+const entry = peopleLookup ? peopleLookup.get(clean.toLowerCase()) : null;
+return entry && entry.code ? `[${entry.code}] ${clean}` : clean;
+}
+function formatOwnerBadgeHtml(ownerName, peopleLookup, opts = {}) {
+const clean = String(ownerName || '').trim();
+if (!clean) {
+return opts.emptyHtml || `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800">Unassigned</span>`;
+}
+const entry = peopleLookup ? peopleLookup.get(clean.toLowerCase()) : null;
+const codeTag = entry && entry.code
+? `<span class="font-mono text-[9.5px] font-extrabold opacity-80">[${escapeHtml(entry.code)}]</span> `
+: '';
+return `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-100">${codeTag}${escapeHtml(clean)}</span>`;
+}
+function buildOwnerOptionsHtml(db, selectedOwner, taskDeptId, opts = {}) {
+const owners = collectCandidateOwners(db, taskDeptId, selectedOwner);
+const selKey = String(selectedOwner || '').trim().toLowerCase();
+const unassignedLabel = opts.unassignedLabel || 'Owner: Unassigned';
+const prefix = opts.prefixAt !== false ? '@' : '';
+return `<option value="">${escapeHtml(unassignedLabel)}</option>` + owners.map(o => {
+const isSel = selKey && o.name.toLowerCase() === selKey;
+const lbl = `${o.code ? `[${o.code}] ` : ''}${prefix}${o.name}`;
+return `<option value="${escapeHtml(o.name)}" ${isSel ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+}).join('');
+}
+function logTaskChange(summary, entity = '', details = null) {
+if (typeof recordChange === 'function') {
+const meta = {};
+if (entity) meta.entity = entity;
+if (Array.isArray(details) && details.length > 0) meta.details = details;
+recordChange('Task', summary, Object.keys(meta).length ? meta : null);
+return true;
+}
+return false;
 }
  
 function ppWeeksBetweenIsoWeeks(wStart, wEnd) {
@@ -45501,21 +45956,8 @@ if (mode === 'rolled') return list.some(t => t.isMissedTrace || (!t.done && !t.d
 if (mode === 'blocked') return list.some(t => !t.isMissedTrace && !t.done && !t.dropped && Boolean(t.blocked));
 return true;
 }
-function ppComputeWeeklyTaskStats(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
-const nowWk = safeTodayWeek(todayWeek);
+function resolveTaskPeriodWindow(periods, timeUnit, nowWk) {
 const lastWeek = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, -1) : '';
-const empty = {
-total: 0, activeTotal: 0, done: 0, open: 0, missedOut: 0, dropped: 0, rolledOpen: 0, agingOpen: 0, blockedOpen: 0,
-sayDoPct: 0, sayDoDone: 0, sayDoDenominator: 0, sayDoBasis: 'closed',
-closedWeeksCount: 0, closedDone: 0, closedMissed: 0, closedTotal: 0, closedSayDoPct: 0,
-lastWeek, lastWeekDone: 0, lastWeekMissed: 0, lastWeekTotal: 0, lastWeekSayDoPct: 0,
-currentWeek: nowWk,
-currentWeekTotal: 0, currentWeekDone: 0, currentWeekOpen: 0, currentWeekSayDoPct: 0,
-topAgingTasks: [], allVisibleTasks: [],
-};
-if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return empty;
-const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
-const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
 let periodWeekSet = null;
 let periodWeekArr = null;
 if (Array.isArray(periods) && periods.length) {
@@ -45530,115 +45972,258 @@ periodWeekSet.add(pk);
 periodWeekArr = Array.from(periodWeekSet);
 }
 const closedWeeks = periodWeekArr ? periodWeekArr.filter(wk => ppWeeksBetweenIsoWeeks(wk, nowWk) > 0) : [];
-const closedWeekSet = new Set(closedWeeks);
-let total = 0; let done = 0; let open = 0; let missedOut = 0; let dropped = 0; let rolledOpen = 0; let agingOpen = 0; let blockedOpen = 0;
-let cwDone = 0; let cwOpen = 0;
-let closedDone = 0; let closedMissed = 0;
-let lastWeekDone = 0; let lastWeekMissed = 0;
-const allVisibleTasks = [];
+return { nowWk, lastWeek, periodWeekSet, periodWeekArr, closedWeeks, closedWeekSet: new Set(closedWeeks) };
+}
+function createTaskStatsBucket() {
+return {
+total: 0, done: 0, open: 0, missedOut: 0, dropped: 0, rolledOpen: 0, agingOpen: 0, blockedOpen: 0,
+cwDone: 0, cwOpen: 0, closedDone: 0, closedMissed: 0, lastWeekDone: 0, lastWeekMissed: 0,
+allVisibleTasks: [],
+};
+}
+function accumulateTaskIntoBucket(b, eff, win) {
+if (!eff.dropped) {
+if (win.lastWeek) {
+if (eff.done && eff.currentWeek === win.lastWeek) b.lastWeekDone++;
+else if (ppIsTaskMissedInWeek(eff, win.lastWeek, win.nowWk)) b.lastWeekMissed++;
+}
+if (win.closedWeeks.length) {
+if (eff.done && win.closedWeekSet.has(eff.currentWeek)) {
+b.closedDone++;
+} else if (win.closedWeeks.some(wk => ppIsTaskMissedInWeek(eff, wk, win.nowWk))) {
+b.closedMissed++;
+}
+}
+}
+const inWindowByCurrent = !win.periodWeekSet || win.periodWeekSet.has(eff.currentWeek);
+if (inWindowByCurrent) {
+b.total++;
+b.allVisibleTasks.push(eff);
+if (eff.dropped) {
+b.dropped++;
+} else if (eff.done) {
+b.done++;
+if (eff.currentWeek === win.nowWk) b.cwDone++;
+} else {
+b.open++;
+if (eff.rollCount > 0) b.rolledOpen++;
+if (eff.rollCount >= 2) b.agingOpen++;
+if (eff.blocked) b.blockedOpen++;
+if (eff.currentWeek === win.nowWk) b.cwOpen++;
+}
+} else if (win.periodWeekArr && !eff.dropped && win.periodWeekArr.some(wk => ppIsTaskMissedInWeek(eff, wk, win.nowWk))) {
+b.total++;
+b.missedOut++;
+}
+}
+function finalizeTaskStatsBucket(b, win, forcedBasis = null) {
+const activeTotal = b.done + b.open + b.missedOut;
+const cwTotal = b.cwDone + b.cwOpen;
+const cwSayDoPct = cwTotal > 0 ? Math.round((b.cwDone / cwTotal) * 100) : 0;
+const closedTotal = b.closedDone + b.closedMissed;
+const closedSayDoPct = closedTotal > 0 ? Math.round((b.closedDone / closedTotal) * 100) : 0;
+const lastWeekTotal = b.lastWeekDone + b.lastWeekMissed;
+const lastWeekSayDoPct = lastWeekTotal > 0 ? Math.round((b.lastWeekDone / lastWeekTotal) * 100) : 0;
+let sayDoPct = 0;
+let sayDoDone = 0;
+let sayDoDenominator = 0;
+let sayDoBasis = forcedBasis || 'window';
+if (sayDoBasis === 'closed' || (!forcedBasis && win.closedWeeks.length > 0 && closedTotal > 0)) {
+sayDoPct = closedSayDoPct;
+sayDoDone = b.closedDone;
+sayDoDenominator = closedTotal;
+sayDoBasis = 'closed';
+} else if (sayDoBasis === 'current' || (!forcedBasis && cwTotal > 0)) {
+sayDoPct = cwSayDoPct;
+sayDoDone = b.cwDone;
+sayDoDenominator = cwTotal;
+sayDoBasis = 'current';
+} else {
+sayDoPct = activeTotal > 0 ? Math.round((b.done / activeTotal) * 100) : 0;
+sayDoDone = b.done;
+sayDoDenominator = activeTotal;
+sayDoBasis = 'window';
+}
+const topAgingTasks = b.allVisibleTasks
+.filter(t => !t.done && !t.dropped && t.rollCount > 0)
+.sort((a, b2) => (b2.rollCount - a.rollCount) || String(a.originWeek).localeCompare(String(b2.originWeek)))
+.slice(0, 8);
+return {
+total: b.total,
+activeTotal,
+done: b.done,
+open: b.open,
+missedOut: b.missedOut,
+dropped: b.dropped,
+rolledOpen: b.rolledOpen,
+agingOpen: b.agingOpen,
+blockedOpen: b.blockedOpen,
+sayDoPct,
+sayDoDone,
+sayDoDenominator,
+sayDoBasis,
+closedWeeksCount: win.closedWeeks.length,
+closedDone: b.closedDone,
+closedMissed: b.closedMissed,
+closedTotal,
+closedSayDoPct,
+lastWeek: win.lastWeek,
+lastWeekDone: b.lastWeekDone,
+lastWeekMissed: b.lastWeekMissed,
+lastWeekTotal,
+lastWeekSayDoPct,
+currentWeek: win.nowWk,
+currentWeekTotal: cwTotal,
+currentWeekDone: b.cwDone,
+currentWeekOpen: b.cwOpen,
+currentWeekSayDoPct: cwSayDoPct,
+topAgingTasks,
+allVisibleTasks: b.allVisibleTasks,
+};
+}
+function ppComputeWeeklyTaskStats(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
+const nowWk = safeTodayWeek(todayWeek);
+const win = resolveTaskPeriodWindow(periods, timeUnit, nowWk);
+if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) {
+return finalizeTaskStatsBucket(createTaskStatsBucket(), win);
+}
+const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
+const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
+const totalBucket = createTaskStatsBucket();
 db.allocationTasks.forEach(raw => {
 if (!raw) return;
 if (deptSet && !deptSet.has(raw.deptId)) return;
 if (projSet && !projSet.has(raw.projectId)) return;
 const eff = ppGetEffectiveTaskState(raw, nowWk);
 if (!eff) return;
-if (!eff.dropped) {
-if (lastWeek) {
-if (eff.done && eff.currentWeek === lastWeek) lastWeekDone++;
-else if (ppIsTaskMissedInWeek(eff, lastWeek, nowWk)) lastWeekMissed++;
+accumulateTaskIntoBucket(totalBucket, eff, win);
+});
+return finalizeTaskStatsBucket(totalBucket, win);
 }
-if (closedWeeks.length) {
-if (eff.done && closedWeekSet.has(eff.currentWeek)) {
-closedDone++;
-} else if (closedWeeks.some(wk => ppIsTaskMissedInWeek(eff, wk, nowWk))) {
-closedMissed++;
+ 
+function ppComputeOwnerTaskBreakdown(db, periods, timeUnit, visibleDeptIds, visibleProjIds, todayWeek) {
+if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return [];
+const nowWk = safeTodayWeek(todayWeek);
+const win = resolveTaskPeriodWindow(periods, timeUnit, nowWk);
+const allWin = resolveTaskPeriodWindow(null, timeUnit, nowWk);
+const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
+const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
+const peopleLookup = buildPeopleLookup(db);
+const overallWinBucket = createTaskStatsBucket();
+const groups = new Map();
+const ensureGroup = (rawOwner) => {
+const clean = String(rawOwner || '').trim();
+const key = normalizeOwnerKey(clean);
+let g = groups.get(key);
+if (!g) {
+const person = key !== '__unassigned__' ? peopleLookup.get(key) : null;
+g = {
+ownerKey: key,
+ownerName: key === '__unassigned__' ? 'Unassigned' : (person ? person.name : clean),
+ownerCode: person ? person.code : '',
+isUnassigned: key === '__unassigned__',
+winBucket: createTaskStatsBucket(),
+allBucket: createTaskStatsBucket(),
+thisWeekOpen: 0,
+upcomingOpen: 0,
+};
+groups.set(key, g);
 }
-}
-}
-const inWindowByCurrent = !periodWeekSet || periodWeekSet.has(eff.currentWeek);
-if (inWindowByCurrent) {
-total++;
-allVisibleTasks.push(eff);
-if (eff.dropped) {
-dropped++;
-} else if (eff.done) {
-done++;
-if (eff.currentWeek === nowWk) cwDone++;
-} else {
-open++;
-if (eff.rollCount > 0) rolledOpen++;
-if (eff.rollCount >= 2) agingOpen++;
-if (eff.blocked) blockedOpen++;
-if (eff.currentWeek === nowWk) cwOpen++;
-}
-} else if (periodWeekArr && !eff.dropped && periodWeekArr.some(wk => ppIsTaskMissedInWeek(eff, wk, nowWk))) {
-total++;
-missedOut++;
+return g;
+};
+db.allocationTasks.forEach(raw => {
+if (!raw) return;
+if (deptSet && !deptSet.has(raw.deptId)) return;
+if (projSet && !projSet.has(raw.projectId)) return;
+const eff = ppGetEffectiveTaskState(raw, nowWk);
+if (!eff) return;
+accumulateTaskIntoBucket(overallWinBucket, eff, win);
+const g = ensureGroup(eff.owner);
+accumulateTaskIntoBucket(g.winBucket, eff, win);
+accumulateTaskIntoBucket(g.allBucket, eff, allWin);
+if (!eff.done && !eff.dropped) {
+if (eff.currentWeek === nowWk) g.thisWeekOpen++;
+else if (ppWeeksBetweenIsoWeeks(nowWk, eff.currentWeek) > 0) g.upcomingOpen++;
 }
 });
-const activeTotal = done + open + missedOut;
-const cwTotal = cwDone + cwOpen;
-const cwSayDoPct = cwTotal > 0 ? Math.round((cwDone / cwTotal) * 100) : 0;
-const closedTotal = closedDone + closedMissed;
-const closedSayDoPct = closedTotal > 0 ? Math.round((closedDone / closedTotal) * 100) : 0;
-const lastWeekTotal = lastWeekDone + lastWeekMissed;
-const lastWeekSayDoPct = lastWeekTotal > 0 ? Math.round((lastWeekDone / lastWeekTotal) * 100) : 0;
-let sayDoPct = 0;
-let sayDoDone = 0;
-let sayDoDenominator = 0;
-let sayDoBasis = 'window';
-if (closedWeeks.length > 0 && closedTotal > 0) {
-sayDoPct = closedSayDoPct;
-sayDoDone = closedDone;
-sayDoDenominator = closedTotal;
-sayDoBasis = 'closed';
-} else if (cwTotal > 0) {
-sayDoPct = cwSayDoPct;
-sayDoDone = cwDone;
-sayDoDenominator = cwTotal;
-sayDoBasis = 'current';
-} else {
-sayDoPct = activeTotal > 0 ? Math.round((done / activeTotal) * 100) : 0;
-sayDoDone = done;
-sayDoDenominator = activeTotal;
-sayDoBasis = 'window';
+const overallWin = finalizeTaskStatsBucket(overallWinBucket, win);
+const rows = [];
+groups.forEach(g => {
+const winStats = finalizeTaskStatsBucket(g.winBucket, win, overallWin.sayDoBasis);
+const allStats = finalizeTaskStatsBucket(g.allBucket, allWin);
+if (allStats.total === 0 && winStats.sayDoDenominator === 0) return;
+rows.push({
+ownerKey: g.ownerKey,
+ownerName: g.ownerName,
+ownerCode: g.ownerCode,
+isUnassigned: g.isUnassigned,
+sayDoDone: winStats.sayDoDone,
+sayDoDenominator: winStats.sayDoDenominator,
+sayDoPct: winStats.sayDoPct,
+sayDoBasis: winStats.sayDoBasis,
+done: allStats.done,
+open: allStats.open,
+rolledOpen: allStats.rolledOpen,
+agingOpen: allStats.agingOpen,
+blockedOpen: allStats.blockedOpen,
+thisWeekOpen: g.thisWeekOpen,
+upcomingOpen: g.upcomingOpen,
+total: allStats.total,
+});
+});
+rows.sort((a, b) =>
+(b.open - a.open)
+|| (b.rolledOpen - a.rolledOpen)
+|| (b.blockedOpen - a.blockedOpen)
+|| (b.sayDoDenominator - a.sayDoDenominator)
+|| a.ownerName.localeCompare(b.ownerName)
+);
+return rows;
 }
-const topAgingTasks = allVisibleTasks
-.filter(t => !t.done && !t.dropped && t.rollCount > 0)
-.sort((a, b) => (b.rollCount - a.rollCount) || String(a.originWeek).localeCompare(String(b.originWeek)))
-.slice(0, 8);
-return {
-total,
-activeTotal,
-done,
-open,
-missedOut,
-dropped,
-rolledOpen,
-agingOpen,
-blockedOpen,
-sayDoPct,
-sayDoDone,
-sayDoDenominator,
-sayDoBasis,
-closedWeeksCount: closedWeeks.length,
-closedDone,
-closedMissed,
-closedTotal,
-closedSayDoPct,
-lastWeek,
-lastWeekDone,
-lastWeekMissed,
-lastWeekTotal,
-lastWeekSayDoPct,
-currentWeek: nowWk,
-currentWeekTotal: cwTotal,
-currentWeekDone: cwDone,
-currentWeekOpen: cwOpen,
-currentWeekSayDoPct: cwSayDoPct,
-topAgingTasks,
-allVisibleTasks,
-};
+ 
+function ppComputeWeeklySayDoTrend(db, weekCount = 8, visibleDeptIds, visibleProjIds, ownerFilter = 'all', todayWeek) {
+const nowWk = safeTodayWeek(todayWeek);
+const count = Math.max(2, Math.min(16, Math.floor(Number(weekCount) || 8)));
+const weekKeys = [];
+for (let offset = -count; offset <= -1; offset++) {
+const wk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(nowWk, offset) : '';
+if (isValidWeekKey(wk)) weekKeys.push(wk);
+}
+const buckets = new Map(weekKeys.map(wk => [wk, { weekKey: wk, shortLabel: wk.split('-')[1] || wk, done: 0, missed: 0, total: 0, pct: null }]));
+const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
+const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
+const cleanOwner = String(ownerFilter || 'all').trim();
+const ownerNorm = (cleanOwner && cleanOwner !== 'all') ? normalizeOwnerKey(cleanOwner === '__unassigned__' ? '' : cleanOwner) : 'all';
+if (db && Array.isArray(db.allocationTasks) && weekKeys.length) {
+db.allocationTasks.forEach(raw => {
+if (!raw) return;
+if (deptSet && !deptSet.has(raw.deptId)) return;
+if (projSet && !projSet.has(raw.projectId)) return;
+if (ownerNorm !== 'all' && normalizeOwnerKey(raw.owner) !== ownerNorm) return;
+const eff = ppGetEffectiveTaskState(raw, nowWk);
+if (!eff || eff.dropped) return;
+weekKeys.forEach(wk => {
+const entry = buckets.get(wk);
+if (eff.done && eff.currentWeek === wk) {
+entry.done++;
+} else if (ppIsTaskMissedInWeek(eff, wk, nowWk)) {
+entry.missed++;
+}
+});
+});
+}
+let totalDone = 0;
+let totalCommitted = 0;
+const weeks = weekKeys.map(wk => {
+const entry = buckets.get(wk);
+entry.total = entry.done + entry.missed;
+entry.pct = entry.total > 0 ? Math.round((entry.done / entry.total) * 100) : null;
+totalDone += entry.done;
+totalCommitted += entry.total;
+return entry;
+});
+const avgPct = totalCommitted > 0 ? Math.round((totalDone / totalCommitted) * 100) : null;
+return { weeks, avgPct, totalDone, totalCommitted };
 }
 function renderRollBadgeHtml(task) {
 const r = Number(task.rollCount) || 0;
@@ -45655,6 +46240,8 @@ function ppRenderInlineCellTasksHtml(deptId, projId, periodKey, cellTasks, fille
 injectTaskStyles();
 const list = Array.isArray(cellTasks) ? cellTasks : [];
 const isMonth = typeof ui !== 'undefined' && ui && ui.timeUnit === 'month';
+const liveDb = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const peopleLookup = buildPeopleLookup(liveDb);
 const active = list.filter(t => t.isMissedTrace || !t.dropped);
 const doneCnt = active.filter(t => !t.isMissedTrace && t.done).length;
 const missedCnt = list.filter(t => t.isMissedTrace).length;
@@ -45674,6 +46261,7 @@ const safeD = escapeHtml(deptId);
 const safeP = escapeHtml(projId);
 const safePk = escapeHtml(periodKey);
 const containerKey = `${deptId}::${projId}::${periodKey}`;
+const isLocked = Boolean(isPresent) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
 const rowsHtml = list.map(t => {
 if (t.isMissedTrace) {
 const destShort = String(t.rolledToWeek || t.currentWeek || '').split('-')[1] || t.currentWeek || '';
@@ -45689,51 +46277,97 @@ return `<div class="pp-task-row is-missed-trace" title="${escapeHtml(statusLabel
 </div>`;
 }
 const safeId = escapeHtml(t.id);
+const cbDomId = `ppTaskCb_${safeId}`;
 const wkTag = isMonth && t.currentWeek ? `<span class="pp-task-wk-tag">${escapeHtml(t.currentWeek.split('-')[1] || t.currentWeek)}</span>` : '';
 const txtCls = t.dropped ? 'is-dropped' : (t.done ? 'is-done' : '');
+const ownerEntry = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
+const ownerCode = ownerEntry && ownerEntry.code ? ownerEntry.code : '';
+const ownerText = `${ownerCode ? `[${ownerCode}] ` : ''}@${t.owner}`;
 const ownerBadge = t.owner
-? `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(t.owner)}">@${escapeHtml(t.owner)}</span>`
+? (!isLocked && !t.dropped
+? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)} (click to change)">${escapeHtml(ownerText)}</button>`
+: `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)}">${escapeHtml(ownerText)}</span>`)
 : '';
-const blockedBadge = (t.blocked && !t.done && !t.dropped)
-? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
+const addOwnerAction = (!t.owner && !t.done && !t.dropped && !isLocked)
+? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Assign owner from directory">+ Owner</button>`
+: '';
+const blockedMetaBadge = (t.blocked && !t.done && !t.dropped)
+? (!isLocked
+? `<button type="button" class="pp-task-blocked-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="true" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote + ' (click to unblock)' : 'Blocked — click to unblock')}">Blocked</button>`
+: `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`)
+: '';
+const blockActionPill = (!t.blocked && !t.done && !t.dropped && !isLocked)
+? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="false" title="Flag task as blocked">Block</button>`
+: '';
+const restoreMetaPill = (t.dropped && !t.done && !isLocked)
+? `<button type="button" class="pp-task-action-pill" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Restore dropped task so it tracks again">Restore</button>`
+: '';
+const dropActionPill = (!t.dropped && !t.done && !isLocked)
+? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Drop/cancel task so it stops rolling over">Drop</button>`
 : '';
 const rollBadge = renderRollBadgeHtml(t);
-const metaBadges = `${blockedBadge}${ownerBadge}${rollBadge}`;
+const metaBadges = `${blockedMetaBadge}${ownerBadge}${restoreMetaPill}${rollBadge}`;
 const metaHtml = metaBadges ? `<span class="pp-task-meta">${metaBadges}</span>` : '';
+const actionPills = `${blockActionPill}${addOwnerAction}${dropActionPill}`;
+const actionsHtml = actionPills ? `<span class="pp-task-actions">${actionPills}</span>` : '';
+const blockerLineHtml = (t.blocked && !t.done && !t.dropped)
+? (!isLocked
+? `<button type="button" class="pp-task-blocker-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`
+: (t.blockerNote ? `<span class="pp-task-blocker-line">&#9888; ${escapeHtml(t.blockerNote)}</span>` : ''))
+: '';
+const rollNoteLineHtml = (!t.done && !t.dropped && ((Number(t.rollCount) || 0) > 0 || Boolean(t.carryReason)))
+? (!isLocked
+? `<button type="button" class="pp-task-reason-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`
+: (t.carryReason ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''))
+: '';
 const statusTip = t.dropped
 ? 'Dropped task (will not roll over)'
 : (t.done
 ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}`
-: `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Reason: ' + t.carryReason : ''}`);
-return `<label class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-<input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isPresent || t.dropped ? 'disabled' : ''}
+: `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Rolled note: ' + t.carryReason : ''}`);
+return `<div class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+<input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped ? 'disabled' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
 <span class="pp-task-body">
-<span class="pp-task-txt ${txtCls}">${wkTag}${escapeHtml(t.text)}${t.carryReason && !t.done && !t.dropped ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''}</span>
+<label for="${cbDomId}" class="pp-task-txt ${txtCls} ${isLocked || t.dropped ? '' : 'cursor-pointer'}">${wkTag}${escapeHtml(t.text)}</label>
+          ${blockerLineHtml}
+          ${rollNoteLineHtml}
           ${metaHtml}
+          ${actionsHtml}
 </span>
-</label>`;
+</div>`;
 }).join('');
 const addBtnStyle = filledTheme
 ? `color:${filledTheme.commentText}; background-color:${filledTheme.chipBg};`
 : 'color:#4338ca; background-color:rgba(79,70,229,.08);';
-const quickAddBtn = !isPresent
-? `<button type="button" class="pp-task-add-btn ${list.length ? '' : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100'}" style="${addBtnStyle}"
+const existingDirectNote = (liveDb && typeof getCommentKey === 'function' && liveDb.comments)
+? String(liveDb.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
+: '';
+const quickAddBtn = !isLocked
+? `<button type="button" class="pp-task-add-btn" style="${addBtnStyle}"
            onclick="ppOpenInlineTaskInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
            title="Add a weekly checkable task directly to this allocation">+ Task</button>`
+: '';
+const quickNoteBtn = !isLocked
+? `<button type="button" class="pp-note-add-btn" style="${addBtnStyle}"
+           onclick="ppOpenInlineNoteInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
+           title="${existingDirectNote ? 'Edit cell note inline' : 'Add a cell note inline'}">${existingDirectNote ? '&#9998; Note' : '+ Note'}</button>`
+: '';
+const inlineActionsPairHtml = (quickAddBtn || quickNoteBtn)
+? `<span class="inline-flex items-center gap-1">${quickAddBtn}${quickNoteBtn}</span>`
 : '';
 const taskSize = (typeof ui !== 'undefined' && ui && (ui.noteSize === 'sm' || ui.noteSize === 'lg')) ? ui.noteSize : 'md';
 const missedTagHtml = missedCnt > 0 ? ` <span class="opacity-75">&middot; ${missedCnt} missed</span>` : '';
 const headerHtml = list.length
 ? `<div class="flex items-center justify-between gap-1 mb-1 pp-task-hdr font-bold" style="opacity:.82">
 <span>Tasks ${doneCnt}/${active.length}${missedTagHtml}</span>
-           ${quickAddBtn}
+           ${inlineActionsPairHtml}
 </div>`
 : '';
 if (!list.length) {
-if (isPresent) return '';
-return `<div class="mt-1 flex items-center justify-between" data-pp-task-slot="${escapeHtml(containerKey)}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-        ${quickAddBtn}
+if (isLocked) return '';
+return `<div class="mt-1 space-y-1" data-pp-task-slot="${escapeHtml(containerKey)}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+<div class="flex items-center gap-1 desktop-hover-reveal opacity-0 group-hover/pill:opacity-100">${quickAddBtn}${quickNoteBtn}</div>
 </div>`;
 }
 const boxStyle = filledTheme
@@ -45907,10 +46541,15 @@ db.allocationTasks.push(task);
 stampDeptCheckInIfAvailable(deptId, db);
 const d = (db.departments || []).find(x => x.id === deptId);
 const p = (db.projects || []).find(x => x.id === projId);
-if (typeof addChangeLog === 'function') {
-addChangeLog('Task', `Added task [${d ? d.code : deptId} -> ${p ? p.code : projId} · ${wk}]: ${cleanText.slice(0, 80)}`);
-}
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const entity = `${d ? d.code : deptId} \u2192 ${p ? p.code : projId}`;
+const addDetails = [
+{ field: 'Task', before: '', after: cleanText },
+{ field: 'Week', before: '', after: wk },
+...(owner ? [{ field: 'Owner', before: '', after: owner }] : []),
+...(blocked ? [{ field: 'Blocked', before: 'No', after: blockerNote ? `Yes (${blockerNote})` : 'Yes' }] : []),
+];
+const logged = logTaskChange(`Added task [${d ? d.code : deptId} -> ${p ? p.code : projId} · ${wk}]: ${cleanText.slice(0, 80)}`, entity, addDetails);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return task;
@@ -45938,10 +46577,19 @@ task.doneWeek = '';
 ppAutoRolloverAllocationTasks(db, nowWk);
 }
 stampDeptCheckInIfAvailable(task.deptId, db);
-if (typeof addChangeLog === 'function') {
-addChangeLog('Task', `${task.done ? 'Completed' : 'Reopened'} task (${task.currentWeek}${task.rollCount ? ` ↻${task.rollCount}` : ''}): ${task.text.slice(0, 80)}`);
-}
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const wasDone = Boolean(task.done);
+const d = (db.departments || []).find(x => x.id === task.deptId);
+const p = (db.projects || []).find(x => x.id === task.projectId);
+const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+const logged = logTaskChange(
+`${task.done ? 'Completed' : 'Reopened'} task (${task.currentWeek}${task.rollCount ? ` \u21bb${task.rollCount}` : ''}): ${task.text.slice(0, 80)}`,
+entity,
+[
+{ field: 'Status', before: wasDone ? 'Open' : 'Done', after: task.done ? 'Done' : 'Open' },
+{ field: 'Week', before: '', after: task.currentWeek },
+]
+);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return task;
@@ -45965,10 +46613,16 @@ ppAutoRolloverAllocationTasks(db);
 }
 task.updatedAt = new Date().toISOString();
 stampDeptCheckInIfAvailable(task.deptId, db);
-if (typeof addChangeLog === 'function') {
-addChangeLog('Task', `${task.dropped ? 'Dropped' : 'Restored'} task (${task.currentWeek}): ${task.text.slice(0, 80)}`);
-}
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const wasDropped = Boolean(task.dropped);
+const d = (db.departments || []).find(x => x.id === task.deptId);
+const p = (db.projects || []).find(x => x.id === task.projectId);
+const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+const logged = logTaskChange(
+`${task.dropped ? 'Dropped' : 'Restored'} task (${task.currentWeek}): ${task.text.slice(0, 80)}`,
+entity,
+[{ field: 'Status', before: wasDropped ? 'Open' : 'Dropped', after: task.dropped ? 'Dropped' : 'Open' }]
+);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return task;
@@ -45980,38 +46634,46 @@ if (!db || !Array.isArray(db.allocationTasks) || !patch || typeof patch !== 'obj
 const task = db.allocationTasks.find(t => t && t.id === taskId);
 if (!task) return null;
 let changed = false;
-const applyStr = (field, maxLen) => {
+const metaDetails = [];
+const applyStr = (field, label, maxLen) => {
 if (!Object.prototype.hasOwnProperty.call(patch, field)) return false;
 const next = String(patch[field] || '').trim().slice(0, maxLen);
 const prev = String(task[field] || '');
 if (next === prev) return false;
 if (next) task[field] = next;
 else delete task[field];
+metaDetails.push({ field: label, before: prev || '—', after: next || '—' });
 return true;
 };
 if (typeof pushUndoState === 'function') pushUndoState('Update Task Metadata');
-if (applyStr('owner', 80)) changed = true;
-if (applyStr('blockerNote', 200)) changed = true;
-if (applyStr('carryReason', 200)) changed = true;
+if (applyStr('owner', 'Owner', 80)) changed = true;
+if (applyStr('blockerNote', 'Blocker Note', 200)) changed = true;
+if (applyStr('carryReason', 'Carry-Over Reason', 200)) changed = true;
 if (Object.prototype.hasOwnProperty.call(patch, 'blocked')) {
 const nextBlk = Boolean(patch.blocked);
-if (Boolean(task.blocked) !== nextBlk) {
+const prevBlk = Boolean(task.blocked);
+if (prevBlk !== nextBlk) {
 if (nextBlk) task.blocked = true;
 else {
 delete task.blocked;
-if (!Object.prototype.hasOwnProperty.call(patch, 'blockerNote')) delete task.blockerNote;
+if (!Object.prototype.hasOwnProperty.call(patch, 'blockerNote') && task.blockerNote) {
+metaDetails.push({ field: 'Blocker Note', before: task.blockerNote, after: '—' });
+delete task.blockerNote;
 }
+}
+metaDetails.push({ field: 'Blocked', before: prevBlk ? 'Yes' : 'No', after: nextBlk ? 'Yes' : 'No' });
 changed = true;
 }
 }
 if (!changed) return task;
 task.updatedAt = new Date().toISOString();
 stampDeptCheckInIfAvailable(task.deptId, db);
-if (typeof addChangeLog === 'function') {
 const tag = task.blocked ? ' [BLOCKED]' : (task.owner ? ` [@${task.owner}]` : '');
-addChangeLog('Task', `Updated task metadata${tag}: ${task.text.slice(0, 80)}`);
-}
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const d = (db.departments || []).find(x => x.id === task.deptId);
+const p = (db.projects || []).find(x => x.id === task.projectId);
+const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+const logged = logTaskChange(`Updated task metadata${tag}: ${task.text.slice(0, 80)}`, entity, metaDetails);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return task;
@@ -46034,10 +46696,15 @@ const prevWk = task.currentWeek;
 task.currentWeek = targetWk;
 task.updatedAt = new Date().toISOString();
 stampDeptCheckInIfAvailable(task.deptId, db);
-if (typeof addChangeLog === 'function') {
-addChangeLog('Task', `Deferred task (${prevWk} -> ${targetWk}): ${task.text.slice(0, 80)}`);
-}
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const d = (db.departments || []).find(x => x.id === task.deptId);
+const p = (db.projects || []).find(x => x.id === task.projectId);
+const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+const logged = logTaskChange(
+`Deferred task (${prevWk} -> ${targetWk}): ${task.text.slice(0, 80)}`,
+entity,
+[{ field: 'Target Week', before: prevWk, after: targetWk }]
+);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return task;
@@ -46050,9 +46717,18 @@ if (!db || !Array.isArray(db.allocationTasks) || !clean) return null;
 const task = db.allocationTasks.find(t => t && t.id === taskId);
 if (!task || task.text === clean) return task;
 if (typeof pushUndoState === 'function') pushUndoState('Edit Task');
+const prevText = task.text;
 task.text = clean;
 task.updatedAt = new Date().toISOString();
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const d = (db.departments || []).find(x => x.id === task.deptId);
+const p = (db.projects || []).find(x => x.id === task.projectId);
+const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+const logged = logTaskChange(
+`Edited task (${task.currentWeek}): ${clean.slice(0, 80)}`,
+entity,
+[{ field: 'Task Text', before: prevText, after: clean }]
+);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return task;
@@ -46067,10 +46743,15 @@ if (idx < 0) return false;
 const removed = db.allocationTasks[idx];
 if (typeof pushUndoState === 'function') pushUndoState('Delete Task');
 db.allocationTasks.splice(idx, 1);
-if (typeof addChangeLog === 'function') {
-addChangeLog('Task', `Deleted task (${removed.currentWeek}): ${removed.text.slice(0, 80)}`);
-}
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+const d = (db.departments || []).find(x => x.id === removed.deptId);
+const p = (db.projects || []).find(x => x.id === removed.projectId);
+const entity = `${d ? d.code : removed.deptId} \u2192 ${p ? p.code : removed.projectId}`;
+const logged = logTaskChange(
+`Deleted task (${removed.currentWeek}): ${removed.text.slice(0, 80)}`,
+entity,
+[{ field: 'Deleted Task', before: removed.text, after: '' }]
+);
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 return true;
@@ -46087,7 +46768,7 @@ if (!slot) {
 if (typeof openAllocationModal === 'function') openAllocationModal(deptId, projId, periodKey);
 return;
 }
-const existingInput = slot.querySelector('.pp-task-quick-input');
+const existingInput = slot.querySelector('.pp-task-quick-input:not(.pp-note-quick-ta)');
 if (existingInput) { existingInput.focus(); return; }
 const wrap = document.createElement('div');
 wrap.className = 'pp-task-quick-wrap';
@@ -46118,6 +46799,221 @@ wrap.appendChild(inp);
 wrap.appendChild(saveBtn);
 slot.appendChild(wrap);
 inp.focus();
+}
+function ppInlineToggleTaskBlocked(taskId, ev) {
+if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+if (!task) return null;
+return ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
+}
+function ppOpenInlineTaskOwnerMenu(taskId, ev) {
+if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+if (!task || !triggerEl || !triggerEl.parentElement) return false;
+const existingSel = triggerEl.parentElement.querySelector('select.pp-task-inline-select');
+if (existingSel) { existingSel.focus(); return true; }
+const sel = document.createElement('select');
+sel.className = 'pp-task-inline-select';
+sel.setAttribute('aria-label', `Assign owner for ${task.text || 'task'}`);
+sel.innerHTML = buildOwnerOptionsHtml(db, task.owner || '', task.deptId);
+const stopEv = (e) => e.stopPropagation();
+sel.addEventListener('click', stopEv);
+sel.addEventListener('mousedown', stopEv);
+let committed = false;
+const restoreBtn = () => {
+if (sel.parentElement) sel.replaceWith(triggerEl);
+};
+sel.addEventListener('change', (e) => {
+e.stopPropagation();
+committed = true;
+ppUpdateAllocationTaskMeta(taskId, { owner: sel.value });
+});
+sel.addEventListener('keydown', (e) => {
+e.stopPropagation();
+if (e.key === 'Escape') { e.preventDefault(); committed = true; restoreBtn(); }
+});
+sel.addEventListener('blur', () => {
+if (!committed) restoreBtn();
+});
+triggerEl.replaceWith(sel);
+sel.focus();
+return true;
+}
+function openInlineTaskMetaNoteEditor(taskId, ev, opts) {
+if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+const containerEl = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('.pp-task-body, td')) || null;
+if (!task || !containerEl) return false;
+const { field, dataAttr, placeholder, ariaLabel, includeBlockedTrue } = opts;
+const existing = containerEl.querySelector(`.pp-task-quick-input[${dataAttr}="1"]`);
+if (existing) { existing.focus(); return true; }
+const wrap = document.createElement('div');
+wrap.className = 'pp-task-quick-wrap';
+wrap.setAttribute('onclick', 'event.stopPropagation()');
+wrap.setAttribute('onmousedown', 'event.stopPropagation()');
+const inp = document.createElement('input');
+inp.type = 'text';
+inp.className = 'pp-task-quick-input';
+inp.setAttribute(dataAttr, '1');
+inp.maxLength = 200;
+inp.value = task[field] || '';
+inp.placeholder = placeholder;
+inp.setAttribute('aria-label', ariaLabel);
+const saveBtn = document.createElement('button');
+saveBtn.type = 'button';
+saveBtn.className = 'pp-task-quick-save';
+saveBtn.textContent = 'Save';
+const commit = () => {
+const val = inp.value.trim();
+wrap.remove();
+const patch = { [field]: val };
+if (includeBlockedTrue) patch.blocked = true;
+ppUpdateAllocationTaskMeta(taskId, patch);
+};
+inp.addEventListener('click', (e) => e.stopPropagation());
+inp.addEventListener('mousedown', (e) => e.stopPropagation());
+inp.addEventListener('keydown', (e) => {
+e.stopPropagation();
+if (e.key === 'Enter') { e.preventDefault(); commit(); }
+else if (e.key === 'Escape') { e.preventDefault(); wrap.remove(); }
+});
+saveBtn.addEventListener('click', (e) => { e.stopPropagation(); commit(); });
+wrap.appendChild(inp);
+wrap.appendChild(saveBtn);
+triggerEl.insertAdjacentElement('afterend', wrap);
+inp.focus();
+return true;
+}
+function ppOpenInlineTaskBlockerNote(taskId, ev) {
+return openInlineTaskMetaNoteEditor(taskId, ev, {
+field: 'blockerNote',
+dataAttr: 'data-pp-blocker-edit',
+placeholder: 'Blocker dependency / escalation...',
+ariaLabel: 'Edit blocker note',
+includeBlockedTrue: true,
+});
+}
+function ppOpenInlineTaskRollNote(taskId, ev) {
+return openInlineTaskMetaNoteEditor(taskId, ev, {
+field: 'carryReason',
+dataAttr: 'data-pp-rollnote-edit',
+placeholder: 'Why rolled / next step...',
+ariaLabel: 'Edit rolled note',
+includeBlockedTrue: false,
+});
+}
+function ppSaveInlineCellNote(deptId, projId, periodKey, text) {
+if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+if (!db || !deptId || !projId || !periodKey) return false;
+if (typeof getCommentKey !== 'function' || typeof setCellProjectComment !== 'function') return false;
+const cKey = getCommentKey(deptId, projId, periodKey);
+const prev = String((db.comments && db.comments[cKey]) || '').trim();
+const next = String(text || '').trim();
+if (prev === next) return false;
+if (typeof pushUndoState === 'function') pushUndoState('Update Cell Note');
+setCellProjectComment(deptId, projId, periodKey, next, db);
+const d = (db.departments || []).find(x => x && x.id === deptId);
+const p = (db.projects || []).find(x => x && x.id === projId);
+const dCode = d ? d.code : deptId;
+const pCode = p ? p.code : projId;
+const entity = `${dCode} \u2192 ${pCode}`;
+const summary = next
+? `${prev ? 'Updated' : 'Added'} note [${dCode} -> ${pCode} · ${periodKey}]: ${next.slice(0, 80)}`
+: `Cleared note [${dCode} -> ${pCode} · ${periodKey}]`;
+let logged = false;
+if (typeof recordChange === 'function') {
+recordChange('Comment', summary, {
+entity,
+details: [{ field: 'Note', before: prev || '—', after: next || '—' }],
+});
+logged = true;
+}
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
+if (typeof renderAll === 'function') renderAll();
+refreshOpenCellDetailModalIfAny();
+return true;
+}
+function ppOpenInlineNoteInput(deptId, projId, periodKey, ev) {
+if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+const slotKey = `${deptId}::${projId}::${periodKey}`;
+const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-task-slot]'))
+|| document.querySelector(`[data-pp-task-slot="${CSS.escape(slotKey)}"]`);
+if (!slot) {
+if (typeof openAllocationModal === 'function') openAllocationModal(deptId, projId, periodKey);
+return false;
+}
+const existingWrap = slot.querySelector('.pp-note-quick-wrap');
+if (existingWrap) { existingWrap.remove(); return true; }
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const curNote = (db && typeof getCommentKey === 'function' && db.comments)
+? String(db.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
+: '';
+const wrap = document.createElement('div');
+wrap.className = 'pp-note-quick-wrap';
+wrap.setAttribute('onclick', 'event.stopPropagation()');
+wrap.setAttribute('onmousedown', 'event.stopPropagation()');
+const ta = document.createElement('textarea');
+ta.rows = 2;
+ta.className = 'pp-task-quick-input pp-note-quick-ta';
+ta.setAttribute('data-bullet-notes', 'true');
+if (ta.dataset) ta.dataset.bulletNotes = 'true';
+ta.value = curNote;
+ta.placeholder = 'Note for this cell (start line with "- " for bullets; Ctrl+Enter saves)...';
+ta.maxLength = 800;
+ta.setAttribute('aria-label', 'Cell note');
+const actRow = document.createElement('div');
+actRow.className = 'pp-note-quick-actions';
+const saveBtn = document.createElement('button');
+saveBtn.type = 'button';
+saveBtn.className = 'pp-task-quick-save';
+saveBtn.textContent = 'Save Note';
+const cancelBtn = document.createElement('button');
+cancelBtn.type = 'button';
+cancelBtn.className = 'pp-task-action-pill';
+cancelBtn.textContent = 'Cancel';
+const commitNote = (valOverride) => {
+const nextVal = valOverride !== undefined ? valOverride : ta.value;
+const saved = ppSaveInlineCellNote(deptId, projId, periodKey, nextVal);
+if (!saved) wrap.remove();
+};
+ta.addEventListener('click', (e) => e.stopPropagation());
+ta.addEventListener('mousedown', (e) => e.stopPropagation());
+ta.addEventListener('keydown', (e) => {
+if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); commitNote(); }
+else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); wrap.remove(); }
+});
+saveBtn.addEventListener('click', (e) => { e.stopPropagation(); commitNote(); });
+cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); wrap.remove(); });
+if (curNote) {
+const clearBtn = document.createElement('button');
+clearBtn.type = 'button';
+clearBtn.className = 'pp-task-action-pill';
+clearBtn.textContent = 'Clear';
+clearBtn.addEventListener('click', (e) => { e.stopPropagation(); commitNote(''); });
+actRow.appendChild(clearBtn);
+}
+actRow.appendChild(cancelBtn);
+actRow.appendChild(saveBtn);
+wrap.appendChild(ta);
+wrap.appendChild(actRow);
+slot.appendChild(wrap);
+ta.focus();
+return true;
 }
  
 function ppRenderAllocModalTasks() {
@@ -46150,23 +47046,6 @@ const rolledOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && (Number(t.r
 const blockedOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && Boolean(t.blocked)).length;
 const targetWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
 const allLiveSelected = liveTasks.length > 0 && liveTasks.every(t => modalSelectedTaskIds.has(t.id));
-const buildOwnerOptionsHtml = (selectedOwner, taskDeptId) => {
-const names = [];
-const seen = new Set();
-const pushName = (rawName) => {
-const clean = String(rawName || '').trim();
-if (!clean || seen.has(clean.toLowerCase())) return;
-seen.add(clean.toLowerCase());
-names.push(clean);
-};
-const deptObj = (db.departments || []).find(d => d && d.id === taskDeptId);
-if (deptObj && deptObj.manager) pushName(deptObj.manager);
-(db.peopleDirectory || []).forEach(p => pushName(p && p.name));
-if (selectedOwner) pushName(selectedOwner);
-return `<option value="">Owner: Unassigned</option>` + names.map(n =>
-`<option value="${escapeHtml(n)}" ${selectedOwner === n ? 'selected' : ''}>@${escapeHtml(n)}</option>`
-).join('');
-};
 const rowsHtml = tasks.length
 ? tasks.map(t => {
 if (t.isMissedTrace) {
@@ -46219,8 +47098,8 @@ return `<div class="p-2 rounded-xl border space-y-1.5 ${cardToneCls}">
 </div>
             ${showMetaRow ? `<div class="flex flex-wrap items-center gap-1.5 pl-5 text-[10px]">
 <select aria-label="Task owner" onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"
-                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[140px]">
-                ${buildOwnerOptionsHtml(t.owner || '', t.deptId)}
+                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[165px]">
+                ${buildOwnerOptionsHtml(db, t.owner || '', t.deptId)}
 </select>
               ${!t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
                 class="px-1.5 py-0.5 rounded-lg border font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-700'}">
@@ -46404,12 +47283,14 @@ const matching = db.allocationTasks.filter(t => t && idSet.has(t.id));
 if (!matching.length) return;
 if (typeof pushUndoState === 'function') pushUndoState(`Delete ${matching.length} weekly task${matching.length === 1 ? '' : 's'}`);
 db.allocationTasks = db.allocationTasks.filter(t => !t || !idSet.has(t.id));
-if (typeof addChangeLog === 'function') {
-addChangeLog('Task', `Bulk deleted ${matching.length} weekly task(s)`);
-}
+const logged = logTaskChange(
+`Bulk deleted ${matching.length} weekly task(s)`,
+'Tasks',
+[{ field: 'Deleted Count', before: String(matching.length), after: '0' }]
+);
 modalSelectedTaskIds.clear();
 modalTaskSelectMode = false;
-if (typeof touchDBAndSave === 'function') touchDBAndSave();
+if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
 if (typeof renderAll === 'function') renderAll();
 refreshOpenCellDetailModalIfAny();
 ppRenderAllocModalTasks();
@@ -46463,41 +47344,569 @@ moved++;
 return moved;
 }
  
+function isHealthTaskEditLocked() {
+if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return true;
+if (typeof ui !== 'undefined' && ui && ui.presentationMode) return true;
+return false;
+}
+function getHealthTaskFilterContext(db) {
+const ctx = lastHealthWidgetCtx || {};
+const deptSet = Array.isArray(ctx.deptIds) ? new Set(ctx.deptIds) : null;
+const projSet = Array.isArray(ctx.projIds) ? new Set(ctx.projIds) : null;
+const filteredDepts = (db.departments || []).filter(d => d && (!deptSet || deptSet.has(d.id)));
+const filteredProjs = (db.projects || []).filter(p => p && !p.archived && (!projSet || projSet.has(p.id)));
+const periods = Array.isArray(ctx.periods) && ctx.periods.length
+? ctx.periods
+: (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+return { periods, filteredDepts, filteredProjs };
+}
+function matchesHealthTaskFilter(t, peopleLookup, deptMap, projMap, nowWk) {
+if (!t || t.dropped) return false;
+const isSessionChecked = Boolean(t.done && healthSessionCheckedTaskIds.has(t.id));
+if (t.done && !isSessionChecked) return false;
+if (healthTasksState.owner === '__unassigned__') {
+if (t.owner) return false;
+} else if (healthTasksState.owner !== 'all') {
+if (normalizeOwnerKey(t.owner) !== normalizeOwnerKey(healthTasksState.owner)) return false;
+}
+const st = healthTasksState.status;
+if (st === 'rolled' && (Number(t.rollCount) || 0) <= 0) return false;
+if (st === 'blocked' && !t.blocked) return false;
+if (st === 'thisWeek' && t.currentWeek !== nowWk) return false;
+if (st === 'upcoming' && ppWeeksBetweenIsoWeeks(nowWk, t.currentWeek) <= 0) return false;
+const q = String(healthTasksState.search || '').trim().toLowerCase();
+if (q) {
+const d = deptMap.get(t.deptId);
+const p = projMap.get(t.projectId);
+const person = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
+const hay = [
+t.text, t.owner, person ? person.code : '',
+d ? d.code : '', d ? d.name : '',
+p ? p.code : '', p ? p.name : '',
+t.originWeek, t.currentWeek, t.blockerNote, t.carryReason,
+].filter(Boolean).join(' ').toLowerCase();
+if (!hay.includes(q)) return false;
+}
+return true;
+}
+function sortHealthTaskRows(a, b) {
+return String(a.currentWeek || '').localeCompare(String(b.currentWeek || ''))
+|| ((b.blocked ? 1 : 0) - (a.blocked ? 1 : 0))
+|| ((Number(b.rollCount) || 0) - (Number(a.rollCount) || 0))
+|| String(a.text || '').localeCompare(String(b.text || ''));
+}
+function computeFilteredHealthTaskLists(db, deptIds, projIds) {
+const nowWk = safeTodayWeek();
+const allStats = ppComputeWeeklyTaskStats(db, null, ui.timeUnit, deptIds, projIds, nowWk);
+const peopleLookup = buildPeopleLookup(db);
+const deptMap = new Map((db.departments || []).map(d => [d.id, d]));
+const projMap = new Map((db.projects || []).map(p => [p.id, p]));
+const openTasks = allStats.allVisibleTasks.filter(t => !t.done && !t.dropped);
+const tableCandidates = allStats.allVisibleTasks.filter(t => !t.dropped && (!t.done || healthSessionCheckedTaskIds.has(t.id)));
+const filteredOpen = tableCandidates
+.filter(t => matchesHealthTaskFilter(t, peopleLookup, deptMap, projMap, nowWk))
+.sort(sortHealthTaskRows);
+const filteredOpenForCsv = openTasks
+.filter(t => matchesHealthTaskFilter(t, peopleLookup, deptMap, projMap, nowWk))
+.sort(sortHealthTaskRows);
+return { nowWk, allStats, openTasks, filteredOpen, filteredOpenForCsv, peopleLookup, deptMap, projMap };
+}
+function renderHealthTaskMainCellHtml(t, isLocked) {
+const safeId = escapeHtml(t.id);
+const blkPill = t.blocked && !t.done
+? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
+: '';
+const canEditNotes = !isLocked && !t.done && !t.dropped;
+const isRolled = (Number(t.rollCount) || 0) > 0;
+const notesParts = [];
+if (t.blocked) {
+if (canEditNotes) {
+notesParts.push(`<button type="button" class="pp-task-blocker-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? 'Blocker: ' + escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`);
+} else if (t.blockerNote) {
+notesParts.push(`<span class="text-rose-700 dark:text-rose-300">&#9888; Blocker: ${escapeHtml(t.blockerNote)}</span>`);
+}
+}
+if (isRolled || t.carryReason) {
+if (canEditNotes) {
+notesParts.push(`<button type="button" class="pp-task-reason-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`);
+} else if (t.carryReason) {
+notesParts.push(`<span class="text-amber-800 dark:text-amber-300">&#8627; ${escapeHtml(t.carryReason)}</span>`);
+}
+}
+const subNotesHtml = notesParts.length
+? `<div class="text-[10.5px] leading-snug mt-0.5 flex flex-wrap gap-x-2">${notesParts.join('')}</div>`
+: '';
+const cbHtml = !isLocked
+? `<input type="checkbox" class="pp-task-cb mt-0.5" ${t.done ? 'checked' : ''} data-task-id="${safeId}" onchange="ppHealthToggleTaskDone(this.dataset.taskId)" aria-label="${t.done ? 'Reopen task' : 'Mark task done'}: ${escapeHtml(t.text)}" />`
+: '';
+const txtCls = t.done ? 'font-semibold line-through opacity-65 text-slate-500 dark:text-slate-400 break-words' : 'font-semibold text-slate-800 dark:text-slate-100 break-words';
+return `<td class="py-1.5 pr-2 align-top" data-sort-value="${escapeHtml(t.text)}">
+<div class="flex items-start gap-1.5 min-w-[180px]">
+        ${cbHtml}
+<div class="min-w-0 flex-1">
+<div class="flex flex-wrap items-center gap-1.5">
+<span class="${txtCls}">${escapeHtml(t.text)}</span>
+            ${blkPill}
+</div>
+          ${subNotesHtml}
+</div>
+</div>
+</td>`;
+}
+function renderHealthTaskOwnerCellHtml(t, db, peopleLookup, isLocked) {
+const safeId = escapeHtml(t.id);
+const sortVal = formatOwnerLabelPlain(t.owner, peopleLookup, 'Unassigned');
+if (isLocked) {
+return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="${escapeHtml(sortVal)}">${formatOwnerBadgeHtml(t.owner, peopleLookup)}</td>`;
+}
+return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="${escapeHtml(sortVal)}">
+<select data-task-id="${safeId}" onchange="ppHealthSetTaskOwner(this.dataset.taskId, this.value)" aria-label="Reassign owner for ${escapeHtml(t.text)}"
+        class="px-1.5 py-0.5 rounded-lg border ${t.owner ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200' : 'border-amber-300 bg-amber-50/70 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200'} text-[11px] font-semibold max-w-[170px]">
+        ${buildOwnerOptionsHtml(db, t.owner || '', t.deptId, { unassignedLabel: 'Unassigned', prefixAt: false })}
+</select>
+</td>`;
+}
+function renderHealthTaskActionsCellHtml(t, isLocked) {
+if (isLocked) {
+return `<td class="py-1.5 text-right whitespace-nowrap text-[10px] text-slate-400">Read-only</td>`;
+}
+const safeId = escapeHtml(t.id);
+const safeDept = escapeHtml(t.deptId);
+const safeProj = escapeHtml(t.projectId);
+const safeWk = escapeHtml(t.currentWeek);
+if (t.done) {
+return `<td class="py-1.5 text-right whitespace-nowrap align-top">
+<div class="inline-flex items-center justify-end gap-1">
+<button type="button" data-dept-id="${safeDept}" data-proj-id="${safeProj}" data-week="${safeWk}"
+            onclick="ppHealthOpenTaskCell(this.dataset.deptId, this.dataset.projId, this.dataset.week)" title="Open allocation modal for this deliverable"
+            class="px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 text-[10px] font-bold">Cell</button>
+</div>
+</td>`;
+}
+return `<td class="py-1.5 text-right whitespace-nowrap align-top">
+<div class="inline-flex items-center justify-end gap-1">
+<button type="button" data-task-id="${safeId}" onclick="ppHealthToggleTaskBlocked(this.dataset.taskId)" aria-pressed="${t.blocked ? 'true' : 'false'}"
+          title="${t.blocked ? 'Clear blocked flag' : 'Flag task as blocked'}"
+          class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200' : 'border-slate-200 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}">${t.blocked ? 'Unblock' : 'Block'}</button>
+<button type="button" data-task-id="${safeId}" onclick="ppHealthDeferTask(this.dataset.taskId)" title="Defer task by 1 week"
+          class="px-1.5 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 text-[10px] font-bold">+1w</button>
+<button type="button" data-dept-id="${safeDept}" data-proj-id="${safeProj}" data-week="${safeWk}"
+          onclick="ppHealthOpenTaskCell(this.dataset.deptId, this.dataset.projId, this.dataset.week)" title="Open allocation modal for this deliverable"
+          class="px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 text-[10px] font-bold">Cell</button>
+</div>
+</td>`;
+}
+function renderHealthTaskStatusCellHtml(t, nowWk) {
+const rollN = Number(t.rollCount) || 0;
+if (t.done) {
+const donePill = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800">&#10003; Done</span>`;
+const rollBadge = rollN > 0 ? renderRollBadgeHtml(t) : '';
+return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="-1"><div class="inline-flex items-center gap-1">${donePill}${rollBadge}</div></td>`;
+}
+const isThisWk = t.currentWeek === nowWk;
+const isFuture = ppWeeksBetweenIsoWeeks(nowWk, t.currentWeek) > 0;
+const sortRank = (t.blocked ? 1000 : 0) + (rollN > 0 ? 500 + rollN : (isThisWk ? 200 : (isFuture ? 100 : 50)));
+let timingBadge = '';
+if (rollN > 0) {
+timingBadge = renderRollBadgeHtml(t);
+} else if (isThisWk) {
+timingBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:border-teal-800">This Wk</span>`;
+} else if (isFuture) {
+timingBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">Upcoming</span>`;
+} else {
+timingBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-600">Open</span>`;
+}
+const blkBadge = t.blocked ? `<span class="pp-task-blocked-pill">Blocked</span>` : '';
+return `<td class="py-1.5 pr-2 align-top whitespace-nowrap" data-sort-value="${sortRank}"><div class="inline-flex items-center gap-1">${timingBadge}${blkBadge}</div></td>`;
+}
 function ppRenderHealthTasksWidget(db, periods, filteredDepts, filteredProjs) {
 injectTaskStyles();
 if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return '';
 const deptIds = (filteredDepts || db.departments || []).map(d => d.id);
 const projIds = (filteredProjs || db.projects || []).map(p => p.id);
-const stats = ppComputeWeeklyTaskStats(db, periods, ui.timeUnit, deptIds, projIds);
-const allStats = ppComputeWeeklyTaskStats(db, null, ui.timeUnit, deptIds, projIds);
+lastHealthWidgetCtx = { periods: Array.isArray(periods) ? [...periods] : null, deptIds, projIds };
+const nowWk = safeTodayWeek();
+const stats = ppComputeWeeklyTaskStats(db, periods, ui.timeUnit, deptIds, projIds, nowWk);
+const {
+allStats, openTasks, filteredOpen, peopleLookup, deptMap, projMap,
+} = computeFilteredHealthTaskLists(db, deptIds, projIds);
 if (allStats.total === 0) return '';
-const deptMap = new Map((db.departments || []).map(d => [d.id, d]));
-const projMap = new Map((db.projects || []).map(p => [p.id, p]));
-const agingRows = allStats.topAgingTasks.map(t => {
-const d = deptMap.get(t.deptId);
-const p = projMap.get(t.projectId);
-return `<tr class="border-t border-slate-100 dark:border-slate-700">
-<td class="py-1.5 pr-2 font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(t.text)}</td>
-<td class="py-1.5 pr-2 text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
-<td class="py-1.5 pr-2 text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
-<td class="py-1.5 pr-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(t.originWeek)} &rarr; ${escapeHtml(t.currentWeek)}</td>
-<td class="py-1.5 text-right whitespace-nowrap">${renderRollBadgeHtml(t)}</td>
+const isLocked = isHealthTaskEditLocked();
+const ownerRows = ppComputeOwnerTaskBreakdown(db, periods, ui.timeUnit, deptIds, projIds, nowWk);
+const trend = ppComputeWeeklySayDoTrend(db, 8, deptIds, projIds, healthTasksState.owner, nowWk);
+const unassignedOpenCount = openTasks.filter(t => !t.owner).length;
+const rolledOpenCount = openTasks.filter(t => (Number(t.rollCount) || 0) > 0).length;
+const ownerFilterOptionsList = [];
+const seenOwnerFilter = new Set();
+const pushOwnerOpt = (rawName, codeHint = '') => {
+const clean = String(rawName || '').trim();
+if (!clean) return;
+const key = clean.toLowerCase();
+if (seenOwnerFilter.has(key)) return;
+seenOwnerFilter.add(key);
+const entry = peopleLookup.get(key);
+ownerFilterOptionsList.push({ name: entry ? entry.name : clean, code: (entry && entry.code) || codeHint || '' });
+};
+(db.peopleDirectory || []).forEach(p => pushOwnerOpt(p && p.name, p && p.code));
+ownerRows.forEach(r => { if (!r.isUnassigned) pushOwnerOpt(r.ownerName, r.ownerCode); });
+ownerFilterOptionsList.sort((a, b) => a.name.localeCompare(b.name));
+const curOwnerKey = healthTasksState.owner === 'all'
+? 'all'
+: (healthTasksState.owner === '__unassigned__' ? '__unassigned__' : normalizeOwnerKey(healthTasksState.owner));
+const ownerSelectOptsHtml = `<option value="all" ${curOwnerKey === 'all' ? 'selected' : ''}>Owner: All (${ownerRows.length})</option>`
++ `<option value="__unassigned__" ${curOwnerKey === '__unassigned__' ? 'selected' : ''}>Unassigned (${unassignedOpenCount})</option>`
++ ownerFilterOptionsList.map(o => {
+const isSel = curOwnerKey === o.name.toLowerCase();
+const lbl = o.code ? `[${o.code}] ${o.name}` : o.name;
+return `<option value="${escapeHtml(o.name)}" ${isSel ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+}).join('');
+const hasActiveFilters = curOwnerKey !== 'all' || healthTasksState.status !== 'all' || Boolean(String(healthTasksState.search || '').trim());
+const triageTotal = (allStats.rolledOpen || 0) + (allStats.blockedOpen || 0);
+const scopeDeptAttr = (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') ? `'${escapeHtml(ui.filterDept)}'` : `'all'`;
+const viewTabBtn = (mode, label) => {
+const on = healthTasksState.view === mode;
+return `<button type="button" data-pp-ht-view="${mode}" onclick="ppHealthSetTasksView('${mode}')" aria-pressed="${on ? 'true' : 'false'}"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}">${label}</button>`;
+};
+const statusChipBtn = (mode, label) => {
+const on = healthTasksState.status === mode;
+return `<button type="button" data-pp-ht-status="${mode}" onclick="ppHealthSetTasksStatus('${mode}')" aria-pressed="${on ? 'true' : 'false'}"
+        class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition ${on ? 'bg-slate-800 text-white border-slate-800 dark:bg-indigo-600 dark:border-indigo-500' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}">${label}</button>`;
+};
+const trendBarsHtml = trend.weeks.map(w => {
+const barH = w.pct !== null ? Math.max(4, Math.round((w.pct / 100) * 32)) : 3;
+const barColor = w.pct === null
+? 'bg-slate-200 dark:bg-slate-700'
+: (w.pct >= 80 ? 'bg-emerald-500' : (w.pct >= 50 ? 'bg-amber-500' : 'bg-rose-500'));
+const tip = w.total > 0 ? `${w.weekKey}: ${w.done}/${w.total} (${w.pct}%)` : `${w.weekKey}: No closed tasks`;
+return `<div class="flex-1 min-w-[26px] flex flex-col items-center gap-0.5" title="${escapeHtml(tip)}">
+<span class="text-[9px] font-bold tabular-nums ${w.pct === null ? 'text-slate-300 dark:text-slate-600' : 'text-slate-600 dark:text-slate-300'}">${w.pct !== null ? `${w.pct}%` : '—'}</span>
+<div class="w-full h-8 flex items-end justify-center px-0.5">
+<div class="pp-ht-trend-bar ${barColor}" style="height:${barH}px"></div>
+</div>
+<span class="text-[9px] font-mono text-slate-400">${escapeHtml(w.shortLabel)}</span>
+</div>`;
+}).join('');
+const trendOwnerNote = curOwnerKey !== 'all'
+? ` (${escapeHtml(curOwnerKey === '__unassigned__' ? 'Unassigned' : healthTasksState.owner)})`
+: '';
+const trendHtml = `<div data-pp-health-saydo-trend class="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap items-center gap-3">
+<div class="min-w-[140px]">
+<div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">8-Week Say-Do Trend${trendOwnerNote}</div>
+<div class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+          ${trend.avgPct !== null ? `${trend.avgPct}% avg <span class="text-[10.5px] font-normal text-slate-500">(${trend.totalDone}/${trend.totalCommitted})</span>` : '<span class="text-[11px] font-normal text-slate-400">No closed weeks yet</span>'}
+</div>
+</div>
+<div class="flex-1 flex items-end gap-1.5 min-w-[220px]">${trendBarsHtml}</div>
+</div>`;
+const ownerTableRowsHtml = ownerRows.map(r => {
+const activeRow = curOwnerKey === r.ownerKey;
+const sayDoBadge = r.sayDoDenominator > 0
+? `<div class="inline-flex items-center gap-1.5">
+<span class="font-bold tabular-nums ${r.sayDoPct >= 80 ? 'text-emerald-700 dark:text-emerald-300' : (r.sayDoPct >= 50 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300')}">${r.sayDoDone}/${r.sayDoDenominator} (${r.sayDoPct}%)</span>
+<span class="hidden sm:inline-block w-10 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><span class="block h-full ${r.sayDoPct >= 80 ? 'bg-emerald-500' : (r.sayDoPct >= 50 ? 'bg-amber-500' : 'bg-rose-500')}" style="width:${Math.min(100, r.sayDoPct)}%"></span></span>
+</div>`
+: '<span class="text-slate-400">—</span>';
+const ownerSortVal = r.isUnassigned ? 'zzz_Unassigned' : (r.ownerCode ? `[${r.ownerCode}] ${r.ownerName}` : r.ownerName);
+const ownerFilterVal = r.isUnassigned ? '__unassigned__' : r.ownerName;
+return `<tr class="border-t border-slate-100 dark:border-slate-700 ${activeRow ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'}">
+<td class="py-1.5 pr-2" data-sort-value="${escapeHtml(ownerSortVal)}">
+<button type="button" data-owner-key="${escapeHtml(ownerFilterVal)}" onclick="ppHealthToggleOwnerFilter(this.dataset.ownerKey)"
+            title="Click to filter task tables by ${escapeHtml(r.ownerName)}"
+            class="inline-flex items-center gap-1 text-left font-semibold rounded-md px-1 py-0.5 transition ${activeRow ? 'ring-1 ring-indigo-500 bg-white dark:bg-slate-900' : 'hover:underline'}">
+            ${formatOwnerBadgeHtml(r.isUnassigned ? '' : r.ownerName, peopleLookup)}
+</button>
+</td>
+<td class="py-1.5 pr-2 whitespace-nowrap" data-sort-value="${r.sayDoDenominator > 0 ? r.sayDoPct : -1}">${sayDoBadge}</td>
+<td class="py-1.5 pr-2 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100" data-sort-value="${r.open}">${r.open}</td>
+<td class="py-1.5 pr-2 text-right font-semibold tabular-nums ${r.rolledOpen > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'}" data-sort-value="${r.rolledOpen}">${r.rolledOpen}</td>
+<td class="py-1.5 pr-2 text-right font-semibold tabular-nums ${r.agingOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.agingOpen}">${r.agingOpen}</td>
+<td class="py-1.5 text-right font-semibold tabular-nums ${r.blockedOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.blockedOpen}">${r.blockedOpen}</td>
 </tr>`;
 }).join('');
+const showOwnersSec = healthTasksState.view === 'all' || healthTasksState.view === 'owners';
+const showOpenSec = healthTasksState.view === 'all' || healthTasksState.view === 'open';
+const ownersSectionHtml = showOwnersSec ? `<div class="space-y-1.5">
+<div class="pp-ht-sec-hdr">
+<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">By Owner — Execution &amp; Open WIP (${ownerRows.length})</span>
+<span class="text-[10px] text-slate-400">Click an owner to filter tasks below</span>
+</div>
+<div class="overflow-x-auto max-h-[280px] overflow-y-auto">
+<table data-pp-health-tasks-table="owners" class="w-full text-xs text-left">
+<thead>
+<tr class="text-[10px] uppercase tracking-wider text-slate-400">
+<th class="pb-1.5 pr-2">Owner</th>
+<th class="pb-1.5 pr-2">Window Say-Do</th>
+<th class="pb-1.5 pr-2 text-right">Open WIP</th>
+<th class="pb-1.5 pr-2 text-right">Rolled</th>
+<th class="pb-1.5 pr-2 text-right">Aging (&ge;2&times;)</th>
+<th class="pb-1.5 text-right">Blocked</th>
+</tr>
+</thead>
+<tbody>${ownerTableRowsHtml}</tbody>
+</table>
+</div>
+</div>` : '';
+const openRowsHtml = filteredOpen.map(t => {
+const d = deptMap.get(t.deptId);
+const p = projMap.get(t.projectId);
+const isRolled = (Number(t.rollCount) || 0) > 0;
+const weekCellHtml = isRolled && t.originWeek && t.originWeek !== t.currentWeek
+? `${escapeHtml(t.originWeek)} &rarr; ${escapeHtml(t.currentWeek)}`
+: escapeHtml(t.currentWeek);
+const rowCls = t.done
+? 'border-t border-slate-100 dark:border-slate-700 bg-emerald-50/40 dark:bg-emerald-950/20'
+: 'border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/50';
+return `<tr class="${rowCls}">
+        ${renderHealthTaskMainCellHtml(t, isLocked)}
+        ${renderHealthTaskOwnerCellHtml(t, db, peopleLookup, isLocked)}
+<td class="py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
+<td class="py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
+<td class="py-1.5 pr-2 align-top font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap" data-sort-value="${escapeHtml(t.currentWeek)}">${weekCellHtml}</td>
+        ${renderHealthTaskStatusCellHtml(t, nowWk)}
+        ${renderHealthTaskActionsCellHtml(t, isLocked)}
+</tr>`;
+}).join('');
+const openSectionHtml = showOpenSec ? `<div class="space-y-1.5">
+<div class="pp-ht-sec-hdr">
+<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">&#9744; Open &amp; Rolled Tasks (${filteredOpen.length})</span>
+<span class="text-[10px] text-slate-400">Rolled tasks stay highlighted with &#8635;; checked tasks stay visible until you switch menus</span>
+</div>
+      ${openRowsHtml
+? `<div class="overflow-x-auto max-h-[420px] overflow-y-auto"><table data-pp-health-tasks-table="open" class="w-full text-xs text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-400"><th class="pb-1.5 pr-2">Open Task</th><th class="pb-1.5 pr-2">Owner</th><th class="pb-1.5 pr-2">Department</th><th class="pb-1.5 pr-2">Project</th><th class="pb-1.5 pr-2">Week</th><th class="pb-1.5 pr-2">Status</th><th class="pb-1.5 text-right">Actions</th></tr></thead><tbody>${openRowsHtml}</tbody></table></div>`
+: `<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold px-1">${hasActiveFilters ? 'No open or rolled tasks match the active filters.' : '&#10003; All deliverables in the selected scope are completed.'}</div>`}
+</div>` : '';
 return `<div id="ppHealthTasksCard" class="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs space-y-3">
-<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex flex-wrap items-start justify-between gap-2">
 <div>
 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Weekly Task Execution (Say-Do &amp; Rollover Tracker)</h3>
-<p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate and unchecked tasks automatically carried forward across weeks.</p>
+<p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate, owner accountability, open WIP, and rolled tasks still open.</p>
 </div>
-<div class="flex flex-wrap items-center gap-2 text-xs">
-<span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
-<span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
-          ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
+<div class="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+<span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
+<span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold">${openTasks.length} Open</span>
+<span class="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
+          ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
+          ${allStats.blockedOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 font-extrabold">${allStats.blockedOpen} Blocked</span>` : ''}
+          ${unassignedOpenCount > 0 ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-bold">${unassignedOpenCount} Unassigned</span>` : ''}
+          ${!isLocked && triageTotal > 0 ? `<button type="button" onclick="typeof ppOpenCarryOverTriageModal==='function'&&ppOpenCarryOverTriageModal(${scopeDeptAttr})" title="Open Rolled & Blocker Triage Queue" class="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Triage (${triageTotal})</button>` : ''}
+<button type="button" onclick="ppHealthExportTasksCsv()" title="Export filtered open tasks to CSV" class="px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">Export CSV</button>
 </div>
 </div>
-      ${agingRows ? `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-400"><th class="pb-1.5 pr-2">Carried-Over Open Task</th><th class="pb-1.5 pr-2">Department</th><th class="pb-1.5 pr-2">Project</th><th class="pb-1.5 pr-2">Origin &rarr; Current</th><th class="pb-1.5 text-right">Rolls</th></tr></thead><tbody>${agingRows}</tbody></table></div>` : '<div class="text-xs text-emerald-700 font-semibold">&#10003; No carried-over open tasks in the selected scope.</div>'}
+
+      ${trendHtml}
+
+<div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+<div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Task tracker view">
+          ${viewTabBtn('all', 'All Sections')}
+          ${viewTabBtn('owners', `By Owner (${ownerRows.length})`)}
+          ${viewTabBtn('open', `Open & Rolled (${filteredOpen.length})`)}
+</div>
+<div class="flex flex-wrap items-center gap-1.5">
+<select id="ppHealthTasksOwnerFilter" onchange="ppHealthSetTasksOwner(this.value)" aria-label="Filter tasks by owner"
+            class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+            ${ownerSelectOptsHtml}
+</select>
+<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filter open tasks by status">
+            ${statusChipBtn('all', 'All Open')}
+            ${statusChipBtn('rolled', `Rolled (${rolledOpenCount})`)}
+            ${statusChipBtn('blocked', 'Blocked')}
+            ${statusChipBtn('thisWeek', 'This Wk')}
+            ${statusChipBtn('upcoming', 'Upcoming')}
+</div>
+<input id="ppHealthTasksSearch" type="search" value="${escapeHtml(healthTasksState.search)}" oninput="ppHealthSetTasksSearch(this.value)"
+            placeholder="Search tasks, owners..." aria-label="Search open tasks"
+            class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-800 dark:text-slate-100 w-40 sm:w-44" />
+          ${hasActiveFilters ? `<button type="button" onclick="ppHealthResetTasksFilters()" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10.5px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Reset</button>` : ''}
+</div>
+</div>
+
+<div class="space-y-4">
+        ${ownersSectionHtml}
+        ${openSectionHtml}
+</div>
 </div>`;
+}
+ 
+function ppRefreshHealthTasksCard() {
+if (typeof document === 'undefined') return false;
+const card = document.getElementById('ppHealthTasksCard');
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+if (!card || !db) return false;
+const activeEl = document.activeElement;
+const keepSearchFocus = activeEl && activeEl.id === 'ppHealthTasksSearch';
+const selStart = keepSearchFocus && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+const selEnd = keepSearchFocus && typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null;
+const { periods, filteredDepts, filteredProjs } = getHealthTaskFilterContext(db);
+const html = ppRenderHealthTasksWidget(db, periods, filteredDepts, filteredProjs);
+if (html) {
+card.outerHTML = html;
+if (keepSearchFocus) {
+const nextSearch = document.getElementById('ppHealthTasksSearch');
+if (nextSearch && typeof nextSearch.focus === 'function') {
+nextSearch.focus();
+if (selStart !== null && typeof nextSearch.setSelectionRange === 'function') {
+try { nextSearch.setSelectionRange(selStart, selEnd); } catch (_e) {}
+}
+}
+}
+return true;
+}
+return false;
+}
+function ppHealthSetTasksView(view) {
+if (view === 'rolled') {
+healthTasksState.view = 'open';
+healthTasksState.status = 'rolled';
+} else {
+healthTasksState.view = ['all', 'owners', 'open'].includes(view) ? view : 'all';
+}
+ppRefreshHealthTasksCard();
+}
+function ppHealthSetTasksOwner(owner) {
+healthTasksState.owner = owner ? String(owner) : 'all';
+ppRefreshHealthTasksCard();
+}
+function ppHealthToggleOwnerFilter(ownerKey) {
+if (!ownerKey) return;
+const cur = healthTasksState.owner === 'all'
+? 'all'
+: (healthTasksState.owner === '__unassigned__' ? '__unassigned__' : normalizeOwnerKey(healthTasksState.owner));
+const target = ownerKey === '__unassigned__' ? '__unassigned__' : normalizeOwnerKey(ownerKey);
+healthTasksState.owner = (cur === target) ? 'all' : ownerKey;
+ppRefreshHealthTasksCard();
+}
+function ppHealthSetTasksStatus(status) {
+healthTasksState.status = ['all', 'rolled', 'blocked', 'thisWeek', 'upcoming'].includes(status) ? status : 'all';
+ppRefreshHealthTasksCard();
+}
+function ppHealthSetTasksSearch(query) {
+healthTasksState.search = String(query || '').slice(0, 120);
+ppRefreshHealthTasksCard();
+}
+function ppHealthResetTasksFilters() {
+healthTasksState.view = 'all';
+healthTasksState.owner = 'all';
+healthTasksState.status = 'all';
+healthTasksState.search = '';
+ppRefreshHealthTasksCard();
+}
+function ppHealthToggleTaskDone(taskId) {
+if (isHealthTaskEditLocked() || !taskId) return null;
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+const wasDone = Boolean(task && task.done);
+if (!wasDone) healthSessionCheckedTaskIds.add(taskId);
+else healthSessionCheckedTaskIds.delete(taskId);
+const res = ppToggleAllocationTask(taskId);
+if (!res) {
+if (!wasDone) healthSessionCheckedTaskIds.delete(taskId);
+else healthSessionCheckedTaskIds.add(taskId);
+}
+return res;
+}
+function ppHealthClearSessionCheckedTasks(refreshCard = false) {
+if (!healthSessionCheckedTaskIds.size) return false;
+healthSessionCheckedTaskIds.clear();
+if (refreshCard) ppRefreshHealthTasksCard();
+return true;
+}
+function ppHealthSetTaskOwner(taskId, owner) {
+if (isHealthTaskEditLocked() || !taskId) return null;
+return ppUpdateAllocationTaskMeta(taskId, { owner: owner || '' });
+}
+function ppHealthToggleTaskBlocked(taskId) {
+if (isHealthTaskEditLocked() || !taskId) return null;
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+if (!task) return null;
+return ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
+}
+function ppHealthDeferTask(taskId) {
+if (isHealthTaskEditLocked() || !taskId) return null;
+const res = ppDeferAllocationTask(taskId, 1);
+if (res && typeof showToast === 'function') {
+showToast(`Deferred task to ${res.currentWeek}`, 'info', { undoable: true });
+}
+return res;
+}
+function ppHealthOpenTaskCell(deptId, projId, currentWeek) {
+if (isHealthTaskEditLocked() || !deptId || !projId) return false;
+if (typeof openAllocationModal !== 'function') return false;
+let targetPeriod = currentWeek || '';
+if (typeof ui !== 'undefined' && ui && ui.timeUnit === 'month' && isValidWeekKey(currentWeek) && typeof isoWeekKeyToMonday === 'function') {
+const mon = isoWeekKeyToMonday(currentWeek);
+if (mon && !Number.isNaN(mon.getTime())) {
+const y = mon.getUTCFullYear();
+const m = String(mon.getUTCMonth() + 1).padStart(2, '0');
+targetPeriod = `${y}-${m}`;
+}
+}
+openAllocationModal(deptId, projId, targetPeriod);
+return true;
+}
+function csvQuoteField(val) {
+const s = String(val ?? '');
+return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function ppHealthBuildTasksCsv(db, tasks, todayWeek) {
+const nowWk = safeTodayWeek(todayWeek);
+const peopleLookup = buildPeopleLookup(db);
+const deptMap = new Map(((db && db.departments) || []).map(d => [d.id, d]));
+const projMap = new Map(((db && db.projects) || []).map(p => [p.id, p]));
+const headers = [
+'Task', 'Owner', 'Owner Code', 'Department', 'Project',
+'Origin Week', 'Target Week', 'Status', 'Rolls', 'Blocked', 'Blocker Note', 'Carry-Over Reason',
+];
+const rows = [headers.map(csvQuoteField).join(',')];
+(tasks || []).forEach(raw => {
+if (!raw) return;
+const t = ppGetEffectiveTaskState(raw, nowWk) || raw;
+const d = deptMap.get(t.deptId);
+const p = projMap.get(t.projectId);
+const person = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
+const rollN = Number(t.rollCount) || 0;
+const statusLabel = t.done
+? 'Done'
+: (t.dropped
+? 'Dropped'
+: (rollN > 0 ? 'Rolled' : (t.currentWeek === nowWk ? 'This Week' : (ppWeeksBetweenIsoWeeks(nowWk, t.currentWeek) > 0 ? 'Upcoming' : 'Open'))));
+rows.push([
+t.text || '',
+t.owner || 'Unassigned',
+person ? (person.code || '') : '',
+d ? `[${d.code}] ${d.name}` : (t.deptId || ''),
+p ? `[${p.code}] ${p.name}` : (t.projectId || ''),
+t.originWeek || '',
+t.currentWeek || '',
+statusLabel,
+rollN,
+t.blocked ? 'Yes' : 'No',
+t.blockerNote || '',
+t.carryReason || '',
+].map(csvQuoteField).join(','));
+});
+return '\ufeff' + rows.join('\r\n');
+}
+async function ppHealthExportTasksCsv() {
+const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+if (!db) return null;
+const ctx = lastHealthWidgetCtx || {};
+const deptIds = Array.isArray(ctx.deptIds) ? ctx.deptIds : (db.departments || []).map(d => d.id);
+const projIds = Array.isArray(ctx.projIds) ? ctx.projIds : (db.projects || []).filter(p => p && !p.archived).map(p => p.id);
+const { nowWk, filteredOpenForCsv } = computeFilteredHealthTaskLists(db, deptIds, projIds);
+const exportList = filteredOpenForCsv;
+if (!exportList.length) {
+if (typeof showToast === 'function') showToast('No matching open tasks to export.', 'warning');
+return null;
+}
+const csv = ppHealthBuildTasksCsv(db, exportList, nowWk);
+const filename = `pulseplan-weekly-tasks-${nowWk}.csv`;
+if (typeof shareOrDownloadFile === 'function' && typeof Blob !== 'undefined') {
+const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+await shareOrDownloadFile(blob, filename, 'text/csv', 'PulsePlan Weekly Tasks Export');
+}
+return csv;
 }
 globalThis.ppWeeksBetweenIsoWeeks = ppWeeksBetweenIsoWeeks;
 globalThis.ppResolveTaskWeekForPeriod = ppResolveTaskWeekForPeriod;
@@ -46508,6 +47917,8 @@ globalThis.ppIsTaskMissedInWeek = ppIsTaskMissedInWeek;
 globalThis.ppGetCellTasks = ppGetCellTasks;
 globalThis.ppMatchesTaskFilter = ppMatchesTaskFilter;
 globalThis.ppComputeWeeklyTaskStats = ppComputeWeeklyTaskStats;
+globalThis.ppComputeOwnerTaskBreakdown = ppComputeOwnerTaskBreakdown;
+globalThis.ppComputeWeeklySayDoTrend = ppComputeWeeklySayDoTrend;
 globalThis.ppRenderInlineCellTasksHtml = ppRenderInlineCellTasksHtml;
 globalThis.ppRenderWeeklyTaskSummaryBar = ppRenderWeeklyTaskSummaryBar;
 globalThis.ppRenderRowTaskSummaryHtml = ppRenderRowTaskSummaryHtml;
@@ -46537,6 +47948,27 @@ globalThis.ppModalBulkDeleteTasks = ppModalBulkDeleteTasks;
 globalThis.ppMoveOrCopyCellTasks = ppMoveOrCopyCellTasks;
 globalThis.ppShiftProjectAllocationTasks = ppShiftProjectAllocationTasks;
 globalThis.ppRenderHealthTasksWidget = ppRenderHealthTasksWidget;
+globalThis.ppRefreshHealthTasksCard = ppRefreshHealthTasksCard;
+globalThis.ppHealthSetTasksView = ppHealthSetTasksView;
+globalThis.ppHealthSetTasksOwner = ppHealthSetTasksOwner;
+globalThis.ppHealthToggleOwnerFilter = ppHealthToggleOwnerFilter;
+globalThis.ppHealthSetTasksStatus = ppHealthSetTasksStatus;
+globalThis.ppHealthSetTasksSearch = ppHealthSetTasksSearch;
+globalThis.ppHealthResetTasksFilters = ppHealthResetTasksFilters;
+globalThis.ppHealthToggleTaskDone = ppHealthToggleTaskDone;
+globalThis.ppHealthClearSessionCheckedTasks = ppHealthClearSessionCheckedTasks;
+globalThis.ppHealthSetTaskOwner = ppHealthSetTaskOwner;
+globalThis.ppHealthToggleTaskBlocked = ppHealthToggleTaskBlocked;
+globalThis.ppHealthDeferTask = ppHealthDeferTask;
+globalThis.ppHealthOpenTaskCell = ppHealthOpenTaskCell;
+globalThis.ppHealthBuildTasksCsv = ppHealthBuildTasksCsv;
+globalThis.ppHealthExportTasksCsv = ppHealthExportTasksCsv;
+globalThis.ppInlineToggleTaskBlocked = ppInlineToggleTaskBlocked;
+globalThis.ppOpenInlineTaskOwnerMenu = ppOpenInlineTaskOwnerMenu;
+globalThis.ppOpenInlineTaskBlockerNote = ppOpenInlineTaskBlockerNote;
+globalThis.ppOpenInlineTaskRollNote = ppOpenInlineTaskRollNote;
+globalThis.ppSaveInlineCellNote = ppSaveInlineCellNote;
+globalThis.ppOpenInlineNoteInput = ppOpenInlineNoteInput;
 })();
 (function ppTableSortModule() {
 const MONTH_MAP = {
@@ -49982,7 +51414,7 @@ else start();
  
 (function ppVersion10Module() {
 if (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && typeof PP_BUILD_INFO === 'object') {
-PP_BUILD_INFO.version = 'v10.1-secure';
+PP_BUILD_INFO.version = 'v10.2-secure';
 }
 })();
 (function ppSecurityHardeningModule() {
@@ -51117,6 +52549,14 @@ else idx = (idx + step + depts.length) % depts.length;
 ppSelectFacilitatorDept(depts[idx].id);
 }
 function buildOwnerSelectOptions(db, deptObj, selected = '') {
+const codeByKey = new Map();
+(db?.peopleDirectory || []).forEach(p => {
+const clean = String(p && p.name || '').trim();
+if (!clean) return;
+const code = String(p.code || '').trim().toUpperCase();
+const key = clean.toLowerCase();
+if (!codeByKey.has(key) || code) codeByKey.set(key, code);
+});
 const names = [];
 const seen = new Set();
 const push = (val) => {
@@ -51126,11 +52566,14 @@ seen.add(clean.toLowerCase());
 names.push(clean);
 };
 if (deptObj && deptObj.manager) push(deptObj.manager);
+if (deptObj && deptObj.lead) push(deptObj.lead);
 (db?.peopleDirectory || []).forEach(p => push(p && p.name));
 if (selected) push(selected);
-return `<option value="">Owner (opt.)</option>` + names.map(n =>
-`<option value="${esc(n)}" ${selected === n ? 'selected' : ''}>@${esc(n)}</option>`
-).join('');
+return `<option value="">Owner (opt.)</option>` + names.map(n => {
+const code = codeByKey.get(n.toLowerCase()) || '';
+const lbl = `${code ? `[${code}] ` : ''}@${n}`;
+return `<option value="${esc(n)}" ${selected === n ? 'selected' : ''}>${esc(lbl)}</option>`;
+}).join('');
 }
 function getUpcomingDeptMilestones(db, deptId, nowMs = Date.now()) {
 if (!db || !Array.isArray(db.milestones)) return [];
@@ -51301,7 +52744,13 @@ return `
 </div>
 
 <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
-<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Action:</span>
+<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Capture:</span>
+<select id="ppFacCapKind" aria-label="Capture type"
+            onchange="const b=document.getElementById('ppFacCapBlockedWrap');if(b)b.classList.toggle('hidden',this.value==='note');const o=document.getElementById('ppFacCapOwner');if(o)o.classList.toggle('hidden',this.value==='note');const i=document.getElementById('ppFacCapText');if(i)i.placeholder=this.value==='note'?'Add note for selected project & week (Enter)...':'Add Last/This Week action or decision (Enter)...';"
+            class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-indigo-700">
+<option value="task" selected>Task</option>
+<option value="note">Note</option>
+</select>
 <select id="ppFacCapProj" aria-label="Action project" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[175px]">
             ${projSelectHtml}
 </select>
@@ -51310,9 +52759,13 @@ return `
 <option value="${esc(win.prevWeek)}">Last Week (${esc(prevShort)})</option>
 <option value="${esc(win.nextWeek)}">Next Week (${esc(nextShort)})</option>
 </select>
-<select id="ppFacCapOwner" aria-label="Action owner" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[140px]">
+<select id="ppFacCapOwner" aria-label="Action owner" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[160px]">
             ${buildOwnerSelectOptions(db, dept)}
 </select>
+<label id="ppFacCapBlockedWrap" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50/70 text-[11px] font-bold text-rose-700 cursor-pointer shrink-0" title="Mark captured task as blocked">
+<input id="ppFacCapBlocked" type="checkbox" class="w-3 h-3 rounded" style="accent-color:#e11d48" />
+<span>Blocked</span>
+</label>
 <input id="ppFacCapText" type="text" maxlength="300" placeholder="Add Last/This Week action or decision for ${esc(dept.code)} (Enter)..."
             onkeydown="if(event.key==='Enter'){event.preventDefault();ppCaptureFacilitatorAction();}"
             class="flex-1 min-w-[200px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
@@ -51331,7 +52784,10 @@ const deptId = (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDep
 : (depts[0] && depts[0].id) || '';
 const projId = document.getElementById('ppFacCapProj')?.value || '';
 const wk = document.getElementById('ppFacCapWeek')?.value || ppGetMondayWeeklyWindow().curWeek;
+const kind = document.getElementById('ppFacCapKind')?.value || 'task';
 const owner = document.getElementById('ppFacCapOwner')?.value || '';
+const blkEl = document.getElementById('ppFacCapBlocked');
+const blocked = Boolean(blkEl && blkEl.checked);
 const txtEl = document.getElementById('ppFacCapText');
 const txt = String(txtEl ? txtEl.value : '').trim();
 if (!deptId || !projId) {
@@ -51342,12 +52798,27 @@ if (!txt) {
 if (txtEl && typeof txtEl.focus === 'function') txtEl.focus();
 return null;
 }
+const d = depts.find(x => x.id === deptId);
+if (kind === 'note') {
+const prevNote = (db.comments && typeof getCommentKey === 'function')
+? String(db.comments[getCommentKey(deptId, projId, wk)] || '').trim()
+: '';
+const combined = prevNote ? `${prevNote}\n${txt}` : txt;
+const saved = typeof ppSaveInlineCellNote === 'function'
+? ppSaveInlineCellNote(deptId, projId, wk, combined)
+: false;
+if (saved && txtEl) txtEl.value = '';
+if (saved && typeof showToast === 'function') {
+showToast(`Note saved for [${d ? d.code : deptId}] (${wk})`, 'success', { undoable: true });
+}
+return saved ? { kind: 'note', deptId, projectId: projId, week: wk, text: combined } : null;
+}
 const created = typeof ppAddAllocationTask === 'function'
-? ppAddAllocationTask(deptId, projId, wk, txt, 'week', { owner })
+? ppAddAllocationTask(deptId, projId, wk, txt, 'week', { owner, ...(blocked ? { blocked: true } : {}) })
 : null;
 if (created && txtEl) txtEl.value = '';
+if (created && blkEl) blkEl.checked = false;
 if (created && typeof showToast === 'function') {
-const d = depts.find(x => x.id === deptId);
 showToast(`Action logged for [${d ? d.code : deptId}] (${wk})`, 'success', { undoable: true });
 }
 return created;
@@ -51505,7 +52976,7 @@ const bottomRowHtml = style && style.hideEditRow
                    onchange="ppTriageUpdateMeta('${safeId}', { carryReason: this.value })"
                    class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-200 bg-amber-50/40 text-slate-800" />
 </div>`;
-return `<div data-pp-triage-row="${safeId}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} class="p-3 rounded-xl border ${cardToneCls} space-y-2 transition">
+return `<div data-pp-triage-row="${safeId}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} class="p-2.5 rounded-xl border ${cardToneCls} space-y-1.5 transition">
 <div class="flex flex-wrap items-start justify-between gap-2">
 <div class="min-w-0 flex-1 space-y-1">
 <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -51531,7 +53002,7 @@ const allTriagedBannerHtml = (pendingCount === 0 && decidedCount > 0)
 </div>`
 : '';
 return `
-<div data-pp-triage-modal="1" class="p-5 space-y-4 text-xs">
+<div data-pp-triage-modal="1" class="p-4 space-y-3 text-xs">
 <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
 <div class="flex flex-wrap items-start justify-between gap-3">
 <div>
@@ -51565,10 +53036,10 @@ else if (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== '
 else _triageScopeDeptId = 'all';
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 seedTriageSessionForScope(db, _triageScopeDeptId);
-showModal(renderCarryOverTriageBody(), 'max-w-4xl');
+showModal(renderCarryOverTriageBody(), 'max-w-xl');
 }
 function refreshTriageModal() {
-if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), 'max-w-4xl');
+if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), 'max-w-xl');
 }
 function ppTriageChangeScope(deptId) {
 _triageScopeDeptId = deptId || 'all';
@@ -63234,7 +64705,7 @@ hightech: {
 badge: 'High-Tech',
 eyebrow: 'Built for High-Tech, Aerospace & Deep-Tech R&D',
 headline: 'Plan Complex Programmes, <span class="pp-lp-grad-text">Gantt Schedules &amp; Capacity</span> Without Cloud Exposure.',
-lead: 'PulsePlanSecure v10.1 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
+lead: 'PulsePlanSecure v10.2 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
 what: 'An offline-first HTML5 portfolio & capacity command centre uniting FTE roadmaps, CPM Gantt schedules, PBS trees, and Weekly Ops.',
 who: 'CTOs, Programme Directors, and Systems Engineering Leads managing sensitive R&D roadmaps under strict IP or export controls.',
 impact: 'Exposes team overloads and schedule slips early, isolates budgets via Split-DEK v2, and eliminates SaaS seat fees.',
@@ -64069,7 +65540,7 @@ return `
 <button type="button" class="pp-lp-btn pp-lp-btn-danger pp-lp-btn-sm" aria-pressed="${state.sessionLocked}" onclick="ppLpToggleLock()">${state.sessionLocked ? 'Unlock Session' : 'Simulate 30m Lock'}</button>
 </div>
 <p style="font-size:0.81rem;color:var(--lp-text-soft);margin:0 0 0.78rem;">
-              Select a workspace persona to inspect how v10.1 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
+              Select a workspace persona to inspect how v10.2 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
 </p>
 <div class="pp-lp-persona-tabs" role="group" aria-label="Select RBAC persona">${personaBtns}</div>
 <div id="ppLpPersonaList" aria-live="polite">${permHtml}</div>
@@ -64267,7 +65738,7 @@ function render() {
 const overlay = getOverlay();
 if (!overlay) return;
 const s = SECTORS[state.activeSector] || SECTORS.hightech;
-const verStr = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.0-secure';
+const verStr = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.2-secure';
 if (typeof overlay.setAttribute === 'function') overlay.setAttribute('data-lp-theme', state.lpTheme);
 const stepIdx = Math.max(0, VIEWS.indexOf(state.activeView));
 const isLast = stepIdx === VIEWS.length - 1;

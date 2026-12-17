@@ -704,13 +704,17 @@
               <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${mobileFixBtn}
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No allocations in this period.</p>'}
-                <div class="grid grid-cols-3 gap-1.5 pt-1">
-                  <button type="button" onclick="openAllocationModal('${row.id}', '', '${selectedPk}')"
-                    class="min-h-[40px] px-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold truncate">+ Allocate</button>
-                  <button type="button" onclick="openCapacityModal('${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold truncate">Capacity</button>
-                  <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold truncate">Notes</button>
+                <div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+                  <div class="grid grid-cols-4 gap-1.5">
+                    <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${selectedPk}', event)"
+                      class="min-h-[40px] px-1 rounded-xl bg-indigo-600 text-white text-[11px] font-bold truncate">+ Quick</button>
+                    <button type="button" onclick="openAllocationModal('${row.id}', '', '${selectedPk}')"
+                      class="min-h-[40px] px-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold truncate">+ Allocate</button>
+                    <button type="button" onclick="openCapacityModal('${row.id}', '${selectedPk}')"
+                      class="min-h-[40px] px-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold truncate">Capacity</button>
+                    <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+                      class="min-h-[40px] px-1 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold truncate">Notes</button>
+                  </div>
                 </div>
               </div>
             </details>`;
@@ -874,11 +878,15 @@
               <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No departments assigned in this period.</p>'}
                 ${msHtml}
-                <div class="grid grid-cols-2 gap-1.5 pt-1">
-                  <button type="button" onclick="openAllocationModal('', '${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold truncate">+ Assign Dept</button>
-                  <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                    class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+                <div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${selectedPk}', event)"
+                      class="min-h-[40px] px-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
+                    <button type="button" onclick="openAllocationModal('', '${row.id}', '${selectedPk}')"
+                      class="min-h-[40px] px-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold truncate">+ Assign Dept</button>
+                    <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+                      class="min-h-[40px] px-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+                  </div>
                 </div>
               </div>
             </details>`;
@@ -2022,7 +2030,7 @@
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                           ${spotlightBtn}
-                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                          <span ${!isPresent && !isAdminProj && isTasksOnly ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${!isPresent && !isAdminProj && isTasksOnly ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
                           ${delProjBtn}
                         </div>
                       </div>
@@ -2041,7 +2049,7 @@
                       </div>
                       <div class="flex items-center gap-1 shrink-0">
                         ${spotlightBtn}
-                        <span class="text-[10px] font-bold ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+                        <span ${!isPresent && !isAdminProj && isTasksOnly ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0 ${!isPresent && !isAdminProj && isTasksOnly ? 'cursor-text hover:underline' : ''}">${noteKindLbl}</span>
                         ${delProjBtn}
                       </div>
                     </div>
@@ -2168,11 +2176,16 @@
               ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
               : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
             const addBtnHtml = !isPresent
-              ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '', '${pk}')"
-                   title="Allocate a project to ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
-                   <span>+ Add</span>
-                 </button>`
+              ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
+                   <div class="flex items-center gap-1 ${addBtnVisCls} transition">
+                     <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
+                       title="Quick-allocate a project inline without opening the Allocate modal"
+                       class="flex-1 py-1 px-1.5 rounded-lg border border-indigo-200/90 bg-indigo-50/70 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700 focus-visible:opacity-100 transition truncate">+ Quick Alloc</button>
+                     <button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '', '${pk}')"
+                       title="Open full allocation menu for ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
+                       class="py-1 px-2 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 focus-visible:opacity-100 transition shrink-0">+ Add</button>
+                   </div>
+                 </div>`
               : '';
 
             return `
@@ -2656,7 +2669,7 @@
                           <span class="truncate font-bold">${escapeHtml(d.name)}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                          <span ${!isPresent && !isAdminProjRow && isTasksOnly ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${!isPresent && !isAdminProjRow && isTasksOnly ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
                           ${delProjAxisBtn}
                         </div>
                       </div>
@@ -2670,7 +2683,7 @@
                     <div class="flex items-center justify-between gap-1.5">
                       <span class="truncate font-semibold text-slate-700">${escapeHtml(d.name)}</span>
                       <div class="flex items-center gap-1 shrink-0">
-                        <span class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0">${noteKindLbl}</span>
+                        <span ${!isPresent && !isAdminProjRow && isTasksOnly ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0 ${!isPresent && !isAdminProjRow && isTasksOnly ? 'cursor-text hover:underline' : ''}">${noteKindLbl}</span>
                         ${delProjAxisBtn}
                       </div>
                     </div>
@@ -2789,10 +2802,17 @@
               ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
               : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
             const addBtnHtml = !isPresent
-              ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('', '${row.id}', '${pk}')"
-                   class="mt-1.5 w-full py-1 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 ${addBtnVisCls} transition flex items-center justify-center gap-1">
-                   <span>${isAdminProjRow ? '+ Add Note' : '+ Add'}</span>
-                 </button>`
+              ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
+                   <div class="flex items-center gap-1 ${addBtnVisCls} transition">
+                     <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
+                       title="${isAdminProjRow ? 'Quick-log a note or task inline' : 'Quick-assign a department inline without opening the Allocate modal'}"
+                       class="flex-1 py-1 px-1.5 rounded-lg border border-indigo-200/90 bg-indigo-50/70 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700 focus-visible:opacity-100 transition truncate">+ Quick Alloc</button>
+                     <button type="button" onclick="event.stopPropagation(); openAllocationModal('', '${row.id}', '${pk}')"
+                       class="py-1 px-2 rounded-lg border border-dashed border-slate-300/90 hover:border-indigo-400 hover:bg-indigo-50/70 text-[10px] font-semibold text-slate-400 hover:text-indigo-700 focus-visible:opacity-100 transition shrink-0">
+                       ${isAdminProjRow ? '+ Add Note' : '+ Add'}
+                     </button>
+                   </div>
+                 </div>`
               : '';
 
             return `
@@ -3395,4 +3415,255 @@
       input.focus();
       input.select();
     }
+
+    function getQuickAllocPresets() {
+      if (ui.manpowerUnit === 'days') return ui.timeUnit === 'month' ? [5, 10, 20] : [1, 2.5, 5];
+      if (ui.manpowerUnit === 'hours') return ui.timeUnit === 'month' ? [40, 80, 160] : [8, 20, 40];
+      return [0.25, 0.5, 1];
+    }
+
+    function ppQuickInlineAllocate(deptId, projId, periodKey, displayValue, opts = {}) {
+      if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return { ok: false, reason: 'locked' };
+      const db = getActiveDB();
+      if (!db || !deptId || !projId || !periodKey) return { ok: false, reason: 'invalid' };
+      const d = (db.departments || []).find(x => x && x.id === deptId);
+      const p = (db.projects || []).find(x => x && x.id === projId);
+      if (!d || !p) return { ok: false, reason: 'not_found' };
+
+      if (isNonFteProject(p)) {
+        const noteTxt = String(opts.noteText || '').trim();
+        const taskTxt = String(opts.taskText || '').trim();
+        if (noteTxt && typeof ppSaveInlineCellNote === 'function') {
+          ppSaveInlineCellNote(deptId, projId, periodKey, noteTxt);
+          return { ok: true, mode: 'admin', kind: 'note' };
+        }
+        if (taskTxt && typeof ppAddAllocationTask === 'function') {
+          ppAddAllocationTask(deptId, projId, periodKey, taskTxt, ui.timeUnit);
+          return { ok: true, mode: 'admin', kind: 'task' };
+        }
+        return { ok: false, reason: 'empty_admin_entry' };
+      }
+
+      const raw = parseFloat(displayValue);
+      if (isNaN(raw) || raw <= 0) return { ok: false, reason: 'invalid_value' };
+
+      const cur = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
+      const prevDisp = cur.hasData ? formatValue(fteToDisplayValue(cur.avgFte, periodKey, ui.timeUnit)) : '0';
+      const fteVal = displayValueToFte(raw, periodKey, ui.timeUnit, ui.manpowerUnit);
+      const nextDispStr = formatValue(raw);
+
+      pushUndoState(`Quick allocate [${d.code} -> ${p.code}]`);
+      setAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, fteVal, db);
+      if (typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
+      recordChange('Allocation', `Quick allocated [${d.code} -> ${p.code}] ${nextDispStr} in ${periodKey}`, {
+        entity: `${d.code} \u2192 ${p.code}`,
+        details: [
+          { field: 'Allocation', before: prevDisp, after: nextDispStr },
+          { field: 'Period', before: '', after: periodKey },
+        ],
+      });
+      if (typeof triggerHaptic === 'function') triggerHaptic(8);
+      renderAll();
+      showToast(`Allocated [${d.code} \u2192 ${p.code}] ${nextDispStr}`, 'success', { undoable: true });
+      return { ok: true, fte: fteVal, displayValue: raw };
+    }
+
+    function ppOpenInlineQuickAlloc(axis, fixedRowId, periodKey, ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return false;
+
+      const slotKey = `${axis}::${fixedRowId}::${periodKey}`;
+      const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+      const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-quick-alloc-slot]'))
+        || document.querySelector(`[data-pp-quick-alloc-slot="${CSS.escape(slotKey)}"]`);
+      if (!slot) return false;
+
+      const existing = slot.querySelector('.pp-quick-alloc-box');
+      if (existing) { existing.remove(); return true; }
+      document.querySelectorAll('.pp-quick-alloc-box').forEach(el => el.remove());
+
+      const db = getActiveDB();
+      const prevPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, -1) : addWeeksToWeekKey(periodKey, -1);
+      const isDeptAxis = axis === 'department';
+      const candidates = isDeptAxis
+        ? getSortedProjects(db).filter(p => p && !p.archived && (ui.includeTentative || !p.tentative))
+        : getSortedDepartments(db);
+      if (!candidates.length) {
+        if (typeof showToast === 'function') showToast(`No ${isDeptAxis ? 'projects' : 'departments'} available to allocate.`, 'warning');
+        return false;
+      }
+
+      const prevPills = [];
+      const allocRows = [];
+      candidates.forEach(item => {
+        const dId = isDeptAxis ? fixedRowId : item.id;
+        const pId = isDeptAxis ? item.id : fixedRowId;
+        const curAlloc = getAllocationForPeriod(dId, pId, periodKey, ui.timeUnit, db.allocations);
+        const prevAlloc = prevPk ? getAllocationForPeriod(dId, pId, prevPk, ui.timeUnit, db.allocations) : { hasData: false };
+        const projObj = isDeptAxis ? item : (db.projects || []).find(pr => pr && pr.id === pId);
+        if (!curAlloc.hasData && prevAlloc.hasData && projObj && !isNonFteProject(projObj) && prevPills.length < 4) {
+          const dispNum = Math.round(fteToDisplayValue(prevAlloc.avgFte, periodKey, ui.timeUnit, ui.manpowerUnit) * 100) / 100;
+          if (dispNum > 0) prevPills.push({ deptId: dId, projId: pId, code: item.code, dispNum, label: formatValue(dispNum) });
+        }
+        allocRows.push({ item, allocated: curAlloc.hasData });
+      });
+      allocRows.sort((a, b) => (a.allocated ? 1 : 0) - (b.allocated ? 1 : 0));
+
+      const presets = getQuickAllocPresets();
+      const defaultVal = presets[1] ?? presets[0];
+      const { step } = getManpowerStep(ui.manpowerUnit);
+
+      const box = document.createElement('div');
+      box.className = 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
+      box.setAttribute('onclick', 'event.stopPropagation()');
+      box.setAttribute('onmousedown', 'event.stopPropagation()');
+
+      if (prevPills.length) {
+        const copyBar = document.createElement('div');
+        copyBar.className = 'flex flex-wrap items-center gap-1';
+        const copyLbl = document.createElement('span');
+        copyLbl.className = 'text-[9.5px] font-bold uppercase tracking-wider text-slate-400';
+        copyLbl.textContent = 'Copy prev:';
+        copyBar.appendChild(copyLbl);
+        prevPills.forEach(pp => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-1.5 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-[9.5px] transition';
+          btn.textContent = `${pp.code} ${pp.label}`;
+          btn.title = `Allocate ${pp.code} with ${pp.label} (copied from ${prevPk})`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            ppQuickInlineAllocate(pp.deptId, pp.projId, periodKey, pp.dispNum);
+          });
+          copyBar.appendChild(btn);
+        });
+        box.appendChild(copyBar);
+      }
+
+      const sel = document.createElement('select');
+      sel.className = 'w-full px-1.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100';
+      sel.setAttribute('aria-label', isDeptAxis ? 'Select project to quick-allocate' : 'Select department to quick-assign');
+      allocRows.forEach(({ item, allocated }) => {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = `[${item.code}] ${item.name}${allocated ? ' (set)' : ''}`;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('click', (e) => e.stopPropagation());
+      box.appendChild(sel);
+
+      const ctrlArea = document.createElement('div');
+      ctrlArea.className = 'space-y-1';
+      box.appendChild(ctrlArea);
+
+      const getTargetIds = () => (isDeptAxis ? [fixedRowId, sel.value] : [sel.value, fixedRowId]);
+
+      const renderControlsForSelection = () => {
+        ctrlArea.innerHTML = '';
+        const [dId, pId] = getTargetIds();
+        const projObj = (db.projects || []).find(pr => pr && pr.id === pId);
+        const isAdminTarget = Boolean(projObj && isNonFteProject(projObj));
+
+        if (isAdminTarget) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1';
+          const noteInp = document.createElement('input');
+          noteInp.type = 'text';
+          noteInp.placeholder = 'Admin note... (Enter)';
+          noteInp.maxLength = 300;
+          noteInp.className = 'flex-1 min-w-0 px-1.5 py-1 rounded-lg border border-indigo-300 bg-white dark:bg-slate-950 text-[11px]';
+          const commitAdmin = () => {
+            if (!noteInp.value.trim()) { noteInp.focus(); return; }
+            ppQuickInlineAllocate(dId, pId, periodKey, 0, { noteText: noteInp.value.trim() });
+          };
+          noteInp.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') { e.preventDefault(); commitAdmin(); }
+            else if (e.key === 'Escape') { e.preventDefault(); box.remove(); }
+          });
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0';
+          addBtn.textContent = 'Save';
+          addBtn.addEventListener('click', (e) => { e.stopPropagation(); commitAdmin(); });
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'px-1.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 text-[10px] font-bold shrink-0';
+          closeBtn.textContent = '\u00d7';
+          closeBtn.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); });
+          row.appendChild(noteInp);
+          row.appendChild(addBtn);
+          row.appendChild(closeBtn);
+          ctrlArea.appendChild(row);
+          return;
+        }
+
+        const presetRow = document.createElement('div');
+        presetRow.className = 'flex flex-wrap items-center gap-1';
+        presets.forEach(pVal => {
+          const pBtn = document.createElement('button');
+          pBtn.type = 'button';
+          pBtn.className = 'px-1.5 py-0.5 rounded-full border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] transition';
+          pBtn.textContent = formatValue(pVal);
+          pBtn.title = `Set immediately to ${formatValue(pVal)}`;
+          pBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const [cdId, cpId] = getTargetIds();
+            ppQuickInlineAllocate(cdId, cpId, periodKey, pVal);
+          });
+          presetRow.appendChild(pBtn);
+        });
+        ctrlArea.appendChild(presetRow);
+
+        const inpRow = document.createElement('div');
+        inpRow.className = 'flex items-center gap-1';
+        const valInp = document.createElement('input');
+        valInp.type = 'number';
+        valInp.step = String(step);
+        valInp.min = '0';
+        valInp.value = String(defaultVal);
+        valInp.setAttribute('aria-label', `Quick allocate ${unitShortLabel()}`);
+        valInp.className = 'w-20 min-w-0 px-1.5 py-1 rounded-lg border border-indigo-300 bg-white dark:bg-slate-950 text-[11px] font-bold tabular-nums';
+
+        const commitVal = () => {
+          const [cdId, cpId] = getTargetIds();
+          ppQuickInlineAllocate(cdId, cpId, periodKey, valInp.value);
+        };
+        valInp.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') { e.preventDefault(); commitVal(); }
+          else if (e.key === 'Escape') { e.preventDefault(); box.remove(); }
+        });
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'flex-1 px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px]';
+        addBtn.textContent = 'Set';
+        addBtn.addEventListener('click', (e) => { e.stopPropagation(); commitVal(); });
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'px-1.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 text-[10px] font-bold shrink-0';
+        closeBtn.textContent = '\u00d7';
+        closeBtn.title = 'Close';
+        closeBtn.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); });
+
+        inpRow.appendChild(valInp);
+        inpRow.appendChild(addBtn);
+        inpRow.appendChild(closeBtn);
+        ctrlArea.appendChild(inpRow);
+      };
+
+      sel.addEventListener('change', (e) => { e.stopPropagation(); renderControlsForSelection(); });
+      renderControlsForSelection();
+
+      slot.appendChild(box);
+      const focusTarget = box.querySelector('select') || box.querySelector('input');
+      if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
+      return true;
+    }
+
+    globalThis.ppQuickInlineAllocate = ppQuickInlineAllocate;
+    globalThis.ppOpenInlineQuickAlloc = ppOpenInlineQuickAlloc;
 

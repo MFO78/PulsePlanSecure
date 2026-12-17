@@ -4,7 +4,7 @@
      * ============================================================================ */
 
     const PP_BUILD_INFO = {
-      version: 'v10.1-secure',
+      version: 'v10.2-secure',
       sha: '__PP_BUILD_SHA__',
       builtAt: '__PP_BUILD_DATE__',
     };
@@ -39,6 +39,40 @@
               <p class="text-slate-600 leading-relaxed">
                 View the full software licence and data-privacy terms anytime via <strong>Appearance &amp; Help &rarr; User Licence</strong> in the workspace menu.
               </p>
+            </div>
+          </div>`,
+      });
+      MANUAL_SECTIONS.push({
+        id: 'passwords-zero-cloud',
+        title: 'Password Recovery & Why Zero-Cloud Matters',
+        badge: 'Passwords & Zero-Cloud',
+        keywords: 'forgot password recover recovery reset master admin delegated user lost passphrase zero cloud local first offline air gap privacy gdpr sovereignty no subscription backdoor security lockout',
+        bodyHtml: `
+          <div class="space-y-3">
+            <div class="p-3 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-1.5">
+              <div class="font-bold text-emerald-950">Why Zero-Cloud Is an Advantage</div>
+              <ul class="space-y-1 text-slate-700 leading-relaxed">
+                <li>&bull; <strong>Complete Data Sovereignty &amp; IP Protection:</strong> Roadmaps, budgets, PBS BOMs, and Gantt schedules never touch external vendor servers&mdash;files live strictly on your machine or your own corporate storage (OneDrive, SharePoint, Google Drive Desktop, or LAN), eliminating third-party cloud breaches and data harvesting.</li>
+                <li>&bull; <strong>Offline &amp; Air-Gap Ready:</strong> Runs 100% locally in the browser with <code class="px-1 rounded bg-white font-mono">connect-src 'none'</code>, ideal for regulated R&amp;D, defence, aerospace, travel, and restricted corporate environments.</li>
+                <li>&bull; <strong>True Zero-Knowledge Encryption:</strong> Every linked file, Finance Vault, PBS/Gantt sidecar, Snapshot v2, and Audit Log v1 is encrypted locally with <strong>AES-256-GCM</strong> and <strong>PBKDF2-SHA-256 (250,000 iterations)</strong>&mdash;no cloud host, vendor, or backdoor can ever read your data.</li>
+                <li>&bull; <strong>Zero SaaS Lock-In, Outages, or Seat Fees:</strong> One self-contained workspace you control permanently, with zero per-seat subscription costs, forced cloud migrations, or service downtime.</li>
+              </ul>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="font-bold text-slate-900">What Happens If You Forget a Password &amp; How to Recover</div>
+              <ul class="space-y-1.5 text-slate-600 leading-relaxed">
+                <li>&bull; <strong>Team Member (Standard User or Delegated Admin) forgets their password &mdash; Fully recoverable:</strong> Ask the <strong>Main Administrator</strong> (or another <strong>Delegated Administrator</strong>) to sign in, open <strong>Data &amp; Sync &rarr; Security &amp; Access Control</strong>, and issue a temporary password (minimum 8 characters). On next sign-in you will set a fresh personal password with zero data loss.</li>
+                <li>&bull; <strong>Main Administrator forgets the Master Password, while a Delegated Admin still works &mdash; Data recoverable:</strong> A <strong>Delegated Administrator</strong> can still sign in with their own password (unwrapping the internal Main DB key, plus the Finance Vault key if Finance Access is enabled) to export and migrate everything into a new database with a fresh Main Administrator password. <em>(Changing the Main Admin password directly requires the Main Administrator session.)</em></li>
+                <li>&bull; <strong>Main Administrator forgets the Master Password and nobody else can sign in &mdash; Cannot be decrypted:</strong> Because there is no central server or recovery backdoor, encrypted <code class="px-1 rounded bg-white font-mono">.json</code> files cannot be decrypted without a valid passphrase. Your options are restoring an earlier backup or snapshot whose passphrase you know, or starting a new database.</li>
+              </ul>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50/75 border border-amber-200 space-y-1.5">
+              <div class="font-bold text-amber-950">Best Practices to Prevent Lockout</div>
+              <ul class="space-y-1 text-slate-700 leading-relaxed">
+                <li>&bull; Store the <strong>Main Administrator password</strong> in a trusted password manager or a sealed offline safe copy.</li>
+                <li>&bull; When a team depends on a shared database, provision at least one backup <strong>Delegated Administrator</strong> account (with <strong>Finance Access</strong> enabled) as an emergency recovery fallback.</li>
+                <li>&bull; Keep periodic encrypted backups or snapshots with a documented recovery passphrase stored separately.</li>
+              </ul>
             </div>
           </div>`,
       });

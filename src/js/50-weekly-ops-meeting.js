@@ -397,6 +397,14 @@
   }
 
   function buildOwnerSelectOptions(db, deptObj, selected = '') {
+    const codeByKey = new Map();
+    (db?.peopleDirectory || []).forEach(p => {
+      const clean = String(p && p.name || '').trim();
+      if (!clean) return;
+      const code = String(p.code || '').trim().toUpperCase();
+      const key = clean.toLowerCase();
+      if (!codeByKey.has(key) || code) codeByKey.set(key, code);
+    });
     const names = [];
     const seen = new Set();
     const push = (val) => {
@@ -406,11 +414,14 @@
       names.push(clean);
     };
     if (deptObj && deptObj.manager) push(deptObj.manager);
+    if (deptObj && deptObj.lead) push(deptObj.lead);
     (db?.peopleDirectory || []).forEach(p => push(p && p.name));
     if (selected) push(selected);
-    return `<option value="">Owner (opt.)</option>` + names.map(n =>
-      `<option value="${esc(n)}" ${selected === n ? 'selected' : ''}>@${esc(n)}</option>`
-    ).join('');
+    return `<option value="">Owner (opt.)</option>` + names.map(n => {
+      const code = codeByKey.get(n.toLowerCase()) || '';
+      const lbl = `${code ? `[${code}] ` : ''}@${n}`;
+      return `<option value="${esc(n)}" ${selected === n ? 'selected' : ''}>${esc(lbl)}</option>`;
+    }).join('');
   }
 
   function getUpcomingDeptMilestones(db, deptId, nowMs = Date.now()) {
@@ -597,7 +608,13 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Action:</span>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Capture:</span>
+          <select id="ppFacCapKind" aria-label="Capture type"
+            onchange="const b=document.getElementById('ppFacCapBlockedWrap');if(b)b.classList.toggle('hidden',this.value==='note');const o=document.getElementById('ppFacCapOwner');if(o)o.classList.toggle('hidden',this.value==='note');const i=document.getElementById('ppFacCapText');if(i)i.placeholder=this.value==='note'?'Add note for selected project & week (Enter)...':'Add Last/This Week action or decision (Enter)...';"
+            class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-indigo-700">
+            <option value="task" selected>Task</option>
+            <option value="note">Note</option>
+          </select>
           <select id="ppFacCapProj" aria-label="Action project" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[175px]">
             ${projSelectHtml}
           </select>
@@ -606,9 +623,13 @@
             <option value="${esc(win.prevWeek)}">Last Week (${esc(prevShort)})</option>
             <option value="${esc(win.nextWeek)}">Next Week (${esc(nextShort)})</option>
           </select>
-          <select id="ppFacCapOwner" aria-label="Action owner" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[140px]">
+          <select id="ppFacCapOwner" aria-label="Action owner" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[160px]">
             ${buildOwnerSelectOptions(db, dept)}
           </select>
+          <label id="ppFacCapBlockedWrap" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50/70 text-[11px] font-bold text-rose-700 cursor-pointer shrink-0" title="Mark captured task as blocked">
+            <input id="ppFacCapBlocked" type="checkbox" class="w-3 h-3 rounded" style="accent-color:#e11d48" />
+            <span>Blocked</span>
+          </label>
           <input id="ppFacCapText" type="text" maxlength="300" placeholder="Add Last/This Week action or decision for ${esc(dept.code)} (Enter)..."
             onkeydown="if(event.key==='Enter'){event.preventDefault();ppCaptureFacilitatorAction();}"
             class="flex-1 min-w-[200px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
@@ -628,7 +649,10 @@
       : (depts[0] && depts[0].id) || '';
     const projId = document.getElementById('ppFacCapProj')?.value || '';
     const wk = document.getElementById('ppFacCapWeek')?.value || ppGetMondayWeeklyWindow().curWeek;
+    const kind = document.getElementById('ppFacCapKind')?.value || 'task';
     const owner = document.getElementById('ppFacCapOwner')?.value || '';
+    const blkEl = document.getElementById('ppFacCapBlocked');
+    const blocked = Boolean(blkEl && blkEl.checked);
     const txtEl = document.getElementById('ppFacCapText');
     const txt = String(txtEl ? txtEl.value : '').trim();
 
@@ -640,12 +664,29 @@
       if (txtEl && typeof txtEl.focus === 'function') txtEl.focus();
       return null;
     }
+    const d = depts.find(x => x.id === deptId);
+
+    if (kind === 'note') {
+      const prevNote = (db.comments && typeof getCommentKey === 'function')
+        ? String(db.comments[getCommentKey(deptId, projId, wk)] || '').trim()
+        : '';
+      const combined = prevNote ? `${prevNote}\n${txt}` : txt;
+      const saved = typeof ppSaveInlineCellNote === 'function'
+        ? ppSaveInlineCellNote(deptId, projId, wk, combined)
+        : false;
+      if (saved && txtEl) txtEl.value = '';
+      if (saved && typeof showToast === 'function') {
+        showToast(`Note saved for [${d ? d.code : deptId}] (${wk})`, 'success', { undoable: true });
+      }
+      return saved ? { kind: 'note', deptId, projectId: projId, week: wk, text: combined } : null;
+    }
+
     const created = typeof ppAddAllocationTask === 'function'
-      ? ppAddAllocationTask(deptId, projId, wk, txt, 'week', { owner })
+      ? ppAddAllocationTask(deptId, projId, wk, txt, 'week', { owner, ...(blocked ? { blocked: true } : {}) })
       : null;
     if (created && txtEl) txtEl.value = '';
+    if (created && blkEl) blkEl.checked = false;
     if (created && typeof showToast === 'function') {
-      const d = depts.find(x => x.id === deptId);
       showToast(`Action logged for [${d ? d.code : deptId}] (${wk})`, 'success', { undoable: true });
     }
     return created;
@@ -811,7 +852,7 @@
                    class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-200 bg-amber-50/40 text-slate-800" />
                </div>`;
 
-          return `<div data-pp-triage-row="${safeId}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} class="p-3 rounded-xl border ${cardToneCls} space-y-2 transition">
+          return `<div data-pp-triage-row="${safeId}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} class="p-2.5 rounded-xl border ${cardToneCls} space-y-1.5 transition">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -839,7 +880,7 @@
       : '';
 
     return `
-      <div data-pp-triage-modal="1" class="p-5 space-y-4 text-xs">
+      <div data-pp-triage-modal="1" class="p-4 space-y-3 text-xs">
         <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -874,11 +915,11 @@
     else _triageScopeDeptId = 'all';
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     seedTriageSessionForScope(db, _triageScopeDeptId);
-    showModal(renderCarryOverTriageBody(), 'max-w-4xl');
+    showModal(renderCarryOverTriageBody(), 'max-w-xl');
   }
 
   function refreshTriageModal() {
-    if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), 'max-w-4xl');
+    if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), 'max-w-xl');
   }
 
   function ppTriageChangeScope(deptId) {

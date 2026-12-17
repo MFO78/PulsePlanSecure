@@ -10,7 +10,7 @@
         keywords: 'getting started demo live database fte days hours weekly pro rata 5-tab roadmap projects health setup data sync visual guide',
         bodyHtml: `
           <p class="text-slate-600 leading-relaxed">
-            <strong>PulsePlanSecure v10.1</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
+            <strong>PulsePlanSecure v10.2</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
             All data lives locally in your browser or inside AES-256-GCM encrypted <code class="px-1 py-0.5 rounded bg-slate-100 font-mono">.json</code> files synced via OneDrive, Google Drive Desktop, SharePoint, or a company network folder.
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -36,23 +36,23 @@
         id: 'roadmap',
         title: 'Unified Roadmap Matrix & Weekly Ops',
         badge: 'Roadmap',
-        keywords: 'roadmap matrix department project weeks months fte color accent fill 3-level glass solid transparent drag drop copy period range comments capacity override bottleneck owner tasks say-do triage weekly ops',
+        keywords: 'roadmap matrix department project weeks months fte color accent fill 3-level glass solid transparent drag drop copy period range comments capacity override bottleneck owner tasks say-do triage weekly ops quick alloc inline note block drop rolled note auto bullets',
         bodyHtml: `
           <div class="space-y-3">
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-              <div class="font-bold text-slate-900">Clean Meeting-Ready Canvas with Weekly Ops Focus Mode</div>
+              <div class="font-bold text-slate-900">Clean Meeting-Ready Canvas with Weekly Ops &amp; Facilitate Modes</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
                 <li>&bull; <strong>Grouping, Timeline &amp; Sorting:</strong> Switch rows between <strong>By Dept</strong> (capacity vs. load), <strong>By Project</strong> (effort across teams with <strong>&#9888; Over</strong> badges), and <strong>Timeline</strong> (Executive Gantt bars with effort intensity &amp; milestone diamonds).</li>
-                <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Focus Mode</strong>.</li>
-                <li>&bull; <strong>Weekly Task Checklists, Gantt Pull &amp; Owners:</strong> Track per-cell tasks with <code class="px-1 rounded bg-white font-mono">@Owner</code> badges, Blocked escalation alerts, carry reasons, and automatic rollover. Inside any cell modal, click <strong>&darr; Pull Gantt</strong> to import overlapping active Gantt tasks and sync completion back to Gantt <code class="px-1 rounded bg-white font-mono">% Done</code>.</li>
+                <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners.</li>
+                <li>&bull; <strong>Inline Task Pillboxes, Rolled/Blocker Notes &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), and <strong>Drop / Restore</strong> pills. Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
                 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
                 <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
               </ul>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-              <div class="font-bold text-slate-900">Fast Editing, Bottleneck Fix &amp; 3-Level Glass vs. Solid Finish</div>
+              <div class="font-bold text-slate-900">Fast Inline Editing, Quick Allocate &amp; 3-Level Glass vs. Solid Finish</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>Inline Edit, Keyboard Grid Navigation &amp; Hover Steppers:</strong> Click any card value to edit inline, or navigate Roadmap cells with <strong>Arrow Keys</strong> and press <code class="px-1 rounded bg-white font-mono">Enter</code> / <code class="px-1 rounded bg-white font-mono">F2</code> for instant inline editing. Use subtle <strong>+ Add</strong> controls on empty cells, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
+                <li>&bull; <strong>+ Quick Alloc Pillboxes, Inline Edit &amp; Hover Steppers:</strong> Click <strong>+ Quick Alloc</strong> (beside <strong>+ Add</strong>) on any cell or mobile card to allocate in one click using <strong>Copy prev</strong> pills, project/dept dropdowns, preset effort pills, or Admin quick notes&mdash;without opening the Allocate modal. Click any value (including <code class="px-1 rounded bg-white font-mono">0 FTE</code> task cards) to edit inline, navigate with <strong>Arrow Keys + Enter/F2</strong>, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
                 <li>&bull; <strong>One-Click Bottleneck Resolver:</strong> Click <strong>Fix</strong> on any overallocated (&gt;100%) cell to trim, defer +1 period, or add a temporary contractor buffer (1-click Undoable).</li>
                 <li>&bull; <strong>4 Card Colour Schemes (incl. Glass vs. Solid 3-Level):</strong> Choose <strong>Accent</strong>, <strong>Fill</strong>, <strong>By FTE</strong> (6-tier heat scale), or <strong>3-Level</strong> (Green / Yellow / Red demand tiers). Open <strong>&#9881; Tune</strong> to configure thresholds and switch between the modern semi-transparent <strong>Glass</strong> finish and the high-opacity <strong>Solid</strong> finish.</li>
               </ul>
@@ -119,7 +119,7 @@
         id: 'powertools',
         title: 'Shift Schedule, What-If, Setup & People Directory',
         badge: 'Setup & Tools',
-        keywords: 'shift project slip delay holiday shutdown company holidays people directory owners tech leads capacity range budget archive completed what-if scenario sandbox clone saved views presets csv excel paste import',
+        keywords: 'shift project slip delay holiday shutdown company holidays people directory owners tech leads code manager lead optional pbs module capacity range budget archive completed what-if scenario sandbox clone saved views presets csv excel paste import',
         bodyHtml: `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -132,11 +132,11 @@
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Setup &rarr; Departments, Holidays &amp; People Directory</div>
-              <p class="text-slate-600 leading-relaxed">Manage and search departments (capacity, day rate, manager), grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, <strong>Company Holidays</strong> (auto-synced into project Gantt calendars), and the searchable/role-filtered <strong>People Directory</strong> (Owners &amp; Technical Leads) under the <strong>Setup</strong> tab.</p>
+              <p class="text-slate-600 leading-relaxed">Assign separate Department <strong>Manager</strong> and <strong>Lead</strong> dropdowns populated from the People Directory, configure capacity, day rate, grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, and <strong>Company Holidays</strong> (auto-synced into Gantt calendars), and edit People <strong>Name + Code</strong> (<code class="px-1 rounded bg-white font-mono">[CODE]</code>) inline with automatic rename propagation across Projects, Departments, and Tasks.</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <div class="font-bold text-slate-900">Units, Thresholds &amp; Cost Budgets</div>
-              <p class="text-slate-600 leading-relaxed">Configure working days/hours per week, utilisation thresholds, currency, retention caps, and optional Per-Project Gantt module enablement inside <strong>Setup</strong>. Budgets compare <strong>Labour + External Consultants + PBS Materials</strong> everywhere.</p>
+              <div class="font-bold text-slate-900">Units, Thresholds &amp; Optional Workspace Modules</div>
+              <p class="text-slate-600 leading-relaxed">Configure working days/hours per week, utilisation thresholds, currency, and toggle optional workspace modules (<strong>Per-Project Gantt</strong> and <strong>Product Breakdown Structure (PBS)</strong>) inside <strong>Setup &rarr; Units &amp; Modules</strong>. Budgets compare <strong>Labour + External Consultants + PBS Materials</strong> everywhere.</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div class="font-bold text-slate-900">Executive Briefing &amp; Saved Views</div>
@@ -152,16 +152,16 @@
         id: 'health',
         title: 'Health Tab: Capacity, Delivery, Budget & Baselines',
         badge: 'Health',
-        keywords: 'health kpi chart heatmap capacity delivery gantt pbs lead time risk budget pareto cost split baselines audit snapshot comparison diff changelog',
+        keywords: 'health kpi chart heatmap capacity delivery gantt pbs lead time risk budget pareto cost split baselines audit snapshot comparison diff changelog say-do trend owner breakdown open rolled tasks csv export grouped admin restore',
         bodyHtml: `
           <div class="space-y-3">
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="font-bold text-slate-900">4 Focused Health Sub-Tabs (With Project Filter Sync)</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, interactive Load vs. Variable Capacity bar charts, the clickable <strong>Department &times; Period Heatmap</strong>, and Say-Do Weekly Execution trends.</li>
+                <li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, Load vs. Capacity charts, clickable Heatmap, and the upgraded <strong>Weekly Task Execution Tracker</strong> featuring an <strong>8-Week Say-Do Trend</strong>, <strong>By-Owner</strong> Say-Do/WIP summary, a unified <strong>Open &amp; Rolled Tasks</strong> table (with inline Owner/Block/Rolled Note/Defer/Done actions that stay checked until switching menus), Owner/Status/Search filters, and <strong>CSV export</strong>.</li>
                 <li>&bull; <strong>Delivery &amp; Schedule:</strong> Inspect the interactive <strong>Portfolio Master Gantt</strong> (also embeddable in Vector PDFs), live <strong>Gantt Schedule Health Rollup</strong>, <strong>Gantt &harr; Roadmap Loading Check</strong>, and <strong>PBS Procurement Lead-Time Risks</strong> with one-click <strong>&rarr; Gantt</strong> procurement task creation.</li>
                 <li>&bull; <strong>Budget &amp; Drivers:</strong> Inspect <strong>Burn &amp; Budget Analysis</strong> (Labour + External Consultants + PBS Materials), multi-period consultant attribution, <strong>Spending Split</strong>, and interactive <strong>80/20 Pareto</strong> charts.</li>
-                <li>&bull; <strong>Baselines &amp; Audit:</strong> Pin official quarterly snapshots, compare any <strong>Baseline (A)</strong> against the Live plan or Snapshot (B) across 5 diff views (incl. Show/Hide Notes), audit the searchable &amp; category-filtered <strong>Change Log</strong>, and review the <strong>What Changed Since Last Open</strong> digest when reopening shared files.</li>
+                <li>&bull; <strong>Baselines &amp; Audit:</strong> Pin/save full-DB encrypted snapshots (with <strong>Admin-only restore</strong> and Finance-gated values), compare <strong>Baseline (A)</strong> against Live or Snapshot (B), inspect the <strong>Grouped / Flat</strong> Audit &amp; <strong>Change Log</strong> (with expandable before/after field diffs across Roadmap, Tasks, Notes, Gantt, PBS, Setup &amp; External Costs, Finance-gated), and review the <strong>What Changed Since Last Open</strong> digest.</li>
               </ul>
             </div>
           </div>`,
@@ -177,7 +177,7 @@
               <div class="font-bold text-slate-900">Shared Folder Auto-Sync &amp; Pre-Write Conflict Guard</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
                 <li>&bull; Link a shared <code class="px-1 rounded bg-white font-mono">.json</code> file in OneDrive, Google Drive Desktop, SharePoint, or a network folder from <strong>Data &amp; Sync</strong>. Edits auto-save with AES-256-GCM encryption and teammate changes auto-reload.</li>
-                <li>&bull; <strong>Sync Hub Folders &amp; Finance Vault:</strong> Optionally connect a dedicated <strong>Finance Vault</strong> (Split-DEK encrypted rates &amp; budgets), <strong>PBS Folder</strong> (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>), and <strong>Gantt Folder</strong> (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>) under the same session passphrase.</li>
+                <li>&bull; <strong>Sync Hub Folders, Encrypted Snapshots &amp; Audit Sidecars:</strong> Optionally connect a dedicated <strong>Finance Vault</strong> (Split-DEK encrypted rates &amp; budgets), <strong>PBS Folder</strong> (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>), <strong>Gantt Folder</strong> (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>), and encrypted full-database <strong>Snapshot v2</strong> (<code class="px-1 rounded bg-white font-mono">.json</code>) / <strong>Audit Log v1</strong> sidecar files under the same session passphrase (with Admin-only restore &amp; Finance-gated financials).</li>
                 <li>&bull; <strong>Pre-Write Conflict Guard:</strong> Before writing, PulsePlanSecure verifies disk timestamps and surfaces a 3-way auto-merge or Sync Conflict dialog if a teammate saved concurrently.</li>
               </ul>
             </div>
@@ -185,7 +185,7 @@
               <div class="font-bold text-slate-900">Multi-User RBAC, Vector PDF &amp; Retention Hygiene</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
                 <li>&bull; <strong>Per-Tab User Access Control:</strong> Provision accounts in <strong>Data &amp; Sync &rarr; Security &amp; Access Control</strong> with independent checkboxes for <em>Roadmap</em>, <em>Projects</em>, <em>Health</em>, <em>Setup</em>, <em>Data &amp; Sync</em>, <em>Finance Access</em>, and delegated <em>Administrator</em> rights.</li>
-                <li>&bull; <strong>Vector PDF &amp; Retention Caps:</strong> Generate executive PDF decks with Pareto charts and comments appendices, and keep JSON files lean with rolling retention caps + <strong>Archive Trimmed &amp; Prune</strong>.</li>
+                <li>&bull; <strong>Vector PDF &amp; Rolling Dump Retention (Data &amp; Sync):</strong> Generate executive PDF decks with Pareto charts and comments appendices, and configure <strong>Rolling Dump History &amp; File Retention Caps</strong> (including <em>Max Dump History 5&ndash;100</em> with hover <code class="px-1 rounded bg-white font-mono">?</code> guide) cleanly in <strong>Data &amp; Sync</strong>.</li>
               </ul>
             </div>
           </div>`,
@@ -252,7 +252,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlanSecure User Manual</h2>
-                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.1 &bull; Offline-Ready</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.2 &bull; Offline-Ready</span>
               </div>
               <p class="text-[11px] text-slate-500 mt-0.5">Complete guide to the 5-tab workspace, Roadmap, Projects (PBS &amp; Gantt), Health, Setup, and Encrypted Sync.</p>
             </div>

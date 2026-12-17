@@ -25,8 +25,12 @@
     }
 
     function switchHealthSubTab(subTab) {
+      const prev = ui.healthSubTab;
       const next = ['capacity', 'delivery', 'budget', 'evolution'].includes(subTab) ? subTab : 'capacity';
       ui.healthSubTab = next;
+      if (prev !== next && typeof ppHealthClearSessionCheckedTasks === 'function') {
+        ppHealthClearSessionCheckedTasks(true);
+      }
       persistUIPrefs();
       syncHealthSubTabVisibility();
     }
