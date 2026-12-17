@@ -18,6 +18,8 @@
   let _preWeeklyOpsState = null;
   const _triageAcknowledgedIds = new Set();
   let _triageScopeDeptId = 'all';
+  let _triageOwnerFilter = 'all';
+  let _triageSortBy = 'priority';
   let _triageSessionIds = [];
   const _triageDecisions = new Map();
   let _triageExpanded = false;
@@ -639,7 +641,7 @@
             <option value="${esc(win.nextWeek)}">Next Week (${esc(nextShort)})</option>
           </select>
           <select id="ppFacCapOwner" aria-label="Action owner" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[160px]">
-            ${buildOwnerSelectOptions(db, dept)}
+            ${buildOwnerSelectOptions(db, dept, typeof ppGetDefaultTaskOwner === 'function' ? ppGetDefaultTaskOwner(db) : '')}
           </select>
           <label id="ppFacCapBlockedWrap" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50/70 text-[11px] font-bold text-rose-700 cursor-pointer shrink-0" title="Mark captured task as blocked">
             <input id="ppFacCapBlocked" type="checkbox" class="w-3 h-3 rounded" style="accent-color:#e11d48" />
@@ -838,7 +840,85 @@
       _triageSessionIds.push(t.id);
     });
 
-    const displayedTasks = orderedIds.map(id => taskMap.get(id)).filter(Boolean);
+    const scopeTasks = orderedIds.map(id => taskMap.get(id)).filter(Boolean);
+    const codeByKey = new Map();
+    (db?.peopleDirectory || []).forEach(p => {
+      if (!p || !p.name) return;
+      const k = String(p.name).trim().toLowerCase();
+      const c = String(p.code || '').trim().toUpperCase();
+      if (k && c && !codeByKey.has(k)) codeByKey.set(k, c);
+    });
+
+    const ownerCountMap = new Map();
+    let unassignedCnt = 0;
+    scopeTasks.forEach(t => {
+      const cleanOwner = String(t.owner || '').trim();
+      if (!cleanOwner) {
+        unassignedCnt++;
+        return;
+      }
+      const key = cleanOwner.toLowerCase();
+      const existing = ownerCountMap.get(key);
+      if (existing) existing.count++;
+      else ownerCountMap.set(key, { name: cleanOwner, count: 1, code: codeByKey.get(key) || '' });
+    });
+    const curOwnerFilter = String(_triageOwnerFilter || 'all');
+    const curOwnerFilterKey = (curOwnerFilter !== 'all' && curOwnerFilter !== '__unassigned__') ? curOwnerFilter.toLowerCase() : curOwnerFilter;
+    if (curOwnerFilterKey !== 'all' && curOwnerFilterKey !== '__unassigned__' && !ownerCountMap.has(curOwnerFilterKey)) {
+      ownerCountMap.set(curOwnerFilterKey, { name: curOwnerFilter, count: 0, code: codeByKey.get(curOwnerFilterKey) || '' });
+    }
+    const ownerFilterEntries = Array.from(ownerCountMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+    const filteredTasks = scopeTasks.filter(t => {
+      if (curOwnerFilterKey === 'all') return true;
+      const cleanOwner = String(t.owner || '').trim();
+      if (curOwnerFilterKey === '__unassigned__') return !cleanOwner;
+      return cleanOwner.toLowerCase() === curOwnerFilterKey;
+    });
+
+    const orderIdx = new Map(filteredTasks.map((t, i) => [t.id, i]));
+    const displayedTasks = filteredTasks.slice();
+    if (_triageSortBy === 'owner' || _triageSortBy === 'owner_desc') {
+      const dir = _triageSortBy === 'owner_desc' ? -1 : 1;
+      displayedTasks.sort((a, b) => {
+        const oa = String(a.owner || '').trim();
+        const ob = String(b.owner || '').trim();
+        if (!oa && ob) return 1;
+        if (oa && !ob) return -1;
+        if (oa && ob) {
+          const cmp = oa.localeCompare(ob, undefined, { sensitivity: 'base' }) * dir;
+          if (cmp !== 0) return cmp;
+        }
+        return (orderIdx.get(a.id) || 0) - (orderIdx.get(b.id) || 0);
+      });
+    } else if (_triageSortBy === 'dept') {
+      displayedTasks.sort((a, b) => {
+        const da = deptMap.get(a.deptId);
+        const db2 = deptMap.get(b.deptId);
+        const sa = da ? `${da.code} ${da.name}` : String(a.deptId || '');
+        const sb = db2 ? `${db2.code} ${db2.name}` : String(b.deptId || '');
+        const cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+        return (orderIdx.get(a.id) || 0) - (orderIdx.get(b.id) || 0);
+      });
+    } else if (_triageSortBy === 'project') {
+      displayedTasks.sort((a, b) => {
+        const pa = projMap.get(a.projectId);
+        const pb = projMap.get(b.projectId);
+        const sa = pa ? `${pa.code} ${pa.name}` : String(a.projectId || '');
+        const sb = pb ? `${pb.code} ${pb.name}` : String(b.projectId || '');
+        const cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+        return (orderIdx.get(a.id) || 0) - (orderIdx.get(b.id) || 0);
+      });
+    } else if (_triageSortBy === 'origin') {
+      displayedTasks.sort((a, b) => {
+        const cmp = String(a.originWeek || '').localeCompare(String(b.originWeek || ''));
+        if (cmp !== 0) return cmp;
+        return (orderIdx.get(a.id) || 0) - (orderIdx.get(b.id) || 0);
+      });
+    }
+
     const decidedCount = displayedTasks.filter(t => _triageDecisions.has(t.id)).length;
     const pendingCount = displayedTasks.filter(t => !_triageDecisions.has(t.id) && pendingIdSet.has(t.id)).length;
 
@@ -921,9 +1001,14 @@
             ${bottomRowHtml}
           </div>`;
         }).join('')
-      : `<div class="p-6 text-center rounded-xl border border-emerald-200 bg-emerald-50/60 text-emerald-900 font-semibold text-xs">
-           &#10003; Carry-over triage clear! No unreviewed rolled or blocked tasks remain${_triageScopeDeptId !== 'all' ? ' in this department' : ''}.
-         </div>`;
+      : (scopeTasks.length > 0 && curOwnerFilterKey !== 'all'
+          ? `<div class="p-6 text-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 font-semibold text-xs space-y-2">
+               <div>No triage tasks match the selected owner filter.</div>
+               <button type="button" onclick="ppTriageChangeOwnerFilter('all')" class="px-3 py-1 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-indigo-700 font-bold text-[11px]">Show All Owners</button>
+             </div>`
+          : `<div class="p-6 text-center rounded-xl border border-emerald-200 bg-emerald-50/60 text-emerald-900 font-semibold text-xs">
+               &#10003; Carry-over triage clear! No unreviewed rolled or blocked tasks remain${_triageScopeDeptId !== 'all' ? ' in this department' : ''}.
+             </div>`);
 
     const allTriagedBannerHtml = (pendingCount === 0 && decidedCount > 0)
       ? `<div class="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-900 font-semibold text-[11.5px]">
@@ -931,10 +1016,20 @@
          </div>`
       : '';
 
+    const ownerFilterOptionsHtml = `<option value="all" ${curOwnerFilterKey === 'all' ? 'selected' : ''}>All Owners (${scopeTasks.length})</option>`
+      + (unassignedCnt > 0 || curOwnerFilterKey === '__unassigned__'
+          ? `<option value="__unassigned__" ${curOwnerFilterKey === '__unassigned__' ? 'selected' : ''}>Unassigned (${unassignedCnt})</option>`
+          : '')
+      + ownerFilterEntries.map(o => {
+          const lbl = `${o.code ? `[${o.code}] ` : ''}@${o.name} (${o.count})`;
+          const sel = curOwnerFilterKey === o.name.toLowerCase();
+          return `<option value="${esc(o.name)}" ${sel ? 'selected' : ''}>${esc(lbl)}</option>`;
+        }).join('');
+
     return `
       <div data-pp-triage-modal="1" class="p-4 space-y-3 text-xs">
         <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 id="modalTitle" class="text-base font-bold text-slate-900">Carry-Over &amp; Blocker Triage
               ${pendingCount > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">${pendingCount} pending</span>` : ''}
@@ -942,12 +1037,7 @@
             </h2>
             <p class="text-[11px] text-slate-500 mt-0.5">Clear last week&rsquo;s unfinished &amp; blocked items in 60 seconds: Done, Keep, Defer to Next Week, or Drop.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <select aria-label="Filter triage by department" onchange="ppTriageChangeScope(this.value)"
-              class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800">
-              <option value="all" ${_triageScopeDeptId === 'all' ? 'selected' : ''}>All Departments</option>
-              ${depts.map(d => `<option value="${esc(d.id)}" ${_triageScopeDeptId === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
-            </select>
+          <div class="flex items-center gap-1.5 shrink-0">
             <button id="ppTriageExpandBtn" type="button" aria-pressed="${_triageExpanded ? 'true' : 'false'}" onclick="ppTriageToggleExpand()"
               title="${_triageExpanded ? 'Restore compact size' : 'Expand full screen'}"
               class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition shrink-0">
@@ -955,6 +1045,26 @@
             </button>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select id="ppTriageDeptFilter" aria-label="Filter triage by department" onchange="ppTriageChangeScope(this.value)"
+            class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 max-w-[200px]">
+            <option value="all" ${_triageScopeDeptId === 'all' ? 'selected' : ''}>All Departments</option>
+            ${depts.map(d => `<option value="${esc(d.id)}" ${_triageScopeDeptId === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
+          </select>
+          <select id="ppTriageOwnerFilter" aria-label="Filter triage by owner" onchange="ppTriageChangeOwnerFilter(this.value)"
+            class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 max-w-[210px]">
+            ${ownerFilterOptionsHtml}
+          </select>
+          <select id="ppTriageSortSelect" aria-label="Reorder triage tasks" onchange="ppTriageChangeSort(this.value)"
+            class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800">
+            <option value="priority" ${_triageSortBy === 'priority' ? 'selected' : ''}>Order: Priority</option>
+            <option value="owner" ${_triageSortBy === 'owner' ? 'selected' : ''}>Order: Owner (A&ndash;Z)</option>
+            <option value="owner_desc" ${_triageSortBy === 'owner_desc' ? 'selected' : ''}>Order: Owner (Z&ndash;A)</option>
+            <option value="dept" ${_triageSortBy === 'dept' ? 'selected' : ''}>Order: Department</option>
+            <option value="project" ${_triageSortBy === 'project' ? 'selected' : ''}>Order: Project</option>
+            <option value="origin" ${_triageSortBy === 'origin' ? 'selected' : ''}>Order: Oldest Week</option>
+          </select>
         </div>
         ${allTriagedBannerHtml}
         <div class="pp-triage-list space-y-2.5 max-h-[60dvh] overflow-y-auto pr-1">${rowsHtml}</div>
@@ -970,6 +1080,8 @@
     if (scopeDeptId !== undefined) _triageScopeDeptId = scopeDeptId || 'all';
     else if (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') _triageScopeDeptId = ui.filterDept;
     else _triageScopeDeptId = 'all';
+    _triageOwnerFilter = 'all';
+    _triageSortBy = 'priority';
     _triageExpanded = false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     seedTriageSessionForScope(db, _triageScopeDeptId);
@@ -990,6 +1102,16 @@
     _triageScopeDeptId = deptId || 'all';
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     seedTriageSessionForScope(db, _triageScopeDeptId);
+    refreshTriageModal();
+  }
+
+  function ppTriageChangeOwnerFilter(ownerVal) {
+    _triageOwnerFilter = ownerVal ? String(ownerVal) : 'all';
+    refreshTriageModal();
+  }
+
+  function ppTriageChangeSort(sortVal) {
+    _triageSortBy = ['priority', 'owner', 'owner_desc', 'dept', 'project', 'origin'].includes(sortVal) ? sortVal : 'priority';
     refreshTriageModal();
   }
   function ppTriageMarkDone(taskId) {
@@ -2151,6 +2273,8 @@
   globalThis.ppOpenCarryOverTriageModal = ppOpenCarryOverTriageModal;
   globalThis.ppTriageToggleExpand = ppTriageToggleExpand;
   globalThis.ppTriageChangeScope = ppTriageChangeScope;
+  globalThis.ppTriageChangeOwnerFilter = ppTriageChangeOwnerFilter;
+  globalThis.ppTriageChangeSort = ppTriageChangeSort;
   globalThis.ppTriageMarkDone = ppTriageMarkDone;
   globalThis.ppTriageAcknowledge = ppTriageAcknowledge;
   globalThis.ppTriageResetAck = ppTriageResetAck;

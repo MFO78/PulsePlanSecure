@@ -1088,6 +1088,35 @@
     if (typeof renderAll === 'function') renderAll();
   }
 
+  function ppGetDefaultTaskOwner(db = (typeof getActiveDB === 'function' ? getActiveDB() : null)) {
+    let rawName = '';
+    const sess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
+    const uiName = (typeof ui !== 'undefined' && ui && typeof ui.userName === 'string') ? ui.userName.trim() : '';
+    const adminName = (db && db.accessControl && typeof db.accessControl.adminName === 'string') ? db.accessControl.adminName.trim() : '';
+    if (sess && sess.mode === 'locked') return '';
+    if (sess && sess.mode === 'user') {
+      rawName = String(sess.userName || '').trim() || uiName;
+    } else if (sess && sess.mode === 'admin') {
+      const sName = String(sess.userName || '').trim();
+      rawName = (sName && sName !== 'Administrator')
+        ? sName
+        : ((adminName && adminName !== 'Administrator') ? adminName : (uiName || sName || adminName));
+    } else {
+      rawName = uiName || String((sess && sess.userName) || '').trim();
+    }
+    rawName = rawName.trim().slice(0, 80);
+    if (!rawName) return '';
+    const lower = rawName.toLowerCase();
+    const list = (db && Array.isArray(db.peopleDirectory)) ? db.peopleDirectory : [];
+    const matched = list.find(p => {
+      if (!p) return false;
+      const pName = String(p.name || '').trim().toLowerCase();
+      const pCode = String(p.code || '').trim().toLowerCase();
+      return (pName && pName === lower) || (pCode && pCode === lower);
+    });
+    return (matched && matched.name ? String(matched.name).trim() : rawName).slice(0, 80);
+  }
+
   function ppAddAllocationTask(deptId, projId, periodKey, text, timeUnitOverride, meta = {}) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const cleanText = String(text || '').trim().slice(0, 300);
@@ -1104,7 +1133,9 @@
     ppAutoRolloverAllocationTasks(db);
 
     const safeMeta = (meta && typeof meta === 'object') ? meta : {};
-    const owner = String(safeMeta.owner || '').trim().slice(0, 80);
+    const hasExplicitOwner = Object.prototype.hasOwnProperty.call(safeMeta, 'owner');
+    const rawOwner = hasExplicitOwner ? safeMeta.owner : ppGetDefaultTaskOwner(db);
+    const owner = String(rawOwner || '').trim().slice(0, 80);
     const blocked = Boolean(safeMeta.blocked);
     const blockerNote = String(safeMeta.blockerNote || '').trim().slice(0, 200);
     const carryReason = String(safeMeta.carryReason || '').trim().slice(0, 200);
@@ -2466,6 +2497,10 @@
     const html = ppRenderHealthTasksWidget(db, periods, filteredDepts, filteredProjs);
     if (html) {
       card.outerHTML = html;
+      const nextCard = document.getElementById('ppHealthTasksCard');
+      if (nextCard && globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceHealthAndEvolution === 'function') {
+        globalThis.ppTableSort.enhanceHealthAndEvolution(nextCard);
+      }
       if (keepSearchFocus) {
         const nextSearch = document.getElementById('ppHealthTasksSearch');
         if (nextSearch && typeof nextSearch.focus === 'function') {
@@ -2668,6 +2703,7 @@
   globalThis.ppToggleMobileSayDoBar = ppToggleMobileSayDoBar;
   globalThis.ppToggleMobileTaskActions = ppToggleMobileTaskActions;
   globalThis.ppHealthToggleMobTools = ppHealthToggleMobTools;
+  globalThis.ppGetDefaultTaskOwner = ppGetDefaultTaskOwner;
   globalThis.ppAddAllocationTask = ppAddAllocationTask;
   globalThis.ppToggleAllocationTask = ppToggleAllocationTask;
   globalThis.ppToggleDropAllocationTask = ppToggleDropAllocationTask;

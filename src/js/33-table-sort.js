@@ -171,13 +171,32 @@
     });
   }
 
-  function applyTableSort(table, colIdx, dir) {
+  const savedSortByKey = new Map();
+
+  function getTableSortKey(table) {
+    if (!table || typeof table.getAttribute !== 'function') return '';
+    const explicit = table.getAttribute('data-sort-key');
+    if (explicit) return explicit;
+    const htKey = table.getAttribute('data-pp-health-tasks-table');
+    if (htKey) return 'ppht:' + htKey;
+    return table.id ? 'id:' + table.id : '';
+  }
+
+  function applyTableSort(table, colIdx, dir, opts = null) {
     const theadRow = table.tHead && table.tHead.rows[0];
     const tbody = table.tBodies && table.tBodies[0];
     if (!theadRow || !tbody) return;
     const th = theadRow.children[colIdx];
     if (!th) return;
     const next = ['none', 'ascending', 'descending'].includes(dir) ? dir : 'none';
+
+    if (!(opts && opts.skipSave)) {
+      const sortKey = getTableSortKey(table);
+      if (sortKey) {
+        if (next === 'none') savedSortByKey.delete(sortKey);
+        else savedSortByKey.set(sortKey, { colIdx, dir: next });
+      }
+    }
 
     const allRows = Array.from(tbody.rows);
     allRows.forEach((tr, i) => {
@@ -251,15 +270,24 @@
     for (let idx = 0; idx < ths.length; idx++) {
       const state = ths[idx].getAttribute('aria-sort');
       if (state === 'ascending' || state === 'descending') {
-        applyTableSort(table, idx, state);
+        applyTableSort(table, idx, state, { skipSave: true });
         return true;
       }
+    }
+    const sortKey = getTableSortKey(table);
+    const saved = sortKey ? savedSortByKey.get(sortKey) : null;
+    if (saved && saved.colIdx >= 0 && saved.colIdx < ths.length && (saved.dir === 'ascending' || saved.dir === 'descending')) {
+      applyTableSort(table, saved.colIdx, saved.dir, { skipSave: true });
+      return true;
     }
     return false;
   }
 
   function resetSortState(table) {
-    if (!table || !table.tHead || !table.tHead.rows[0]) return;
+    if (!table) return;
+    const sortKey = getTableSortKey(table);
+    if (sortKey) savedSortByKey.delete(sortKey);
+    if (!table.tHead || !table.tHead.rows[0]) return;
     updateIndicators(table.tHead.rows[0], -1, 'none');
   }
 
@@ -308,6 +336,11 @@
 
     if (enhancedCount > 0) {
       table.dataset.ppSortEnhanced = '1';
+      const sortKey = getTableSortKey(table);
+      const saved = sortKey ? savedSortByKey.get(sortKey) : null;
+      if (saved && saved.colIdx >= 0 && saved.colIdx < ths.length && (saved.dir === 'ascending' || saved.dir === 'descending')) {
+        applyTableSort(table, saved.colIdx, saved.dir, { skipSave: true });
+      }
       return true;
     }
     return false;
@@ -383,8 +416,11 @@
   globalThis.ppTableSort = {
     enhanceTable,
     enhanceHealthAndEvolution,
+    applyTableSort,
     reapplySort,
     resetSortState,
+    getSavedSort: (key) => savedSortByKey.get(key) || null,
+    clearSavedSort: (key) => (key ? savedSortByKey.delete(key) : savedSortByKey.clear()),
     parseSortValue,
     compareParsed,
     _healthObserver,

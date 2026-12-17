@@ -16125,6 +16125,52 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
       ppHealthToggleTaskDone('t_fut'); // reopen t_fut for lock guard check below
       ppHealthClearSessionCheckedTasks(false);
 
+      // Persistent Health Task Table Sort across full DOM re-render (checking tasks / refresh)
+      const prevCreateFragHt = document.createDocumentFragment;
+      document.createDocumentFragment = () => {
+        const _items = [];
+        return { _items, appendChild(el) { _items.push(el); } };
+      };
+      const mkSortTbl = (rowVals) => {
+        const mkCell = (v) => ({ textContent: v, hasAttribute: () => false });
+        const rows = rowVals.map(v => ({
+          attributes: {},
+          className: '',
+          children: [mkCell(v[0]), mkCell(v[1])],
+          hasAttribute(k) { return k in this.attributes; },
+          getAttribute(k) { return this.attributes[k] ?? null; },
+          setAttribute(k, val) { this.attributes[k] = String(val); },
+        }));
+        const mkTh = () => ({
+          attrs: { 'aria-sort': 'none' },
+          classList: { contains: (c) => c === 'pp-sortable-th' },
+          getAttribute(k) { return this.attrs[k] ?? null; },
+          setAttribute(k, v) { this.attrs[k] = String(v); },
+          querySelector: () => ({ textContent: '\u21c5' }),
+        });
+        const theadRow = { children: [mkTh(), mkTh()] };
+        const tbody = { rows: rows.slice(), appendChild(frag) { if (frag && Array.isArray(frag._items)) this.rows = frag._items.slice(); } };
+        return {
+          getAttribute: (k) => (k === 'data-pp-health-tasks-table' ? 'open' : null),
+          tHead: { rows: [theadRow] },
+          tBodies: [tbody],
+        };
+      };
+      ppTableSort.clearSavedSort('ppht:open');
+      const tbl1 = mkSortTbl([['Task A', 'Alpha'], ['Task B', 'Zeta']]);
+      ppTableSort.applyTableSort(tbl1, 1, 'descending');
+      const tbl1First = tbl1.tBodies[0].rows[0].children[1].textContent;
+      // Simulate fresh DOM table created by renderHealthTab() after checkbox toggle (aria-sort starts 'none')
+      const tbl2AfterCheck = mkSortTbl([['Task A', 'Alpha'], ['Task B', 'Zeta']]);
+      const reappliedAfterCheck = ppTableSort.reapplySort(tbl2AfterCheck);
+      const tbl2First = tbl2AfterCheck.tBodies[0].rows[0].children[1].textContent;
+      const tbl2AriaSort = tbl2AfterCheck.tHead.rows[0].children[1].getAttribute('aria-sort');
+      const savedEntry = ppTableSort.getSavedSort('ppht:open');
+      ppTableSort.resetSortState(tbl2AfterCheck);
+      const clearedAfterReset = ppTableSort.getSavedSort('ppht:open') === null;
+      document.createDocumentFragment = prevCreateFragHt;
+      const sortPersistsOnCheckOk = tbl1First === 'Zeta' && reappliedAfterCheck === true && tbl2First === 'Zeta' && tbl2AriaSort === 'descending' && Boolean(savedEntry && savedEntry.colIdx === 1 && savedEntry.dir === 'descending') && clearedAfterReset;
+
       const added = ppAddAllocationTask('d1', 'prj1', nowWk, 'Audit Logged Task', 'week', { owner: 'Marco Rossi' });
       ppDeleteAllocationTask(added.id);
 
@@ -16159,6 +16205,7 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
         csvOk,
         inlineMutateOk: afterAssignOwner === 'Priya Nair' && afterBlockOn && afterDeferWk === nextWk && afterDone,
         stayCheckedUntilMenuOk: stayedCheckedInTable && clearedAfterMenuChange && futStayed && clearedAfterMainTab,
+        sortPersistsOnCheckOk,
         auditLoggedOk,
         blockedWhenLocked,
       };
@@ -16187,6 +16234,7 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
   assert.equal(out.csvOk, true, 'CSV export includes BOM, headers, Owner, Owner Code, Dept, Project, Rolled status, Blocker Note, and Carry-Over Reason');
   assert.equal(out.inlineMutateOk, true, 'Health card inline actions assign owner, toggle blocked, defer +1w, and toggle done');
   assert.equal(out.stayCheckedUntilMenuOk, true, 'Checked tasks stay visible & checked in place until switching Health sub-tab or main tab');
+  assert.equal(out.sortPersistsOnCheckOk, true, 'Weekly Task Execution column sort persists across task check & DOM re-render until explicitly reset');
   assert.equal(out.auditLoggedOk, true, 'Task CRUD mutations write structured entity + details entries into db.changeLog via recordChange');
   assert.equal(out.blockedWhenLocked, true, 'Health task inline actions are blocked in presentation / read-only mode');
 });
@@ -16385,13 +16433,27 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
       const quickBlockedInPresent = ppQuickInlineAllocate('d1', 'p1', prevWk, 0.25).ok === false;
       ui.presentMode = false;
 
-      // 5. Facilitator Quick Action bar includes lead/code + Task/Note selector + Blocked toggle
+      // 5. Facilitator Quick Action bar includes lead/code + Task/Note selector + Blocked toggle + defaults owner to logged-in user
+      const prevUiUser = ui.userName;
+      ui.userName = 'Marco Rossi';
+      const defaultOpenTask = ppAddAllocationTask('d1', 'p1', nowWk, 'Default owner open mode');
+      authApi.ppApplyAuthenticatedSession('user', { id: 'u_mr', name: 'MR', isAdmin: true, permissions: { tabs: { matrix: true }, finance: false } });
+      const defaultUserTask = ppAddAllocationTask('d1', 'p1', nowWk, 'Default owner user mode');
+      const explicitUnassignedTask = ppAddAllocationTask('d1', 'p1', nowWk, 'Explicit unassigned', 'week', { owner: '' });
+      const defaultOwnerOk = Boolean(
+        defaultOpenTask && defaultOpenTask.owner === 'Marco Rossi'
+        && defaultUserTask && defaultUserTask.owner === 'Marco Rossi'
+        && explicitUnassignedTask && !explicitUnassignedTask.owner
+      );
       ui.weeklyFacilitatorMode = true;
       const facBarHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, nowWk], db.projects);
       const facBarHasControls = facBarHtml.includes('id="ppFacCapKind"')
         && facBarHtml.includes('id="ppFacCapBlocked"')
         && facBarHtml.includes('[LL] @Luca Lead')
-        && facBarHtml.includes('[MR] @Marco Rossi');
+        && facBarHtml.includes('[MR] @Marco Rossi')
+        && facBarHtml.includes('value="Marco Rossi" selected>[MR] @Marco Rossi');
+      authApi.ppApplyAuthenticatedSession('open');
+      ui.userName = prevUiUser;
 
       facKindEl.value = 'task';
       facProjEl.value = 'p1';
@@ -16407,9 +16469,11 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
       const capNote = ppCaptureFacilitatorAction();
       const facNoteOk = Boolean(capNote && capNote.kind === 'note' && String(db.comments[getCommentKey('d1', 'p1', nowWk)] || '').includes('Meeting decision note'));
 
-      // 6. Triage modal width (max-w-xl), Full-Screen Expand/Restore toggle, Dept color-coding, Live auto-bullets on + Note textarea, and Inline Rolled Note outside Triage
+      // 6. Triage modal width (max-w-xl), Full-Screen Expand/Restore toggle, Dept color-coding, Owner Filter/Reorder, Live auto-bullets on + Note textarea, and Inline Rolled Note outside Triage
       db.departments.push({ id: 'd2', code: 'OPS', name: 'Operations', fte: 3, dayRate: 450, color: '#0d9488', colorIdx: 1 });
-      db.allocationTasks.push({ id: 't_triage_d2', deptId: 'd2', projectId: 'p1', originWeek: prevWk, currentWeek: nowWk, text: 'Ops triage task', done: false, rollCount: 1, dropped: false });
+      db.allocationTasks.push({ id: 't_triage_d2', deptId: 'd2', projectId: 'p1', originWeek: prevWk, currentWeek: nowWk, text: 'Ops triage task Marco', done: false, rollCount: 1, dropped: false, owner: 'Marco Rossi' });
+      db.allocationTasks.push({ id: 't_triage_luca', deptId: 'd1', projectId: 'p1', originWeek: prevWk, currentWeek: nowWk, text: 'Eng triage task Luca', done: false, rollCount: 2, dropped: false, owner: 'Luca Lead' });
+      db.allocationTasks.push({ id: 't_triage_unass', deptId: 'd1', projectId: 'p1', originWeek: prevWk, currentWeek: nowWk, text: 'Eng triage task Unassigned', done: false, rollCount: 1, dropped: false, owner: '' });
       let capturedTriageWidth = '';
       let capturedTriageHtml = '';
       showModal = (html, widthCls) => { capturedTriageHtml = html || ''; capturedTriageWidth = widthCls || ''; };
@@ -16421,6 +16485,24 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
         && capturedTriageHtml.includes('data-pp-triage-dept-color="#0d9488"')
         && capturedTriageHtml.includes('border-left:4px solid #0d9488')
         && capturedTriageHtml.includes('background-color:rgba(13,148,136,0.06)');
+      const triageHasOwnerControls = capturedTriageHtml.includes('id="ppTriageOwnerFilter"') && capturedTriageHtml.includes('id="ppTriageSortSelect"');
+      ppTriageChangeOwnerFilter('Luca Lead');
+      const triageFilterLucaOk = capturedTriageHtml.includes('Eng triage task Luca') && !capturedTriageHtml.includes('Ops triage task Marco');
+      ppTriageChangeOwnerFilter('__unassigned__');
+      const triageFilterUnassOk = capturedTriageHtml.includes('Eng triage task Unassigned') && !capturedTriageHtml.includes('Eng triage task Luca');
+      ppTriageChangeOwnerFilter('all');
+      ppTriageChangeSort('owner');
+      const idxLucaAsc = capturedTriageHtml.indexOf('Eng triage task Luca');
+      const idxMarcoAsc = capturedTriageHtml.indexOf('Ops triage task Marco');
+      const idxUnassAsc = capturedTriageHtml.indexOf('Eng triage task Unassigned');
+      ppTriageChangeSort('owner_desc');
+      const idxMarcoDesc = capturedTriageHtml.indexOf('Ops triage task Marco');
+      const idxLucaDesc = capturedTriageHtml.indexOf('Eng triage task Luca');
+      const triageOwnerFilterSortOk = triageHasOwnerControls
+        && triageFilterLucaOk
+        && triageFilterUnassOk
+        && idxLucaAsc > 0 && idxMarcoAsc > idxLucaAsc && idxUnassAsc > idxMarcoAsc
+        && idxMarcoDesc > 0 && idxLucaDesc > idxMarcoDesc;
       ppTriageToggleExpand();
       const triageExpandedOk = capturedTriageWidth === 'pp-triage-expanded' && capturedTriageHtml.includes('Restore');
       ppTriageToggleExpand();
@@ -16503,10 +16585,12 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
         adminQuickOk: adminQuickRes.ok === true && adminNoteStored,
         quickBlockedInPresent,
         facBarHasControls,
+        defaultOwnerOk,
         facTaskOk,
         facNoteOk,
         triageCompactOk,
         triageExpandOk,
+        triageOwnerFilterSortOk,
         inlineNoteHasBulletAttr,
         inlineBulletLiveOk,
         roadmapHasRollNote,
@@ -16541,8 +16625,8 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
   assert.equal(out.noteSaved && out.noteStored && out.noteLogged && out.editNoteLabelShown, true, 'Inline + Note saves direct cell notes, logs audit Comment entry, and flips pill to edit mode');
   assert.equal(out.deptMatrixOk && out.projMatrixOk && out.mobDeptOk && out.mobProjOk, true, 'Desktop By-Dept/By-Project and Mobile cards render Quick Alloc pillbox beside + Add');
   assert.equal(out.quickAllocFteOk && out.adminQuickOk && out.quickBlockedInPresent, true, 'ppQuickInlineAllocate writes FTE allocations & Admin notes directly and respects presentationMode guard');
-  assert.equal(out.facBarHasControls && out.facTaskOk && out.facNoteOk, true, 'Facilitator Quick Action bar includes lead/codes, Blocked toggle, and Task/Note capture');
-  assert.equal(out.triageCompactOk && out.triageExpandOk, true, 'Triage modal opens compact (max-w-xl), toggles full-screen Expand / Restore, and color-codes tasks by department');
+  assert.equal(out.facBarHasControls && out.defaultOwnerOk && out.facTaskOk && out.facNoteOk, true, 'New tasks & Facilitator Quick Capture default owner to logged-in user and support explicit override');
+  assert.equal(out.triageCompactOk && out.triageExpandOk && out.triageOwnerFilterSortOk, true, 'Triage modal opens compact, toggles full-screen Expand/Restore, color-codes by department, and filters/reorders by owner');
   assert.equal(out.inlineNoteHasBulletAttr && out.inlineBulletLiveOk, true, 'Inline + Note textarea enables data-bullet-notes live auto-bullets');
   assert.equal(out.roadmapHasRollNote && out.healthHasRollAndBlockNote, true, 'Rolled & blocked open tasks expose inline Add rolled note and Add blocker note editors in Roadmap and Health');
   assert.equal(out.mobSheetHasWeeklyDelete && out.mobInlineTaskDeclutterOk && out.mobHealthAndBarsCompactOk, true, 'Mobile cards, inline tasks, Facilitator/Say-Do bars & Health tracker collapse secondary clutter cleanly');

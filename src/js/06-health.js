@@ -412,6 +412,10 @@
         if (tasksCardHtml) {
           if (tasksMountEl) tasksMountEl.innerHTML = tasksCardHtml;
           else if (kpisEl && typeof kpisEl.insertAdjacentHTML === 'function') kpisEl.insertAdjacentHTML('afterend', tasksCardHtml);
+          const mountedTasksCard = document.getElementById('ppHealthTasksCard');
+          if (mountedTasksCard && globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceHealthAndEvolution === 'function') {
+            globalThis.ppTableSort.enhanceHealthAndEvolution(mountedTasksCard);
+          }
         }
       }
 
