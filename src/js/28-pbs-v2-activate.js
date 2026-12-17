@@ -24,9 +24,10 @@
     const panel = document.getElementById('subtab-projects');
     const mountTarget = sidecarHost || panel;
     if (!mountTarget || typeof C.getFolderSyncSummary !== 'function') return;
+    const pbsOn = typeof C.isPbsModuleEnabled !== 'function' || C.isPbsModuleEnabled();
     const info = C.getFolderSyncSummary();
     let bar = document.getElementById('ppPbsProjectsSyncBar');
-    if (!info.supported) {
+    if (!pbsOn || !info.supported) {
       if (bar) bar.remove();
       if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
       return;
@@ -76,6 +77,11 @@
     refreshProjectsSyncBar();
     const tbody = document.getElementById('dataProjectsBody');
     if (!tbody) return;
+    const pbsOn = typeof C.isPbsModuleEnabled !== 'function' || C.isPbsModuleEnabled();
+    if (!pbsOn) {
+      tbody.querySelectorAll('button[data-pp-pbs-btn]').forEach(btn => btn.remove());
+      return;
+    }
     tbody.querySelectorAll('tr').forEach(tr => {
       const editBtn = tr.querySelector('button[onclick*="openProjectModal("]');
       if (!editBtn) return;
@@ -131,6 +137,10 @@
   }
 
   async function openProjectPbsModal(projectId) {
+    if (typeof C.isPbsModuleEnabled === 'function' && !C.isPbsModuleEnabled()) {
+      C.toast('Per-Project PBS module is currently disabled in Setup -> Workspace Settings.', 'warning');
+      return;
+    }
     try {
       const pending = P.ui.open(projectId);
       wireDialogExtras();
@@ -187,12 +197,85 @@
     openPrintView(model);
   }
 
+  function renderPbsSettingsModuleToggle() {
+    if (typeof document === 'undefined') return;
+    const mountHost = document.getElementById('setupMountModules');
+    const panel = document.getElementById('subtab-settings');
+    const targetParent = mountHost || panel;
+    if (!targetParent || typeof targetParent.appendChild !== 'function') return;
+    let fieldset = document.getElementById('ppOptionalModulesFieldset');
+    if (!fieldset) {
+      fieldset = document.createElement('fieldset');
+      fieldset.id = 'ppOptionalModulesFieldset';
+      fieldset.className = 'space-y-3 pt-4 border-t border-slate-200';
+      fieldset.innerHTML = '<legend class="text-sm font-bold text-slate-900">Optional Workspace Modules</legend>';
+      targetParent.appendChild(fieldset);
+    } else if (mountHost && fieldset.parentElement !== mountHost) {
+      mountHost.appendChild(fieldset);
+    }
+    const enabled = typeof C.isPbsModuleEnabled !== 'function' || C.isPbsModuleEnabled();
+    const isAdmin = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+    let row = document.getElementById('ppPbsModuleSettingsCard');
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'ppPbsModuleSettingsCard';
+      fieldset.insertBefore(row, document.getElementById('ppGanttModuleSettingsCard') || null);
+    } else if (row.parentElement !== fieldset) {
+      fieldset.insertBefore(row, document.getElementById('ppGanttModuleSettingsCard') || null);
+    }
+    row.innerHTML = `
+      <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs ${isAdmin ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed'}">
+        <input id="ppPbsEnabledToggle" type="checkbox" class="mt-0.5 rounded" ${enabled ? 'checked' : ''} ${isAdmin ? '' : 'disabled'} />
+        <div class="min-w-0 flex-1">
+          <div class="font-bold text-slate-800 flex items-center gap-2">
+            <span>Per-Project Product Breakdown Structure (PBS) Module</span>
+            ${isAdmin ? '' : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">Admin only</span>'}
+          </div>
+          <p class="text-slate-500 mt-0.5 leading-relaxed">
+            Adds hierarchical deliverable trees, maturity gates, SWaP-C roll-ups, lead-time vs. milestone risk tracking, and encrypted <code>pbs_&lt;CODE&gt;.json</code> sidecars to <strong>Projects &rarr; Portfolio</strong>. Disabling hides PBS UI and material cost roll-ups cleanly without deleting existing PBS files.
+          </p>
+        </div>
+      </label>`;
+    const cb = row.querySelector('#ppPbsEnabledToggle');
+    if (cb && isAdmin) {
+      cb.addEventListener('change', (ev) => {
+        const db = typeof C.getLiveDbRef === 'function' ? C.getLiveDbRef() : C.getDb();
+        if (!db) return;
+        if (!db.settings || typeof db.settings !== 'object') db.settings = {};
+        const nextEnabled = Boolean(ev.target.checked);
+        db.settings.pbsEnabled = nextEnabled;
+        if (typeof recordChange === 'function') {
+          recordChange('Settings', `${nextEnabled ? 'Enabled' : 'Disabled'} Per-Project PBS module`);
+        }
+        if (typeof touchDBAndSave === 'function') touchDBAndSave();
+        if (!nextEnabled) {
+          C.stopPolling();
+          P.ui.close();
+          if (typeof document !== 'undefined') document.getElementById('ppHealthPbsLeadCard')?.remove();
+        } else {
+          C.tryAutoReconnectFolder({ allowPrompt: false }).catch(() => {});
+          if (typeof ui !== 'undefined' && ui && ui.activeTab === 'health' && typeof globalThis.ppRenderHealthPbsLeadTime === 'function') {
+            try { globalThis.ppRenderHealthPbsLeadTime(); } catch (_e) {}
+          }
+        }
+        refreshProjectsTableBadges();
+        if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+        C.toast(nextEnabled ? 'Per-Project PBS module enabled.' : 'Per-Project PBS module disabled (existing PBS files preserved).', 'info');
+      });
+    }
+  }
+
   /* ---------- Host hooks ---------- */
   if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
-    globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
+    globalThis.ppHooks.on('data:rendered', () => {
+      refreshProjectsTableBadges();
+      renderPbsSettingsModuleToggle();
+    });
     globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
+    globalThis.ppHooks.on('auth:changed', renderPbsSettingsModuleToggle);
     globalThis.ppHooks.on('file:loaded', () => {
       refreshProjectsTableBadges();
+      renderPbsSettingsModuleToggle();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
       if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
@@ -204,7 +287,10 @@
     const nativeRenderDataTab = renderDataTab;
     renderDataTab = function (...args) {
       const res = nativeRenderDataTab.apply(this, args);
-      if (!globalThis.ppHooks) refreshProjectsTableBadges();
+      if (!globalThis.ppHooks) {
+        refreshProjectsTableBadges();
+        renderPbsSettingsModuleToggle();
+      }
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
       if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {

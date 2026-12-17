@@ -563,12 +563,21 @@
     if (Array.isArray(db.externalCosts)) db.externalCosts = [];
     if (db.settings && 'externalCosts' in db.settings) delete db.settings.externalCosts;
     if (Array.isArray(db.changeLog)) {
-      db.changeLog.forEach(entry => {
-        if (!entry) return;
+      db.changeLog = db.changeLog.filter(entry => {
+        if (!entry) return false;
+        if (entry.financial || String(entry.type || '').trim().toLowerCase() === 'finance') return false;
+        return true;
+      }).map(entry => {
         const txt = `${entry.type || ''} ${entry.summary || ''}`;
         if (FIN_LOG_RE.test(txt)) {
           entry.summary = '[Financial change redacted — Finance Vault]';
         }
+        if (Array.isArray(entry.details)) {
+          const kept = entry.details.filter(d => d && !d.financial && !FIN_LOG_RE.test(`${d.field || ''} ${d.before || ''} ${d.after || ''}`));
+          if (kept.length > 0) entry.details = kept;
+          else delete entry.details;
+        }
+        return entry;
       });
     }
   }

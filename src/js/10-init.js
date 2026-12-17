@@ -1042,6 +1042,9 @@
         if (typeof window !== 'undefined' && typeof window.ppClearGanttMemoryAndStopSync === 'function') {
           window.ppClearGanttMemoryAndStopSync();
         }
+        if (typeof window !== 'undefined' && typeof window.ppClearAuditSnapshotsMemoryAndStopSync === 'function') {
+          window.ppClearAuditSnapshotsMemoryAndStopSync();
+        }
         if (typeof window !== 'undefined' && typeof window.ppClearMspMemoryAndStopSync === 'function') {
           window.ppClearMspMemoryAndStopSync();
         }

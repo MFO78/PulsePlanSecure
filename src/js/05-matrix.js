@@ -1355,7 +1355,7 @@
 
       const matchesSearchForPair = (dept, proj, pk) => {
         if (!searchQ) return true;
-        if (dept && (`${dept.name} ${dept.code} ${dept.manager || ''}`).toLowerCase().includes(searchQ)) return true;
+        if (dept && (`${dept.name} ${dept.code} ${dept.manager || ''} ${dept.lead || ''}`).toLowerCase().includes(searchQ)) return true;
         if (proj && (`${proj.name} ${proj.code} ${proj.owner || ''} ${proj.techLead || ''} ${proj.status || ''}`).toLowerCase().includes(searchQ)) return true;
         if (dept && proj && pk) {
           const cmt = getCellProjectComments(dept.id, proj.id, pk, ui.timeUnit, db);

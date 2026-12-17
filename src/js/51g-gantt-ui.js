@@ -467,7 +467,9 @@
     C.recomputeSchedule({ syncMilestones: opts.syncMilestones !== false });
     C.scheduleSave();
     render();
-    if (label && opts.log) C.logChange(label);
+    if (label && opts.log !== false) {
+      C.logChange(label, opts.details ? { details: opts.details } : null);
+    }
     if (typeof ui !== 'undefined' && ui && ui.activeTab === 'health' && typeof globalThis.ppRenderHealthGanttRollup === 'function') {
       try { globalThis.ppRenderHealthGanttRollup(); } catch (_e) {}
     }
@@ -519,7 +521,13 @@
     uiState.selectedId = id;
     uiState.selectedIds = new Set([id]);
     uiState.lastSelectedId = id;
-    commitScheduleEdit(isMilestone ? 'Added milestone' : 'Added task');
+    commitScheduleEdit(isMilestone ? `Added milestone "${newTask.name}"` : `Added task "${newTask.name}"`, {
+      details: [
+        { field: 'Type', before: '—', after: isMilestone ? 'Milestone' : 'Task' },
+        { field: 'Duration', before: '—', after: `${newTask.durationDays}d` },
+        ...(sel ? [{ field: asChild ? 'Parent' : 'After', before: '—', after: sel.name }] : []),
+      ],
+    });
   }
 
   function deleteSelectedTasks() {
@@ -538,6 +546,7 @@
     });
     if (subIds.size === 0) return;
     C.pushUndo(`Delete ${subIds.size} task(s)`);
+    const removedTasks = S.activeDoc.tasks.filter(t => subIds.has(t.id));
     S.activeDoc.tasks = S.activeDoc.tasks
       .filter(t => !subIds.has(t.id))
       .map(t => ({
@@ -547,7 +556,9 @@
     uiState.selectedId = '';
     uiState.selectedIds.clear();
     uiState.lastSelectedId = '';
-    commitScheduleEdit(`Deleted ${subIds.size} task(s)`);
+    commitScheduleEdit(`Deleted ${subIds.size} task(s)`, {
+      details: removedTasks.slice(0, 15).map(t => ({ field: 'Deleted Task', before: t.name, after: '—' })),
+    });
     showDialogFeedback(`Deleted ${subIds.size} task(s) (Ctrl+Z to undo)`, 'info');
   }
 
@@ -588,7 +599,7 @@
     });
     C.pushUndo('Reorder task');
     S.activeDoc.tasks = rebuilt;
-    commitScheduleEdit();
+    commitScheduleEdit(`Reordered "${cur.task.name}" ${dir < 0 ? 'up' : 'down'}`);
   }
 
   /* ---------- Pointer Drag-to-Move & Resize on Timeline Bars ---------- */
@@ -843,11 +854,14 @@
     C.pushUndo(ds.mode === 'move' ? 'Drag task date' : 'Resize task duration');
     let feedbackMsg = '';
     if (ds.mode === 'move') {
+      const prevStart = task.constraintDate || (S.activeScheduled?.byId?.get(task.id)?.start) || 'ASAP';
       const newStartIso = M.formatIsoDate(ds.targetStartMs);
       const hasPreds = Array.isArray(task.predecessors) && task.predecessors.length > 0;
       task.constraintType = hasPreds ? 'SNET' : 'MSO';
       task.constraintDate = newStartIso;
-      commitScheduleEdit(`Moved "${task.name}"`);
+      commitScheduleEdit(`Moved "${task.name}"`, {
+        details: [{ field: 'Start Constraint', before: `${prevStart}`, after: `${newStartIso} (${task.constraintType})` }],
+      });
       if (hasPreds) {
         const st = C.state.activeScheduled && C.state.activeScheduled.byId && C.state.activeScheduled.byId.get(task.id);
         if (st && st.start > newStartIso) {
@@ -855,8 +869,11 @@
         }
       }
     } else if (!ds.isMilestone) {
+      const prevDur = task.durationDays;
       task.durationDays = Math.max(1, ds.targetDur);
-      commitScheduleEdit(`Resized "${task.name}"`);
+      commitScheduleEdit(`Resized "${task.name}"`, {
+        details: [{ field: 'Duration', before: `${prevDur}d`, after: `${task.durationDays}d` }],
+      });
     } else {
       commitScheduleEdit(`Updated "${task.name}"`);
     }
@@ -1656,13 +1673,15 @@
         if (C.redo()) showDialogFeedback('Redid Gantt change.', 'info');
       }
       else if (act === 'indent' && uiState.selectedId && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === uiState.selectedId);
         C.pushUndo('Indent task');
         S.activeDoc.tasks = M.indentTask(S.activeDoc.tasks, uiState.selectedId);
-        commitScheduleEdit();
+        commitScheduleEdit(t ? `Indented "${t.name}"` : 'Indented task');
       } else if (act === 'outdent' && uiState.selectedId && S.activeDoc) {
+        const t = S.activeDoc.tasks.find(x => x.id === uiState.selectedId);
         C.pushUndo('Outdent task');
         S.activeDoc.tasks = M.outdentTask(S.activeDoc.tasks, uiState.selectedId);
-        commitScheduleEdit();
+        commitScheduleEdit(t ? `Outdented "${t.name}"` : 'Outdented task');
       } else if (act === 'toggle-crit') { uiState.showCritical = !uiState.showCritical; render(); }
       else if (act === 'toggle-driving') { uiState._userToggledDriving = true; uiState.showDriving = !uiState.showDriving; render(); }
       else if (act === 'toggle-color-dept') { uiState.colorByDept = !uiState.colorByDept; render(); }
@@ -1722,16 +1741,22 @@
         const t = S.activeDoc.tasks.find(x => x.id === tid);
         if (t && t.isMilestone) {
           C.pushUndo('Toggle roadmap milestone sync');
-          t.syncToRoadmap = t.syncToRoadmap === false;
-          commitScheduleEdit();
+          const prevSync = t.syncToRoadmap !== false;
+          t.syncToRoadmap = !prevSync;
+          commitScheduleEdit(`${t.syncToRoadmap ? 'Enabled' : 'Disabled'} roadmap sync for "${t.name}"`, {
+            details: [{ field: 'Sync to Roadmap', before: prevSync ? 'On' : 'Off', after: t.syncToRoadmap ? 'On' : 'Off' }],
+          });
         }
       } else if (act === 'toggle-done' && tid && S.activeDoc) {
         const t = S.activeDoc.tasks.find(x => x.id === tid);
         const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
         if (t && !(st && st.isSummary)) {
           C.pushUndo('Toggle task complete');
+          const prevPct = t.percentComplete;
           t.percentComplete = t.percentComplete >= 100 ? 0 : 100;
-          commitScheduleEdit();
+          commitScheduleEdit(`${t.percentComplete === 100 ? 'Completed' : 'Reopened'} "${t.name}"`, {
+            details: [{ field: '% Complete', before: `${prevPct}%`, after: `${t.percentComplete}%` }],
+          });
         }
       } else if (act === 'edit-task' && tid && S.activeDoc) {
         const t = S.activeDoc.tasks.find(x => x.id === tid);
@@ -1851,12 +1876,15 @@
         const merged = D.mergeConflictDocs(S.activeDoc, S.conflictRemoteDoc);
         C.replaceDoc(merged, S.activeWasEncrypted);
         await C.writeToFolder(true);
+        C.logChange(`Merged remote Gantt schedule (${merged.tasks.length} tasks)`);
         render();
       } else if (act === 'conflict-keep') {
         await C.writeToFolder(true);
+        C.logChange('Kept local Gantt schedule after sync conflict');
         render();
       } else if (act === 'conflict-remote') {
         await C.syncFromFolder({ forceDiscard: true });
+        C.logChange('Loaded remote Gantt schedule (discarded local conflict)');
         render();
       }
     });
@@ -1987,9 +2015,12 @@
         return;
       }
       if (el.id === 'ppGtProjStart' && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
+        const prevStart = S.activeDoc.projectStart || '—';
         C.pushUndo('Change project start date');
         S.activeDoc.projectStart = el.value;
-        commitScheduleEdit('Updated Gantt project start');
+        commitScheduleEdit(`Updated Gantt project start (${el.value})`, {
+          details: [{ field: 'Project Start', before: prevStart, after: el.value }],
+        });
         return;
       }
       if (el.id === 'ppGtXmlFileInput') {
@@ -2022,6 +2053,7 @@
           C.pushUndo('Import Gantt JSON');
           C.replaceDoc(doc, wasEncrypted);
           C.scheduleSave();
+          C.logChange(`Imported Gantt JSON from "${f.name}" (${(doc.tasks || []).length} tasks)`);
           render();
           C.toast(`Loaded Gantt from ${f.name}`, 'success');
         } catch (err) {
@@ -2039,19 +2071,29 @@
       if (!task) return;
 
       C.pushUndo(`Edit ${field}`);
+      const fieldDetails = [];
       if (field === 'done') {
+        const prev = task.percentComplete;
         task.percentComplete = el.checked ? 100 : 0;
+        if (prev !== task.percentComplete) fieldDetails.push({ field: '% Complete', before: `${prev}%`, after: `${task.percentComplete}%` });
       } else if (field === 'name') {
+        const prev = task.name;
         task.name = String(el.value || '').trim() || 'Untitled Task';
+        if (prev !== task.name) fieldDetails.push({ field: 'Name', before: prev, after: task.name });
       } else if (field === 'durationDays') {
+        const prev = task.durationDays;
         const rawD = Math.round(Number(el.value) || 0);
         task.durationDays = task.isMilestone ? Math.max(0, rawD) : Math.max(1, rawD || 1);
+        if (prev !== task.durationDays) fieldDetails.push({ field: 'Duration', before: `${prev}d`, after: `${task.durationDays}d` });
       } else if (field === 'start') {
         const val = String(el.value || '').trim();
+        const prevC = task.constraintDate ? `${task.constraintDate} (${task.constraintType})` : 'ASAP';
         if (!val) {
           task.constraintType = 'ASAP';
           task.constraintDate = '';
-          commitScheduleEdit(`Reset "${task.name}" to ASAP`);
+          commitScheduleEdit(`Reset "${task.name}" to ASAP`, {
+            details: [{ field: 'Start Constraint', before: prevC, after: 'ASAP' }],
+          });
           showDialogFeedback(`Reset "${task.name}" start to ASAP.`, 'info');
           return;
         }
@@ -2060,7 +2102,9 @@
           const beforeProjStart = !hasPreds && Boolean(S.activeDoc.projectStart) && val < S.activeDoc.projectStart;
           task.constraintType = beforeProjStart ? 'MSO' : 'SNET';
           task.constraintDate = val;
-          commitScheduleEdit(`Set "${task.name}" start to ${val}`);
+          commitScheduleEdit(`Set "${task.name}" start to ${val}`, {
+            details: [{ field: 'Start Constraint', before: prevC, after: `${val} (${task.constraintType})` }],
+          });
           const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(task.id);
           if (task.constraintType === 'SNET' && st && st.start > val) {
             showDialogFeedback(`Start saved as SNET (${val}); predecessor(s) push start to ${st.start}. Use Details → MSO to override predecessors.`, 'info');
@@ -2071,11 +2115,16 @@
         }
         return;
       } else if (field === 'percentComplete') {
+        const prev = task.percentComplete;
         task.percentComplete = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
+        if (prev !== task.percentComplete) fieldDetails.push({ field: '% Complete', before: `${prev}%`, after: `${task.percentComplete}%` });
       } else if (field === 'preds') {
+        const prevP = (task.predecessors || []).map(p => `${p.taskId}:${p.type}${p.lagDays ? `+${p.lagDays}d` : ''}`).join(', ') || '—';
         applyParsedPredecessorsSafe(S.activeDoc.tasks, task, el.value);
+        const nextP = (task.predecessors || []).map(p => `${p.taskId}:${p.type}${p.lagDays ? `+${p.lagDays}d` : ''}`).join(', ') || '—';
+        if (prevP !== nextP) fieldDetails.push({ field: 'Predecessors', before: prevP, after: String(el.value || '').trim() || '—' });
       }
-      commitScheduleEdit();
+      commitScheduleEdit(`Updated "${task.name}"`, fieldDetails.length ? { details: fieldDetails } : {});
     });
 
     dlg.addEventListener('wheel', (ev) => {
@@ -2106,6 +2155,17 @@
         if (!task) return;
         C.pushUndo('Edit task details');
         const fd = new FormData(form);
+        const beforeSnap = {
+          name: task.name,
+          isMilestone: Boolean(task.isMilestone),
+          durationDays: task.durationDays,
+          percentComplete: task.percentComplete,
+          constraint: task.constraintDate ? `${task.constraintType} ${task.constraintDate}` : task.constraintType,
+          syncToRoadmap: task.syncToRoadmap !== false,
+          deptId: task.deptId || '',
+          notes: task.notes || '',
+          preds: JSON.stringify(task.predecessors || []),
+        };
         task.name = String(fd.get('name') || '').trim() || task.name;
         const isMsInput = form.querySelector('input[name="isMilestone"]');
         if (isMsInput && !isMsInput.disabled) {
@@ -2143,8 +2203,24 @@
 
         applyParsedPredecessorsSafe(S.activeDoc.tasks, task, fd.get('preds'));
 
+        const details = [];
+        if (beforeSnap.name !== task.name) details.push({ field: 'Name', before: beforeSnap.name, after: task.name });
+        if (beforeSnap.isMilestone !== Boolean(task.isMilestone)) details.push({ field: 'Milestone', before: beforeSnap.isMilestone ? 'Yes' : 'No', after: task.isMilestone ? 'Yes' : 'No' });
+        if (beforeSnap.durationDays !== task.durationDays) details.push({ field: 'Duration', before: `${beforeSnap.durationDays}d`, after: `${task.durationDays}d` });
+        if (beforeSnap.percentComplete !== task.percentComplete) details.push({ field: '% Complete', before: `${beforeSnap.percentComplete}%`, after: `${task.percentComplete}%` });
+        const nextC = task.constraintDate ? `${task.constraintType} ${task.constraintDate}` : task.constraintType;
+        if (beforeSnap.constraint !== nextC) details.push({ field: 'Constraint', before: beforeSnap.constraint, after: nextC });
+        if (beforeSnap.deptId !== (task.deptId || '')) {
+          const depts = C.getDb()?.departments || [];
+          const dCode = (did) => depts.find(x => x.id === did)?.code || '—';
+          details.push({ field: 'Department', before: dCode(beforeSnap.deptId), after: dCode(task.deptId) });
+        }
+        if (beforeSnap.syncToRoadmap !== (task.syncToRoadmap !== false)) details.push({ field: 'Roadmap Sync', before: beforeSnap.syncToRoadmap ? 'On' : 'Off', after: task.syncToRoadmap !== false ? 'On' : 'Off' });
+        if (beforeSnap.preds !== JSON.stringify(task.predecessors || [])) details.push({ field: 'Predecessors', before: 'Updated', after: String(fd.get('preds') || '').trim() || '—' });
+        if (beforeSnap.notes !== task.notes) details.push({ field: 'Notes', before: beforeSnap.notes || '—', after: task.notes || '—' });
+
         uiState.overlay = null;
-        commitScheduleEdit(`Updated "${task.name}"`);
+        commitScheduleEdit(`Updated "${task.name}"`, details.length ? { details } : {});
       } else if (form.id === 'ppGtXmlImportForm') {
         ev.preventDefault();
         const ov = uiState.overlay;
@@ -2482,19 +2558,27 @@
     const panel = document.getElementById('subtab-settings');
     const targetParent = mountHost || panel;
     if (!targetParent || typeof targetParent.appendChild !== 'function') return;
+    let fieldset = document.getElementById('ppOptionalModulesFieldset');
+    if (!fieldset) {
+      fieldset = document.createElement('fieldset');
+      fieldset.id = 'ppOptionalModulesFieldset';
+      fieldset.className = 'space-y-3 pt-4 border-t border-slate-200';
+      fieldset.innerHTML = '<legend class="text-sm font-bold text-slate-900">Optional Workspace Modules</legend>';
+      targetParent.appendChild(fieldset);
+    } else if (mountHost && fieldset.parentElement !== mountHost) {
+      mountHost.appendChild(fieldset);
+    }
     const enabled = C.isGanttModuleEnabled();
     const isAdmin = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
     let card = document.getElementById('ppGanttModuleSettingsCard');
     if (!card) {
-      card = document.createElement('fieldset');
+      card = document.createElement('div');
       card.id = 'ppGanttModuleSettingsCard';
-      card.className = 'space-y-3 pt-4 border-t border-slate-200';
-      targetParent.appendChild(card);
-    } else if (mountHost && card.parentElement !== mountHost) {
-      mountHost.appendChild(card);
+      fieldset.appendChild(card);
+    } else if (card.parentElement !== fieldset) {
+      fieldset.appendChild(card);
     }
     card.innerHTML = `
-      <legend class="text-sm font-bold text-slate-900">Optional Workspace Modules</legend>
       <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs ${isAdmin ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed'}">
         <input id="ppGanttEnabledToggle" type="checkbox" class="mt-0.5 rounded" ${enabled ? 'checked' : ''} ${isAdmin ? '' : 'disabled'} />
         <div class="min-w-0 flex-1">

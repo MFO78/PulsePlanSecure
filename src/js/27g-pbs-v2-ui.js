@@ -477,9 +477,9 @@
     el.className = `pp-pbs-pill pp-pbs-status-${safeTone}`;
   }
 
-  function commit(summary, focusSel) {
+  function commit(summary, focusSel, meta = null) {
     C().scheduleSave();
-    if (summary) C().logChange(summary);
+    if (summary) C().logChange(summary, meta);
     render(focusSel);
   }
 
@@ -596,10 +596,36 @@
       unitCost: unitCost.value,
       componentAlt: val('ppPbsFComponentAlt').trim().slice(0, 200),
     };
-    let id; let summary;
+    let id; let summary; const details = [];
+    const fmtVal = (v) => (v === null || v === undefined || v === '' ? '—' : String(v));
+    const pushDiff = (fieldLabel, prevVal, nextVal, financial = false) => {
+      const a = fmtVal(prevVal);
+      const b = fmtVal(nextVal);
+      if (a !== b) details.push({ field: fieldLabel, before: a, after: b, ...(financial ? { financial: true } : {}) });
+    };
     pushUndo(item ? `Update ${code} ${name}` : `Add ${code} ${name}`);
     if (item) {
       const prev = item.maturity;
+      const dDb = C().getDb();
+      const deptName = (did) => (dDb.departments || []).find(x => x.id === did)?.code || fmtVal(did);
+      const msTitle = (mid) => (dDb.milestones || []).find(x => x.id === mid)?.title || fmtVal(mid);
+      const parentCode = (pid) => (d.items || []).find(x => x.id === pid)?.code || 'Root';
+      pushDiff('Code', item.code, fields.code);
+      pushDiff('Name', item.name, fields.name);
+      pushDiff('Parent', parentCode(item.parentId), parentCode(parentId));
+      pushDiff('Maturity', item.maturity, fields.maturity);
+      pushDiff('Department', deptName(item.deptId), deptName(fields.deptId));
+      pushDiff('Owner', item.owner, fields.owner);
+      pushDiff('Milestone', msTitle(item.milestoneId), msTitle(fields.milestoneId));
+      pushDiff('Qty', item.qty, fields.qty);
+      pushDiff('Mass', item.mass, fields.mass);
+      pushDiff('Lead Time (wks)', item.leadTime, fields.leadTime);
+      pushDiff('Order Date', item.orderDate, fields.orderDate);
+      pushDiff('Procurement', item.procurementStatus, fields.procurementStatus);
+      pushDiff('Manufacturer', item.manufacturer, fields.manufacturer);
+      pushDiff('Part Number', item.partNumber, fields.partNumber);
+      pushDiff('Unit Cost', item.unitCost, fields.unitCost, true);
+      pushDiff('Notes', item.notes, fields.notes);
       Object.assign(item, fields, { parentId });
       id = item.id;
       summary = `Updated PBS item ${code} ${name}${prev !== maturity ? ` (${prev} \u2192 ${maturity})` : ''}`;
@@ -608,10 +634,16 @@
       d.items.push({ id, parentId, ...fields });
       if (parentId) ui.collapsedIds.delete(parentId);
       summary = `Added PBS item ${code} ${name}`;
+      details.push({ field: 'Code', before: '—', after: code });
+      details.push({ field: 'Name', before: '—', after: name });
+      details.push({ field: 'Maturity', before: '—', after: maturity });
+      if (fields.qty != null) details.push({ field: 'Qty', before: '—', after: String(fields.qty) });
+      if (fields.leadTime != null) details.push({ field: 'Lead Time (wks)', before: '—', after: String(fields.leadTime) });
+      if (fields.unitCost != null) details.push({ field: 'Unit Cost', before: '—', after: String(fields.unitCost), financial: true });
     }
     ui.edit = null;
     syncPopulatedColGroups(false);
-    commit(summary, attr('data-pbs-row', id));
+    commit(summary, attr('data-pbs-row', id), details.length ? { details } : null);
     if (typeof globalThis !== 'undefined' && globalThis.ppHooks && typeof globalThis.ppHooks.emit === 'function') {
       globalThis.ppHooks.emit('afterPbsCommit', d);
     }
@@ -632,10 +664,15 @@
     });
     if (!ok) return;
     pushUndo(`Delete ${item.code} ${item.name}`);
+    const removedItems = d.items.filter(i => ids.has(i.id));
     d.items = d.items.filter(i => !ids.has(i.id));
     ids.forEach(x => { ui.collapsedIds.delete(x); ui.selectedIds.delete(x); });
     if (ui.edit && ids.has(ui.edit.itemId)) ui.edit = null;
-    commit(`Deleted PBS item ${item.code} ${item.name}${n ? ` (+${n} sub-items)` : ''}`, '#ppPbsAddRootBtn');
+    commit(
+      `Deleted PBS item ${item.code} ${item.name}${n ? ` (+${n} sub-items)` : ''}`,
+      '#ppPbsAddRootBtn',
+      { details: removedItems.slice(0, 15).map(x => ({ field: 'Deleted Item', before: `${x.code} ${x.name}`, after: '—' })) }
+    );
   }
 
   async function bulkDeleteSelected() {
@@ -666,10 +703,15 @@
     });
     if (!ok) return;
     pushUndo(`Delete ${allIds.size} PBS item${allIds.size === 1 ? '' : 's'}`);
+    const removedItems = d.items.filter(i => allIds.has(i.id));
     d.items = d.items.filter(i => !allIds.has(i.id));
     allIds.forEach(x => { ui.collapsedIds.delete(x); ui.selectedIds.delete(x); });
     if (ui.edit && allIds.has(ui.edit.itemId)) ui.edit = null;
-    commit(`Bulk deleted ${allIds.size} PBS item${allIds.size === 1 ? '' : 's'}`, '#ppPbsAddRootBtn');
+    commit(
+      `Bulk deleted ${allIds.size} PBS item${allIds.size === 1 ? '' : 's'}`,
+      '#ppPbsAddRootBtn',
+      { details: removedItems.slice(0, 15).map(x => ({ field: 'Deleted Item', before: `${x.code} ${x.name}`, after: '—' })) }
+    );
   }
 
   function moveItem(id, action) {
@@ -731,7 +773,9 @@
     ui.pasteOpen = false;
     ui.notices = [`Pasted ${items.length} item${items.length === 1 ? '' : 's'} from clipboard.`, ...warnings];
     syncPopulatedColGroups(false);
-    commit(`Pasted ${items.length} PBS items`);
+    commit(`Pasted ${items.length} PBS items`, undefined, {
+      details: items.slice(0, 15).map(x => ({ field: 'Pasted Item', before: '—', after: `${x.code} ${x.name}` })),
+    });
     C().toast(`Imported ${items.length} pasted item${items.length === 1 ? '' : 's'}.`, 'success');
   }
 
@@ -913,7 +957,9 @@
     C().replaceDoc(loaded, wasEncrypted);
     ui.collapsedIds.clear(); ui.edit = null; ui.pasteOpen = false; ui.pdfPanelOpen = false; ui.paretoOpen = false;
     syncPopulatedColGroups(true);
-    commit(`Loaded PBS from JSON file (${loaded.items.length} items)`);
+    commit(`Loaded PBS from JSON file (${loaded.items.length} items)`, undefined, {
+      details: [{ field: 'Source File', before: `${d.items.length} items`, after: `${file.name} (${loaded.items.length} items)` }],
+    });
   }
 
   function exportCsv() {
@@ -939,7 +985,9 @@
     d.items.push(...items);
     ui.notices = [`Imported ${items.length} item${items.length === 1 ? '' : 's'} from ${file.name}.`, ...warnings];
     syncPopulatedColGroups(false);
-    commit(`Imported ${items.length} items from CSV`);
+    commit(`Imported ${items.length} items from CSV`, undefined, {
+      details: [{ field: 'CSV File', before: '—', after: `${file.name} (${items.length} items)` }],
+    });
   }
 
   function exportSvg() {
@@ -1140,6 +1188,7 @@
     if (!ok) return;
     pushUndo('Load shared folder');
     await C().syncFromFolder({ forceDiscard: true });
+    C().logChange('Loaded shared folder PBS (discarded local conflict)');
     syncPopulatedColGroups(true);
     render();
   }
@@ -1400,6 +1449,10 @@
   }
 
   async function open(projectId) {
+    if (typeof C().isPbsModuleEnabled === 'function' && !C().isPbsModuleEnabled()) {
+      C().toast('Per-Project PBS module is disabled in Setup -> Workspace Settings.', 'warning');
+      return;
+    }
     if (typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen()) {
       return exportFullPdfDirect(projectId);
     }

@@ -285,18 +285,30 @@
     if (typeof touchDBAndSave === 'function') touchDBAndSave();
   }
 
-  function logChange(summary) {
+  function logChange(summary, meta = null) {
     const db = getDb();
     if (!db || !Array.isArray(db.changeLog)) return;
     const proj = getProject(S.activeProjectId);
     const label = proj ? `[${proj.code || proj.id}] ${proj.name}` : S.activeProjectId;
-    db.changeLog.unshift({
+    if (typeof recordChange === 'function') {
+      const m = (meta && typeof meta === 'object') ? { ...meta } : {};
+      if (!m.entity) m.entity = label;
+      recordChange('Gantt', `${label}: ${summary}`, m);
+      return;
+    }
+    const entry = {
       id: typeof uid === 'function' ? uid('log') : D().makeId('log'),
       timestamp: new Date().toISOString(),
       user: getUserName(),
       type: 'Gantt',
       summary: `${label}: ${summary}`,
-    });
+      entity: label,
+    };
+    if (meta && typeof meta === 'object') {
+      if (meta.financial) entry.financial = true;
+      if (Array.isArray(meta.details) && meta.details.length > 0) entry.details = meta.details;
+    }
+    db.changeLog.unshift(entry);
     if (db.changeLog.length > 300) db.changeLog.length = 300;
     if (typeof touchDBAndSave === 'function') touchDBAndSave();
   }
@@ -438,6 +450,7 @@
     restoreCompanyHolidays(item.companyHolidays);
     recomputeSchedule({ syncMilestones: true });
     scheduleSave();
+    logChange(`Undo: ${item.label || 'Edit schedule'}`);
     S.hooks.rerender();
     return true;
   }
@@ -454,6 +467,7 @@
     restoreCompanyHolidays(item.companyHolidays);
     recomputeSchedule({ syncMilestones: true });
     scheduleSave();
+    logChange(`Redo: ${item.label || 'Edit schedule'}`);
     S.hooks.rerender();
     return true;
   }

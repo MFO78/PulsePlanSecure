@@ -504,7 +504,7 @@
       if (clearDeptBtn) clearDeptBtn.classList.toggle('hidden', !deptSearchQ);
       const displayedDepts = (db.departments || []).filter(d => {
         if (!deptSearchQ) return true;
-        return `${d.name || ''} ${d.code || ''} ${d.manager || ''}`.toLowerCase().includes(deptSearchQ);
+        return `${d.name || ''} ${d.code || ''} ${d.manager || ''} ${d.lead || ''}`.toLowerCase().includes(deptSearchQ);
       });
       const deptCountEl = document.getElementById('departmentsFilteredCount');
       if (deptCountEl) {
@@ -512,8 +512,21 @@
           ? `${displayedDepts.length} of ${(db.departments || []).length}`
           : `${displayedDepts.length} department${displayedDepts.length === 1 ? '' : 's'}`;
       }
+      const peopleCodeByName = new Map();
+      ((typeof window !== 'undefined' && typeof window.ppGetPeopleDirectory === 'function')
+        ? window.ppGetPeopleDirectory()
+        : (db.peopleDirectory || [])
+      ).forEach(p => {
+        if (p && p.name && p.code) peopleCodeByName.set(String(p.name).trim().toLowerCase(), String(p.code).trim().toUpperCase());
+      });
+      const formatPersonWithCode = (personName) => {
+        const clean = String(personName || '').trim();
+        if (!clean) return '<span class="text-slate-400">&mdash;</span>';
+        const code = peopleCodeByName.get(clean.toLowerCase());
+        return `${escapeHtml(clean)}${code ? ` <span class="px-1 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">${escapeHtml(code)}</span>` : ''}`;
+      };
       if (dBody) {
-        const dColSpan = Math.max(7, (typeof dBody.closest === 'function' && dBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 7);
+        const dColSpan = Math.max(8, (typeof dBody.closest === 'function' && dBody.closest('table')?.querySelector?.('thead tr')?.children?.length) || 8);
         if ((db.departments || []).length === 0) {
           dBody.innerHTML = `<tr><td colspan="${dColSpan}" class="px-4 py-8 text-center text-slate-400">No departments yet. Click "+ Add Department" to start.</td></tr>`;
         } else if (displayedDepts.length === 0) {
@@ -543,7 +556,8 @@
                 </div>
               </th>
               <td class="px-4 py-3 font-mono font-bold text-slate-600">${escapeHtml(d.code)}</td>
-              <td class="px-4 py-3 text-slate-600">${escapeHtml(d.manager || '—')}</td>
+              <td class="px-4 py-3 text-slate-600">${formatPersonWithCode(d.manager)}</td>
+              <td class="px-4 py-3 text-slate-600">${formatPersonWithCode(d.lead)}</td>
               <td class="px-4 py-3 font-bold text-slate-900">
                 <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 overflow-hidden">
                   <button type="button" aria-label="Decrease ${escapeHtml(d.name)} default capacity" onclick="quickStepDeptDefaultCapacity('${d.id}', -0.5)" title="Decrease default capacity by 0.5 FTE" class="px-2.5 py-1.5 md:px-2 md:py-0.5 hover:bg-rose-50 hover:text-rose-700 text-slate-600 font-bold transition">&minus;</button>
@@ -589,10 +603,14 @@
       onFte3BasisChange(fte3.basis);
 
       const ret = getRetentionSettings(db);
-      document.getElementById('setMaxDumpHistory').value = ret.maxDumpHistory;
-      document.getElementById('setMaxChangeLog').value = ret.maxChangeLog;
-      document.getElementById('setMaxSnapshots').value = ret.maxSnapshots;
-      document.getElementById('setAutoPruneOnSave').checked = Boolean(ret.autoPruneOnSave);
+      const setMaxDumpEl = document.getElementById('setMaxDumpHistory');
+      const setMaxLogEl = document.getElementById('setMaxChangeLog');
+      const setMaxSnapEl = document.getElementById('setMaxSnapshots');
+      const setAutoPruneEl = document.getElementById('setAutoPruneOnSave');
+      if (setMaxDumpEl) setMaxDumpEl.value = ret.maxDumpHistory;
+      if (setMaxLogEl) setMaxLogEl.value = ret.maxChangeLog;
+      if (setMaxSnapEl) setMaxSnapEl.value = ret.maxSnapshots;
+      if (setAutoPruneEl) setAutoPruneEl.checked = Boolean(ret.autoPruneOnSave);
       if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
         ppHooks.emit('data:rendered', db);
       }
@@ -624,18 +642,31 @@
       const redFte = Math.max(yellowFte + 0.25, Math.min(100, parseFloat(document.getElementById('setFte3RedFte').value) || 2.5));
       db.settings.fte3Scheme = { basis, yellowPct, redPct, yellowFte, redFte, style };
 
-      const maxDumpHistory = Math.max(5, Math.min(100, parseInt(document.getElementById('setMaxDumpHistory').value, 10) || 15));
-      const maxChangeLog = Math.max(10, Math.min(500, parseInt(document.getElementById('setMaxChangeLog').value, 10) || 100));
-      const maxSnapshots = Math.max(1, Math.min(50, parseInt(document.getElementById('setMaxSnapshots').value, 10) || 10));
-      const autoPruneOnSave = Boolean(document.getElementById('setAutoPruneOnSave').checked);
-      db.settings.retention = { maxDumpHistory, maxChangeLog, maxSnapshots, autoPruneOnSave };
+      const curRet = getRetentionSettings(db);
+      const setMaxDumpEl = document.getElementById('setMaxDumpHistory');
+      const setMaxLogEl = document.getElementById('setMaxChangeLog');
+      const setMaxSnapEl = document.getElementById('setMaxSnapshots');
+      const setAutoPruneEl = document.getElementById('setAutoPruneOnSave');
+      const hasRetentionInputs = Boolean(setMaxDumpEl || setMaxLogEl || setMaxSnapEl || setAutoPruneEl);
+      const maxDumpHistory = setMaxDumpEl ? Math.max(5, Math.min(100, parseInt(setMaxDumpEl.value, 10) || curRet.maxDumpHistory)) : curRet.maxDumpHistory;
+      const maxChangeLog = setMaxLogEl ? Math.max(10, Math.min(500, parseInt(setMaxLogEl.value, 10) || curRet.maxChangeLog)) : curRet.maxChangeLog;
+      const maxSnapshots = setMaxSnapEl ? Math.max(1, Math.min(50, parseInt(setMaxSnapEl.value, 10) || curRet.maxSnapshots)) : curRet.maxSnapshots;
+      const autoPruneOnSave = setAutoPruneEl ? Boolean(setAutoPruneEl.checked) : Boolean(curRet.autoPruneOnSave);
+      if (hasRetentionInputs) {
+        db.settings.retention = { maxDumpHistory, maxChangeLog, maxSnapshots, autoPruneOnSave };
+      }
 
       if (!(typeof ppIsNamedUser === 'function' && ppIsNamedUser())) {
         setActiveUserName(document.getElementById('setUserName').value || 'Project Mgr', false);
       }
-      if (autoPruneOnSave) enforceRollingHistory(db);
+      if (hasRetentionInputs && autoPruneOnSave) enforceRollingHistory(db);
 
-      recordChange('Settings', `Updated units (${db.settings.daysPerWeek}d/wk, ${db.settings.hoursPerDay}h/d), 3-level FTE (${basis}), & rolling limits (${maxDumpHistory}/${maxChangeLog}/${maxSnapshots})`);
+      recordChange(
+        'Settings',
+        hasRetentionInputs
+          ? `Updated units (${db.settings.daysPerWeek}d/wk, ${db.settings.hoursPerDay}h/d), 3-level FTE (${basis}), & rolling limits (${maxDumpHistory}/${maxChangeLog}/${maxSnapshots})`
+          : `Updated units (${db.settings.daysPerWeek}d/wk, ${db.settings.hoursPerDay}h/d) & 3-level FTE (${basis})`
+      );
       renderAll();
       showToast('Settings saved', 'success');
     }
@@ -1857,6 +1888,9 @@
             if (typeof window !== 'undefined' && typeof window.ppClearGanttMemoryAndStopSync === 'function') {
               window.ppClearGanttMemoryAndStopSync();
             }
+            if (typeof window !== 'undefined' && typeof window.ppClearAuditSnapshotsMemoryAndStopSync === 'function') {
+              window.ppClearAuditSnapshotsMemoryAndStopSync();
+            }
             if (typeof window !== 'undefined' && typeof window.ppResetPeopleDirectoryMemory === 'function') {
               window.ppResetPeopleDirectoryMemory();
             }
@@ -1978,12 +2012,23 @@
                   } catch (_e) {}
                 }
               };
+              const auditSnapsTask = async () => {
+                if (typeof window.ppTryAutoReconnectAuditSnapshotsFolder === 'function') {
+                  try {
+                    await window.ppTryAutoReconnectAuditSnapshotsFolder({
+                      allowPrompt: !isAutoReconnect,
+                      force: true,
+                    });
+                  } catch (_e) {}
+                }
+              };
               if (isAutoReconnect) {
-                await Promise.allSettled([finTask(), pbsTask(), ganttTask()]);
+                await Promise.allSettled([finTask(), pbsTask(), ganttTask(), auditSnapsTask()]);
               } else {
                 await finTask();
                 await pbsTask();
                 await ganttTask();
+                await auditSnapsTask();
               }
             })();
           } else if (isSilentAutoReload && typeof window !== 'undefined') {
@@ -1992,6 +2037,9 @@
             }
             if (typeof window.ppPollGanttFolderNow === 'function') {
               window.ppPollGanttFolderNow({ force: true }).catch(() => {});
+            }
+            if (window.ppAuditLogSidecar && typeof window.ppAuditLogSidecar.syncAuditLogFromFolder === 'function') {
+              window.ppAuditLogSidecar.syncAuditLogFromFolder({ silent: true }).catch(() => {});
             }
           }
         } catch (postErr) {
@@ -2041,6 +2089,9 @@
           }
           if (typeof window !== 'undefined' && typeof window.ppClearGanttMemoryAndStopSync === 'function') {
             window.ppClearGanttMemoryAndStopSync();
+          }
+          if (typeof window !== 'undefined' && typeof window.ppClearAuditSnapshotsMemoryAndStopSync === 'function') {
+            window.ppClearAuditSnapshotsMemoryAndStopSync();
           }
           document.getElementById('externalUpdateBanner')?.classList.add('hidden');
           setSyncWarning('unlinked', '');
@@ -2563,9 +2614,12 @@
         liveDB.meta.lastClientId = SESSION_CLIENT_ID;
 
         const writtenSnapshot = cloneSyncSnapshot(liveDB);
-        const dbToWrite = (typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+        let dbToWrite = (typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
           ? window.ppGetStrippedCloneForMainSync(liveDB)
-          : liveDB;
+          : JSON.parse(JSON.stringify(liveDB));
+        if (typeof window !== 'undefined' && window.ppAuditLogSidecar && typeof window.ppAuditLogSidecar.getTrimmedCloneForMainDb === 'function') {
+          dbToWrite = window.ppAuditLogSidecar.getTrimmedCloneForMainDb(dbToWrite);
+        }
         const payloadToWrite = JSON.stringify(dbToWrite, null, 2);
         const writable = await linkedFileHandle.createWritable();
         await writable.write(payloadToWrite);
@@ -2857,14 +2911,32 @@
     function renderSnapshotsManager(db) {
       const ret = getRetentionSettings(db);
       const metrics = computePayloadMetrics(db);
+      const isAdminUser = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
       const snapBadge = document.getElementById('snapshotsCountBadge');
       if (snapBadge) {
         snapBadge.textContent = `${metrics.unpinnedSnapCount}/${ret.maxSnapshots} unpinned${metrics.pinnedSnapCount ? ` • ${metrics.pinnedSnapCount} pinned` : ''}`;
       }
+      const restoreFileBtn = document.getElementById('btnRestoreSnapshotFromFile');
+      if (restoreFileBtn) {
+        restoreFileBtn.classList.toggle('hidden', !isAdminUser);
+      }
+      const folderSlot = document.getElementById('snapshotsFolderStatusSlot');
+      if (folderSlot && typeof window !== 'undefined' && window.ppAuditLogSidecar) {
+        const info = window.ppAuditLogSidecar.getFolderSyncSummary();
+        if (info.connected) {
+          folderSlot.innerHTML = `<span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">Folder: ${escapeHtml(info.folderName)}</span>`;
+        } else if (info.rememberedName) {
+          folderSlot.innerHTML = `<button type="button" onclick="window.ppAuditLogSidecar.reconnectFolder()" class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-[10px] font-bold cursor-pointer">Reconnect: ${escapeHtml(info.rememberedName)}</button>`;
+        } else if (info.supported) {
+          folderSlot.innerHTML = `<button type="button" onclick="window.ppLinkAuditSnapshotsFolder && window.ppLinkAuditSnapshotsFolder()" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 text-[10px] font-semibold cursor-pointer">Link Backups Folder</button>`;
+        } else {
+          folderSlot.innerHTML = '';
+        }
+      }
       const snapList = document.getElementById('snapshotsList');
       if (!snapList) return;
       if (db.snapshots.length === 0) {
-        snapList.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No snapshots saved yet. Tap "+ Freeze Baseline" to capture a baseline.</p>';
+        snapList.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No snapshots saved yet. Tap "+ Freeze Baseline" to capture an encrypted full-database backup.</p>';
         return;
       }
       const snapBarHtml = `
@@ -2879,7 +2951,16 @@
             <button type="button" onclick="clearSnapshotSelection()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
           </div>
         </div>`;
-      snapList.innerHTML = snapBarHtml + db.snapshots.map(s => `
+      snapList.innerHTML = snapBarHtml + db.snapshots.map(s => {
+        const sSum = s.summary && typeof s.summary === 'object' ? s.summary : null;
+        const metaLine = s.externalFile
+          ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+               <span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">AES-256 Encrypted</span>
+               ${s.fileName ? `<span class="font-mono text-[10px] text-slate-500">${escapeHtml(s.fileName)}</span>` : ''}
+               ${sSum ? `<span class="text-[10px] text-slate-500">${sSum.projects || 0} projs &bull; ${sSum.pbsTrees || 0} PBS &bull; ${sSum.ganttSchedules || 0} Gantt</span>` : ''}
+             </div>`
+          : '';
+        return `
         <div class="p-3.5 rounded-xl border ${s.pinned ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/70'} flex flex-wrap items-start justify-between gap-2 text-xs">
           <div class="flex items-start gap-2.5 min-w-0 flex-1">
             <input type="checkbox" data-pp-sel-snap="${escapeHtml(s.id)}" onchange="syncSnapshotBulkBar()" aria-label="Select snapshot ${escapeHtml(s.name)}" class="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
@@ -2889,6 +2970,7 @@
                 <span class="break-words">${escapeHtml(s.name)}</span>
               </div>
               <div class="text-[11px] text-slate-500 break-words">${new Date(s.createdAt).toLocaleString()} &bull; ${escapeHtml(s.createdBy || 'PM')}</div>
+              ${metaLine}
               ${s.notes ? `<div class="text-[11px] text-slate-600 pt-1 break-words">${escapeHtml(s.notes)}</div>` : ''}
             </div>
           </div>
@@ -2898,10 +2980,11 @@
               ${s.pinned ? 'Pinned' : 'Pin'}
             </button>
             <button type="button" onclick="ui.compareSnapshotId='${s.id}'; ui.compareTargetId='__CURRENT__'; ui.healthSubTab='evolution'; if (ui.activeTab==='health') renderHealthDashboard(); else switchTab('health'); document.getElementById('healthEvolutionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });" class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition">Compare</button>
-            <button type="button" onclick="restoreSnapshot('${s.id}')" class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition">Restore</button>
+            ${isAdminUser ? `<button type="button" onclick="restoreSnapshot('${s.id}')" class="px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition">Restore</button>` : ''}
             <button type="button" onclick="deleteSnapshot('${s.id}')" class="px-2 py-1.5 md:py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold transition">Delete</button>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
     }
 
     function renderSyncTab() {
@@ -3046,9 +3129,11 @@
       const inpDump = document.getElementById('syncMaxDumpHistory');
       const inpLog = document.getElementById('syncMaxChangeLog');
       const inpSnap = document.getElementById('syncMaxSnapshots');
+      const chkAutoPrune = document.getElementById('syncAutoPruneOnSave');
       if (inpDump) inpDump.value = ret.maxDumpHistory;
       if (inpLog) inpLog.value = ret.maxChangeLog;
       if (inpSnap) inpSnap.value = ret.maxSnapshots;
+      if (chkAutoPrune) chkAutoPrune.checked = Boolean(ret.autoPruneOnSave);
       previewRollingPrune();
 
       const dumpTable = document.getElementById('dumpHistoryTable');
@@ -3156,11 +3241,12 @@
     function readSyncRetentionLimitsFromUI() {
       const db = getActiveDB();
       const cur = getRetentionSettings(db);
+      const chkAutoPrune = document.getElementById('syncAutoPruneOnSave');
       return {
         maxDumpHistory: Math.max(5, Math.min(100, parseInt(document.getElementById('syncMaxDumpHistory')?.value, 10) || cur.maxDumpHistory)),
         maxChangeLog: Math.max(10, Math.min(500, parseInt(document.getElementById('syncMaxChangeLog')?.value, 10) || cur.maxChangeLog)),
         maxSnapshots: Math.max(1, Math.min(50, parseInt(document.getElementById('syncMaxSnapshots')?.value, 10) || cur.maxSnapshots)),
-        autoPruneOnSave: cur.autoPruneOnSave,
+        autoPruneOnSave: chkAutoPrune ? Boolean(chkAutoPrune.checked) : Boolean(cur.autoPruneOnSave),
       };
     }
 

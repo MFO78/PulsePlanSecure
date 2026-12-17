@@ -417,6 +417,28 @@
       syncHealthSubTabVisibility();
     }
 
+    function collectCurrentPbsDocsSafe() {
+      const out = {};
+      const P = globalThis.__ppPbsV2;
+      const cache = (P && P.core && typeof P.core.getCache === 'function')
+        ? P.core.getCache()
+        : (P && P.data && typeof P.data.loadCache === 'function' ? P.data.loadCache() : {});
+      if (cache && typeof cache === 'object') Object.keys(cache).forEach(pid => { if (cache[pid]) out[pid] = cache[pid]; });
+      if (P && P.core && P.core.state?.activeProjectId && P.core.state?.activeDoc) out[P.core.state.activeProjectId] = P.core.state.activeDoc;
+      return out;
+    }
+
+    function collectCurrentGanttDocsSafe() {
+      const out = {};
+      const GMod = globalThis.__ppGantt;
+      const cache = (GMod && GMod.core && typeof GMod.core.getCache === 'function')
+        ? GMod.core.getCache()
+        : (GMod && GMod.data && typeof GMod.data.loadCache === 'function' ? GMod.data.loadCache() : {});
+      if (cache && typeof cache === 'object') Object.keys(cache).forEach(pid => { if (cache[pid]) out[pid] = cache[pid]; });
+      if (GMod && GMod.core && GMod.core.state?.activeProjectId && GMod.core.state?.activeDoc) out[GMod.core.state.activeProjectId] = GMod.core.state.activeDoc;
+      return out;
+    }
+
     function resolveComparisonState(db, idOrCurrent) {
       if (!idOrCurrent || idOrCurrent === '__CURRENT__') {
         return {
@@ -426,10 +448,51 @@
           capacityOverrides: db.capacityOverrides || {},
           milestones: db.milestones || [],
           comments: db.comments || {},
+          departments: db.departments || [],
+          projects: db.projects || [],
+          externalCosts: db.externalCosts || [],
+          pbsDocs: collectCurrentPbsDocsSafe(),
+          ganttDocs: collectCurrentGanttDocsSafe(),
         };
       }
       const snap = (db.snapshots || []).find(s => s.id === idOrCurrent);
       if (!snap) return null;
+      if (snap.externalFile && typeof window !== 'undefined' && window.ppAuditLogSidecar) {
+        const cached = window.ppAuditLogSidecar.getCachedSnapshotPayload?.(snap.id);
+        if (cached && cached.db) {
+          return {
+            id: snap.id,
+            label: snap.name,
+            createdAt: snap.createdAt,
+            allocations: cached.db.allocations || {},
+            capacityOverrides: cached.db.capacityOverrides || {},
+            milestones: cached.db.milestones || [],
+            comments: cached.db.comments || {},
+            departments: cached.db.departments || [],
+            projects: cached.db.projects || [],
+            externalCosts: cached.db.externalCosts || [],
+            pbsDocs: cached.pbsDocs || {},
+            ganttDocs: cached.ganttDocs || {},
+            hasFinanceDecrypted: Boolean(cached.hasFinanceDecrypted),
+          };
+        }
+        if (typeof window.ppAuditLogSidecar.loadExternalSnapshotPayload === 'function') {
+          window.ppAuditLogSidecar.loadExternalSnapshotPayload(snap.id).then(loaded => {
+            if (loaded && typeof renderSnapshotComparison === 'function') renderSnapshotComparison();
+          }).catch(() => {});
+        }
+        return {
+          id: snap.id,
+          label: snap.name,
+          createdAt: snap.createdAt,
+          loadingExternal: true,
+          fileName: snap.fileName || '',
+          allocations: {},
+          capacityOverrides: {},
+          milestones: [],
+          comments: {},
+        };
+      }
       return {
         id: snap.id,
         label: snap.name,
@@ -578,10 +641,100 @@
       const netLoadPct = netLoadA > 0.005 ? Math.round(((netLoadB - netLoadA) / netLoadA) * 1000) / 10 : (netLoadB > 0.005 ? 100 : 0);
       const netCapDelta = (totalCapB - totalCapA) / divisor;
 
+      // PBS & Gantt diff (when either state carries sidecar docs)
+      const pbsGanttChanges = [];
+      const pbsA = stateA.pbsDocs || {};
+      const pbsB = stateB.pbsDocs || {};
+      const gtA = stateA.ganttDocs || {};
+      const gtB = stateB.ganttDocs || {};
+      if (Object.keys(pbsA).length || Object.keys(pbsB).length || Object.keys(gtA).length || Object.keys(gtB).length) {
+        visibleProjs.forEach(p => {
+          const pCntA = Array.isArray(pbsA[p.id]?.items) ? pbsA[p.id].items.length : 0;
+          const pCntB = Array.isArray(pbsB[p.id]?.items) ? pbsB[p.id].items.length : 0;
+          const gCntA = Array.isArray(gtA[p.id]?.tasks) ? gtA[p.id].tasks.length : 0;
+          const gCntB = Array.isArray(gtB[p.id]?.tasks) ? gtB[p.id].tasks.length : 0;
+          if (pCntA > 0 || pCntB > 0 || gCntA > 0 || gCntB > 0) {
+            pbsGanttChanges.push({
+              proj: p,
+              pbsA: pCntA,
+              pbsB: pCntB,
+              pbsDelta: pCntB - pCntA,
+              ganttA: gCntA,
+              ganttB: gCntB,
+              ganttDelta: gCntB - gCntA,
+              hasChange: (pCntB !== pCntA) || (gCntB !== gCntA),
+            });
+          }
+        });
+      }
+
+      // Financials diff — STRICTLY gated by ppCanAccessFinance()
+      const canSeeFin = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+      let financialDiff = null;
+      if (canSeeFin) {
+        const computeStateFinTotals = (st) => {
+          const depts = st.departments || db.departments || [];
+          const projs = st.projects || db.projects || [];
+          const dById = new Map(depts.map(d => [d.id, d]));
+          let labourCost = 0;
+          visibleDepts.forEach(d => {
+            const dRef = dById.get(d.id) || d;
+            const rate = Number(dRef.dayRate) || 0;
+            if (rate <= 0) return;
+            periods.forEach(pk => {
+              visibleProjs.forEach(p => {
+                const fte = getAllocationForPeriod(d.id, p.id, pk, timeUnit, st.allocations).avgFte;
+                const days = fteToDisplayValue(fte, pk, timeUnit, 'days');
+                labourCost += days * rate;
+              });
+            });
+          });
+          const pById = new Map(projs.map(p => [p.id, p]));
+          let budgetCost = 0;
+          visibleProjs.forEach(p => {
+            const pRef = pById.get(p.id) || p;
+            budgetCost += Number(pRef.budgetCost) || 0;
+          });
+          const visiblePidSet = new Set(visibleProjs.map(p => p.id));
+          const extList = Array.isArray(st.externalCosts) ? st.externalCosts : [];
+          const externalCost = extList.reduce((acc, c) => acc + (c && visiblePidSet.has(c.projectId) ? (Number(c.amount) || 0) : 0), 0);
+          let pbsMaterialCost = 0;
+          const pDocs = st.pbsDocs || {};
+          visibleProjs.forEach(p => {
+            const items = pDocs[p.id]?.items || [];
+            items.forEach(it => {
+              const uc = Number(it && it.unitCost);
+              if (Number.isFinite(uc) && uc > 0) {
+                const q = Number.isFinite(Number(it.qty)) && Number(it.qty) >= 1 ? Number(it.qty) : 1;
+                pbsMaterialCost += uc * q;
+              }
+            });
+          });
+          return {
+            labourCost: Math.round(labourCost),
+            budgetCost: Math.round(budgetCost),
+            externalCost: Math.round(externalCost),
+            pbsMaterialCost: Math.round(pbsMaterialCost),
+            totalPlannedCost: Math.round(labourCost + externalCost + pbsMaterialCost),
+          };
+        };
+        const finA = computeStateFinTotals(stateA);
+        const finB = computeStateFinTotals(stateB);
+        financialDiff = {
+          finA,
+          finB,
+          deltaLabour: finB.labourCost - finA.labourCost,
+          deltaBudget: finB.budgetCost - finA.budgetCost,
+          deltaExternal: finB.externalCost - finA.externalCost,
+          deltaPbs: finB.pbsMaterialCost - finA.pbsMaterialCost,
+          deltaTotal: finB.totalPlannedCost - finA.totalPlannedCost,
+        };
+      }
+
       return {
         labelA: stateA.label, labelB: stateB.label, unit, isRateUnit, periods,
         kpis: { netLoadA, netLoadB, netLoadDelta, netLoadPct, netCapDelta, addedCells, incCells, decCells, remCells, totalChangedCells: cellChanges.length, msSlipped, msEarly, msAdded, msRemoved, totalSlipDays },
-        byDeptPeriod, byProject, cellChanges, milestones, capChanges,
+        byDeptPeriod, byProject, cellChanges, milestones, capChanges, pbsGanttChanges, financialDiff,
       };
     }
 
@@ -609,6 +762,18 @@
         if (tabsBox) tabsBox.classList.add('hidden');
         if (exportBtn) exportBtn.disabled = true;
         contentBox.innerHTML = `<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">Baseline (A) and Target (B) point to the same snapshot. Pick a different snapshot or choose <strong>Current Active Plan</strong>.</p>`;
+        return;
+      }
+
+      if (stateA.loadingExternal || stateB.loadingExternal) {
+        if (kpisBox) kpisBox.classList.add('hidden');
+        if (tabsBox) tabsBox.classList.add('hidden');
+        if (exportBtn) exportBtn.disabled = true;
+        const missing = stateA.loadingExternal ? stateA : stateB;
+        contentBox.innerHTML = `<div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-2">
+          <span>Encrypted snapshot <strong>${escapeHtml(missing.label)}</strong> (${escapeHtml(missing.fileName || 'external file')}) is not loaded into memory yet. Link your Snapshots &amp; Audit folder to auto-load it.</span>
+          <button type="button" onclick="window.ppLinkAuditSnapshotsFolder && window.ppLinkAuditSnapshotsFolder()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold text-[11px] cursor-pointer">Link Backups Folder</button>
+        </div>`;
         return;
       }
 
@@ -652,12 +817,16 @@
 
       if (tabsBox) {
         tabsBox.classList.remove('hidden');
+        const hasPbsGantt = Array.isArray(diff.pbsGanttChanges) && diff.pbsGanttChanges.length > 0;
+        const hasFin = Boolean(diff.financialDiff);
         const tabCounts = {
           deptPeriod: '',
           project: ` (${diff.byProject.filter(x => x.hasChange).length})`,
           cells: ` (${diff.cellChanges.length})`,
           milestones: ` (${diff.milestones.filter(x => x.hasChange).length})`,
           capacity: ` (${diff.capChanges.length})`,
+          pbsGantt: ` (${(diff.pbsGanttChanges || []).filter(x => x.hasChange).length})`,
+          financials: '',
         };
         const tabLabels = {
           deptPeriod: 'Period Diff',
@@ -665,17 +834,24 @@
           cells: 'Cells',
           milestones: 'Milestones',
           capacity: 'Capacity',
+          pbsGantt: 'PBS & Gantt',
+          financials: 'Financials',
         };
+        if ((ui.compareSubTab === 'pbsGantt' && !hasPbsGantt) || (ui.compareSubTab === 'financials' && !hasFin)) {
+          ui.compareSubTab = 'deptPeriod';
+        }
         Object.keys(tabLabels).forEach(key => {
           const btn = document.getElementById(`snapTab-${key}`);
           if (!btn) return;
+          if (key === 'pbsGantt') btn.classList.toggle('hidden', !hasPbsGantt);
+          if (key === 'financials') btn.classList.toggle('hidden', !hasFin);
           const active = ui.compareSubTab === key;
           btn.setAttribute('aria-selected', String(active));
           btn.setAttribute('tabindex', active ? '0' : '-1');
           btn.textContent = tabLabels[key] + tabCounts[key];
-          btn.className = active
+          btn.className = `${(key === 'pbsGantt' && !hasPbsGantt) || (key === 'financials' && !hasFin) ? 'hidden ' : ''}${active
             ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition whitespace-nowrap'
-            : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap';
+            : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap'}`;
         });
       }
 
@@ -925,6 +1101,71 @@
               </tbody>
             </table>
           </div>`;
+      } else if (sub === 'pbsGantt') {
+        const rows = changedOnly ? (diff.pbsGanttChanges || []).filter(r => r.hasChange) : (diff.pbsGanttChanges || []);
+        if (rows.length === 0) {
+          contentBox.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">No PBS or Gantt item count changes between ${escapeHtml(diff.labelA)} and ${escapeHtml(diff.labelB)}.</p>`;
+          return;
+        }
+        contentBox.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <caption class="sr-only">PBS deliverable and Gantt task count deltas</caption>
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th scope="col" class="px-3 py-2">Project</th>
+                  <th scope="col" class="px-3 py-2 text-right">PBS (A &rarr; B)</th>
+                  <th scope="col" class="px-3 py-2 text-right">PBS &Delta;</th>
+                  <th scope="col" class="px-3 py-2 text-right">Gantt Tasks (A &rarr; B)</th>
+                  <th scope="col" class="px-3 py-2 text-right">Gantt &Delta;</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rows.map(r => `
+                  <tr class="hover:bg-slate-50/70">
+                    <th scope="row" class="px-3 py-2 font-bold text-slate-900"><span class="font-mono text-indigo-700 mr-1">[${escapeHtml(r.proj.code)}]</span>${escapeHtml(r.proj.name)}</th>
+                    <td class="px-3 py-2 text-right tabular-nums">${r.pbsA} &rarr; ${r.pbsB}</td>
+                    <td class="px-3 py-2 text-right tabular-nums font-bold ${r.pbsDelta > 0 ? 'text-indigo-700' : r.pbsDelta < 0 ? 'text-rose-600' : 'text-slate-400'}">${r.pbsDelta > 0 ? `+${r.pbsDelta}` : r.pbsDelta}</td>
+                    <td class="px-3 py-2 text-right tabular-nums">${r.ganttA} &rarr; ${r.ganttB}</td>
+                    <td class="px-3 py-2 text-right tabular-nums font-bold ${r.ganttDelta > 0 ? 'text-teal-700' : r.ganttDelta < 0 ? 'text-rose-600' : 'text-slate-400'}">${r.ganttDelta > 0 ? `+${r.ganttDelta}` : r.ganttDelta}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (sub === 'financials' && diff.financialDiff) {
+        const fd = diff.financialDiff;
+        const fmt = (v) => formatCurrency(v, db);
+        const fmtS = (v) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${formatCurrency(Math.abs(v), db)}`;
+        const finRows = [
+          ['Labour Planned Cost', fd.finA.labourCost, fd.finB.labourCost, fd.deltaLabour],
+          ['External / Consultants', fd.finA.externalCost, fd.finB.externalCost, fd.deltaExternal],
+          ['PBS Materials', fd.finA.pbsMaterialCost, fd.finB.pbsMaterialCost, fd.deltaPbs],
+          ['Total Planned Spend', fd.finA.totalPlannedCost, fd.finB.totalPlannedCost, fd.deltaTotal],
+          ['Project Cost Budgets', fd.finA.budgetCost, fd.finB.budgetCost, fd.deltaBudget],
+        ];
+        contentBox.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <caption class="sr-only">Financial comparison between snapshots</caption>
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th scope="col" class="px-3 py-2">Financial Metric</th>
+                  <th scope="col" class="px-3 py-2 text-right">Baseline (A)</th>
+                  <th scope="col" class="px-3 py-2 text-right">Target (B)</th>
+                  <th scope="col" class="px-3 py-2 text-right">Delta</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${finRows.map(([lbl, a, b, d]) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <th scope="row" class="px-3 py-2 font-bold text-slate-900">${escapeHtml(lbl)}</th>
+                    <td class="px-3 py-2 text-right tabular-nums text-slate-600">${escapeHtml(fmt(a))}</td>
+                    <td class="px-3 py-2 text-right tabular-nums font-semibold text-slate-900">${escapeHtml(fmt(b))}</td>
+                    <td class="px-3 py-2 text-right tabular-nums font-bold ${d > 0 ? 'text-rose-600' : d < 0 ? 'text-emerald-600' : 'text-slate-400'}">${escapeHtml(fmtS(d))}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
       }
     }
 
@@ -951,6 +1192,13 @@
       diff.milestones.filter(m => m.hasChange).forEach(m => {
         rows.push(['Milestone', m.lifecycle, '-', '-', m.title, m.dateA || 'N/A', m.dateB || 'N/A', m.driftDays ? `${m.driftDays}d` : (m.statusChanged ? `${m.statusA}->${m.statusB}` : '0d')]);
       });
+      (diff.pbsGanttChanges || []).filter(r => r.hasChange).forEach(r => {
+        rows.push(['PBS/Gantt', 'items/tasks', '-', '-', `[${r.proj.code}] ${r.proj.name}`, `${r.pbsA} PBS / ${r.ganttA} Gantt`, `${r.pbsB} PBS / ${r.ganttB} Gantt`, `${r.pbsDelta >= 0 ? '+' : ''}${r.pbsDelta} PBS / ${r.ganttDelta >= 0 ? '+' : ''}${r.ganttDelta} Gantt`]);
+      });
+      if (diff.financialDiff && (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance())) {
+        const fd = diff.financialDiff;
+        rows.push(['Financials', 'totalSpend', '-', '-', 'Total Planned Spend', fd.finA.totalPlannedCost, fd.finB.totalPlannedCost, fd.deltaTotal]);
+      }
 
       const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
       const fname = `pulseplan_snapshot_diff_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -960,6 +1208,8 @@
         showToast(outcome === 'shared' ? 'Snapshot Diff CSV shared' : 'Snapshot Diff CSV exported', 'success');
       }
     }
+
+    const PP_FIN_LOG_RE = /(€|\$|£|¥|\bCHF\b|\bkr\b|day\s*rate|dayrate|budget\s*cost|budgetcost|cost\s*budget|external\s*cost|unit\s*cost|\/d\b|\bcost\b|\brate\b|\bfinance\b)/i;
 
     function ppSanitizeChangeLogSummary(summary, entryType = '') {
       const txt = String(summary || '');
@@ -975,17 +1225,100 @@
       return txt;
     }
 
+    function ppIsFinancialLogEntry(entry) {
+      if (!entry || typeof entry !== 'object') return false;
+      if (entry.financial === true) return true;
+      const t = String(entry.type || '').trim().toLowerCase();
+      if (t === 'finance') return true;
+      const sum = String(entry.summary || '').trim();
+      if (/^(Added|Updated|Removed)\s+(?:\d+\s+)?external\s+cost/i.test(sum)) return true;
+      if (/finance\s+vault/i.test(sum)) return true;
+      return false;
+    }
+
+    function ppFilterVisibleLogDetails(entry) {
+      if (!entry || !Array.isArray(entry.details) || entry.details.length === 0) return [];
+      const canFin = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+      return entry.details.filter(d => {
+        if (!d || !d.field) return false;
+        if (canFin) return true;
+        if (d.financial) return false;
+        return !PP_FIN_LOG_RE.test(`${d.field} ${d.before || ''} ${d.after || ''}`);
+      });
+    }
+
+    function ppGetVisibleChangeLogEntries(db = getActiveDB()) {
+      const canFin = typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance();
+      const rawLogs = (typeof window !== 'undefined' && window.ppAuditLogSidecar && typeof window.ppAuditLogSidecar.getMergedChangeLog === 'function')
+        ? window.ppAuditLogSidecar.getMergedChangeLog(db)
+        : (Array.isArray(db?.changeLog) ? db.changeLog : []);
+      return (Array.isArray(rawLogs) ? rawLogs : []).filter(l => l && (canFin || !ppIsFinancialLogEntry(l)));
+    }
+
     function setChangeLogTypeFilter(type) {
       ui.changeLogTypeFilter = String(type || 'all').trim() || 'all';
       renderChangeLog();
     }
 
+    function toggleChangeLogGrouping() {
+      ui.changeLogGrouped = ui.changeLogGrouped === false;
+      renderChangeLog();
+    }
+
+    function toggleChangeLogExpandAll() {
+      ui.changeLogExpandedAll = !ui.changeLogExpandedAll;
+      renderChangeLog();
+    }
+
+    function renderChangeLogEntryDetailsHtml(details, forceOpen = false) {
+      if (!Array.isArray(details) || details.length === 0) return '';
+      return `
+        <details class="pp-log-details mt-1" ${forceOpen ? 'open' : ''}>
+          <summary class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-indigo-600 hover:text-indigo-800 select-none">
+            <span class="pp-log-dchev inline-block transition-transform">&#9656;</span>
+            <span>${details.length} field change${details.length === 1 ? '' : 's'}</span>
+          </summary>
+          <div class="mt-1.5 rounded-lg border border-slate-200 bg-slate-50/80 overflow-x-auto">
+            <table class="w-full text-left text-[11px]">
+              <thead class="text-[9.5px] uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th scope="col" class="px-2 py-1">Field</th>
+                  <th scope="col" class="px-2 py-1">Before</th>
+                  <th scope="col" class="px-2 py-1">After</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200/70">
+                ${details.map(d => `
+                  <tr>
+                    <td class="px-2 py-1 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(d.field)}</td>
+                    <td class="px-2 py-1 text-slate-500 font-mono break-all">${escapeHtml(d.before || '—')}</td>
+                    <td class="px-2 py-1 text-slate-900 font-mono break-all">${escapeHtml(d.after || '—')}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </details>`;
+    }
+
     function renderChangeLog() {
       const db = getActiveDB();
       const ret = getRetentionSettings(db);
-      const allLogs = Array.isArray(db.changeLog) ? db.changeLog : [];
+      const allLogs = ppGetVisibleChangeLogEntries(db);
       const countBadge = document.getElementById('changeLogCountBadge');
       if (countBadge) countBadge.textContent = `${allLogs.length} / ${ret.maxChangeLog} max`;
+      const logSlot = document.getElementById('ppAuditLogStatusSlot');
+      if (logSlot && typeof window !== 'undefined' && window.ppAuditLogSidecar) {
+        const info = window.ppAuditLogSidecar.getFolderSyncSummary();
+        if (info.connected) {
+          logSlot.innerHTML = `<span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">Encrypted File (${escapeHtml(info.folderName)})</span>`;
+        } else if (info.rememberedName) {
+          logSlot.innerHTML = `<button type="button" onclick="window.ppAuditLogSidecar.reconnectFolder()" class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-[10px] font-bold cursor-pointer">Reconnect Audit File</button>`;
+        } else if (info.supported) {
+          logSlot.innerHTML = `<button type="button" onclick="window.ppLinkAuditSnapshotsFolder && window.ppLinkAuditSnapshotsFolder()" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 text-[10px] font-semibold cursor-pointer">Link Encrypted Log File</button>`;
+        } else {
+          logSlot.innerHTML = '';
+        }
+      }
 
       const typeSel = document.getElementById('changeLogTypeFilter');
       let activeType = String(ui.changeLogTypeFilter || 'all');
@@ -1001,6 +1334,22 @@
         typeSel.value = activeType;
       }
 
+      const grpBtn = document.getElementById('btnToggleChangeLogGrouping');
+      const grouped = ui.changeLogGrouped !== false;
+      if (grpBtn) {
+        grpBtn.textContent = grouped ? 'Grouped' : 'Flat';
+        grpBtn.setAttribute('aria-pressed', String(grouped));
+        grpBtn.className = grouped
+          ? 'px-2.5 py-2 md:py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition shrink-0 whitespace-nowrap'
+          : 'px-2.5 py-2 md:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition shrink-0 whitespace-nowrap';
+      }
+      const expBtn = document.getElementById('btnToggleChangeLogExpandAll');
+      const expandAll = Boolean(ui.changeLogExpandedAll);
+      if (expBtn) {
+        expBtn.textContent = expandAll ? 'Collapse All' : 'Expand All';
+        expBtn.setAttribute('aria-pressed', String(expandAll));
+      }
+
       const searchEl = document.getElementById('changeLogSearch');
       const rawQ = (searchEl?.value || '').trim();
       const clearLogBtn = document.getElementById('btnClearChangeLogSearch');
@@ -1008,11 +1357,15 @@
       const q = rawQ.toLowerCase();
       const filtered = allLogs.filter(item => {
         if (activeType !== 'all' && String(item.type || '').trim() !== activeType) return false;
+        if (!q) return true;
         const safeSummary = ppSanitizeChangeLogSummary(item.summary, item.type);
-        return !q ||
-          safeSummary.toLowerCase().includes(q) ||
-          item.type.toLowerCase().includes(q) ||
-          item.user.toLowerCase().includes(q);
+        const visDetails = ppFilterVisibleLogDetails(item);
+        const detailText = visDetails.map(d => `${d.field} ${d.before} ${d.after}`).join(' ').toLowerCase();
+        return safeSummary.toLowerCase().includes(q) ||
+          String(item.type || '').toLowerCase().includes(q) ||
+          String(item.user || '').toLowerCase().includes(q) ||
+          String(item.entity || '').toLowerCase().includes(q) ||
+          detailText.includes(q);
       });
 
       const container = document.getElementById('changeLogTable');
@@ -1022,26 +1375,102 @@
         return;
       }
 
-      container.innerHTML = `
-        <table class="w-full text-left text-xs">
-          <caption class="sr-only">Audit trail of roadmap changes</caption>
-          <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200 sticky top-0">
-            <tr>
-              <th scope="col" class="px-3 py-2">When</th>
-              <th scope="col" class="px-3 py-2">User</th>
-              <th scope="col" class="px-3 py-2">Category</th>
-              <th scope="col" class="px-3 py-2">Details</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${filtered.slice(0, 150).map(l => `
-              <tr class="hover:bg-slate-50">
-                <td class="px-3 py-2 text-slate-500 whitespace-nowrap font-mono text-[11px]">${new Date(l.timestamp).toLocaleString()}</td>
-                <td class="px-3 py-2 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(l.user)}</td>
-                <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[10px]">${escapeHtml(l.type)}</span></td>
-                <td class="px-3 py-2 text-slate-800">${escapeHtml(ppSanitizeChangeLogSummary(l.summary, l.type))}</td>
-              </tr>`).join('')}
-          </tbody>
-        </table>`;
+      const slice = filtered.slice(0, 150);
+      const forceOpen = expandAll || Boolean(q);
+
+      if (!grouped) {
+        container.innerHTML = `
+          <table class="w-full text-left text-xs">
+            <caption class="sr-only">Audit trail of roadmap changes</caption>
+            <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200 sticky top-0">
+              <tr>
+                <th scope="col" class="px-3 py-2">When</th>
+                <th scope="col" class="px-3 py-2">User</th>
+                <th scope="col" class="px-3 py-2">Category</th>
+                <th scope="col" class="px-3 py-2">Details</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${slice.map(l => {
+                const visDetails = ppFilterVisibleLogDetails(l);
+                return `
+                <tr class="hover:bg-slate-50 align-top">
+                  <td class="px-3 py-2 text-slate-500 whitespace-nowrap font-mono text-[11px]">${new Date(l.timestamp).toLocaleString()}</td>
+                  <td class="px-3 py-2 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(l.user)}</td>
+                  <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[10px]">${escapeHtml(l.type)}</span></td>
+                  <td class="px-3 py-2 text-slate-800">
+                    <div>${escapeHtml(ppSanitizeChangeLogSummary(l.summary, l.type))}</div>
+                    ${renderChangeLogEntryDetailsHtml(visDetails, forceOpen)}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+        return;
+      }
+
+      // Grouped mode: group consecutive entries sharing local day + type + user + entity (within 30m burst)
+      const groups = [];
+      slice.forEach(l => {
+        const tsMs = Date.parse(l.timestamp) || 0;
+        const dayKey = l.timestamp ? String(l.timestamp).slice(0, 10) : '';
+        const entKey = String(l.entity || '').trim();
+        const gKey = `${dayKey}::${l.type}::${l.user}::${entKey}`;
+        const prev = groups[groups.length - 1];
+        if (prev && prev.key === gKey && Math.abs(prev.lastMs - tsMs) <= 30 * 60 * 1000) {
+          prev.items.push(l);
+          prev.lastMs = tsMs;
+        } else {
+          groups.push({ key: gKey, type: l.type, user: l.user, entity: entKey, firstMs: tsMs, lastMs: tsMs, items: [l] });
+        }
+      });
+
+      container.innerHTML = groups.map(g => {
+        if (g.items.length === 1) {
+          const l = g.items[0];
+          const visDetails = ppFilterVisibleLogDetails(l);
+          return `
+            <div class="px-3 py-2 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50/70 text-xs space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[10px]">${escapeHtml(l.type)}</span>
+                  <span class="font-semibold text-slate-700">${escapeHtml(l.user)}</span>
+                  <span class="text-slate-800 break-words">${escapeHtml(ppSanitizeChangeLogSummary(l.summary, l.type))}</span>
+                </div>
+                <span class="text-slate-400 font-mono text-[10.5px] whitespace-nowrap">${new Date(l.timestamp).toLocaleString()}</span>
+              </div>
+              ${renderChangeLogEntryDetailsHtml(visDetails, forceOpen)}
+            </div>`;
+        }
+        const latestTs = new Date(g.items[0].timestamp).toLocaleString();
+        const oldestTime = new Date(g.items[g.items.length - 1].timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const latestSummary = ppSanitizeChangeLogSummary(g.items[0].summary, g.type);
+        return `
+          <details class="pp-log-group text-xs" ${forceOpen ? 'open' : ''}>
+            <summary class="px-3 py-2 bg-slate-50/80 hover:bg-slate-100/70 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="pp-log-chev inline-block text-slate-400 transition-transform">&#9656;</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]">${escapeHtml(g.type)} &times;${g.items.length}</span>
+                <span class="font-semibold text-slate-700">${escapeHtml(g.user)}</span>
+                ${g.entity ? `<span class="font-semibold text-slate-800">${escapeHtml(g.entity)}</span>` : ''}
+                <span class="text-slate-500 truncate max-w-md">${escapeHtml(latestSummary)}</span>
+              </div>
+              <span class="text-slate-400 font-mono text-[10.5px] whitespace-nowrap">${oldestTime} – ${latestTs}</span>
+            </summary>
+            <div class="divide-y divide-slate-100 border-t border-slate-200/80">
+              ${g.items.map(l => {
+                const visDetails = ppFilterVisibleLogDetails(l);
+                return `
+                  <div class="px-3 py-2 bg-white space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-slate-800 break-words">${escapeHtml(ppSanitizeChangeLogSummary(l.summary, l.type))}</span>
+                      <span class="text-slate-400 font-mono text-[10.5px] whitespace-nowrap">${new Date(l.timestamp).toLocaleTimeString()}</span>
+                    </div>
+                    ${renderChangeLogEntryDetailsHtml(visDetails, forceOpen)}
+                  </div>`;
+              }).join('')}
+            </div>
+          </details>`;
+      }).join('');
     }
 

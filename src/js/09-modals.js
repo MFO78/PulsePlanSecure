@@ -1728,7 +1728,10 @@
           if (cleanNote || i === 0) setCellProjectComment(deptId, projId, curPk, cleanNote, db);
           curPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(curPk, 1) : addWeeksToWeekKey(curPk, 1);
         }
-        recordChange('Comment', `Updated Admin (Non-FTE) entry [${dCode} -> ${pCode}] in ${startPk}${repeat > 1 ? ` (+${repeat - 1} more)` : ''}`);
+        recordChange('Comment', `Updated Admin (Non-FTE) entry [${dCode} -> ${pCode}] in ${startPk}${repeat > 1 ? ` (+${repeat - 1} more)` : ''}`, {
+          entity: `[${dCode} -> ${pCode}]`,
+          details: [{ field: 'Period', before: startPk, after: `${repeat} period(s)` }, ...(cleanNote ? [{ field: 'Note', before: prevComment || '—', after: cleanNote }] : [])],
+        });
         triggerHaptic(10);
         closeModal();
         renderAll();
@@ -1740,7 +1743,10 @@
       if (rawValStr === '' && (isSimplified || flushedTask || commentTxt.trim() !== String(prevComment).trim() || hasCellTasksNow)) {
         pushUndoState(`Update cell notes [${dCode} -> ${pCode}]`);
         setCellProjectComment(deptId, projId, startPk, commentTxt, db);
-        recordChange('Comment', `Updated cell comments/tasks [${dCode} -> ${pCode}] in ${startPk}`);
+        recordChange('Comment', `Updated cell comments/tasks [${dCode} -> ${pCode}] in ${startPk}`, {
+          entity: `[${dCode} -> ${pCode}]`,
+          details: [{ field: 'Comment', before: prevComment || '—', after: commentTxt.trim() || '—' }],
+        });
         triggerHaptic(10);
         closeModal();
         renderAll();
@@ -1755,6 +1761,7 @@
 
       const doSaveAllocation = () => {
         pushUndoState(`Set [${dCode} -> ${pCode}]`);
+        const prevDisp = fteToDisplayValue(getAllocationForPeriod(deptId, projId, startPk, ui.timeUnit, db.allocations).avgFte, startPk, ui.timeUnit, ui.manpowerUnit);
 
         let curPk = startPk;
         for (let i = 0; i < repeat; i++) {
@@ -1765,7 +1772,14 @@
 
         setCellProjectComment(deptId, projId, startPk, commentTxt, db);
 
-        recordChange('Allocation', `[${dCode} -> ${pCode}] set to ${formatValue(rawVal)} in ${startPk}${repeat > 1 ? ` (+${repeat - 1} more)` : ''}`);
+        recordChange('Allocation', `[${dCode} -> ${pCode}] set to ${formatValue(rawVal)} in ${startPk}${repeat > 1 ? ` (+${repeat - 1} more)` : ''}`, {
+          entity: `[${dCode} -> ${pCode}]`,
+          details: [
+            { field: `Effort (${startPk})`, before: formatValue(prevDisp), after: formatValue(rawVal) },
+            ...(repeat > 1 ? [{ field: 'Repeat', before: '1', after: `${repeat} period(s)` }] : []),
+            ...(commentTxt.trim() !== String(prevComment).trim() ? [{ field: 'Comment', before: prevComment || '—', after: commentTxt.trim() || '—' }] : []),
+          ],
+        });
         triggerHaptic(10);
         closeModal();
         renderAll();
@@ -2544,7 +2558,10 @@
       });
 
       const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
-      recordChange('Capacity', `${dept?.name || deptId} capacity set to ${val} FTE (${spanTxt})`);
+      recordChange('Capacity', `${dept?.name || deptId} capacity set to ${val} FTE (${spanTxt})`, {
+        entity: dept ? `[${dept.code}] ${dept.name}` : deptId,
+        details: [{ field: 'Capacity Override', before: spanTxt, after: `${val} FTE` }],
+      });
       closeModal();
       renderAll();
       showToast(`Variable capacity updated (${pks.length} ${unit}${pks.length === 1 ? '' : 's'})`, 'success', { undoable: true });
@@ -2572,7 +2589,10 @@
             const wks = unit === 'month' ? getWeeksInMonth(pk) : [pk];
             wks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
           });
-          recordChange('Capacity', `Reset ${dept?.name || deptId} capacity override (${spanTxt}) back to default`);
+          recordChange('Capacity', `Reset ${dept?.name || deptId} capacity override (${spanTxt}) back to default`, {
+            entity: dept ? `[${dept.code}] ${dept.name}` : deptId,
+            details: [{ field: 'Capacity Override', before: spanTxt, after: `Default (${dept?.defaultCapacity ?? ''} FTE)` }],
+          });
           closeModal();
           renderAll();
           showToast('Capacity reset to default', 'info', { undoable: true });
@@ -2588,6 +2608,28 @@
         ? window.ppGetFinanceVaultStatus()
         : null;
       return Boolean((finMeta && finMeta.enabled) && !(finStatus && finStatus.unlocked));
+    }
+
+    function buildPeopleSelectOptions(db, currentVal, placeholder = 'Optional — Select person') {
+      const raw = (typeof window !== 'undefined' && typeof window.ppGetPeopleDirectory === 'function')
+        ? window.ppGetPeopleDirectory()
+        : (Array.isArray(db?.peopleDirectory) ? db.peopleDirectory : []);
+      const list = raw
+        .filter(p => p && String(p.name || '').trim())
+        .slice()
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      const cur = String(currentVal || '').trim();
+      const hasCur = cur && !list.some(p => String(p.name).trim() === cur);
+      return [
+        `<option value="">${escapeHtml(placeholder)}</option>`,
+        ...list.map(p => {
+          const name = String(p.name).trim();
+          const code = String(p.code || '').trim().toUpperCase();
+          const label = code ? `${name} [${code}]` : name;
+          return `<option value="${escapeHtml(name)}" ${name === cur ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+        }),
+        hasCur ? `<option value="${escapeHtml(cur)}" selected>${escapeHtml(cur)}</option>` : '',
+      ].join('');
     }
 
     function openDeptModal(deptId = '') {
@@ -2618,7 +2660,7 @@
               <input id="mDeptCode" type="text" maxlength="6" value="${escapeHtml(d?.code || '')}" placeholder="ENG" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50 font-mono uppercase font-bold" />
             </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="mDeptCap" class="block font-semibold text-slate-700 mb-1">Default Capacity (FTE)</label>
               <div class="flex items-center gap-1">
@@ -2630,12 +2672,22 @@
               </div>
             </div>
             <div>
-              <label for="mDeptMgr" class="block font-semibold text-slate-700 mb-1">Manager / Lead</label>
-              <input id="mDeptMgr" type="text" value="${escapeHtml(d?.manager || '')}" placeholder="Optional" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50" />
-            </div>
-            <div>
               <label for="mDeptColor" class="block font-semibold text-slate-700 mb-1">Accent Color</label>
               <input id="mDeptColor" type="color" value="${color}" class="w-full h-10 rounded-xl border border-slate-200 cursor-pointer" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="mDeptMgr" class="block font-semibold text-slate-700 mb-1">Manager</label>
+              <select id="mDeptMgr" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50">
+                ${buildPeopleSelectOptions(db, d?.manager || '', 'Optional — Select Manager')}
+              </select>
+            </div>
+            <div>
+              <label for="mDeptLead" class="block font-semibold text-slate-700 mb-1">Lead</label>
+              <select id="mDeptLead" class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-slate-50">
+                ${buildPeopleSelectOptions(db, d?.lead || '', 'Optional — Select Lead')}
+              </select>
             </div>
           </div>
           ${typeof ppCanAccessFinance === 'function' && !ppCanAccessFinance() ? '' : `
@@ -2661,7 +2713,8 @@
       const name = document.getElementById('mDeptName').value.trim();
       const code = (document.getElementById('mDeptCode').value.trim() || name.slice(0, 3)).toUpperCase();
       const defaultCapacity = Math.max(0, parseFloat(document.getElementById('mDeptCap').value) || 0);
-      const manager = document.getElementById('mDeptMgr').value.trim();
+      const manager = String(document.getElementById('mDeptMgr')?.value || '').trim();
+      const lead = String(document.getElementById('mDeptLead')?.value || '').trim();
       const color = document.getElementById('mDeptColor').value || '#4f46e5';
       const canFin = (typeof ppCanAccessFinance !== 'function' || ppCanAccessFinance()) && !isFinanceVaultLockedForEdits(db);
       const existingDept = id ? db.departments.find(x => x.id === id) : null;
@@ -2673,13 +2726,31 @@
 
       pushUndoState(`${id ? 'Update' : 'Add'} department [${code}]`);
       const finVaultActive = Boolean(db?.settings?.financeVault?.enabled);
+      const curSym = getCurrencySymbol(db);
       if (id) {
         const d = db.departments.find(x => x.id === id);
-        if (d) Object.assign(d, { name, code, defaultCapacity, manager, color, dayRate });
-        recordChange('Department', `Updated department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
+        const details = [];
+        if (d) {
+          if (d.name !== name) details.push({ field: 'Name', before: d.name, after: name });
+          if (d.code !== code) details.push({ field: 'Code', before: d.code, after: code });
+          if (Number(d.defaultCapacity) !== defaultCapacity) details.push({ field: 'Default Capacity', before: `${d.defaultCapacity} FTE`, after: `${defaultCapacity} FTE` });
+          if ((d.manager || '') !== manager) details.push({ field: 'Manager', before: d.manager || '—', after: manager || '—' });
+          if ((d.lead || '') !== lead) details.push({ field: 'Lead', before: d.lead || '—', after: lead || '—' });
+          if (canFin && (Number(d.dayRate) || 0) !== dayRate) details.push({ field: 'Day Rate', before: `${curSym}${Number(d.dayRate) || 0}/d`, after: `${curSym}${dayRate}/d`, financial: true });
+          Object.assign(d, { name, code, defaultCapacity, manager, lead, color, dayRate });
+        }
+        recordChange('Department', `Updated department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${curSym}${dayRate}/d` : ''})`, { entity: `[${code}] ${name}`, details });
       } else {
-        db.departments.push({ id: uid('d'), name, code, defaultCapacity, manager, color, dayRate });
-        recordChange('Department', `Added department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${getCurrencySymbol(db)}${dayRate}/d` : ''})`);
+        const details = [
+          { field: 'Code', before: '—', after: code },
+          { field: 'Name', before: '—', after: name },
+          { field: 'Default Capacity', before: '—', after: `${defaultCapacity} FTE` },
+          ...(manager ? [{ field: 'Manager', before: '—', after: manager }] : []),
+          ...(lead ? [{ field: 'Lead', before: '—', after: lead }] : []),
+          ...(canFin && dayRate > 0 ? [{ field: 'Day Rate', before: '—', after: `${curSym}${dayRate}/d`, financial: true }] : []),
+        ];
+        db.departments.push({ id: uid('d'), name, code, defaultCapacity, manager, lead, color, dayRate });
+        recordChange('Department', `Added department [${code}] ${name} (${defaultCapacity} FTE${canFin && dayRate > 0 && !finVaultActive ? `, ${curSym}${dayRate}/d` : ''})`, { entity: `[${code}] ${name}`, details });
       }
       closeModal();
       renderAll();
@@ -2855,14 +2926,30 @@
         pushUndoState(`${id ? 'Update' : 'Add'} project [${code}]`);
         if (id) {
           const p = db.projects.find(x => x.id === id);
-          if (p) Object.assign(p, { name, code, status, priority, owner, techLead, color, budgetDays, budgetCost, tentative, nonFte, category, archived });
+          const pDetails = [];
+          if (p) {
+            const curSym = getCurrencySymbol(db);
+            if (p.name !== name) pDetails.push({ field: 'Name', before: p.name, after: name });
+            if (p.code !== code) pDetails.push({ field: 'Code', before: p.code, after: code });
+            if (p.status !== status) pDetails.push({ field: 'Status', before: p.status, after: status });
+            if (p.priority !== priority) pDetails.push({ field: 'Priority', before: p.priority, after: priority });
+            if ((p.owner || '') !== owner) pDetails.push({ field: 'Owner', before: p.owner || '—', after: owner || '—' });
+            if ((p.techLead || '') !== techLead) pDetails.push({ field: 'Technical Lead', before: p.techLead || '—', after: techLead || '—' });
+            if ((Number(p.budgetDays) || 0) !== budgetDays) pDetails.push({ field: 'Budget Days', before: `${Number(p.budgetDays) || 0}d`, after: `${budgetDays}d` });
+            if (canFin && (Number(p.budgetCost) || 0) !== budgetCost) pDetails.push({ field: 'Cost Budget', before: `${curSym}${Number(p.budgetCost) || 0}`, after: `${curSym}${budgetCost}`, financial: true });
+            if (Boolean(p.archived) !== archived) pDetails.push({ field: 'Archived', before: p.archived ? 'Yes' : 'No', after: archived ? 'Yes' : 'No' });
+            Object.assign(p, { name, code, status, priority, owner, techLead, color, budgetDays, budgetCost, tentative, nonFte, category, archived });
+          }
           if (nonFte) {
             Object.keys(db.allocations || {}).forEach(k => { if (k.split('::')[1] === id) delete db.allocations[k]; });
           }
           db.projects = getSortedProjects(db);
           if (archived && ui.filterProj === id) ui.filterProj = 'all';
           if (archived && ui.spotlightProjId === id) ui.spotlightProjId = '';
-          recordChange('Project', `Updated project [${code}] ${name} (${status}${nonFte ? ', Admin Non-FTE' : tentative ? ', pipeline' : ''}${techLead ? `, TL: ${techLead}` : ''}${budgetDays > 0 ? `, budget ${budgetDays}d` : ''}${archived ? ', archived' : ''})`);
+          recordChange('Project', `Updated project [${code}] ${name} (${status}${nonFte ? ', Admin Non-FTE' : tentative ? ', pipeline' : ''}${techLead ? `, TL: ${techLead}` : ''}${budgetDays > 0 ? `, budget ${budgetDays}d` : ''}${archived ? ', archived' : ''})`, {
+            entity: `[${code}] ${name}`,
+            details: pDetails,
+          });
           if (prevCode && prevCode !== code && typeof window !== 'undefined' && typeof window.ppOnProjectCodeRenamedForPbs === 'function') {
             window.ppOnProjectCodeRenamedForPbs(id, prevCode, code).catch(() => {});
           }
@@ -2870,9 +2957,20 @@
             window.ppOnProjectCodeRenamedForGantt(id, prevCode, code).catch(() => {});
           }
         } else {
+          const curSym = getCurrencySymbol(db);
           db.projects.push({ id: uid('p'), name, code, status, priority, owner, techLead, color, budgetDays, budgetCost, tentative, nonFte, category, archived });
           db.projects = getSortedProjects(db);
-          recordChange('Project', `Added project [${code}] ${name}${nonFte ? ' (Admin Non-FTE)' : tentative ? ' (pipeline)' : ''}${techLead ? ` (TL: ${techLead})` : ''}${budgetDays > 0 ? ` (budget ${budgetDays}d)` : ''}`);
+          recordChange('Project', `Added project [${code}] ${name}${nonFte ? ' (Admin Non-FTE)' : tentative ? ' (pipeline)' : ''}${techLead ? ` (TL: ${techLead})` : ''}${budgetDays > 0 ? ` (budget ${budgetDays}d)` : ''}`, {
+            entity: `[${code}] ${name}`,
+            details: [
+              { field: 'Code', before: '—', after: code },
+              { field: 'Status', before: '—', after: status },
+              ...(owner ? [{ field: 'Owner', before: '—', after: owner }] : []),
+              ...(techLead ? [{ field: 'Technical Lead', before: '—', after: techLead }] : []),
+              ...(budgetDays > 0 ? [{ field: 'Budget Days', before: '—', after: `${budgetDays}d` }] : []),
+              ...(canFin && budgetCost > 0 ? [{ field: 'Cost Budget', before: '—', after: `${curSym}${budgetCost}`, financial: true }] : []),
+            ],
+          });
         }
         closeModal();
         renderAll();
@@ -3025,11 +3123,24 @@
       pushUndoState(`${id ? 'Update' : 'Add'} milestone "${title}"`);
       if (id) {
         const ms = db.milestones.find(x => x.id === id);
-        if (ms) Object.assign(ms, { title, projectId, deptId, date, baselineDate, status, notes });
-        recordChange('Milestone', `Updated milestone "${title}" (${date}, ${status})`);
+        const msDetails = [];
+        if (ms) {
+          if (ms.title !== title) msDetails.push({ field: 'Title', before: ms.title, after: title });
+          if (ms.date !== date) msDetails.push({ field: 'Target Date', before: ms.date || '—', after: date });
+          if ((ms.baselineDate || '') !== baselineDate) msDetails.push({ field: 'Baseline Date', before: ms.baselineDate || '—', after: baselineDate });
+          if (ms.status !== status) msDetails.push({ field: 'Status', before: ms.status, after: status });
+          Object.assign(ms, { title, projectId, deptId, date, baselineDate, status, notes });
+        }
+        recordChange('Milestone', `Updated milestone "${title}" (${date}, ${status})`, { entity: title, details: msDetails });
       } else {
         db.milestones.push({ id: uid('ms'), title, projectId, deptId, date, baselineDate, status, notes });
-        recordChange('Milestone', `Added milestone "${title}" (${date})`);
+        recordChange('Milestone', `Added milestone "${title}" (${date})`, {
+          entity: title,
+          details: [
+            { field: 'Target Date', before: '—', after: date },
+            { field: 'Status', before: '—', after: status },
+          ],
+        });
       }
       closeModal();
       renderAll();
@@ -3090,7 +3201,7 @@
         </div>`);
     }
 
-    function saveSnapshotModal() {
+    async function saveSnapshotModal() {
       if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
         showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
         return;
@@ -3100,6 +3211,24 @@
       const notes = document.getElementById('mSnapNotes').value.trim();
       const pinned = Boolean(document.getElementById('mSnapPinned')?.checked);
       if (!name) { showToast('Snapshot name is required.', 'warning'); return; }
+
+      if (typeof window !== 'undefined' && window.ppAuditLogSidecar && typeof window.ppAuditLogSidecar.saveSnapshotAsEncryptedFile === 'function') {
+        const res = await window.ppAuditLogSidecar.saveSnapshotAsEncryptedFile({ name, notes, pinned });
+        if (!res || !res.ok) return;
+        ui.compareSnapshotId = res.id;
+        ui.compareTargetId = '__CURRENT__';
+        recordChange('Snapshot', `Saved ${pinned ? 'pinned ' : ''}encrypted snapshot "${name}"`, {
+          entity: name,
+          details: [
+            ...(res.fileName ? [{ field: 'File', before: '—', after: res.fileName }] : []),
+            ...(res.manifest?.summary ? [{ field: 'Included', before: '—', after: `${res.manifest.summary.projects} projs, ${res.manifest.summary.pbsTrees} PBS, ${res.manifest.summary.ganttSchedules} Gantt` }] : []),
+          ],
+        });
+        closeModal();
+        renderAll();
+        showToast(res.savedToFolder ? `Encrypted snapshot "${name}" saved to folder` : `Snapshot "${name}" saved`, 'success');
+        return;
+      }
 
       const snap = {
         id: uid('snap'),
@@ -3126,13 +3255,20 @@
     }
 
     function restoreSnapshot(id) {
+      if (typeof ppHasAdminAccess === 'function' && !ppHasAdminAccess()) {
+        showToast('Only Administrators can restore snapshots.', 'warning');
+        return false;
+      }
       if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('sync') || ppCanAccessTab('health'))) {
         showToast('Health or Data & Sync access required to manage snapshots.', 'warning');
-        return;
+        return false;
       }
       const db = getActiveDB();
       const snap = db.snapshots.find(s => s.id === id);
-      if (!snap) return;
+      if (!snap) return false;
+      if ((snap.externalFile || (typeof window !== 'undefined' && window.ppAuditLogSidecar?.getCachedSnapshotPayload?.(id))) && typeof window !== 'undefined' && window.ppAuditLogSidecar?.restoreFullSnapshotById) {
+        return window.ppAuditLogSidecar.restoreFullSnapshotById(id);
+      }
       openConfirmModal('Restore Snapshot', `Restore allocations, variable capacities, comments, weekly tasks, and milestones from "${snap.name}"? Current unsaved changes will be replaced.`, 'Restore', () => {
         pushUndoState(`Restore snapshot "${snap.name}"`);
         db.allocations = JSON.parse(JSON.stringify(snap.data.allocations || {}));
@@ -3146,6 +3282,7 @@
         renderAll();
         showToast(`Restored "${snap.name}"`, 'success', { undoable: true });
       }, { tone: 'primary' });
+      return true;
     }
 
     function deleteSnapshot(id) {
@@ -3290,6 +3427,7 @@
           window.ppClearPbsMemoryAndStopSync?.();
           window.ppClearGanttMemoryAndStopSync?.();
           window.ppClearMspMemoryAndStopSync?.();
+          window.ppClearAuditSnapshotsMemoryAndStopSync?.();
           window.ppResetPeopleDirectoryMemory?.();
         }
         liveDB = createEmptyDB();

@@ -39,6 +39,10 @@
   const isDemoMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.demoMode);
   const isWhatIfMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.whatIfMode);
   const isSandboxMode = () => isDemoMode() || isWhatIfMode();
+  const isPbsModuleEnabled = () => {
+    const db = getDb();
+    return !(db && db.settings && db.settings.pbsEnabled === false);
+  };
   const getUserName = () => ((typeof ui !== 'undefined' && ui && ui.userName) ? ui.userName : 'Project Mgr');
   const toast = (msg, type) => { if (typeof showToast === 'function') showToast(msg, type || 'info'); };
   const getProject = (id) => (getDb().projects || []).find(p => p.id === id) || null;
@@ -270,15 +274,27 @@
   }
 
   /* ---------- ChangeLog & owner suggestions ---------- */
-  function logChange(summary) {
+  function logChange(summary, meta = null) {
     const db = getDb();
     if (!db || !Array.isArray(db.changeLog)) return;
     const proj = getProject(S.activeProjectId);
     const label = proj ? `[${proj.code || proj.id}] ${proj.name}` : S.activeProjectId;
-    db.changeLog.unshift({
+    if (typeof recordChange === 'function') {
+      const m = (meta && typeof meta === 'object') ? { ...meta } : {};
+      if (!m.entity) m.entity = label;
+      recordChange('PBS', `${label}: ${summary}`, m);
+      return;
+    }
+    const entry = {
       id: typeof uid === 'function' ? uid('log') : D().makeId('log'),
       timestamp: new Date().toISOString(), user: getUserName(), type: 'PBS', summary: `${label}: ${summary}`,
-    });
+      entity: label,
+    };
+    if (meta && typeof meta === 'object') {
+      if (meta.financial) entry.financial = true;
+      if (Array.isArray(meta.details) && meta.details.length > 0) entry.details = meta.details;
+    }
+    db.changeLog.unshift(entry);
     if (db.changeLog.length > 300) db.changeLog.length = 300;
     if (typeof touchDBAndSave === 'function') touchDBAndSave();
   }
@@ -294,7 +310,7 @@
       if (Array.isArray(parsed)) parsed.forEach(p => p && add(p.name));
     } catch (_e) {}
     (db.projects || []).forEach(p => { if (p) { add(p.owner); add(p.techLead); } });
-    (db.departments || []).forEach(d => d && add(d.manager));
+    (db.departments || []).forEach(d => { if (d) { add(d.manager); add(d.lead); } });
     if (S.activeDoc) S.activeDoc.items.forEach(it => add(it.owner));
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   }
@@ -436,7 +452,7 @@
   }
 
   async function tryAutoReconnectFolder(opts = {}) {
-    if (isSandboxMode() || isSessionLocked()) return false;
+    if (isSandboxMode() || isSessionLocked() || !isPbsModuleEnabled()) return false;
     const allowPrompt = Boolean(opts && opts.allowPrompt);
     if (!S.dirHandle && supportsDirSync()) {
       if (!S.rememberedDirHandle) S.rememberedDirHandle = await loadRememberedDirHandle();
@@ -890,7 +906,7 @@
   }
 
   async function pollFolderBackground(opts = {}) {
-    if (isSessionLocked()) return false;
+    if (isSessionLocked() || !isPbsModuleEnabled()) return false;
     const force = Boolean(opts && opts.force);
     const allowPrompt = Boolean(opts && opts.allowPrompt);
     const minIntervalMs = Number(opts && opts.minIntervalMs) || 0;
@@ -917,7 +933,7 @@
     return true;
   }
 
-  function startPolling() { stopPolling(); if (S.dirHandle && !isSessionLocked()) S.pollTimer = setInterval(pollOnce, POLL_MS); }
+  function startPolling() { stopPolling(); if (S.dirHandle && !isSessionLocked() && isPbsModuleEnabled()) S.pollTimer = setInterval(pollOnce, POLL_MS); }
   function stopPolling() { if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } }
 
   /* ---------- Lock, Logout, Password Rotation & Project Rename Lifecycle ---------- */
@@ -1114,7 +1130,7 @@
   }
 
   P.core = {
-    state: S, getDb, getProject, getUserName, toast, getCache, supportsDirSync, getSessionPassphrase,
+    state: S, getDb, getLiveDbRef, isPbsModuleEnabled, getProject, getUserName, toast, getCache, supportsDirSync, getSessionPassphrase,
     setSyncStatus, logChange, getOwnerSuggestions, getManufacturerSuggestions, getProcStatusSuggestions,
     isWhatIfMode, discardWhatIfCache, commitWhatIfCache,
     openSession, initFolder, tryAutoReconnectFolder, scanFolderForBadges, pollFolderBackground, getFolderSyncSummary,

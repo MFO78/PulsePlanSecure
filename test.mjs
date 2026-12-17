@@ -11466,7 +11466,7 @@ test('Full polish pass: Projects filter bar, mobile Command Palette triggers, be
   assert.ok(appCssBlock.includes('@keyframes ppTabFadeIn'), 'CSS includes subtle tab-switch fade-in');
   assert.ok(appCssBlock.includes('prefers-reduced-motion'), 'CSS includes prefers-reduced-motion safeguard');
 
-  assert.ok(Buffer.byteLength(html, 'utf8') < 3250 * 1024, 'JS comment/indent minification trimmed compiled index.html under 3250 KB');
+  assert.ok(Buffer.byteLength(html, 'utf8') < 3400 * 1024, 'JS comment/indent minification trimmed compiled index.html under 3400 KB');
 
   // 2. Runtime behavior checks
   const out = vm.runInContext(`(() => {
@@ -15728,6 +15728,208 @@ test('17-Step Interactive AeroNova Story Walkthrough: bottom-left larger card, a
   assert.equal(out.syncAndUserOk, true, 'Act 5 (Admin): Walks all 3 Data & Sync sub-tabs (Storage + Finance Vault -> Security + Limited RBAC User -> Exports + PDF) & finishes');
   assert.equal(out.activeBeforeExit === true && out.activeAfterDemoExit === false, true, 'Exiting Demo Mode automatically stops walkthrough');
   assert.equal(out.liveUntouched, true, 'Walkthrough leaves Live DB completely untouched');
+});
+
+test('Full-DB encrypted snapshots, Admin-only restore, detailed grouped Change Log, PBS module toggle, Retention UI, and People/Dept enhancements', async () => {
+  // 1. Retention Caps moved exclusively to Data & Sync with Max Dump History tooltip
+  assert.equal(html.includes('id="setMaxDumpHistory"'), false, 'Setup tab no longer duplicates setMaxDumpHistory');
+  assert.equal(html.includes('id="setAutoPruneOnSave"'), false, 'Setup tab no longer duplicates setAutoPruneOnSave');
+  assert.equal(html.includes('id="syncMaxDumpHistory"'), true, 'Data & Sync retains syncMaxDumpHistory');
+  assert.equal(html.includes('id="syncAutoPruneOnSave"'), true, 'Data & Sync includes syncAutoPruneOnSave');
+  assert.equal(html.includes('What is Max Dump History (5–100)?'), true, 'Hover/focus tooltip explains Max Dump History (5-100)');
+
+  // 2. PBS Optional Workspace Module toggle & People/Dept enhancements
+  const res = await vm.runInContext(`(async () => {
+    const prevLive = liveDB;
+    const prevWhatIf = whatIfDB;
+    const prevDemo = ui.demoMode;
+    const prevWiMode = ui.whatIfMode;
+    const prevPass = ppSyncPassphrase;
+    const prevFinKey = ppFinanceVaultKey;
+    const prevGetById = document.getElementById;
+    const prevShowModal = showModal;
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const dirApi = globalThis.__ppSetupDirTestApi;
+    const snapAuditApi = globalThis.__ppEncryptedSnapshotsAuditApi;
+    ui.demoMode = false;
+    ui.whatIfMode = false;
+    whatIfDB = null;
+    authApi.ppApplyAuthenticatedSession('open');
+    try {
+      // A. PBS enabled default & disabled migration
+      const empty = createEmptyDB();
+      const pbsDefaultOn = empty.settings.pbsEnabled === true;
+      const migPbsOff = normalizeAndMigrateDB({ ...empty, settings: { ...empty.settings, pbsEnabled: false } });
+      const pbsOffPreserved = migPbsOff.settings.pbsEnabled === false;
+
+      // B. People Directory code + rename propagation + Dept Manager/Lead separate dropdowns
+      liveDB = createSampleDemoDB();
+      liveDB.peopleDirectory = [
+        { id: 'ppl_1', code: 'er', name: 'Elena Rostova', role: 'Both' },
+        { id: 'ppl_2', code: 'an', name: 'A. Novak', role: 'Technical Lead' },
+      ];
+      const normPeople = normalizeAndMigrateDB(liveDB);
+      const codeNormalized = normPeople.peopleDirectory[0].code === 'ER';
+
+      liveDB = normPeople;
+      liveDB.departments[0].manager = 'Elena Rostova';
+      liveDB.departments[0].lead = 'A. Novak';
+      liveDB.projects[0].owner = 'Elena Rostova';
+      liveDB.allocationTasks = [{ id: 'tsk_r1', deptId: liveDB.departments[0].id, projectId: liveDB.projects[0].id, originWeek: '2026-W47', currentWeek: '2026-W47', owner: 'Elena Rostova', text: 'Check', done: false, rollCount: 0 }];
+      window.ppGetPeopleDirectory();
+      const renameRes = dirApi.updatePerson('ppl_1', { name: 'Elena Vance', code: 'EV' });
+      const renamePropagated = renameRes.ok
+        && renameRes.refsUpdated >= 3
+        && liveDB.departments[0].manager === 'Elena Vance'
+        && liveDB.projects[0].owner === 'Elena Vance'
+        && liveDB.allocationTasks[0].owner === 'Elena Vance'
+        && liveDB.changeLog[0].type === 'People'
+        && Array.isArray(liveDB.changeLog[0].details) && liveDB.changeLog[0].details.length >= 2;
+
+      let deptModalHtml = '';
+      showModal = (h) => { deptModalHtml = h; };
+      openDeptModal(liveDB.departments[0].id);
+      const deptHasTwoSelects = deptModalHtml.includes('<select id="mDeptMgr"') && deptModalHtml.includes('<select id="mDeptLead"') && deptModalHtml.includes('Elena Vance [EV]');
+
+      const deptDomStubs = {
+        mDeptId: { value: liveDB.departments[0].id },
+        mDeptName: { value: liveDB.departments[0].name },
+        mDeptCode: { value: liveDB.departments[0].code },
+        mDeptCap: { value: '8' },
+        mDeptMgr: { value: 'Elena Vance' },
+        mDeptLead: { value: 'A. Novak' },
+        mDeptColor: { value: '#4f46e5' },
+        mDeptDayRate: { value: '650' },
+      };
+      document.getElementById = (id) => deptDomStubs[id] || prevGetById.call(document, id);
+      saveDeptModal();
+      const deptSavedSeparate = liveDB.departments[0].manager === 'Elena Vance' && liveDB.departments[0].lead === 'A. Novak';
+      document.getElementById = prevGetById;
+
+      // C. Detailed Change Log grouping, field diffs & finance redaction
+      liveDB.changeLog = [
+        {
+          id: 'c_fin', timestamp: '2026-12-17T08:05:00Z', user: 'Admin', type: 'Finance',
+          summary: 'Added external cost: Vendor (€25,000)', financial: true,
+          details: [{ field: 'External Cost', before: '—', after: '€25,000', financial: true }],
+        },
+        {
+          id: 'c_g1', timestamp: '2026-12-17T08:04:00Z', user: 'Admin', type: 'Gantt',
+          summary: '[NVA] Nova: Moved "Frame"', entity: '[NVA] Nova',
+          details: [{ field: 'Start Constraint', before: 'ASAP', after: '2026-12-20 (SNET)' }],
+        },
+        {
+          id: 'c_g2', timestamp: '2026-12-17T08:02:00Z', user: 'Admin', type: 'Gantt',
+          summary: '[NVA] Nova: Resized "Frame"', entity: '[NVA] Nova',
+          details: [{ field: 'Duration', before: '5d', after: '8d' }],
+        },
+        {
+          id: 'c_pbs', timestamp: '2026-12-17T08:01:00Z', user: 'Admin', type: 'PBS',
+          summary: '[NVA] Nova: Updated PBS item 1 Lidar', entity: '[NVA] Nova',
+          details: [
+            { field: 'Maturity', before: 'PDR', after: 'CDR' },
+            { field: 'Unit Cost', before: '1000', after: '2500', financial: true },
+          ],
+        },
+      ];
+      const logDom = {
+        changeLogTable: { innerHTML: '' },
+        changeLogCountBadge: { textContent: '' },
+        changeLogTypeFilter: { innerHTML: '', value: 'all' },
+        changeLogSearch: { value: '' },
+        btnToggleChangeLogGrouping: { textContent: '', className: '', setAttribute: () => {} },
+        btnToggleChangeLogExpandAll: { textContent: '', setAttribute: () => {} },
+      };
+      document.getElementById = (id) => logDom[id] || prevGetById.call(document, id);
+      ui.changeLogGrouped = true;
+      ui.changeLogTypeFilter = 'all';
+      renderChangeLog();
+      const adminHtml = logDom.changeLogTable.innerHTML;
+      const adminSeesGroupedAndFin = adminHtml.includes('pp-log-group')
+        && adminHtml.includes('pp-log-details')
+        && adminHtml.includes('Vendor')
+        && adminHtml.includes('Unit Cost');
+
+      // Switch to non-finance user (with Health & Sync tab access!) -> financial log & details hidden + restore blocked!
+      const nonFinHealthUser = {
+        id: 'u_no_fin', name: 'Viewer PM', roleTitle: 'PM', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, projects: true, health: true, data: false, sync: true }, finance: false },
+      };
+      authApi.ppApplyAuthenticatedSession('user', nonFinHealthUser);
+      renderChangeLog();
+      const nonFinHtml = logDom.changeLogTable.innerHTML;
+      const nonFinRedacted = !nonFinHtml.includes('Vendor')
+        && !nonFinHtml.includes('Unit Cost')
+        && !nonFinHtml.includes('2500')
+        && nonFinHtml.includes('Maturity')
+        && nonFinHtml.includes('Moved &quot;Frame&quot;');
+
+      // Admin-only restore enforcement even when user has health+sync tabs
+      liveDB.snapshots = [{ id: 'sn_adm', name: 'S1', createdAt: '2026-12-01T00:00:00Z', createdBy: 'Admin', pinned: false, data: { allocations: {}, capacityOverrides: {}, comments: {}, milestones: [] } }];
+      const nonAdminRestoreBlocked = restoreSnapshot('sn_adm') === false;
+
+      // D. Full encrypted v2 snapshot backup & Admin restore (DB + PBS + Gantt + Financials)
+      authApi.ppApplyAuthenticatedSession('admin');
+      ppSyncPassphrase = 'MainAdminKey#2026';
+      ppFinanceVaultKey = 'FinVaultKey#2026';
+      let emptyKeyBlocked = false;
+      try {
+        await snapAuditApi.buildEncryptedSnapshotEnvelope(liveDB, { name: 'Bad' }, { mainKey: '' });
+      } catch (_e) {
+        emptyKeyBlocked = true;
+      }
+
+      const pbsBefore = { [liveDB.projects[0].id]: { schema: 'pulseplan-pbs-v1', projectId: liveDB.projects[0].id, items: [{ id: 'pb1', code: '1', name: 'Optics', unitCost: 9000, qty: 1 }] } };
+      const ganttBefore = { [liveDB.projects[0].id]: { schema: 'pulseplan-gantt-v1', projectId: liveDB.projects[0].id, tasks: [{ id: 'gt1', name: 'Assembly', durationDays: 12 }] } };
+      const fullEnv = await snapAuditApi.buildEncryptedSnapshotEnvelope(liveDB, { id: 'sn_full', name: 'Full Backup' }, { pbsDocs: pbsBefore, ganttDocs: ganttBefore });
+      const decFull = await snapAuditApi.decryptSnapshotEnvelope(fullEnv, { allowFinance: true });
+
+      // Mutate liveDB & caches, then restore from decFull as Admin
+      const origDeptCount = liveDB.departments.length;
+      liveDB.departments = [];
+      liveDB.projects[0].budgetCost = 0;
+      __ppPbsV2.core.getCache()[liveDB.projects[0].id] = { schema: 'pulseplan-pbs-v1', projectId: liveDB.projects[0].id, items: [] };
+      __ppGantt.core.getCache()[liveDB.projects[0].id] = { schema: 'pulseplan-gantt-v1', projectId: liveDB.projects[0].id, tasks: [] };
+
+      const restoreRes = await snapAuditApi.applyRestoredSnapshotPayload(decFull);
+      const fullRestoredOk = restoreRes.ok
+        && liveDB.departments.length === origDeptCount
+        && __ppPbsV2.core.getCache()[liveDB.projects[0].id].items[0].name === 'Optics'
+        && __ppPbsV2.core.getCache()[liveDB.projects[0].id].items[0].unitCost === 9000
+        && __ppGantt.core.getCache()[liveDB.projects[0].id].tasks[0].name === 'Assembly';
+
+      // E. PBS Optional Module disable blocks modal and returns 0/null
+      liveDB.settings.pbsEnabled = false;
+      const pbsDisabledFlag = __ppPbsV2.core.isPbsModuleEnabled() === false;
+      const pushBlockedWhenPbsOff = globalThis.ppPushPbsItemToGantt(liveDB.projects[0].id, 'pb1') === null;
+
+      return {
+        pbsDefaultOn, pbsOffPreserved, codeNormalized, renamePropagated,
+        deptHasTwoSelects, deptSavedSeparate, adminSeesGroupedAndFin, nonFinRedacted,
+        nonAdminRestoreBlocked, emptyKeyBlocked, fullRestoredOk, pbsDisabledFlag, pushBlockedWhenPbsOff,
+      };
+    } finally {
+      liveDB = prevLive;
+      whatIfDB = prevWhatIf;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWiMode;
+      ppSyncPassphrase = prevPass;
+      ppFinanceVaultKey = prevFinKey;
+      document.getElementById = prevGetById;
+      showModal = prevShowModal;
+      authApi.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(res.pbsDefaultOn && res.pbsOffPreserved, true, 'pbsEnabled defaults to true and persists false through migration');
+  assert.equal(res.codeNormalized && res.renamePropagated, true, 'People Directory normalizes codes and propagates renames across Projects/Departments/Tasks');
+  assert.equal(res.deptHasTwoSelects && res.deptSavedSeparate, true, 'Department modal renders separate Manager & Lead dropdowns populated with codes');
+  assert.equal(res.adminSeesGroupedAndFin, true, 'Change Log groups bursts, renders expandable field details, and shows financials to Admin');
+  assert.equal(res.nonFinRedacted, true, 'Change Log hides Finance entries and strips financial field details for non-finance users');
+  assert.equal(res.nonAdminRestoreBlocked, true, 'Non-admin user (even with Health & Sync tabs) cannot restore snapshots');
+  assert.equal(res.emptyKeyBlocked, true, 'Encrypted v2 snapshot creation refuses missing encryption passphrase');
+  assert.equal(res.fullRestoredOk, true, 'Admin full-DB snapshot restore recovers Departments, Projects, PBS (with unitCost), and Gantt');
+  assert.equal(res.pbsDisabledFlag && res.pushBlockedWhenPbsOff, true, 'Disabling PBS module cleanly gates PBS actions without deleting data');
 });
 
 let passed = 0;

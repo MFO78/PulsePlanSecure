@@ -45,6 +45,8 @@
       peopleSearch: '',
       peopleRoleFilter: 'all',
       changeLogTypeFilter: 'all',
+      changeLogGrouped: true,
+      changeLogExpandedAll: false,
       filterOverOnly: false,
       filterAtRiskOnly: false,
       filterHasNotesOnly: false,
@@ -189,9 +191,11 @@
           retention: { ...DEFAULT_RETENTION },
           fte3Scheme: { ...DEFAULT_FTE3_SCHEME },
           financeVault: { enabled: false, fileName: '', filePath: '', linkedAt: '' },
+          pbsEnabled: true,
           pbsFolder: { enabled: false, folderName: '', folderPath: '', linkedAt: '' },
           ganttEnabled: true,
           ganttFolder: { enabled: false, folderName: '', folderPath: '', linkedAt: '' },
+          auditSnapshotsFolder: { enabled: false, folderName: '', folderPath: '', linkedAt: '' },
           companyHolidays: [],
         },
         departments: [],
@@ -203,7 +207,7 @@
         snapshots: [],         // [{ id, name, notes, createdAt, createdBy, pinned, data }]
         changeLog: [],
         dumpHistory: [],       // [{ id, timestamp, user, format, filename, revision, sizeBytes, summary }]
-        peopleDirectory: [],   // [{ id, name, role }]
+        peopleDirectory: [],   // [{ id, code, name, role }]
         externalCosts: [],     // [{ id, projectId, label, amount, period }]
         allocationTasks: [],   // [{ id, deptId, projectId, originWeek, currentWeek, text, done, doneAt, doneWeek, rollCount, dropped }]
         accessControl: {       // Multi-user RBAC & wrapped-key login metadata
@@ -225,14 +229,14 @@
       const m5 = addMonthsToMonthKey(baseMonth, 5);
 
       db.peopleDirectory = [
-        { id: 'ppl_demo_1', name: 'Elena Rostova', role: 'Both' },
-        { id: 'ppl_demo_2', name: 'S. Chen', role: 'Owner' },
-        { id: 'ppl_demo_3', name: 'Marco Bellini', role: 'Owner' },
-        { id: 'ppl_demo_4', name: 'M. Rossi', role: 'Owner' },
-        { id: 'ppl_demo_5', name: 'A. Novak', role: 'Tech Lead' },
-        { id: 'ppl_demo_6', name: 'Priya Nair', role: 'Both' },
-        { id: 'ppl_demo_7', name: 'D. Park', role: 'Tech Lead' },
-        { id: 'ppl_demo_8', name: 'Liam Vance', role: 'Both' },
+        { id: 'ppl_demo_1', code: 'ER', name: 'Elena Rostova', role: 'Both' },
+        { id: 'ppl_demo_2', code: 'SC', name: 'S. Chen', role: 'Project Owner' },
+        { id: 'ppl_demo_3', code: 'MB', name: 'Marco Bellini', role: 'Project Owner' },
+        { id: 'ppl_demo_4', code: 'MR', name: 'M. Rossi', role: 'Project Owner' },
+        { id: 'ppl_demo_5', code: 'AN', name: 'A. Novak', role: 'Technical Lead' },
+        { id: 'ppl_demo_6', code: 'PN', name: 'Priya Nair', role: 'Both' },
+        { id: 'ppl_demo_7', code: 'DP', name: 'D. Park', role: 'Technical Lead' },
+        { id: 'ppl_demo_8', code: 'LV', name: 'Liam Vance', role: 'Both' },
       ];
 
       const nudgeToWeekday = (iso) => {
@@ -248,10 +252,10 @@
       ];
 
       db.departments = [
-        { id: 'd_eng', name: 'Engineering', code: 'ENG', color: '#4f46e5', defaultCapacity: 8.0, manager: 'Elena Rostova', dayRate: 650 },
-        { id: 'd_des', name: 'Product Design', code: 'DES', color: '#ec4899', defaultCapacity: 3.0, manager: 'Marco Bellini', dayRate: 580 },
-        { id: 'd_dat', name: 'Data & AI', code: 'DAT', color: '#0ea5e9', defaultCapacity: 4.0, manager: 'Priya Nair', dayRate: 700 },
-        { id: 'd_ops', name: 'Operations & QA', code: 'OPS', color: '#10b981', defaultCapacity: 3.5, manager: 'Liam Vance', dayRate: 520 },
+        { id: 'd_eng', name: 'Engineering', code: 'ENG', color: '#4f46e5', defaultCapacity: 8.0, manager: 'Elena Rostova', lead: 'A. Novak', dayRate: 650 },
+        { id: 'd_des', name: 'Product Design', code: 'DES', color: '#ec4899', defaultCapacity: 3.0, manager: 'Marco Bellini', lead: 'M. Rossi', dayRate: 580 },
+        { id: 'd_dat', name: 'Data & AI', code: 'DAT', color: '#0ea5e9', defaultCapacity: 4.0, manager: 'Priya Nair', lead: 'D. Park', dayRate: 700 },
+        { id: 'd_ops', name: 'Operations & QA', code: 'OPS', color: '#10b981', defaultCapacity: 3.5, manager: 'Liam Vance', lead: 'Elena Rostova', dayRate: 520 },
       ];
 
       db.projects = getSortedProjects({
@@ -600,6 +604,7 @@
           filePath: String(rawSet.financeVault?.filePath || '').trim(),
           linkedAt: String(rawSet.financeVault?.linkedAt || ''),
         },
+        pbsEnabled: rawSet.pbsEnabled !== undefined ? Boolean(rawSet.pbsEnabled) : true,
         pbsFolder: {
           enabled: Boolean(rawSet.pbsFolder && rawSet.pbsFolder.enabled),
           folderName: String(rawSet.pbsFolder?.folderName || '').trim(),
@@ -612,6 +617,12 @@
           folderName: String(rawSet.ganttFolder?.folderName || '').trim(),
           folderPath: String(rawSet.ganttFolder?.folderPath || '').trim(),
           linkedAt: String(rawSet.ganttFolder?.linkedAt || ''),
+        },
+        auditSnapshotsFolder: {
+          enabled: Boolean(rawSet.auditSnapshotsFolder && rawSet.auditSnapshotsFolder.enabled),
+          folderName: String(rawSet.auditSnapshotsFolder?.folderName || '').trim(),
+          folderPath: String(rawSet.auditSnapshotsFolder?.folderPath || '').trim(),
+          linkedAt: String(rawSet.auditSnapshotsFolder?.linkedAt || ''),
         },
         companyHolidays: Array.isArray(rawSet.companyHolidays)
           ? [...new Set(rawSet.companyHolidays.map(s => String(s || '').trim()).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)))].sort()
@@ -631,7 +642,10 @@
         const name = String(d.name || d.title || `Department ${idx + 1}`).trim();
         const code = String(d.code || d.shortCode || name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || `D${idx + 1}`).toUpperCase();
         const defaultCapacity = Number(d.defaultCapacity ?? d.capacity ?? d.baseCapacity ?? d.defaultFte ?? d.headcount ?? d.fte ?? 0) || 0;
-        const manager = String(d.manager || d.lead || d.owner || '').trim();
+        const hasExplicitMgr = d.manager !== undefined && String(d.manager).trim() !== '';
+        const hasExplicitLead = d.lead !== undefined && String(d.lead).trim() !== '';
+        const manager = hasExplicitMgr ? String(d.manager).trim() : String(d.owner || '').trim();
+        const lead = hasExplicitLead ? String(d.lead).trim() : '';
         const color = sanitizeHexColor(d.color, PALETTE[idx % PALETTE.length]);
         const dayRate = Math.max(0, Number(d.dayRate ?? d.dailyRate ?? 0) || 0);
 
@@ -639,7 +653,7 @@
         if (inlineOverrides && typeof inlineOverrides === 'object') {
           embeddedDeptOverrides.push({ deptId: id, map: inlineOverrides });
         }
-        return { id, name, code, color, defaultCapacity, manager, dayRate };
+        return { id, name, code, color, defaultCapacity, manager, lead, dayRate };
       });
 
       const rawProjs = Array.isArray(src.projects)
@@ -863,16 +877,30 @@
 
       const rawSnaps = Array.isArray(src.snapshots) ? src.snapshots : [];
       db.snapshots = rawSnaps.filter(Boolean).map((s, idx) => {
-        const sData = s.data || s.state || s;
-        const snapComments = normalizeCommentsCollection(sData.comments || sData.cellComments);
-        const rawSnapTasks = sData.allocationTasks || sData.tasks || [];
-        return {
+        const base = {
           id: String(s.id || uid('snap')),
           name: String(s.name || s.label || s.title || `Snapshot ${idx + 1}`).trim(),
           createdAt: s.createdAt || s.timestamp || s.date || new Date().toISOString(),
           createdBy: String(s.createdBy || s.author || s.user || 'PM'),
           pinned: Boolean(s.pinned),
           notes: String(s.notes || s.description || ''),
+        };
+        if (s.externalFile) {
+          return {
+            ...base,
+            externalFile: true,
+            fileName: String(s.fileName || ''),
+            sizeBytes: Number(s.sizeBytes) || 0,
+            hasFinanceLayer: Boolean(s.hasFinanceLayer),
+            ...(s.summary && typeof s.summary === 'object' ? { summary: { ...s.summary } } : {}),
+          };
+        }
+        const sData = s.data || s.state || s;
+        const snapComments = normalizeCommentsCollection(sData.comments || sData.cellComments);
+        const rawSnapTasks = sData.allocationTasks || sData.tasks || [];
+        return {
+          ...base,
+          ...(s.summary && typeof s.summary === 'object' ? { summary: { ...s.summary } } : {}),
           data: {
             allocations: normalizeAllocationsCollection(sData.allocations || sData.manpower, snapComments),
             capacityOverrides: normalizeCapacityCollection(sData.capacityOverrides || sData.capacities),
@@ -885,14 +913,31 @@
         };
       });
 
+      const normalizeLogDetails = (rawDetails) => {
+        if (!Array.isArray(rawDetails)) return undefined;
+        const cleaned = rawDetails.filter(Boolean).slice(0, 40).map(d => ({
+          field: String(d.field || '').trim().slice(0, 60),
+          before: String(d.before ?? '').trim().slice(0, 240),
+          after: String(d.after ?? '').trim().slice(0, 240),
+          ...(d.financial ? { financial: true } : {}),
+        })).filter(d => d.field);
+        return cleaned.length ? cleaned : undefined;
+      };
+
       const rawLog = src.changeLog || src.changelog || src.history || src.auditLog || [];
-      db.changeLog = (Array.isArray(rawLog) ? rawLog : []).filter(Boolean).map(l => ({
-        id: String(l.id || uid('log')),
-        timestamp: l.timestamp || l.time || l.date || l.at || new Date().toISOString(),
-        user: String(l.user || l.author || l.by || 'Project Mgr'),
-        type: String(l.type || l.category || l.kind || 'Update'),
-        summary: String(l.summary || l.message || l.description || l.detail || l.action || ''),
-      }));
+      db.changeLog = (Array.isArray(rawLog) ? rawLog : []).filter(Boolean).map(l => {
+        const details = normalizeLogDetails(l.details);
+        return {
+          id: String(l.id || uid('log')),
+          timestamp: l.timestamp || l.time || l.date || l.at || new Date().toISOString(),
+          user: String(l.user || l.author || l.by || 'Project Mgr'),
+          type: String(l.type || l.category || l.kind || 'Update'),
+          summary: String(l.summary || l.message || l.description || l.detail || l.action || ''),
+          ...(l.entity ? { entity: String(l.entity).trim().slice(0, 120) } : {}),
+          ...(l.financial ? { financial: true } : {}),
+          ...(details ? { details } : {}),
+        };
+      });
 
       const rawDumps = Array.isArray(src.dumpHistory) ? src.dumpHistory : [];
       db.dumpHistory = rawDumps.filter(Boolean).map(d => ({
@@ -911,6 +956,7 @@
         .filter(p => p && String(p.name || '').trim())
         .map(p => ({
           id: String(p.id || uid('ppl')),
+          code: String(p.code || '').trim().toUpperCase().slice(0, 12),
           name: String(p.name).trim(),
           role: ['Both', 'Project Owner', 'Technical Lead'].includes(p.role) ? p.role : 'Both',
         }));
@@ -1628,21 +1674,39 @@
       safeSetStorage(STORAGE_KEYS.LIVE_DB, JSON.stringify(toStore));
     }
 
-    function recordChange(type, summary) {
+    function recordChange(type, summary, meta = null) {
       if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
       const db = getActiveDB();
       if (!Array.isArray(db.changeLog)) db.changeLog = [];
-      db.changeLog.unshift({
+      const entry = {
         id: uid('log'),
         timestamp: new Date().toISOString(),
         user: ui.userName || 'Project Mgr',
         type,
         summary,
-      });
+      };
+      if (meta && typeof meta === 'object') {
+        if (meta.entity) entry.entity = String(meta.entity).trim().slice(0, 120);
+        if (meta.financial) entry.financial = true;
+        if (Array.isArray(meta.details) && meta.details.length > 0) {
+          const cleanDetails = meta.details.filter(Boolean).slice(0, 40).map(d => ({
+            field: String(d.field || '').trim().slice(0, 60),
+            before: String(d.before ?? '').trim().slice(0, 240),
+            after: String(d.after ?? '').trim().slice(0, 240),
+            ...(d.financial ? { financial: true } : {}),
+          })).filter(d => d.field);
+          if (cleanDetails.length > 0) entry.details = cleanDetails;
+        }
+      }
+      db.changeLog.unshift(entry);
       const ret = getRetentionSettings(db);
       if (ret.autoPruneOnSave) enforceRollingHistory(db);
       else if (db.changeLog.length > 500) db.changeLog.length = 500;
+      if (typeof window !== 'undefined' && window.ppAuditLogSidecar && typeof window.ppAuditLogSidecar.onChangeRecorded === 'function') {
+        try { window.ppAuditLogSidecar.onChangeRecorded(entry); } catch (_e) {}
+      }
       touchDBAndSave();
+      return entry;
     }
 
     function touchDBAndSave() {

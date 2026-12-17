@@ -90,8 +90,11 @@
     const now = new Date();
     const todayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const rows = [];
-    /* A locked session must not surface PBS data held in memory. */
+    /* A locked session or disabled PBS module must not surface PBS data held in memory. */
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return rows;
+    if (globalThis.__ppPbsV2?.core && typeof globalThis.__ppPbsV2.core.isPbsModuleEnabled === 'function' && !globalThis.__ppPbsV2.core.isPbsModuleEnabled()) {
+      return rows;
+    }
 
     visibleProjs.forEach((proj) => {
       const doc = getPbsDocForProject(proj.id);
@@ -202,6 +205,11 @@
 
   function renderHealthPbsLeadTime() {
     if (typeof getActiveDB !== 'function') return;
+    if (globalThis.__ppPbsV2?.core && typeof globalThis.__ppPbsV2.core.isPbsModuleEnabled === 'function' && !globalThis.__ppPbsV2.core.isPbsModuleEnabled()) {
+      document.getElementById('ppHealthPbsLeadCard')?.remove();
+      if (typeof syncHealthSubTabVisibility === 'function') syncHealthSubTabVisibility();
+      return;
+    }
     const mountHost = document.getElementById('healthMountPbsLeadtime');
     const anchor = document.getElementById('ppHealthParetoCard') || document.getElementById('healthCapacityHeatmap');
     const anchorCard = anchor ? (anchor.id === 'ppHealthParetoCard' ? anchor : (anchor.closest('div.bg-white, section') || anchor.parentElement)) : null;

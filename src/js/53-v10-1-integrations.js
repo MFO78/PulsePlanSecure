@@ -418,6 +418,10 @@
     }
     const gt = globalThis.__ppGantt;
     const pbs = globalThis.__ppPbsV2;
+    if (pbs?.core && typeof pbs.core.isPbsModuleEnabled === 'function' && !pbs.core.isPbsModuleEnabled()) {
+      toast('Per-Project PBS module is disabled in Setup.', 'info');
+      return null;
+    }
     if (!gt || !gt.core || !gt.data || !gt.cpm) {
       toast('Gantt module is unavailable.', 'warning');
       return null;

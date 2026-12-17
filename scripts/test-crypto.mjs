@@ -300,4 +300,125 @@ forgedSplitEnv.auth.users.find(u => u.id === 'u_elena').financeKeySlot = elenaFo
 const forgedElenaRes = await ppDecryptWithUserCredentials(forgedSplitEnv, 'u_elena', 'ElenaSplit#1');
 assert.equal(forgedElenaRes.financeKey, '', 'Authenticated inner DB permissions override forged outer financeKeySlot');
 
-console.log('All 12 PulsePlanSecure AES-256-GCM, multi-user wrapped-key, Split-DEK & hardening tests passed.');
+// 13. Two-layer encrypted full-DB snapshot (pulseplan-snapshot-v2) with Split-DEK finance isolation
+const snapSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'js', '55-encrypted-snapshots-audit.js'), 'utf8');
+const snapLoader = new Function(`
+  ${src}
+  ${snapSrc}
+  return globalThis.__ppEncryptedSnapshotsAuditApi;
+`);
+const snapApi = snapLoader();
+
+const fullSampleDb = {
+  meta: { version: 3, revision: 12 },
+  settings: { currency: '€', retention: { maxDumpHistory: 15, maxChangeLog: 100, maxSnapshots: 10, autoPruneOnSave: true } },
+  departments: [{ id: 'd_eng', name: 'Engineering', code: 'ENG', defaultCapacity: 8, manager: 'Elena', lead: 'Alex', dayRate: 720 }],
+  projects: [{ id: 'p_nova', name: 'Nova', code: 'NVA', budgetDays: 100, budgetCost: 350000 }],
+  allocations: { 'd_eng::p_nova::2026-W47': 2.0 },
+  capacityOverrides: { 'd_eng::2026-W48': 6.0 },
+  comments: {},
+  milestones: [{ id: 'ms_1', title: 'CDR', projectId: 'p_nova', date: '2026-12-01', status: 'Pending' }],
+  snapshots: [],
+  externalCosts: [{ id: 'ext_1', projectId: 'p_nova', label: 'RF Consultant', amount: 18500, period: '' }],
+  changeLog: [
+    {
+      id: 'log_mix', timestamp: '2026-12-10T09:00:00Z', user: 'Admin', type: 'Department',
+      summary: 'Updated [ENG] Engineering', entity: '[ENG] Engineering',
+      details: [
+        { field: 'Lead', before: '—', after: 'Alex' },
+        { field: 'Day Rate', before: '€650/d', after: '€720/d', financial: true },
+      ],
+    },
+    {
+      id: 'log_fin', timestamp: '2026-12-10T09:05:00Z', user: 'Admin', type: 'Finance',
+      summary: 'Added external cost: RF Consultant (€18,500)', financial: true,
+      details: [{ field: 'External Cost', before: '—', after: '€18,500', financial: true }],
+    },
+  ],
+};
+const samplePbsDocs = {
+  p_nova: { schema: 'pulseplan-pbs-v1', projectId: 'p_nova', items: [{ id: 'i1', code: '1', name: 'Lidar', unitCost: 14500, qty: 2 }] },
+};
+const sampleGanttDocs = {
+  p_nova: { schema: 'pulseplan-gantt-v1', projectId: 'p_nova', tasks: [{ id: 'gt1', name: 'Build', durationDays: 10 }] },
+};
+
+const snapEnv = await snapApi.buildEncryptedSnapshotEnvelope(
+  fullSampleDb,
+  { id: 'sn_v2_test', name: 'Steering Baseline', pinned: true },
+  { mainKey: splitInit.mainDek, financeKey: splitInit.financeDek, includeFinance: true, pbsDocs: samplePbsDocs, ganttDocs: sampleGanttDocs }
+);
+assert.equal(snapEnv.format, 'pulseplan-snapshot-v2');
+assert.equal(snapEnv.hasFinanceLayer, true);
+assert.equal(snapEnv.splitFinanceKey, true);
+assert.ok(snapEnv.mainCipher && snapEnv.financeCipher, 'Snapshot envelope carries both encrypted layers');
+
+// Non-finance user decrypts mainCipher only (cannot decrypt financeCipher even if allowFinance:true passed with mainDek)
+const nonFinSnapDec = await snapApi.decryptSnapshotEnvelope(snapEnv, {
+  mainKey: splitElenaRes.masterPass,
+  financeKey: splitElenaRes.financeKey,
+  allowFinance: false,
+});
+assert.equal(nonFinSnapDec.hasFinanceDecrypted, false);
+assert.equal(nonFinSnapDec.db.departments[0].dayRate, 0, 'mainCipher strips department dayRate');
+assert.equal(nonFinSnapDec.db.projects[0].budgetCost, 0, 'mainCipher strips project budgetCost');
+assert.equal(nonFinSnapDec.db.externalCosts.length, 0, 'mainCipher strips externalCosts');
+assert.equal(nonFinSnapDec.pbsDocs.p_nova.items[0].unitCost, null, 'mainCipher strips PBS unitCost');
+assert.equal(nonFinSnapDec.ganttDocs.p_nova.tasks[0].name, 'Build', 'mainCipher preserves Gantt docs');
+assert.equal(nonFinSnapDec.db.changeLog.length, 1, 'mainCipher excludes pure Finance log entries');
+assert.equal(nonFinSnapDec.db.changeLog[0].details.length, 1, 'mainCipher strips financial detail rows');
+
+// Attempt with mainDek passed as financeKey fails AES-GCM authentication
+const forgedFinSnapDec = await snapApi.decryptSnapshotEnvelope(snapEnv, {
+  mainKey: splitElenaRes.masterPass,
+  financeKey: splitElenaRes.masterPass,
+  allowFinance: true,
+});
+assert.equal(forgedFinSnapDec.hasFinanceDecrypted, false, 'mainDek cannot decrypt Split-DEK financeCipher');
+
+// Finance-enabled user decrypts BOTH layers and recovers all financials + PBS unitCost
+const finSnapDec = await snapApi.decryptSnapshotEnvelope(snapEnv, {
+  mainKey: splitMarcoRes.masterPass,
+  financeKey: splitMarcoRes.financeKey,
+  allowFinance: true,
+});
+assert.equal(finSnapDec.hasFinanceDecrypted, true);
+assert.equal(finSnapDec.db.departments[0].dayRate, 720);
+assert.equal(finSnapDec.db.projects[0].budgetCost, 350000);
+assert.equal(finSnapDec.db.externalCosts[0].amount, 18500);
+assert.equal(finSnapDec.pbsDocs.p_nova.items[0].unitCost, 14500);
+assert.equal(finSnapDec.db.changeLog.length, 2);
+
+// 14. Two-layer encrypted Audit Log (pulseplan-auditlog-v1) preserves financeCipher across non-finance writes
+const logEnv = await snapApi.buildEncryptedAuditLogEnvelope(fullSampleDb.changeLog, {
+  mainKey: splitInit.mainDek,
+  financeKey: splitInit.financeDek,
+  includeFinance: true,
+});
+assert.equal(logEnv.format, 'pulseplan-auditlog-v1');
+const nonFinLogDec = await snapApi.decryptAuditLogEnvelope(logEnv, {
+  mainKey: splitElenaRes.masterPass,
+  financeKey: '',
+  allowFinance: false,
+});
+assert.equal(nonFinLogDec.entries.length, 1);
+assert.equal(nonFinLogDec.entries[0].details.length, 1);
+assert.ok(nonFinLogDec.preservedFinanceCipher, 'Non-finance read retains untouched financeCipher');
+
+// Non-finance user appends a non-financial entry while passing preservedFinanceCipher
+const nonFinUpdatedEnv = await snapApi.buildEncryptedAuditLogEnvelope(
+  [
+    { id: 'log_gantt', timestamp: '2026-12-11T10:00:00Z', user: 'Elena', type: 'Gantt', summary: '[NVA] Nova: Moved "Build"' },
+    ...nonFinLogDec.entries,
+  ],
+  { mainKey: splitElenaRes.masterPass, includeFinance: false, preservedFinanceCipher: nonFinLogDec.preservedFinanceCipher }
+);
+const finRecombined = await snapApi.decryptAuditLogEnvelope(nonFinUpdatedEnv, {
+  mainKey: splitMarcoRes.masterPass,
+  financeKey: splitMarcoRes.financeKey,
+  allowFinance: true,
+});
+assert.equal(finRecombined.entries.length, 3, 'Finance log history preserved when non-finance user appends an entry');
+assert.equal(finRecombined.entries.find(e => e.id === 'log_mix').details.length, 2, 'Financial detail patch recombines onto mixed entry');
+
+console.log('All 14 PulsePlanSecure AES-256-GCM, multi-user wrapped-key, Split-DEK, Snapshot v2 & Audit Log v1 tests passed.');

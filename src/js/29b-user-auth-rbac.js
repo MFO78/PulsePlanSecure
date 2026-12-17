@@ -591,6 +591,7 @@
       window.ppLockFinanceVaultSilently?.(true);
       window.ppClearPbsMemoryAndStopSync?.();
       window.ppClearGanttMemoryAndStopSync?.();
+      window.ppClearAuditSnapshotsMemoryAndStopSync?.();
       window.ppResetPeopleDirectoryMemory?.();
       window.ppClearMspMemoryAndStopSync?.();
     }
@@ -683,6 +684,9 @@
         if (typeof window !== 'undefined' && typeof window.ppFlushGanttBeforeLock === 'function') {
           try { await window.ppFlushGanttBeforeLock(); } catch (_e) {}
         }
+        if (typeof window !== 'undefined' && typeof window.ppFlushAuditSnapshotsBeforeLock === 'function') {
+          try { await window.ppFlushAuditSnapshotsBeforeLock(); } catch (_e) {}
+        }
       }
 
       // Encrypt an in-memory ciphertext-only envelope ONLY for intentional manual/inactivity sign-out when not skipped
@@ -699,6 +703,7 @@
         try { window.ppLockFinanceVaultSilently?.(true); } catch (_e) {}
         try { window.ppClearPbsMemoryAndStopSync?.(); } catch (_e) {}
         try { window.ppClearGanttMemoryAndStopSync?.(); } catch (_e) {}
+        try { window.ppClearAuditSnapshotsMemoryAndStopSync?.(); } catch (_e) {}
         try { window.ppResetPeopleDirectoryMemory?.(); } catch (_e) {}
         try { window.ppClearMspMemoryAndStopSync?.(); } catch (_e) {}
       }
@@ -873,6 +878,9 @@
         }
         if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
           try { await window.ppTryAutoReconnectGanttFolder({ allowPrompt: true, force: true }); } catch (_e) {}
+        }
+        if (typeof window.ppTryAutoReconnectAuditSnapshotsFolder === 'function') {
+          try { await window.ppTryAutoReconnectAuditSnapshotsFolder({ allowPrompt: true, force: true }); } catch (_e) {}
         }
       })();
     }
@@ -1209,6 +1217,13 @@
       }
     }
 
+    // Re-encrypt encrypted Snapshot & Audit Log files
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllAuditSnapshotFilesInFolder === 'function') {
+      try {
+        await window.ppReencryptAllAuditSnapshotFilesInFolder(oldMainEncKey, newMainEncKey, oldFinEncKey, newFinEncKey);
+      } catch (_e) {}
+    }
+
     ppApplyAuthenticatedSession('admin', null, ac.adminName);
     if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
     if (typeof renderAll === 'function') renderAll();
@@ -1285,6 +1300,12 @@
       } catch (_e) {}
     }
 
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllAuditSnapshotFilesInFolder === 'function') {
+      try {
+        await window.ppReencryptAllAuditSnapshotFilesInFolder(oldKey, init.mainDek, oldKey, init.financeDek);
+      } catch (_e) {}
+    }
+
     if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
     if (!silent) toast('Upgraded workspace to Split-DEK isolation (Main DB vs Finance Vault).', 'success');
     return { upgraded: true, resetUserCount, mainFileReencrypted: Boolean(diskRes.savedToDisk), financeResult, pbsResult, ganttResult };
@@ -1349,6 +1370,11 @@
       } catch (_e) {
         financeResult = { unlocked: false, reencryptedOnDisk: false, needsManualDownload: false, needsAttention: true };
       }
+    }
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllAuditSnapshotFilesInFolder === 'function') {
+      try {
+        await window.ppReencryptAllAuditSnapshotFilesInFolder(ppSyncPassphrase, ppSyncPassphrase, oldFinanceKey, newFinanceDek);
+      } catch (_e) {}
     }
 
     await persistAuthChangeToDisk({
@@ -3432,8 +3458,11 @@
     const pbsSub = document.getElementById('syncHeroPbsSub');
     const pbsBtn = document.getElementById('syncHeroPbsBtn');
     const canProjects = ppCanAccessTab('projects') || ppCanAccessTab('data');
-    if (pbsTile) pbsTile.classList.toggle('hidden', !canProjects);
-    if (canProjects && pbsTitle && pbsSub) {
+    const pbsCoreRef = typeof globalThis !== 'undefined' ? globalThis.__ppPbsV2?.core : null;
+    const pbsEnabled = !pbsCoreRef || typeof pbsCoreRef.isPbsModuleEnabled !== 'function' || pbsCoreRef.isPbsModuleEnabled();
+    const showPbsTile = canProjects && pbsEnabled;
+    if (pbsTile) pbsTile.classList.toggle('hidden', !showPbsTile);
+    if (showPbsTile && pbsTitle && pbsSub) {
       const pbsCore = typeof globalThis !== 'undefined' ? globalThis.__ppPbsV2?.core : null;
       const ps = pbsCore?.state || {};
       const dirName = ps.dirHandle?.name || '';
@@ -3515,10 +3544,50 @@
       }
     }
 
+    // Tile 5: Encrypted Snapshots & Audit Log Folder
+    const auditTile = document.getElementById('syncHeroAuditTile');
+    const auditBadge = document.getElementById('syncHeroAuditBadge');
+    const auditTitle = document.getElementById('syncHeroAuditTitle');
+    const auditSub = document.getElementById('syncHeroAuditSub');
+    const auditBtn = document.getElementById('syncHeroAuditBtn');
+    const auditSidecar = typeof window !== 'undefined' ? window.ppAuditLogSidecar : null;
+    const canAuditTile = ppCanAccessTab('sync') || ppCanAccessTab('health');
+    if (auditTile) auditTile.classList.toggle('hidden', !canAuditTile);
+    if (canAuditTile && auditTitle && auditSub && auditSidecar) {
+      const info = auditSidecar.getFolderSyncSummary();
+      const dirName = info.connected ? (info.folderName || 'Shared Folder') : '';
+      const remName = info.rememberedName || info.dbFolderName || '';
+      const dotCls = dirName ? 'pp-status-dot-ok' : (remName ? 'pp-status-dot-warn' : 'pp-status-dot-neutral');
+      auditTitle.innerHTML = `<span id="syncHeroAuditDot" class="pp-status-dot ${dotCls}" aria-hidden="true"></span><span class="truncate">${esc(dirName || remName || 'Not Linked')}</span>`;
+      if (auditBadge) {
+        auditBadge.textContent = dirName ? 'Encrypted Sync' : (info.rememberedName ? 'Reconnect' : 'In-Memory');
+        auditBadge.className = dirName
+          ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase whitespace-nowrap'
+          : (info.rememberedName
+              ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 uppercase whitespace-nowrap'
+              : 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap');
+      }
+      auditSub.textContent = dirName
+        ? `Storing encrypted snapshot backups & audit log in "${dirName}".`
+        : (info.rememberedName
+            ? `Remembered backups folder "${info.rememberedName}" — click once to resume sync.`
+            : (info.dbFolderName
+                ? `Team backups folder "${info.dbFolderName}" — link on this device to auto-sync.`
+                : 'Link a folder to store separate encrypted snapshot backups and the audit log file.'));
+      if (auditBtn) {
+        auditBtn.textContent = dirName ? 'Change Folder' : (info.rememberedName ? 'Reconnect Folder' : 'Link Backups Folder');
+        auditBtn.onclick = async () => {
+          if (!dirName && info.rememberedName) await auditSidecar.reconnectFolder();
+          else await auditSidecar.linkFolder();
+          ppRefreshSyncHubUI();
+        };
+      }
+    }
+
     const strip = document.querySelector('.pp-sync-strip');
     if (strip) {
-      const visibleCols = 1 + (canFin ? 1 : 0) + (canProjects ? 1 : 0) + (showGanttTile ? 1 : 0);
-      strip.style.gridTemplateColumns = visibleCols === 4 ? '' : `repeat(${visibleCols}, minmax(0, 1fr))`;
+      const visibleCols = 1 + (canFin ? 1 : 0) + (showPbsTile ? 1 : 0) + (showGanttTile ? 1 : 0) + (canAuditTile ? 1 : 0);
+      strip.style.setProperty('--pp-sync-cols', String(Math.min(5, Math.max(1, visibleCols))));
     }
   }
 

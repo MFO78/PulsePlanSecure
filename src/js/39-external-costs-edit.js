@@ -1031,6 +1031,8 @@
       }
 
       if (typeof pushUndoState === 'function') pushUndoState(`Edit external cost: ${newLabel}`);
+      const prevAmt = rec.amount;
+      const prevLabel = rec.label;
       rec.projectId = newProjId;
       rec.label = newLabel;
       rec.period = newPeriod;
@@ -1038,7 +1040,18 @@
 
       if (typeof recordChange === 'function') {
         const finVaultActive = Boolean(freshDb?.settings?.financeVault?.enabled);
-        recordChange('Finance', finVaultActive ? `Updated external cost: ${rec.label}` : `Updated external cost: ${rec.label} (${fmtMoney(rec.amount, freshDb)})`);
+        recordChange(
+          'Finance',
+          finVaultActive ? `Updated external cost: ${rec.label}` : `Updated external cost: ${rec.label} (${fmtMoney(rec.amount, freshDb)})`,
+          {
+            entity: rec.label,
+            financial: true,
+            details: [
+              ...(prevLabel !== rec.label ? [{ field: 'Label', before: prevLabel, after: rec.label }] : []),
+              { field: 'Amount', before: fmtMoney(prevAmt, freshDb), after: fmtMoney(rec.amount, freshDb), financial: true },
+            ],
+          }
+        );
       } else if (typeof touchDBAndSave === 'function') {
         touchDBAndSave();
       }

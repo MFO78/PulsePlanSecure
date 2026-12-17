@@ -1405,6 +1405,7 @@
         lines.push('', '---', '', `## [${d.code}] ${d.name}`);
         const metaBits = [];
         if (d.manager) metaBits.push(`**Manager:** ${d.manager}`);
+        if (d.lead) metaBits.push(`**Lead:** ${d.lead}`);
         metaBits.push(`**Check-In:** ${readinessLabel}`);
         lines.push(`- ${metaBits.join(' | ')}`);
         if (inc.fte) {

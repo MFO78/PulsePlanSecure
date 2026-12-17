@@ -111,6 +111,9 @@
 
   function computePbsMaterialCost(projectIds, pbsCache) {
     if (!canSeeFinance()) return { total: 0, itemCount: 0 };
+    if (globalThis.__ppPbsV2?.core && typeof globalThis.__ppPbsV2.core.isPbsModuleEnabled === 'function' && !globalThis.__ppPbsV2.core.isPbsModuleEnabled()) {
+      return { total: 0, itemCount: 0 };
+    }
     const cache = pbsCache || loadPbsCacheSafe();
     const idSet = new Set(projectIds || []);
     const treeApi = globalThis.__ppPbsV2 && globalThis.__ppPbsV2.tree;
@@ -204,16 +207,17 @@
 
     const uName = String(user.name || '').trim().toLowerCase();
     if (uName) {
-      const byExactMgr = depts.find(d => String(d.manager || '').trim().toLowerCase() === uName);
+      const deptLeadsAndMgrs = (d) => `${d.manager || ''},${d.lead || ''}`;
+      const byExactMgr = depts.find(d => String(d.manager || '').trim().toLowerCase() === uName || String(d.lead || '').trim().toLowerCase() === uName);
       if (byExactMgr) return byExactMgr;
       const byListedMgr = depts.find(d => {
-        const parts = String(d.manager || '').toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
+        const parts = deptLeadsAndMgrs(d).toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
         return parts.includes(uName);
       });
       if (byListedMgr) return byListedMgr;
       if (uName.length >= 2) {
         const partialMatches = depts.filter(d => {
-          const parts = String(d.manager || '').toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
+          const parts = deptLeadsAndMgrs(d).toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
           return parts.some(mgr => mgr.startsWith(uName + ' ') || mgr.endsWith(' ' + uName) || uName.startsWith(mgr + ' ') || uName.endsWith(' ' + mgr));
         });
         if (partialMatches.length === 1) return partialMatches[0];
@@ -1239,7 +1243,18 @@
         });
         if (typeof recordChange === 'function') {
           const finVaultActive = Boolean(db?.settings?.financeVault?.enabled);
-          recordChange('Finance', finVaultActive ? `Added external cost: ${label}` : `Added external cost: ${label} (${fmtMoney(amount, db)})`);
+          recordChange(
+            'Finance',
+            finVaultActive ? `Added external cost: ${label}` : `Added external cost: ${label} (${fmtMoney(amount, db)})`,
+            {
+              entity: label,
+              financial: true,
+              details: [
+                { field: 'External Cost', before: '—', after: fmtMoney(amount, db), financial: true },
+                ...(period ? [{ field: 'Period', before: '—', after: period }] : []),
+              ],
+            }
+          );
         }
         else if (typeof touchDBAndSave === 'function') touchDBAndSave();
         if (typeof showToast === 'function') showToast(`Saved external cost: ${label}`, 'success', { undoable: true });
@@ -1261,7 +1276,11 @@
             if (idx < 0) return;
             if (typeof pushUndoState === 'function') pushUndoState(`Remove external cost: ${curList[idx].label}`);
             const [removed] = curList.splice(idx, 1);
-            if (typeof recordChange === 'function') recordChange('Finance', `Removed external cost: ${removed.label}`);
+            if (typeof recordChange === 'function') recordChange('Finance', `Removed external cost: ${removed.label}`, {
+              entity: removed.label,
+              financial: true,
+              details: [{ field: 'External Cost', before: fmtMoney(removed.amount, db), after: 'Removed', financial: true }],
+            });
             else if (typeof touchDBAndSave === 'function') touchDBAndSave();
             if (typeof showToast === 'function') showToast(`Removed external cost: ${removed.label}`, 'info', { undoable: true });
             if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
@@ -1326,7 +1345,10 @@
           if (!matching.length) return;
           if (typeof pushUndoState === 'function') pushUndoState(`Remove ${matching.length} external cost${matching.length === 1 ? '' : 's'}`);
           db.externalCosts = curList.filter(c => !c || !idSet.has(c.id));
-          if (typeof recordChange === 'function') recordChange('Finance', `Removed ${matching.length} external cost entr${matching.length === 1 ? 'y' : 'ies'}`);
+          if (typeof recordChange === 'function') recordChange('Finance', `Removed ${matching.length} external cost entr${matching.length === 1 ? 'y' : 'ies'}`, {
+            financial: true,
+            details: matching.slice(0, 15).map(m => ({ field: m.label, before: fmtMoney(m.amount, db), after: 'Removed', financial: true })),
+          });
           else if (typeof touchDBAndSave === 'function') touchDBAndSave();
           if (typeof showToast === 'function') showToast(`Removed ${matching.length} external cost${matching.length === 1 ? '' : 's'}`, 'info', { undoable: true });
           if (typeof renderHealthDashboard === 'function') renderHealthDashboard();

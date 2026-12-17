@@ -73,6 +73,9 @@
 
   /* Same rule as computePbsMaterialCost in 30-health-burn-and-fixes.js, for one project. */
   function pbsCostForProject(projectId, cache) {
+    if (globalThis.__ppPbsV2?.core && typeof globalThis.__ppPbsV2.core.isPbsModuleEnabled === 'function' && !globalThis.__ppPbsV2.core.isPbsModuleEnabled()) {
+      return 0;
+    }
     const doc = (cache || loadPbsCacheSafe())[projectId];
     const items = doc && Array.isArray(doc.items) ? doc.items : [];
     if (!items.length) return 0;

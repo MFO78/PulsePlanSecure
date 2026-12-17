@@ -135,7 +135,9 @@
           });
         }
         const allowProjTools = canTab('projects') || canTab('data');
-        if (allowProjTools && globalThis.__ppPbsV2?.ui?.open) {
+        const pbsApi = globalThis.__ppPbsV2;
+        const pbsEnabled = Boolean(pbsApi?.ui?.open && (!pbsApi?.core?.isPbsModuleEnabled || pbsApi.core.isPbsModuleEnabled()));
+        if (allowProjTools && pbsEnabled) {
           items.push({
             id: `proj:pbs:${p.id}`,
             group: 'PBS Deliverables',
@@ -191,7 +193,9 @@
           id: `dept:${d.id}`,
           group: 'Departments',
           label: `Filter Dept: [${d.code}] ${d.name}`,
-          hint: d.manager ? `Manager: ${d.manager}` : 'Filter Roadmap to department',
+          hint: (d.manager || d.lead)
+            ? [d.manager ? `Manager: ${d.manager}` : '', d.lead ? `Lead: ${d.lead}` : ''].filter(Boolean).join(' · ')
+            : 'Filter Roadmap to department',
           run: () => {
             ui.filterDept = d.id;
             ui.activeTab = 'matrix';

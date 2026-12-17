@@ -164,6 +164,7 @@
           if (!ui.demoMode && typeof window !== 'undefined') {
             if (typeof window.ppClearPbsMemoryAndStopSync === 'function') window.ppClearPbsMemoryAndStopSync();
             if (typeof window.ppClearGanttMemoryAndStopSync === 'function') window.ppClearGanttMemoryAndStopSync();
+            if (typeof window.ppClearAuditSnapshotsMemoryAndStopSync === 'function') window.ppClearAuditSnapshotsMemoryAndStopSync();
           }
           ui.whatIfMode = false;
           whatIfDB = null;
@@ -203,6 +204,9 @@
             }
             if (typeof window.ppTryAutoReconnectGanttFolder === 'function') {
               window.ppTryAutoReconnectGanttFolder({ allowPrompt: false, force: true }).catch(() => {});
+            }
+            if (typeof window.ppTryAutoReconnectAuditSnapshotsFolder === 'function') {
+              window.ppTryAutoReconnectAuditSnapshotsFolder({ allowPrompt: false, force: true }).catch(() => {});
             }
           }
           const allocCount = Object.keys(migrated.allocations).length;
@@ -293,18 +297,25 @@
         return;
       }
       const db = getActiveDB();
-      const rows = ['"Timestamp","User","Category","Details"'];
-      (db.changeLog || []).forEach(l => {
+      const visibleLogs = typeof ppGetVisibleChangeLogEntries === 'function'
+        ? ppGetVisibleChangeLogEntries(db)
+        : (db.changeLog || []);
+      const rows = ['"Timestamp","User","Category","Summary","Field Details"'];
+      visibleLogs.forEach(l => {
         const safeSummary = typeof ppSanitizeChangeLogSummary === 'function'
           ? ppSanitizeChangeLogSummary(l.summary, l.type)
           : l.summary;
-        rows.push([l.timestamp, l.user, l.type, safeSummary].map(csvCell).join(','));
+        const visDetails = typeof ppFilterVisibleLogDetails === 'function'
+          ? ppFilterVisibleLogDetails(l)
+          : (Array.isArray(l.details) ? l.details : []);
+        const detailTxt = visDetails.map(d => `${d.field}: ${d.before || '—'} -> ${d.after || '—'}`).join('; ');
+        rows.push([l.timestamp, l.user, l.type, safeSummary, detailTxt].map(csvCell).join(','));
       });
       const csv = rows.join('\n');
       const fname = `pulseplan_changelog_${new Date().toISOString().slice(0, 10)}.csv`;
       const outcome = await shareOrDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), fname, 'text/csv', 'PulsePlan Change Log CSV');
       if (outcome !== 'cancelled') {
-        recordDumpEvent('CSV', fname, csv.length, `Change log (${(db.changeLog || []).length} entries)`);
+        recordDumpEvent('CSV', fname, csv.length, `Change log (${visibleLogs.length} entries)`);
         showToast(outcome === 'shared' ? 'Change Log CSV shared' : 'Change Log CSV exported', 'success');
       }
     }
@@ -2114,10 +2125,13 @@
           }
         }
 
-        if (opts.includeChangeLog && (db.changeLog || []).length > 0) {
+        const visiblePdfLogs = typeof ppGetVisibleChangeLogEntries === 'function'
+          ? ppGetVisibleChangeLogEntries(db)
+          : (db.changeLog || []);
+        if (opts.includeChangeLog && visiblePdfLogs.length > 0) {
           const limit = opts.changeLogLimit || 15;
-          const logs = db.changeLog.slice(0, limit);
-          currentY = drawSectionHeading(`Recent Change Log (Latest ${logs.length} of ${db.changeLog.length})`, 'Audit trail of recent allocation, capacity, and milestone updates.', currentY);
+          const logs = visiblePdfLogs.slice(0, limit);
+          currentY = drawSectionHeading(`Recent Change Log (Latest ${logs.length} of ${visiblePdfLogs.length})`, 'Audit trail of recent allocation, capacity, and milestone updates.', currentY);
           doc.autoTable({
             startY: currentY,
             head: [['Timestamp', 'User', 'Category', 'Change Details']],
@@ -2125,7 +2139,13 @@
               const safeSummary = typeof ppSanitizeChangeLogSummary === 'function'
                 ? ppSanitizeChangeLogSummary(l.summary, l.type)
                 : l.summary;
-              return [pdfSafeText(new Date(l.timestamp).toLocaleString()), pdfSafeText(l.user), pdfSafeText(l.type), pdfSafeText(safeSummary)];
+              const visDetails = typeof ppFilterVisibleLogDetails === 'function'
+                ? ppFilterVisibleLogDetails(l)
+                : [];
+              const detailSuffix = visDetails.length
+                ? ` [${visDetails.slice(0, 4).map(d => `${d.field}: ${d.before || '-'} -> ${d.after || '-'}`).join('; ')}${visDetails.length > 4 ? '; ...' : ''}]`
+                : '';
+              return [pdfSafeText(new Date(l.timestamp).toLocaleString()), pdfSafeText(l.user), pdfSafeText(l.type), pdfSafeText(safeSummary + detailSuffix)];
             }),
             margin: safeMargin,
             tableWidth: tableW,
