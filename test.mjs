@@ -16407,17 +16407,25 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
       const capNote = ppCaptureFacilitatorAction();
       const facNoteOk = Boolean(capNote && capNote.kind === 'note' && String(db.comments[getCommentKey('d1', 'p1', nowWk)] || '').includes('Meeting decision note'));
 
-      // 6. Triage modal width (max-w-xl), Full-Screen Expand/Restore toggle, Live auto-bullets on + Note textarea, and Inline Rolled Note outside Triage
+      // 6. Triage modal width (max-w-xl), Full-Screen Expand/Restore toggle, Dept color-coding, Live auto-bullets on + Note textarea, and Inline Rolled Note outside Triage
+      db.departments.push({ id: 'd2', code: 'OPS', name: 'Operations', fte: 3, dayRate: 450, color: '#0d9488', colorIdx: 1 });
+      db.allocationTasks.push({ id: 't_triage_d2', deptId: 'd2', projectId: 'p1', originWeek: prevWk, currentWeek: nowWk, text: 'Ops triage task', done: false, rollCount: 1, dropped: false });
       let capturedTriageWidth = '';
       let capturedTriageHtml = '';
       showModal = (html, widthCls) => { capturedTriageHtml = html || ''; capturedTriageWidth = widthCls || ''; };
-      ppOpenCarryOverTriageModal();
+      ui.filterDept = 'all';
+      ppOpenCarryOverTriageModal('all');
       const triageCompactOk = capturedTriageWidth === 'max-w-xl' && capturedTriageHtml.includes('id="ppTriageExpandBtn"') && capturedTriageHtml.includes('Expand');
+      const d1ColorExpected = (typeof PALETTE !== 'undefined' && Array.isArray(PALETTE) && PALETTE[0]) ? PALETTE[0] : '#4f46e5';
+      const triageDeptColorOk = capturedTriageHtml.includes('data-pp-triage-dept-color="' + d1ColorExpected + '"')
+        && capturedTriageHtml.includes('data-pp-triage-dept-color="#0d9488"')
+        && capturedTriageHtml.includes('border-left:4px solid #0d9488')
+        && capturedTriageHtml.includes('background-color:rgba(13,148,136,0.06)');
       ppTriageToggleExpand();
       const triageExpandedOk = capturedTriageWidth === 'pp-triage-expanded' && capturedTriageHtml.includes('Restore');
       ppTriageToggleExpand();
       const triageRestoredOk = capturedTriageWidth === 'max-w-xl' && capturedTriageHtml.includes('Expand');
-      const triageExpandOk = triageCompactOk && triageExpandedOk && triageRestoredOk;
+      const triageExpandOk = triageCompactOk && triageExpandedOk && triageRestoredOk && triageDeptColorOk;
 
       const createdStubs = [];
       document.createElement = (tag) => {
@@ -16534,7 +16542,7 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
   assert.equal(out.deptMatrixOk && out.projMatrixOk && out.mobDeptOk && out.mobProjOk, true, 'Desktop By-Dept/By-Project and Mobile cards render Quick Alloc pillbox beside + Add');
   assert.equal(out.quickAllocFteOk && out.adminQuickOk && out.quickBlockedInPresent, true, 'ppQuickInlineAllocate writes FTE allocations & Admin notes directly and respects presentationMode guard');
   assert.equal(out.facBarHasControls && out.facTaskOk && out.facNoteOk, true, 'Facilitator Quick Action bar includes lead/codes, Blocked toggle, and Task/Note capture');
-  assert.equal(out.triageCompactOk && out.triageExpandOk, true, 'Triage modal opens compact (max-w-xl) and toggles full-screen Expand / Restore');
+  assert.equal(out.triageCompactOk && out.triageExpandOk, true, 'Triage modal opens compact (max-w-xl), toggles full-screen Expand / Restore, and color-codes tasks by department');
   assert.equal(out.inlineNoteHasBulletAttr && out.inlineBulletLiveOk, true, 'Inline + Note textarea enables data-bullet-notes live auto-bullets');
   assert.equal(out.roadmapHasRollNote && out.healthHasRollAndBlockNote, true, 'Rolled & blocked open tasks expose inline Add rolled note and Add blocker note editors in Roadmap and Health');
   assert.equal(out.mobSheetHasWeeklyDelete && out.mobInlineTaskDeclutterOk && out.mobHealthAndBarsCompactOk, true, 'Mobile cards, inline tasks, Facilitator/Say-Do bars & Health tracker collapse secondary clutter cleanly');

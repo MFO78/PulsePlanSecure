@@ -781,14 +781,42 @@
     return null;
   }
 
+  function resolveTriageDeptColor(dept, deptIndex = 0) {
+    const fallbackPalette = (typeof PALETTE !== 'undefined' && Array.isArray(PALETTE) && PALETTE.length)
+      ? PALETTE
+      : ['#4f46e5', '#0d9488', '#d97706', '#e11d48', '#7c3aed', '#0284c7'];
+    const idxColor = dept && dept.colorIdx !== undefined
+      ? fallbackPalette[Math.abs(Number(dept.colorIdx) || 0) % fallbackPalette.length]
+      : fallbackPalette[deptIndex % fallbackPalette.length];
+    const raw = (dept && dept.color) || idxColor;
+    let hex = typeof sanitizeHexColor === 'function' ? sanitizeHexColor(raw, idxColor) : String(raw || '#4f46e5').trim();
+    if (/^#[0-9a-fA-F]{3}$/.test(hex)) {
+      hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) hex = '#4f46e5';
+    return hex;
+  }
+
+  function hexToRgbTuple(hex) {
+    const r = parseInt(hex.slice(1, 3), 16) || 0;
+    const g = parseInt(hex.slice(3, 5), 16) || 0;
+    const b = parseInt(hex.slice(5, 7), 16) || 0;
+    return [r, g, b];
+  }
+
   function renderCarryOverTriageBody() {
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return '';
     const depts = getSortedDeptsSafe(db);
     const deptMap = new Map(depts.map(d => [d.id, d]));
+    const deptIdxMap = new Map(depts.map((d, idx) => [d.id, idx]));
     const projMap = new Map((db.projects || []).map(p => [p.id, p]));
     const taskMap = new Map((db.allocationTasks || []).filter(Boolean).map(t => [t.id, t]));
     const useDept = _triageScopeDeptId && _triageScopeDeptId !== 'all' ? _triageScopeDeptId : null;
+    const isDark = Boolean(
+      (typeof ui !== 'undefined' && ui && ui.darkMode)
+      || (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('dark'))
+    );
     const pendingItems = ppGetCarryOverTriageItems(db, _triageScopeDeptId);
     const pendingIdSet = new Set(pendingItems.map(t => t.id));
 
@@ -823,9 +851,18 @@
           const rollCls = rCount >= 2 ? 'pp-task-roll-2' : 'pp-task-roll-1';
           const dec = _triageDecisions.get(t.id) || null;
           const style = getTriageDecisionStyle(dec, t);
+          const deptColor = resolveTriageDeptColor(d, deptIdxMap.get(t.deptId) || 0);
+          const deptTheme = typeof getFilledCardTheme === 'function'
+            ? getFilledCardTheme(deptColor)
+            : { bg: deptColor, text: '#ffffff' };
+          const [cr, cg, cb] = hexToRgbTuple(deptColor);
+          const useDeptTint = Boolean(d && !style && !t.blocked);
           const cardToneCls = style
             ? style.cardCls
             : (t.blocked ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-white');
+          const cardInlineStyle = useDeptTint
+            ? `background-color:rgba(${cr},${cg},${cb},${isDark ? '0.14' : '0.06'}); border-color:rgba(${cr},${cg},${cb},${isDark ? '0.38' : '0.28'}); border-left:4px solid ${deptColor};`
+            : `border-left:4px solid ${deptColor};`;
           const titleCls = style ? style.titleCls : 'text-slate-900';
           const rightControlsHtml = style
             ? `<div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -867,11 +904,11 @@
                    class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-200 bg-amber-50/40 text-slate-800" />
                </div>`;
 
-          return `<div data-pp-triage-row="${safeId}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} class="p-2.5 rounded-xl border ${cardToneCls} space-y-1.5 transition">
+          return `<div data-pp-triage-row="${safeId}" data-pp-triage-dept-color="${esc(deptColor)}" ${dec ? `data-pp-triage-decision="${esc(dec.action)}"` : ''} style="${cardInlineStyle}" class="p-2.5 rounded-xl border ${cardToneCls} space-y-1.5 transition">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
-                  ${d ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono font-bold">${esc(d.code)}</span>` : ''}
+                  ${d ? `<span class="px-1.5 py-0.5 rounded font-mono font-bold shadow-2xs" title="${esc(d.name)}" style="background-color:${esc(deptTheme.bg)}; color:${esc(deptTheme.text)};">${esc(d.code)}</span>` : ''}
                   ${p ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-bold">${esc(p.code)}</span>` : ''}
                   <span class="text-slate-500 font-mono">Origin ${esc(t.originWeek)} &rarr; ${esc(t.currentWeek)}</span>
                   ${rCount > 0 ? `<span class="pp-task-roll ${rollCls}">&#8635;${rCount}</span>` : ''}
