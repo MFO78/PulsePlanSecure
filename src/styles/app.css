@@ -4501,6 +4501,9 @@
         min-width: 0;
         max-width: 100%;
       }
+      #ppWeeklyFacilitatorBar:not(.is-mob-open) .pp-fac-capture-row {
+        display: none;
+      }
       .pp-wops-user-label {
         display: inline-block;
         max-width: 140px;

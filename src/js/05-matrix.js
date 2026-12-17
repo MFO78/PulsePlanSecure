@@ -412,10 +412,10 @@
               <div class="text-sm font-extrabold leading-snug break-words">${escapeHtml(hdrStart)} &rarr; ${escapeHtml(hdrEnd)} (${periods.length} ${ui.timeUnit}${periods.length === 1 ? '' : 's'})</div>
             </div>
             ${(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? '' : `<div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden shrink-0">
-              <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
-              <button type="button" aria-label="Earlier periods" onclick="shiftStartPeriod(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&lsaquo;</button>
+              <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="hidden sm:flex w-8 h-9 items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
+              <button type="button" aria-label="Earlier periods" onclick="shiftStartPeriod(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base sm:border-l sm:border-white/10">&lsaquo;</button>
               <button type="button" aria-label="Later periods" onclick="shiftStartPeriod(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&rsaquo;</button>
-              <button type="button" aria-label="Jump forward full interval" title="Jump forward ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm border-l border-white/10">&raquo;</button>
+              <button type="button" aria-label="Jump forward full interval" title="Jump forward ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(1)" class="hidden sm:flex w-8 h-9 items-center justify-center hover:bg-white/15 font-bold text-sm border-l border-white/10">&raquo;</button>
             </div>`}
           </div>
           <div class="space-y-3">
@@ -482,10 +482,10 @@
           <div class="flex items-center gap-2 shrink-0">
             <span class="text-base font-extrabold tabular-nums ${selPctCls}">${selPct}%</span>
             ${(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? '' : `<div class="inline-flex items-center rounded-xl bg-white/10 overflow-hidden">
-              <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
-              <button type="button" aria-label="Previous period" onclick="shiftMobileSelectedPeriod(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&lsaquo;</button>
+              <button type="button" aria-label="Jump back full interval" title="Jump back ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(-1)" class="hidden sm:flex w-8 h-9 items-center justify-center hover:bg-white/15 font-bold text-sm">&laquo;</button>
+              <button type="button" aria-label="Previous period" onclick="shiftMobileSelectedPeriod(-1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base sm:border-l sm:border-white/10">&lsaquo;</button>
               <button type="button" aria-label="Next period" onclick="shiftMobileSelectedPeriod(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-base border-l border-white/10">&rsaquo;</button>
-              <button type="button" aria-label="Jump forward full interval" title="Jump forward ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(1)" class="w-8 h-9 flex items-center justify-center hover:bg-white/15 font-bold text-sm border-l border-white/10">&raquo;</button>
+              <button type="button" aria-label="Jump forward full interval" title="Jump forward ${periods.length} ${ui.timeUnit}s" onclick="shiftStartByInterval(1)" class="hidden sm:flex w-8 h-9 items-center justify-center hover:bg-white/15 font-bold text-sm border-l border-white/10">&raquo;</button>
             </div>`}
           </div>
         </div>`;
@@ -573,7 +573,6 @@
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
                       <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
                         class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                     </div>
@@ -630,7 +629,6 @@
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
                       <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
                         class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
                     </div>
@@ -661,7 +659,6 @@
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
                     <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
                       class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                   </div>
@@ -705,15 +702,13 @@
                 ${mobileFixBtn}
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No allocations in this period.</p>'}
                 <div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
-                  <div class="grid grid-cols-4 gap-1.5">
+                  <div class="grid grid-cols-3 gap-1.5">
                     <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${selectedPk}', event)"
-                      class="min-h-[40px] px-1 rounded-xl bg-indigo-600 text-white text-[11px] font-bold truncate">+ Quick</button>
-                    <button type="button" onclick="openAllocationModal('${row.id}', '', '${selectedPk}')"
-                      class="min-h-[40px] px-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold truncate">+ Allocate</button>
+                      class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
                     <button type="button" onclick="openCapacityModal('${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold truncate">Capacity</button>
+                      class="min-h-[40px] px-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold truncate">Capacity</button>
                     <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-1 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold truncate">Notes</button>
+                      class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
                   </div>
                 </div>
               </div>
@@ -753,7 +748,6 @@
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
                       <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
                         class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                     </div>
@@ -797,7 +791,6 @@
                       ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
                       <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
                         class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
                     </div>
@@ -824,7 +817,6 @@
                     ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    ${isWeeklyOpsOrFacMobile && !ui.presentMode ? `<button type="button" data-pp-del-proj-alloc="1" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(selectedPk)}" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${selectedPk}')" class="h-8 px-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 transition" title="Delete whole project allocation (FTE, notes & tasks)">Delete</button>` : ''}
                     <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
                       class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
                   </div>
@@ -879,13 +871,11 @@
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No departments assigned in this period.</p>'}
                 ${msHtml}
                 <div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
-                  <div class="grid grid-cols-3 gap-1.5">
+                  <div class="grid grid-cols-2 gap-1.5">
                     <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${selectedPk}', event)"
-                      class="min-h-[40px] px-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
-                    <button type="button" onclick="openAllocationModal('', '${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold truncate">+ Assign Dept</button>
+                      class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
                     <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+                      class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
                   </div>
                 </div>
               </div>
@@ -907,44 +897,46 @@
            </div>`
         : '';
 
-      // Dedicated Milestones Card Section for Mobile By Department view
+      // Dedicated Milestones Card Section for Mobile By Department view (hidden when empty)
       let mobileMilestonesFieldHtml = '';
       if (ui.axis === 'department') {
         const periodMilestones = getVisibleMilestonesForDeptView(selectedPk, db, visibleProjs);
-        const msCards = periodMilestones.map(m => {
-          const p = db.projects.find(x => x.id === m.projectId);
-          const d = db.departments.find(x => x.id === m.deptId);
-          const drift = getMilestoneDriftDays(m);
-          const msSpotCls = spotlightId ? (spotlightId === m.projectId ? 'spotlight-active' : 'spotlight-dimmed') : '';
-          return `
-            <button type="button" onclick="openMilestoneModal('${m.id}')"
-              class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 text-xs font-bold flex flex-wrap items-center justify-between gap-1.5 text-left ${msSpotCls}">
-              <span class="min-w-0 break-words inline-flex items-center gap-1.5">
-                <span class="text-violet-600 shrink-0" aria-hidden="true">&#9670;</span>
-                ${p ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}" aria-hidden="true"></span>` : ''}
-                <span>${escapeHtml(m.title)}</span>
-              </span>
-              <span class="font-mono text-[11px] text-violet-700 shrink-0 flex items-center gap-1">
-                ${p ? `<span>[${escapeHtml(p.code)}]</span>` : ''}
-                ${d ? `<span class="px-1 rounded bg-white border border-violet-200 text-[10px]">${escapeHtml(d.code)}</span>` : ''}
-                <span>${escapeHtml(m.date)}</span>
-                ${drift > 0 ? `<span class="text-rose-600">+${drift}d</span>` : ''}
-              </span>
-            </button>`;
-        }).join('');
-        mobileMilestonesFieldHtml = `
-          <div data-mobile-milestones-field="1" class="bg-white rounded-2xl border border-violet-200 p-3 shadow-xs space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <span class="text-violet-600 font-bold" aria-hidden="true">&#9670;</span>
-                <span class="text-xs font-extrabold text-violet-900 uppercase tracking-wider">Milestones</span>
-                <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold tabular-nums">${periodMilestones.length}</span>
+        if (periodMilestones.length > 0) {
+          const msCards = periodMilestones.map(m => {
+            const p = db.projects.find(x => x.id === m.projectId);
+            const d = db.departments.find(x => x.id === m.deptId);
+            const drift = getMilestoneDriftDays(m);
+            const msSpotCls = spotlightId ? (spotlightId === m.projectId ? 'spotlight-active' : 'spotlight-dimmed') : '';
+            return `
+              <button type="button" onclick="openMilestoneModal('${m.id}')"
+                class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 text-xs font-bold flex flex-wrap items-center justify-between gap-1.5 text-left ${msSpotCls}">
+                <span class="min-w-0 break-words inline-flex items-center gap-1.5">
+                  <span class="text-violet-600 shrink-0" aria-hidden="true">&#9670;</span>
+                  ${p ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}" aria-hidden="true"></span>` : ''}
+                  <span>${escapeHtml(m.title)}</span>
+                </span>
+                <span class="font-mono text-[11px] text-violet-700 shrink-0 flex items-center gap-1">
+                  ${p ? `<span>[${escapeHtml(p.code)}]</span>` : ''}
+                  ${d ? `<span class="px-1 rounded bg-white border border-violet-200 text-[10px]">${escapeHtml(d.code)}</span>` : ''}
+                  <span>${escapeHtml(m.date)}</span>
+                  ${drift > 0 ? `<span class="text-rose-600">+${drift}d</span>` : ''}
+                </span>
+              </button>`;
+          }).join('');
+          mobileMilestonesFieldHtml = `
+            <div data-mobile-milestones-field="1" class="bg-white rounded-2xl border border-violet-200 p-3 shadow-xs space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-violet-600 font-bold" aria-hidden="true">&#9670;</span>
+                  <span class="text-xs font-extrabold text-violet-900 uppercase tracking-wider">Milestones</span>
+                  <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold tabular-nums">${periodMilestones.length}</span>
+                </div>
+                <button type="button" onclick="openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(selectedPk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')"
+                  class="px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 text-[11px] font-bold">+ Milestone</button>
               </div>
-              <button type="button" onclick="openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(selectedPk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')"
-                class="px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 text-[11px] font-bold">+ Milestone</button>
-            </div>
-            ${msCards || '<p class="text-[11px] text-slate-400 text-center py-1">No milestones scheduled in this period.</p>'}
-          </div>`;
+              ${msCards}
+            </div>`;
+        }
       }
 
       const facBarHost = document.getElementById('weeklyFacilitatorHost');
@@ -1003,6 +995,18 @@
       const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
       const nextHdr = formatPeriodHeader(nextPk, ui.timeUnit);
       const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12);
+      const isWeeklyOpsOrFac = Boolean(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode);
+      const deleteEntireBtnHtml = isWeeklyOpsOrFac && !ui.presentMode
+        ? `<button type="button" data-pp-mob-del-proj-alloc="1" onclick="document.getElementById('mobileCardActionSheet').close(); ppDeleteWholeProjectAllocation('${deptId}', '${projId}', '${periodKey}');"
+            class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
+            Delete Entire Allocation (FTE, notes &amp; tasks)
+          </button>`
+        : (alloc.hasData
+            ? `<button type="button" onclick="mobileRemoveAllocation('${deptId}', '${projId}', '${periodKey}')"
+                class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
+                Remove Allocation
+              </button>`
+            : '');
 
       body.innerHTML = `
         <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
@@ -1040,12 +1044,8 @@
                   class="min-h-[42px] rounded-xl bg-white border border-slate-300 text-slate-800 font-bold text-xs">Copy Here</button>
               </div>
             </div>
-
-            <button type="button" onclick="mobileRemoveAllocation('${deptId}', '${projId}', '${periodKey}')"
-              class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
-              Remove Allocation
-            </button>
           ` : ''}
+          ${deleteEntireBtnHtml}
         </div>`;
 
       if (typeof sheet.showModal === 'function') sheet.showModal();
@@ -3657,6 +3657,20 @@
 
       sel.addEventListener('change', (e) => { e.stopPropagation(); renderControlsForSelection(); });
       renderControlsForSelection();
+
+      const fullModalRow = document.createElement('div');
+      fullModalRow.className = 'flex items-center justify-end pt-0.5';
+      const fullModalBtn = document.createElement('button');
+      fullModalBtn.type = 'button';
+      fullModalBtn.className = 'text-[10.5px] font-bold text-indigo-600 hover:underline cursor-pointer';
+      fullModalBtn.textContent = 'Full allocate modal\u2026';
+      fullModalBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        box.remove();
+        openAllocationModal(isDeptAxis ? fixedRowId : '', isDeptAxis ? '' : fixedRowId, periodKey);
+      });
+      fullModalRow.appendChild(fullModalBtn);
+      box.appendChild(fullModalRow);
 
       slot.appendChild(box);
       const focusTarget = box.querySelector('select') || box.querySelector('input');

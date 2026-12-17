@@ -16338,11 +16338,40 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
 
       window.innerWidth = 390;
       ui.axis = 'department';
+      ui.mobileSelectedPeriod = nowWk;
+      ui.weeklyOpsFocusMode = true;
       renderMobileMatrixCards();
-      const mobDeptOk = mobileMatrixDeck.innerHTML.includes('ppOpenInlineQuickAlloc') && mobileMatrixDeck.innerHTML.includes('>+ Quick<');
+      const mobDeptHtml = mobileMatrixDeck.innerHTML;
+      const mobDeptOk = mobDeptHtml.includes('ppOpenInlineQuickAlloc')
+        && mobDeptHtml.includes('>+ Quick<')
+        && mobDeptHtml.includes('>Capacity<')
+        && mobDeptHtml.includes('>Notes<')
+        && !mobDeptHtml.includes('>+ Allocate<')
+        && !mobDeptHtml.includes('data-pp-del-proj-alloc="1"')
+        && !mobDeptHtml.includes('data-mobile-milestones-field="1"');
       ui.axis = 'project';
       renderMobileMatrixCards();
-      const mobProjOk = mobileMatrixDeck.innerHTML.includes('ppOpenInlineQuickAlloc') && mobileMatrixDeck.innerHTML.includes('>+ Quick<');
+      const mobProjHtml = mobileMatrixDeck.innerHTML;
+      const mobProjOk = mobProjHtml.includes('ppOpenInlineQuickAlloc')
+        && mobProjHtml.includes('>+ Quick<')
+        && mobProjHtml.includes('>Notes<')
+        && !mobProjHtml.includes('>+ Assign Dept<')
+        && !mobProjHtml.includes('data-pp-del-proj-alloc="1"');
+
+      // Mobile card action sheet carries Weekly Ops full delete button
+      const mobActionSheetEl = { shown: false, showModal() { this.shown = true; }, setAttribute() {} };
+      const mobActionBodyEl = { innerHTML: '' };
+      const savedGetByIdForSheet = document.getElementById;
+      document.getElementById = (id) => {
+        if (id === 'mobileCardActionSheet') return mobActionSheetEl;
+        if (id === 'mobileCardActionBody') return mobActionBodyEl;
+        return savedGetByIdForSheet(id);
+      };
+      openMobileCardActionSheet('d1', 'p1', nowWk);
+      document.getElementById = savedGetByIdForSheet;
+      const mobSheetHasWeeklyDelete = mobActionSheetEl.shown && mobActionBodyEl.innerHTML.includes("ppDeleteWholeProjectAllocation('d1', 'p1', '" + nowWk + "')");
+
+      ui.weeklyOpsFocusMode = false;
       window.innerWidth = 1440;
       ui.axis = 'department';
 
@@ -16424,14 +16453,24 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
 
       // Rolled open task shows inline Add rolled note... in both Roadmap & Health outside of Triage
       db.allocationTasks.push({ id: 't_rolled_note', deptId: 'd1', projectId: 'p1', originWeek: prevWk, currentWeek: prevWk, text: 'Rolled check item', done: false, rollCount: 0, dropped: false, blocked: true });
+      db.allocationTasks.push({ id: 't_populated_blk', deptId: 'd1', projectId: 'p1', originWeek: nowWk, currentWeek: nowWk, text: 'Waiting vendor key', done: false, rollCount: 0, dropped: false, blocked: true, blockerNote: 'Vendor ETA Fri' });
       ppAutoRolloverAllocationTasks(db, nowWk);
       const rolledCellHtml = ppRenderInlineCellTasksHtml('d1', 'p1', nowWk, ppGetCellTasks('d1', 'p1', nowWk, 'week', db, nowWk), null, false, false);
       const roadmapHasRollNote = rolledCellHtml.includes('ppOpenInlineTaskRollNote') && rolledCellHtml.includes('Add rolled note...');
+      const mobInlineTaskDeclutterOk = rolledCellHtml.includes('pp-task-mob-more-btn')
+        && rolledCellHtml.includes('pp-task-empty-prompt')
+        && !rolledCellHtml.includes('pp-task-empty-prompt" data-task-id="t_populated_blk"');
       const healthRolledHtml = ppRenderHealthTasksWidget(db, [prevWk, nowWk], db.departments, db.projects);
       const healthHasRollAndBlockNote = healthRolledHtml.includes('ppOpenInlineTaskRollNote')
         && healthRolledHtml.includes('Add rolled note...')
         && healthRolledHtml.includes('ppOpenInlineTaskBlockerNote')
         && healthRolledHtml.includes('Add blocker note...');
+      const mobHealthAndBarsCompactOk = facBarHtml.includes('id="ppFacCapMobToggle"')
+        && facBarHtml.includes('pp-fac-capture-row')
+        && healthRolledHtml.includes('id="ppHealthMobToolsBtn"')
+        && healthRolledHtml.includes('[ENG]')
+        && healthRolledHtml.includes('[PRJ1]')
+        && ppRenderWeeklyTaskSummaryBar(db, [prevWk, nowWk], db.departments, db.projects).includes('id="ppMobSayDoToggle"');
 
       return {
         hasInlineTaskPills,
@@ -16457,6 +16496,9 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
         inlineBulletLiveOk,
         roadmapHasRollNote,
         healthHasRollAndBlockNote,
+        mobSheetHasWeeklyDelete,
+        mobInlineTaskDeclutterOk,
+        mobHealthAndBarsCompactOk,
       };
     } finally {
       liveDB = prevLive;
@@ -16488,6 +16530,7 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
   assert.equal(out.triageCompactOk, true, 'Triage modal opens with compact max-w-xl width');
   assert.equal(out.inlineNoteHasBulletAttr && out.inlineBulletLiveOk, true, 'Inline + Note textarea enables data-bullet-notes live auto-bullets');
   assert.equal(out.roadmapHasRollNote && out.healthHasRollAndBlockNote, true, 'Rolled & blocked open tasks expose inline Add rolled note and Add blocker note editors in Roadmap and Health');
+  assert.equal(out.mobSheetHasWeeklyDelete && out.mobInlineTaskDeclutterOk && out.mobHealthAndBarsCompactOk, true, 'Mobile cards, inline tasks, Facilitator/Say-Do bars & Health tracker collapse secondary clutter cleanly');
 });
 
 let passed = 0;

@@ -1801,7 +1801,7 @@
 
   <!-- Sheet 2: Mobile Quick Actions (+) -->
   <dialog id="mobileQuickAddSheet" aria-labelledby="mobileQuickAddTitle" class="mobile-sheet" onclick="if(event.target === this) this.close()">
-    <div class="p-4 mobile-sheet-body space-y-3 text-xs">
+    <div class="p-4 mobile-sheet-body space-y-2.5 text-xs">
       <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
       <div class="flex items-center justify-between">
         <h2 id="mobileQuickAddTitle" class="text-base font-extrabold text-slate-900">Quick Actions</h2>
@@ -1811,66 +1811,49 @@
       <!-- Mobile Undo / Redo Parity -->
       <div class="grid grid-cols-2 gap-2">
         <button id="mBtnUndo" type="button" disabled onclick="document.getElementById('mobileQuickAddSheet').close(); undoLastChange();"
-          class="min-h-[42px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 disabled:opacity-35 font-bold text-xs flex items-center justify-center gap-1.5 min-w-0">
+          class="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 disabled:opacity-35 font-bold text-xs flex items-center justify-center gap-1.5 min-w-0">
           <span aria-hidden="true">&#8630;</span>
           <span id="mBtnUndoLabel" class="truncate">Undo</span>
         </button>
         <button id="mBtnRedo" type="button" disabled onclick="document.getElementById('mobileQuickAddSheet').close(); redoLastChange();"
-          class="min-h-[42px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 disabled:opacity-35 font-bold text-xs flex items-center justify-center gap-1.5 min-w-0">
+          class="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 disabled:opacity-35 font-bold text-xs flex items-center justify-center gap-1.5 min-w-0">
           <span aria-hidden="true">&#8631;</span>
           <span id="mBtnRedoLabel" class="truncate">Redo</span>
         </button>
       </div>
-      <div class="grid grid-cols-1 gap-2">
-        <button id="mobileQuickCmdBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); if (typeof openCommandPalette === 'function') openCommandPalette();"
-          class="w-full min-h-[44px] px-4 rounded-xl bg-slate-50 border border-slate-200 hover:bg-indigo-50 text-slate-800 font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">Quick Jump &amp; Search</span>
-          <span class="text-xs text-indigo-600 shrink-0">Projects / Actions</span>
-        </button>
-        <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); openAllocationModal('', '', getMobileSelectedPeriod());"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">+ Allocate Manpower</span>
-          <span class="text-xs opacity-80 shrink-0">FTE / Days / Hrs</span>
-        </button>
-        <button id="mProjectsQuickBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); switchTab('projects');"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">Open Projects (PBS &amp; Gantt)</span>
-          <span class="text-xs text-teal-700 shrink-0">Deliverables</span>
-        </button>
+      <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); openAllocationModal('', '', getMobileSelectedPeriod());"
+        class="w-full min-h-[46px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center justify-between gap-2 transition">
+        <span class="truncate">+ Allocate Manpower</span>
+        <span class="text-xs opacity-80 shrink-0">FTE / Days / Hrs</span>
+      </button>
+      <div class="grid grid-cols-2 gap-2">
         <button id="mWeeklyOpsQuickBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); if (typeof ppToggleWeeklyOps === 'function') ppToggleWeeklyOps();"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-sm flex items-center justify-between gap-2 transition">
+          class="min-h-[44px] px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-xs flex items-center justify-center text-center transition">
           <span id="mWeeklyOpsQuickLabel" class="truncate">Weekly Ops Focus</span>
-          <span class="text-xs text-indigo-700 shrink-0">Last + This Wk</span>
         </button>
         <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); openMilestoneModal('', '', getPeriodMidDateISO(getMobileSelectedPeriod(), ui.timeUnit));"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 font-bold text-sm flex items-center justify-between gap-2 transition">
+          class="min-h-[44px] px-3 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 font-bold text-xs flex items-center justify-center text-center transition">
           <span class="truncate">&#9670; Add Milestone</span>
-          <span class="text-xs text-violet-700 shrink-0">Delivery date</span>
+        </button>
+        <button id="mobileQuickCmdBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); if (typeof openCommandPalette === 'function') openCommandPalette();"
+          class="min-h-[44px] px-3 rounded-xl bg-slate-50 border border-slate-200 hover:bg-indigo-50 text-slate-800 font-bold text-xs flex items-center justify-center text-center transition">
+          <span class="truncate">Quick Jump</span>
         </button>
         <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); copyExecutiveBriefing();"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">Copy Executive Briefing</span>
-          <span class="text-xs text-indigo-700 shrink-0">Email / Slack</span>
+          class="min-h-[44px] px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-xs flex items-center justify-center text-center transition">
+          <span class="truncate">Exec Briefing</span>
         </button>
         <button id="mobileQuickSaveSnapBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); openSnapshotModal();"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">Save Baseline Snapshot</span>
-          <span class="text-xs text-slate-500 shrink-0">Freeze plan</span>
+          class="min-h-[44px] px-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center text-center transition">
+          <span class="truncate">Save Snapshot</span>
         </button>
         <button type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); openExportPdfModal();"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">Export Colorful PDF Report</span>
-          <span class="text-xs text-rose-600 shrink-0">A4 PDF</span>
+          class="min-h-[44px] px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold text-xs flex items-center justify-center text-center transition">
+          <span class="truncate">Export PDF</span>
         </button>
         <button id="mobileQuickShareJsonBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); downloadJsonBackup();"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-between gap-2 transition">
+          class="col-span-2 min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center text-center transition">
           <span class="truncate">Share / Backup JSON File</span>
-          <span class="text-xs text-slate-500 shrink-0">Drive / Files</span>
-        </button>
-        <button id="mPwaInstallBtn" type="button" onclick="document.getElementById('mobileQuickAddSheet').close(); promptPwaInstall();"
-          class="w-full min-h-[48px] px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-sm flex items-center justify-between gap-2 transition">
-          <span class="truncate">Install PulsePlan App</span>
-          <span id="mPwaInstallChip" class="text-xs text-indigo-700 shrink-0">Offline PWA</span>
         </button>
       </div>
     </div>

@@ -24,6 +24,8 @@
   };
   const healthSessionCheckedTaskIds = new Set();
   let lastHealthWidgetCtx = null;
+  let mobileSayDoExpanded = false;
+  let healthMobToolsOpen = false;
 
   function injectTaskStyles() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -128,6 +130,19 @@
       .pp-ht-trend-bar { width: 100%; border-radius: .3rem .3rem 0 0; min-height: 3px; transition: height .18s ease; }
       .pp-ht-sec-hdr { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .55rem; border-radius: .65rem; background: #f8fafc; border: 1px solid #e2e8f0; }
       html.dark .pp-ht-sec-hdr, body.dark .pp-ht-sec-hdr { background: rgba(15, 23, 42, .55); border-color: #334155; }
+      .pp-task-mob-more-btn { display: none; }
+      @media (max-width: 767px) {
+        .pp-task-mob-more-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: .35rem; font-size: 13px; line-height: 1; font-weight: 800; color: inherit; opacity: .55; background: transparent; border: 0; flex-shrink: 0; cursor: pointer; }
+        .pp-task-row:not(.is-mob-actions-open) .pp-task-actions { display: none; }
+        .pp-task-row:not(.is-mob-actions-open) .pp-task-empty-prompt { display: none; }
+        .pp-task-row.is-mob-actions-open .pp-task-mob-more-btn { opacity: 1; background: rgba(79, 70, 229, .14); }
+        #ppWeeklyTaskBar { padding: .42rem .65rem; }
+        #ppWeeklyTaskBar:not(.is-mob-open):not(.has-active-filter) .pp-saydo-mob-extra { display: none !important; }
+        html.pp-weekly-ops-focus #ppWeeklyTaskBar, html.pp-facilitator-focus #ppWeeklyTaskBar { display: none !important; }
+      }
+      @media (max-width: 639px) {
+        #ppHealthTasksCard:not(.is-mob-tools-open) .pp-ht-mob-tools { display: none !important; }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -818,13 +833,17 @@
       const actionsHtml = actionPills ? `<span class="pp-task-actions">${actionPills}</span>` : '';
       const blockerLineHtml = (t.blocked && !t.done && !t.dropped)
         ? (!isLocked
-            ? `<button type="button" class="pp-task-blocker-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`
+            ? `<button type="button" class="pp-task-blocker-line${t.blockerNote ? '' : ' pp-task-empty-prompt'}" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`
             : (t.blockerNote ? `<span class="pp-task-blocker-line">&#9888; ${escapeHtml(t.blockerNote)}</span>` : ''))
         : '';
       const rollNoteLineHtml = (!t.done && !t.dropped && ((Number(t.rollCount) || 0) > 0 || Boolean(t.carryReason)))
         ? (!isLocked
-            ? `<button type="button" class="pp-task-reason-line" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`
+            ? `<button type="button" class="pp-task-reason-line${t.carryReason ? '' : ' pp-task-empty-prompt'}" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`
             : (t.carryReason ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''))
+        : '';
+      const hasMobTaskEdit = Boolean(actionPills || (t.blocked && !t.blockerNote && !t.done && !t.dropped && !isLocked) || (!t.done && !t.dropped && !t.carryReason && (Number(t.rollCount) || 0) > 0 && !isLocked));
+      const mobTaskMoreBtnHtml = hasMobTaskEdit
+        ? `<button type="button" class="pp-task-mob-more-btn" aria-expanded="false" aria-label="Task actions" title="Owner, Block, Drop or notes" onclick="ppToggleMobileTaskActions(this, event)" onmousedown="event.stopPropagation()">&#8943;</button>`
         : '';
       const statusTip = t.dropped
         ? 'Dropped task (will not roll over)'
@@ -841,6 +860,7 @@
           ${metaHtml}
           ${actionsHtml}
         </span>
+        ${mobTaskMoreBtnHtml}
       </div>`;
     }).join('');
 
@@ -935,26 +955,36 @@
           class="pp-saydo-pill pp-saydo-filter" style="background:#fffbeb;color:#92400e;border-color:#fcd34d">Triage (${triageTotal})</button>`
       : '';
 
-    return `<div id="ppWeeklyTaskBar" class="pp-saydo-bar" role="region" aria-label="Weekly meeting task completion summary">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wide text-[10px]">&#9745; Weekly Tasks (Say-Do)</span>
-        <span class="font-extrabold tabular-nums" title="${escapeHtml(basisLabel)}">${escapeHtml(basisLabel)}: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
-        <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stats.sayDoPct}" style="width:74px;height:7px;border-radius:9999px;background:#e2e8f0;overflow:hidden"><div style="width:${stats.sayDoPct}%;height:100%;background:${barColor}"></div></div>
-        ${secondaryWeekPill}
-        ${stats.open > 0 ? `<span class="pp-saydo-pill" style="background:#f1f5f9;color:#334155">${stats.open} open</span>` : ''}
-        ${stats.missedOut > 0 ? `<span class="pp-saydo-pill pp-task-missed-badge" title="Tasks planned in this visible window that were not performed and rolled forward">&#8618; ${stats.missedOut} missed</span>` : ''}
-        ${stats.rolledOpen > 0 ? `<span class="pp-saydo-pill pp-task-roll-1" title="Unchecked tasks automatically rolled from previous weeks">&#8635; ${stats.rolledOpen} rolled</span>` : ''}
-        ${stats.agingOpen > 0 ? `<span class="pp-saydo-pill pp-task-roll-2" title="Tasks rolled 2 or more consecutive weeks — review blockers">&#9888; ${stats.agingOpen} aging (&ge;2&times;)</span>` : ''}
-        ${stats.blockedOpen > 0 ? `<span class="pp-saydo-pill pp-task-blocked-pill" title="Blocked open tasks requiring escalation or decision">${stats.blockedOpen} blocked</span>` : ''}
+    const sayDoBarCls = `pp-saydo-bar${mobileSayDoExpanded ? ' is-mob-open' : ''}${activeFilter !== 'all' ? ' has-active-filter' : ''}`;
+    const mobToggleLabel = activeFilter !== 'all' ? `Filter: ${activeFilter}` : 'Filters';
+
+    return `<div id="ppWeeklyTaskBar" class="${sayDoBarCls}" role="region" aria-label="Weekly meeting task completion summary">
+      <div class="flex flex-wrap items-center justify-between gap-2 w-full md:w-auto">
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span class="font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wide text-[10px]">&#9745; Weekly Tasks (Say-Do)</span>
+          <span class="font-extrabold tabular-nums" title="${escapeHtml(basisLabel)}"><span class="hidden md:inline">${escapeHtml(basisLabel)}: </span>${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
+          <div class="pp-saydo-mob-extra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stats.sayDoPct}" style="width:74px;height:7px;border-radius:9999px;background:#e2e8f0;overflow:hidden"><div style="width:${stats.sayDoPct}%;height:100%;background:${barColor}"></div></div>
+          ${secondaryWeekPill ? `<span class="pp-saydo-mob-extra">${secondaryWeekPill}</span>` : ''}
+          ${stats.open > 0 ? `<span class="pp-saydo-pill" style="background:#f1f5f9;color:#334155">${stats.open} open</span>` : ''}
+          ${stats.missedOut > 0 ? `<span class="pp-saydo-pill pp-task-missed-badge pp-saydo-mob-extra" title="Tasks planned in this visible window that were not performed and rolled forward">&#8618; ${stats.missedOut} missed</span>` : ''}
+          ${stats.rolledOpen > 0 ? `<span class="pp-saydo-pill pp-task-roll-1" title="Unchecked tasks automatically rolled from previous weeks">&#8635; ${stats.rolledOpen} rolled</span>` : ''}
+          ${stats.agingOpen > 0 ? `<span class="pp-saydo-pill pp-task-roll-2 pp-saydo-mob-extra" title="Tasks rolled 2 or more consecutive weeks — review blockers">&#9888; ${stats.agingOpen} aging (&ge;2&times;)</span>` : ''}
+          ${stats.blockedOpen > 0 ? `<span class="pp-saydo-pill pp-task-blocked-pill" title="Blocked open tasks requiring escalation or decision">${stats.blockedOpen} blocked</span>` : ''}
+        </div>
+        <div class="md:hidden flex items-center gap-1 shrink-0">
+          ${triageBtnHtml}
+          <button id="ppMobSayDoToggle" type="button" aria-expanded="${mobileSayDoExpanded ? 'true' : 'false'}" onclick="ppToggleMobileSayDoBar()"
+            class="pp-saydo-pill pp-saydo-filter">${escapeHtml(mobToggleLabel)} &#9662;</button>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter roadmap by tasks">
+      <div class="pp-saydo-mob-extra flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter roadmap by tasks">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Meeting Filter:</span>
         ${filterBtn('all', 'All')}
         ${filterBtn('hasTasks', 'Has Tasks')}
         ${filterBtn('open', 'Open Only')}
         ${filterBtn('rolled', '&#8635; Rolled Only')}
         ${filterBtn('blocked', 'Blocked')}
-        ${triageBtnHtml}
+        <span class="hidden md:inline-flex">${triageBtnHtml}</span>
       </div>
     </div>`;
   }
@@ -1021,6 +1051,34 @@
     if (deptId && typeof ppRecordDeptCheckIn === 'function') {
       ppRecordDeptCheckIn(deptId, db);
     }
+  }
+
+  function ppToggleMobileSayDoBar() {
+    mobileSayDoExpanded = !mobileSayDoExpanded;
+    const bar = typeof document !== 'undefined' ? document.getElementById('ppWeeklyTaskBar') : null;
+    if (bar) bar.classList.toggle('is-mob-open', mobileSayDoExpanded);
+    const btn = typeof document !== 'undefined' ? document.getElementById('ppMobSayDoToggle') : null;
+    if (btn) btn.setAttribute('aria-expanded', mobileSayDoExpanded ? 'true' : 'false');
+    return mobileSayDoExpanded;
+  }
+
+  function ppToggleMobileTaskActions(btn, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (!btn || typeof btn.closest !== 'function') return false;
+    const row = btn.closest('.pp-task-row');
+    if (!row) return false;
+    const open = row.classList.toggle('is-mob-actions-open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    return open;
+  }
+
+  function ppHealthToggleMobTools() {
+    healthMobToolsOpen = !healthMobToolsOpen;
+    const card = typeof document !== 'undefined' ? document.getElementById('ppHealthTasksCard') : null;
+    if (card) card.classList.toggle('is-mob-tools-open', healthMobToolsOpen);
+    const btn = typeof document !== 'undefined' ? document.getElementById('ppHealthMobToolsBtn') : null;
+    if (btn) btn.setAttribute('aria-expanded', healthMobToolsOpen ? 'true' : 'false');
+    return healthMobToolsOpen;
   }
 
   /* ---------- Direct Interactive Actions ---------- */
@@ -2035,7 +2093,7 @@
     return { nowWk, allStats, openTasks, filteredOpen, filteredOpenForCsv, peopleLookup, deptMap, projMap };
   }
 
-  function renderHealthTaskMainCellHtml(t, isLocked) {
+  function renderHealthTaskMainCellHtml(t, isLocked, d, p) {
     const safeId = escapeHtml(t.id);
     const blkPill = t.blocked && !t.done
       ? `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`
@@ -2060,18 +2118,29 @@
     const subNotesHtml = notesParts.length
       ? `<div class="text-[10.5px] leading-snug mt-0.5 flex flex-wrap gap-x-2">${notesParts.join('')}</div>`
       : '';
+    const wkShort = String(t.currentWeek || '').split('-')[1] || t.currentWeek || '';
+    const origShort = String(t.originWeek || '').split('-')[1] || t.originWeek || '';
+    const wkTagMob = isRolled && origShort && origShort !== wkShort ? `${escapeHtml(origShort)}&rarr;${escapeHtml(wkShort)}` : escapeHtml(wkShort);
+    const mobCtxParts = [];
+    if (d) mobCtxParts.push(`[${escapeHtml(d.code)}]`);
+    if (p) mobCtxParts.push(`[${escapeHtml(p.code)}]`);
+    if (wkTagMob) mobCtxParts.push(wkTagMob);
+    const mobCtxHtml = mobCtxParts.length
+      ? `<div class="sm:hidden text-[10px] font-mono font-semibold text-slate-400 mt-0.5">${mobCtxParts.join(' &middot; ')}</div>`
+      : '';
     const cbHtml = !isLocked
       ? `<input type="checkbox" class="pp-task-cb mt-0.5" ${t.done ? 'checked' : ''} data-task-id="${safeId}" onchange="ppHealthToggleTaskDone(this.dataset.taskId)" aria-label="${t.done ? 'Reopen task' : 'Mark task done'}: ${escapeHtml(t.text)}" />`
       : '';
     const txtCls = t.done ? 'font-semibold line-through opacity-65 text-slate-500 dark:text-slate-400 break-words' : 'font-semibold text-slate-800 dark:text-slate-100 break-words';
     return `<td class="py-1.5 pr-2 align-top" data-sort-value="${escapeHtml(t.text)}">
-      <div class="flex items-start gap-1.5 min-w-[180px]">
+      <div class="flex items-start gap-1.5 min-w-[140px] sm:min-w-[180px]">
         ${cbHtml}
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="${txtCls}">${escapeHtml(t.text)}</span>
             ${blkPill}
           </div>
+          ${mobCtxHtml}
           ${subNotesHtml}
         </div>
       </div>
@@ -2260,7 +2329,7 @@
         <td class="py-1.5 pr-2 whitespace-nowrap" data-sort-value="${r.sayDoDenominator > 0 ? r.sayDoPct : -1}">${sayDoBadge}</td>
         <td class="py-1.5 pr-2 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100" data-sort-value="${r.open}">${r.open}</td>
         <td class="py-1.5 pr-2 text-right font-semibold tabular-nums ${r.rolledOpen > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'}" data-sort-value="${r.rolledOpen}">${r.rolledOpen}</td>
-        <td class="py-1.5 pr-2 text-right font-semibold tabular-nums ${r.agingOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.agingOpen}">${r.agingOpen}</td>
+        <td class="hidden sm:table-cell py-1.5 pr-2 text-right font-semibold tabular-nums ${r.agingOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.agingOpen}">${r.agingOpen}</td>
         <td class="py-1.5 text-right font-semibold tabular-nums ${r.blockedOpen > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400'}" data-sort-value="${r.blockedOpen}">${r.blockedOpen}</td>
       </tr>`;
     }).join('');
@@ -2271,7 +2340,7 @@
     const ownersSectionHtml = showOwnersSec ? `<div class="space-y-1.5">
       <div class="pp-ht-sec-hdr">
         <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">By Owner — Execution &amp; Open WIP (${ownerRows.length})</span>
-        <span class="text-[10px] text-slate-400">Click an owner to filter tasks below</span>
+        <span class="hidden sm:inline text-[10px] text-slate-400">Click an owner to filter tasks below</span>
       </div>
       <div class="overflow-x-auto max-h-[280px] overflow-y-auto">
         <table data-pp-health-tasks-table="owners" class="w-full text-xs text-left">
@@ -2281,7 +2350,7 @@
               <th class="pb-1.5 pr-2">Window Say-Do</th>
               <th class="pb-1.5 pr-2 text-right">Open WIP</th>
               <th class="pb-1.5 pr-2 text-right">Rolled</th>
-              <th class="pb-1.5 pr-2 text-right">Aging (&ge;2&times;)</th>
+              <th class="hidden sm:table-cell pb-1.5 pr-2 text-right">Aging (&ge;2&times;)</th>
               <th class="pb-1.5 text-right">Blocked</th>
             </tr>
           </thead>
@@ -2302,11 +2371,11 @@
         ? 'border-t border-slate-100 dark:border-slate-700 bg-emerald-50/40 dark:bg-emerald-950/20'
         : 'border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/50';
       return `<tr class="${rowCls}">
-        ${renderHealthTaskMainCellHtml(t, isLocked)}
+        ${renderHealthTaskMainCellHtml(t, isLocked, d, p)}
         ${renderHealthTaskOwnerCellHtml(t, db, peopleLookup, isLocked)}
-        <td class="py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
-        <td class="py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
-        <td class="py-1.5 pr-2 align-top font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap" data-sort-value="${escapeHtml(t.currentWeek)}">${weekCellHtml}</td>
+        <td class="hidden sm:table-cell py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
+        <td class="hidden sm:table-cell py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
+        <td class="hidden sm:table-cell py-1.5 pr-2 align-top font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap" data-sort-value="${escapeHtml(t.currentWeek)}">${weekCellHtml}</td>
         ${renderHealthTaskStatusCellHtml(t, nowWk)}
         ${renderHealthTaskActionsCellHtml(t, isLocked)}
       </tr>`;
@@ -2315,32 +2384,30 @@
     const openSectionHtml = showOpenSec ? `<div class="space-y-1.5">
       <div class="pp-ht-sec-hdr">
         <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">&#9744; Open &amp; Rolled Tasks (${filteredOpen.length})</span>
-        <span class="text-[10px] text-slate-400">Rolled tasks stay highlighted with &#8635;; checked tasks stay visible until you switch menus</span>
+        <span class="hidden sm:inline text-[10px] text-slate-400">Rolled tasks stay highlighted with &#8635;; checked tasks stay visible until you switch menus</span>
       </div>
       ${openRowsHtml
-        ? `<div class="overflow-x-auto max-h-[420px] overflow-y-auto"><table data-pp-health-tasks-table="open" class="w-full text-xs text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-400"><th class="pb-1.5 pr-2">Open Task</th><th class="pb-1.5 pr-2">Owner</th><th class="pb-1.5 pr-2">Department</th><th class="pb-1.5 pr-2">Project</th><th class="pb-1.5 pr-2">Week</th><th class="pb-1.5 pr-2">Status</th><th class="pb-1.5 text-right">Actions</th></tr></thead><tbody>${openRowsHtml}</tbody></table></div>`
+        ? `<div class="overflow-x-auto max-h-[420px] overflow-y-auto"><table data-pp-health-tasks-table="open" class="w-full text-xs text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-400"><th class="pb-1.5 pr-2">Open Task</th><th class="pb-1.5 pr-2">Owner</th><th class="hidden sm:table-cell pb-1.5 pr-2">Department</th><th class="hidden sm:table-cell pb-1.5 pr-2">Project</th><th class="hidden sm:table-cell pb-1.5 pr-2">Week</th><th class="pb-1.5 pr-2">Status</th><th class="pb-1.5 text-right">Actions</th></tr></thead><tbody>${openRowsHtml}</tbody></table></div>`
         : `<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold px-1">${hasActiveFilters ? 'No open or rolled tasks match the active filters.' : '&#10003; All deliverables in the selected scope are completed.'}</div>`}
     </div>` : '';
 
-    return `<div id="ppHealthTasksCard" class="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs space-y-3">
+    return `<div id="ppHealthTasksCard" class="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs space-y-3${healthMobToolsOpen ? ' is-mob-tools-open' : ''}">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Weekly Task Execution (Say-Do &amp; Rollover Tracker)</h3>
-          <p class="text-[11px] text-slate-500">Tracks weekly deliverables completion rate, owner accountability, open WIP, and rolled tasks still open.</p>
+          <p class="hidden sm:block text-[11px] text-slate-500">Tracks weekly deliverables completion rate, owner accountability, open WIP, and rolled tasks still open.</p>
         </div>
-        <div class="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+        <div class="w-full sm:w-auto flex flex-wrap items-center sm:justify-end gap-1.5 text-xs">
           <span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 font-extrabold">Window Say-Do: ${stats.sayDoDone}/${stats.sayDoDenominator} (${stats.sayDoPct}%)</span>
           <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold">${openTasks.length} Open</span>
           <span class="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-bold">&#8635; ${allStats.rolledOpen} Rolled Open</span>
-          ${allStats.agingOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
+          ${allStats.agingOpen > 0 ? `<span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 font-extrabold">&#9888; ${allStats.agingOpen} Aging (&ge;2&times;)</span>` : ''}
           ${allStats.blockedOpen > 0 ? `<span class="px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 font-extrabold">${allStats.blockedOpen} Blocked</span>` : ''}
-          ${unassignedOpenCount > 0 ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-bold">${unassignedOpenCount} Unassigned</span>` : ''}
+          ${unassignedOpenCount > 0 ? `<span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-bold">${unassignedOpenCount} Unassigned</span>` : ''}
           ${!isLocked && triageTotal > 0 ? `<button type="button" onclick="typeof ppOpenCarryOverTriageModal==='function'&&ppOpenCarryOverTriageModal(${scopeDeptAttr})" title="Open Rolled & Blocker Triage Queue" class="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Triage (${triageTotal})</button>` : ''}
-          <button type="button" onclick="ppHealthExportTasksCsv()" title="Export filtered open tasks to CSV" class="px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">Export CSV</button>
+          <button type="button" onclick="ppHealthExportTasksCsv()" title="Export filtered open tasks to CSV" class="hidden sm:inline-flex px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">Export CSV</button>
         </div>
       </div>
-
-      ${trendHtml}
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Task tracker view">
@@ -2348,6 +2415,14 @@
           ${viewTabBtn('owners', `By Owner (${ownerRows.length})`)}
           ${viewTabBtn('open', `Open & Rolled (${filteredOpen.length})`)}
         </div>
+        <button id="ppHealthMobToolsBtn" type="button" aria-expanded="${healthMobToolsOpen ? 'true' : 'false'}" onclick="ppHealthToggleMobTools()"
+          class="sm:hidden px-2.5 py-1 rounded-lg border ${hasActiveFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-slate-50 text-slate-700'} text-[11px] font-bold">
+          Filters &amp; Trend${hasActiveFilters ? ' &bull;' : ''} &#9662;
+        </button>
+      </div>
+
+      <div class="pp-ht-mob-tools space-y-2.5">
+        ${trendHtml}
         <div class="flex flex-wrap items-center gap-1.5">
           <select id="ppHealthTasksOwnerFilter" onchange="ppHealthSetTasksOwner(this.value)" aria-label="Filter tasks by owner"
             class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
@@ -2364,6 +2439,7 @@
             placeholder="Search tasks, owners..." aria-label="Search open tasks"
             class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-800 dark:text-slate-100 w-40 sm:w-44" />
           ${hasActiveFilters ? `<button type="button" onclick="ppHealthResetTasksFilters()" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10.5px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Reset</button>` : ''}
+          <button type="button" onclick="ppHealthExportTasksCsv()" class="sm:hidden px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[11px] font-bold">Export CSV</button>
         </div>
       </div>
 
@@ -2589,6 +2665,9 @@
   globalThis.ppRenderWeeklyTaskSummaryBar = ppRenderWeeklyTaskSummaryBar;
   globalThis.ppRenderRowTaskSummaryHtml = ppRenderRowTaskSummaryHtml;
   globalThis.ppSetTaskFilter = ppSetTaskFilter;
+  globalThis.ppToggleMobileSayDoBar = ppToggleMobileSayDoBar;
+  globalThis.ppToggleMobileTaskActions = ppToggleMobileTaskActions;
+  globalThis.ppHealthToggleMobTools = ppHealthToggleMobTools;
   globalThis.ppAddAllocationTask = ppAddAllocationTask;
   globalThis.ppToggleAllocationTask = ppToggleAllocationTask;
   globalThis.ppToggleDropAllocationTask = ppToggleDropAllocationTask;

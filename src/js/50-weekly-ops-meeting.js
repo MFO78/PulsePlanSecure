@@ -20,6 +20,16 @@
   let _triageScopeDeptId = 'all';
   let _triageSessionIds = [];
   const _triageDecisions = new Map();
+  let _facCapMobOpen = false;
+
+  function ppToggleMobileFacCapture() {
+    _facCapMobOpen = !_facCapMobOpen;
+    const bar = typeof document !== 'undefined' ? document.getElementById('ppWeeklyFacilitatorBar') : null;
+    if (bar) bar.classList.toggle('is-mob-open', _facCapMobOpen);
+    const btn = typeof document !== 'undefined' ? document.getElementById('ppFacCapMobToggle') : null;
+    if (btn) btn.setAttribute('aria-expanded', _facCapMobOpen ? 'true' : 'false');
+    return _facCapMobOpen;
+  }
 
   function ensureInTriageSession(taskId) {
     if (taskId && !_triageSessionIds.includes(taskId)) _triageSessionIds.push(taskId);
@@ -562,7 +572,7 @@
     ).join('');
 
     return `
-      <div id="ppWeeklyFacilitatorBar" class="pp-facilitator-bar" role="region" aria-label="Monday Weekly Meeting Facilitator">
+      <div id="ppWeeklyFacilitatorBar" class="pp-facilitator-bar${_facCapMobOpen ? ' is-mob-open' : ''}" role="region" aria-label="Monday Weekly Meeting Facilitator">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">Weekly Focus</span>
@@ -595,6 +605,10 @@
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">
               Triage (${triageCount})
             </button>` : ''}
+            <button id="ppFacCapMobToggle" type="button" aria-expanded="${_facCapMobOpen ? 'true' : 'false'}" onclick="ppToggleMobileFacCapture()"
+              class="md:hidden px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-bold transition">
+              + Capture &#9662;
+            </button>
             <button type="button" onclick="ppCopyWeeklyMeetingMinutes('all')"
               title="Review, edit &amp; share Weekly Meeting Minutes (All Departments)"
               class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 text-[11px] font-bold transition">
@@ -607,7 +621,7 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+        <div class="pp-fac-capture-row flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Capture:</span>
           <select id="ppFacCapKind" aria-label="Capture type"
             onchange="const b=document.getElementById('ppFacCapBlockedWrap');if(b)b.classList.toggle('hidden',this.value==='note');const o=document.getElementById('ppFacCapOwner');if(o)o.classList.toggle('hidden',this.value==='note');const i=document.getElementById('ppFacCapText');if(i)i.placeholder=this.value==='note'?'Add note for selected project & week (Enter)...':'Add Last/This Week action or decision (Enter)...';"
@@ -2081,6 +2095,7 @@
   globalThis.ppRenderWeeklyOpsFocusBar = ppRenderWeeklyOpsFocusBar;
   globalThis.ppOpenWeeklyOpsUserMenu = ppOpenWeeklyOpsUserMenu;
   globalThis.ppRenderWeeklyFacilitatorBar = ppRenderWeeklyFacilitatorBar;
+  globalThis.ppToggleMobileFacCapture = ppToggleMobileFacCapture;
   globalThis.ppCaptureFacilitatorAction = ppCaptureFacilitatorAction;
   globalThis.ppGetCarryOverTriageItems = ppGetCarryOverTriageItems;
   globalThis.ppOpenCarryOverTriageModal = ppOpenCarryOverTriageModal;
