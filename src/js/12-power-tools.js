@@ -657,9 +657,21 @@
       showToast('What-If Sandbox active — testing on a clone of your Live DB', 'info');
     }
 
+    function compareWhatIfVsLive() {
+      if (!ui.whatIfMode || !whatIfDB || !liveDB) return;
+      ui.compareSnapshotId = '__LIVE__';
+      ui.compareTargetId = '__CURRENT__';
+      ui.healthSubTab = 'evolution';
+      if (ui.activeTab === 'health') renderHealthDashboard();
+      else switchTab('health');
+      document.getElementById('healthEvolutionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function discardWhatIfMode() {
       ui.whatIfMode = false;
       whatIfDB = null;
+      if (ui.compareSnapshotId === '__LIVE__') ui.compareSnapshotId = '';
+      if (ui.compareTargetId === '__LIVE__') ui.compareTargetId = '__CURRENT__';
       if (typeof globalThis !== 'undefined') {
         globalThis.__ppGantt?.core?.discardWhatIfCache?.();
         globalThis.__ppPbsV2?.core?.discardWhatIfCache?.();
@@ -699,6 +711,8 @@
         if (preservedGanttFolder) liveDB.settings.ganttFolder = preservedGanttFolder;
         ui.whatIfMode = false;
         whatIfDB = null;
+        if (ui.compareSnapshotId === '__LIVE__') ui.compareSnapshotId = '';
+        if (ui.compareTargetId === '__LIVE__') ui.compareTargetId = '__CURRENT__';
         if (typeof globalThis !== 'undefined') {
           globalThis.__ppGantt?.core?.commitWhatIfCache?.();
           globalThis.__ppPbsV2?.core?.commitWhatIfCache?.();

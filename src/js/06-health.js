@@ -388,14 +388,16 @@
         }
       }
 
+      const isWi = Boolean(ui.whatIfMode && whatIfDB && liveDB);
+      const liveOpt = id => isWi ? `<option value="__LIVE__" ${id === '__LIVE__' ? 'selected' : ''}>Live DB (Present Plan)</option>` : '';
       const selA = document.getElementById('compareSnapshotSelect');
       const selB = document.getElementById('compareTargetSelect');
       if (selA) {
-        selA.innerHTML = `<option value="">Select Baseline Snapshot...</option>` +
+        selA.innerHTML = `<option value="">Select Baseline Snapshot...</option>` + liveOpt(ui.compareSnapshotId) +
           db.snapshots.map(s => `<option value="${s.id}" ${ui.compareSnapshotId === s.id ? 'selected' : ''}>${s.pinned ? '📌 ' : ''}${escapeHtml(s.name)} (${new Date(s.createdAt).toLocaleDateString()})</option>`).join('');
       }
       if (selB) {
-        selB.innerHTML = `<option value="__CURRENT__" ${ui.compareTargetId === '__CURRENT__' ? 'selected' : ''}>Current Active Plan</option>` +
+        selB.innerHTML = `<option value="__CURRENT__" ${ui.compareTargetId === '__CURRENT__' ? 'selected' : ''}>${isWi ? 'What-If Sandbox (Active)' : 'Current Active Plan'}</option>` + liveOpt(ui.compareTargetId) +
           db.snapshots.map(s => `<option value="${s.id}" ${ui.compareTargetId === s.id ? 'selected' : ''}>${s.pinned ? '📌 ' : ''}${escapeHtml(s.name)} (${new Date(s.createdAt).toLocaleDateString()})</option>`).join('');
       }
       const chkChanged = document.getElementById('chkCompareChangedOnly');
@@ -447,11 +449,19 @@
       return out;
     }
 
+    function collectLiveModuleDocsSafe(mod) {
+      const out = {};
+      const cache = (mod && mod.core && mod.core.state && mod.core.state.cache)
+        || (mod && mod.data && typeof mod.data.loadCache === 'function' ? mod.data.loadCache() : {});
+      if (cache && typeof cache === 'object') Object.keys(cache).forEach(pid => { if (cache[pid]) out[pid] = cache[pid]; });
+      return out;
+    }
+
     function resolveComparisonState(db, idOrCurrent) {
       if (!idOrCurrent || idOrCurrent === '__CURRENT__') {
         return {
           id: '__CURRENT__',
-          label: 'Current Active Plan',
+          label: (ui.whatIfMode && whatIfDB) ? 'What-If Sandbox (Active)' : 'Current Active Plan',
           allocations: db.allocations || {},
           capacityOverrides: db.capacityOverrides || {},
           milestones: db.milestones || [],
@@ -461,6 +471,22 @@
           externalCosts: db.externalCosts || [],
           pbsDocs: collectCurrentPbsDocsSafe(),
           ganttDocs: collectCurrentGanttDocsSafe(),
+        };
+      }
+      if (idOrCurrent === '__LIVE__') {
+        if (!ui.whatIfMode || !liveDB) return null;
+        return {
+          id: '__LIVE__',
+          label: 'Live DB (Present Plan)',
+          allocations: liveDB.allocations || {},
+          capacityOverrides: liveDB.capacityOverrides || {},
+          milestones: liveDB.milestones || [],
+          comments: liveDB.comments || {},
+          departments: liveDB.departments || [],
+          projects: liveDB.projects || [],
+          externalCosts: liveDB.externalCosts || [],
+          pbsDocs: collectLiveModuleDocsSafe(globalThis.__ppPbsV2),
+          ganttDocs: collectLiveModuleDocsSafe(globalThis.__ppGantt),
         };
       }
       const snap = (db.snapshots || []).find(s => s.id === idOrCurrent);

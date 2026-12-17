@@ -306,6 +306,7 @@
           <span id="whatIfDeltaSummary" class="font-medium">Testing changes on a temporary clone of your Live DB — shared file untouched.</span>
         </div>
         <div class="flex items-center gap-1.5">
+          <button type="button" id="btnCompareWhatIfVsLive" onclick="compareWhatIfVsLive()" class="px-2.5 py-1 rounded-lg bg-white border border-violet-300 hover:bg-violet-100 text-violet-900 font-bold transition">Compare vs Live</button>
           <button type="button" onclick="confirmDiscardWhatIfMode()" class="px-2.5 py-1 rounded-lg bg-white border border-violet-300 hover:bg-violet-100 text-violet-900 font-semibold transition">Discard</button>
           <button type="button" onclick="commitWhatIfToLive()" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold transition">Commit to Live</button>
         </div>

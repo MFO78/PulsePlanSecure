@@ -16637,6 +16637,171 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
   assert.equal(out.mobSheetHasWeeklyDelete && out.mobInlineTaskDeclutterOk && out.mobHealthAndBarsCompactOk, true, 'Mobile cards, inline tasks, Facilitator/Say-Do bars & Health tracker collapse secondary clutter cleanly');
 });
 
+test('What-If Sandbox: Compare vs Live diffs allocations, milestones, capacity, PBS/Gantt & financials before commit, and resets cleanly on exit', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const prevLive = liveDB;
+    const prevWhatIf = whatIfDB;
+    const prevDemo = ui.demoMode;
+    const prevWiMode = ui.whatIfMode;
+    const prevPresent = ui.presentationMode;
+    const prevUnit = ui.timeUnit;
+    const prevMUnit = ui.manpowerUnit;
+    const prevHor = ui.horizon;
+    const prevStartWk = ui.startWeek;
+    const prevTab = ui.activeTab;
+    const prevHealthSub = ui.healthSubTab;
+    const prevCmpA = ui.compareSnapshotId;
+    const prevCmpB = ui.compareTargetId;
+    const prevFilterDept = ui.filterDept;
+    const prevFilterProj = ui.filterProj;
+    const prevGetById = document.getElementById;
+    const authApi = globalThis.__ppAuthRbacTestApi;
+    const pbsMod = globalThis.__ppPbsV2;
+    const gtMod = globalThis.__ppGantt;
+    const prevPbsCache = pbsMod?.core?.state ? JSON.parse(JSON.stringify(pbsMod.core.state.cache || {})) : {};
+    const prevGtCache = gtMod?.core?.state ? JSON.parse(JSON.stringify(gtMod.core.state.cache || {})) : {};
+
+    const selA = { innerHTML: '', value: '' };
+    const selB = { innerHTML: '', value: '' };
+    const healthEvo = { scrolled: false, scrollIntoView() { this.scrolled = true; } };
+    const boxMap = {
+      compareSnapshotSelect: selA,
+      compareTargetSelect: selB,
+      healthEvolutionCard: healthEvo,
+    };
+
+    try {
+      document.getElementById = (id) => boxMap[id] || prevGetById(id);
+      authApi.ppApplyAuthenticatedSession('open');
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.presentationMode = false;
+      ui.timeUnit = 'week';
+      ui.manpowerUnit = 'fte';
+      ui.horizon = 2;
+      ui.filterDept = 'all';
+      ui.filterProj = 'all';
+      const nowWk = getCurrentWeekKey();
+      ui.startWeek = nowWk;
+
+      const db = createEmptyDB();
+      db.departments = [{ id: 'd1', name: 'Engineering', code: 'ENG', color: '#2563eb', defaultCapacity: 5, dayRate: 800, manager: 'Alex', lead: 'Alex' }];
+      db.projects = [{ id: 'p1', name: 'Core Platform', code: 'COR', status: 'Active', priority: 'P1', owner: 'Alex', budgetCost: 50000, tentative: false, archived: false }];
+      db.allocations = { ['d1::p1::' + nowWk]: 1.0 };
+      db.capacityOverrides = {};
+      db.milestones = [{ id: 'm1', title: 'Beta Cut', projectId: 'p1', deptId: 'd1', date: '2026-06-01', status: 'Planned' }];
+      db.externalCosts = [{ id: 'ec1', projectId: 'p1', label: 'Cloud', amount: 2000 }];
+      liveDB = db;
+      whatIfDB = null;
+
+      if (pbsMod?.core?.state) {
+        pbsMod.core.state.whatIfCache = null;
+        pbsMod.core.state.cache = { p1: { projectId: 'p1', items: [{ id: 'pi1', name: 'Base Module', unitCost: 100, qty: 1 }] } };
+      }
+      if (gtMod?.core?.state) {
+        gtMod.core.state.whatIfCache = null;
+        gtMod.core.state.cache = { p1: { projectId: 'p1', tasks: [{ id: 'gt1', name: 'Base Task', durationDays: 3 }] } };
+      }
+
+      enterWhatIfMode();
+      whatIfDB.allocations['d1::p1::' + nowWk] = 2.5;
+      whatIfDB.capacityOverrides['d1::' + nowWk] = 6;
+      whatIfDB.milestones[0].date = '2026-06-08';
+      whatIfDB.externalCosts.push({ id: 'ec2', projectId: 'p1', label: 'GPU Cluster', amount: 5000 });
+      pbsMod.core.getCache().p1.items.push({ id: 'pi2', name: 'Sandbox Module', unitCost: 300, qty: 1 });
+      gtMod.core.getCache().p1.tasks.push({ id: 'gt2', name: 'Sandbox Task', durationDays: 4 });
+
+      compareWhatIfVsLive();
+
+      const navOk = ui.compareSnapshotId === '__LIVE__'
+        && ui.compareTargetId === '__CURRENT__'
+        && ui.healthSubTab === 'evolution'
+        && ui.activeTab === 'health'
+        && healthEvo.scrolled === true;
+
+      const stateLive = resolveComparisonState(whatIfDB, '__LIVE__');
+      const stateWi = resolveComparisonState(whatIfDB, '__CURRENT__');
+      const labelsOk = stateLive && stateLive.label === 'Live DB (Present Plan)'
+        && stateWi && stateWi.label === 'What-If Sandbox (Active)'
+        && stateLive.pbsDocs.p1.items.length === 1
+        && stateWi.pbsDocs.p1.items.length === 2
+        && stateLive.ganttDocs.p1.tasks.length === 1
+        && stateWi.ganttDocs.p1.tasks.length === 2;
+
+      const periods = getVisiblePeriods();
+      const diff = computeSnapshotDiff(whatIfDB, stateLive, stateWi, periods, 'week', 'fte');
+      const diffOk = diff.kpis.netLoadDelta > 0
+        && diff.cellChanges.length === 1
+        && diff.capChanges.length === 1
+        && diff.kpis.msSlipped === 1
+        && diff.pbsGanttChanges.length === 1
+        && diff.pbsGanttChanges[0].pbsDelta === 1
+        && diff.pbsGanttChanges[0].ganttDelta === 1
+        && diff.financialDiff
+        && diff.financialDiff.deltaExternal === 5000
+        && diff.financialDiff.deltaLabour > 0
+        && diff.financialDiff.deltaPbs === 300;
+
+      // Verify RBAC finance restriction suppresses financialDiff even in Live vs What-If
+      const prevCanFin = ppCanAccessFinance;
+      ppCanAccessFinance = () => false;
+      const diffNoFin = computeSnapshotDiff(whatIfDB, stateLive, stateWi, periods, 'week', 'fte');
+      ppCanAccessFinance = prevCanFin;
+      const finRestrictedOk = diffNoFin.financialDiff === null;
+
+      const selectsHaveLiveOk = selA.innerHTML.includes('value="__LIVE__"')
+        && selB.innerHTML.includes('value="__LIVE__"')
+        && selB.innerHTML.includes('What-If Sandbox (Active)');
+
+      discardWhatIfMode();
+      const resetAfterDiscardOk = ui.compareSnapshotId !== '__LIVE__'
+        && resolveComparisonState(liveDB, '__LIVE__') === null;
+
+      enterWhatIfMode();
+      compareWhatIfVsLive();
+      commitWhatIfToLive({ skipConfirm: true });
+      const resetAfterCommitOk = ui.compareSnapshotId !== '__LIVE__'
+        && resolveComparisonState(liveDB, '__LIVE__') === null;
+
+      return { navOk, labelsOk, diffOk, finRestrictedOk, selectsHaveLiveOk, resetAfterDiscardOk, resetAfterCommitOk };
+    } finally {
+      liveDB = prevLive;
+      whatIfDB = prevWhatIf;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWiMode;
+      ui.presentationMode = prevPresent;
+      ui.timeUnit = prevUnit;
+      ui.manpowerUnit = prevMUnit;
+      ui.horizon = prevHor;
+      ui.startWeek = prevStartWk;
+      ui.activeTab = prevTab;
+      ui.healthSubTab = prevHealthSub;
+      ui.compareSnapshotId = prevCmpA;
+      ui.compareTargetId = prevCmpB;
+      ui.filterDept = prevFilterDept;
+      ui.filterProj = prevFilterProj;
+      document.getElementById = prevGetById;
+      if (pbsMod?.core?.state) {
+        pbsMod.core.state.whatIfCache = null;
+        pbsMod.core.state.cache = prevPbsCache;
+      }
+      if (gtMod?.core?.state) {
+        gtMod.core.state.whatIfCache = null;
+        gtMod.core.state.cache = prevGtCache;
+      }
+      authApi.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(html.includes('id="btnCompareWhatIfVsLive"'), true, 'What-If banner includes Compare vs Live button');
+  assert.equal(out.navOk, true, 'compareWhatIfVsLive sets __LIVE__ vs __CURRENT__ and navigates to Health > Evolution');
+  assert.equal(out.labelsOk, true, 'resolveComparisonState separates Live DB and What-If Sandbox allocations & PBS/Gantt docs');
+  assert.equal(out.diffOk, true, 'computeSnapshotDiff quantifies allocation, capacity, milestone, PBS/Gantt, and financial deltas before commit');
+  assert.equal(out.finRestrictedOk, true, 'Live vs What-If financial diff stays hidden when Finance access is restricted');
+  assert.equal(out.selectsHaveLiveOk, true, 'Evolution dropdowns list Live DB (Present Plan) and What-If Sandbox (Active) while in What-If mode');
+  assert.equal(out.resetAfterDiscardOk && out.resetAfterCommitOk, true, 'Exiting What-If via Discard or Commit resets __LIVE__ comparison state cleanly');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
