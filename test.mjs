@@ -16041,6 +16041,7 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
         && cardHtml.includes('Open &amp; Rolled Tasks (3)')
         && cardHtml.includes(prev2Wk + ' &rarr; ' + nowWk)
         && cardHtml.includes('data-pp-health-saydo-trend')
+        && cardHtml.includes('data-pp-health-wip-chart')
         && cardHtml.includes('pp-ht-trend-svg')
         && cardHtml.includes('pp-ht-trend-live')
         && Boolean(trend.currentWeek && trend.currentWeek.weekKey === nowWk && trend.currentWeek.open === 2 && trend.currentWeek.total === 2)
