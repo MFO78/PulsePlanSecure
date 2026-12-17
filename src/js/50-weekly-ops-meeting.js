@@ -20,6 +20,7 @@
   let _triageScopeDeptId = 'all';
   let _triageSessionIds = [];
   const _triageDecisions = new Map();
+  let _triageExpanded = false;
   let _facCapMobOpen = false;
 
   function ppToggleMobileFacCapture() {
@@ -910,11 +911,16 @@
               <option value="all" ${_triageScopeDeptId === 'all' ? 'selected' : ''}>All Departments</option>
               ${depts.map(d => `<option value="${esc(d.id)}" ${_triageScopeDeptId === d.id ? 'selected' : ''}>[${esc(d.code)}] ${esc(d.name)}</option>`).join('')}
             </select>
+            <button id="ppTriageExpandBtn" type="button" aria-pressed="${_triageExpanded ? 'true' : 'false'}" onclick="ppTriageToggleExpand()"
+              title="${_triageExpanded ? 'Restore compact size' : 'Expand full screen'}"
+              class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition shrink-0">
+              ${_triageExpanded ? 'Restore' : 'Expand'}
+            </button>
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
           </div>
         </div>
         ${allTriagedBannerHtml}
-        <div class="space-y-2.5 max-h-[60dvh] overflow-y-auto pr-1">${rowsHtml}</div>
+        <div class="pp-triage-list space-y-2.5 max-h-[60dvh] overflow-y-auto pr-1">${rowsHtml}</div>
         <div class="flex items-center justify-end pt-2 border-t border-slate-100">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Done Triaging</button>
         </div>
@@ -927,13 +933,20 @@
     if (scopeDeptId !== undefined) _triageScopeDeptId = scopeDeptId || 'all';
     else if (typeof ui !== 'undefined' && ui && ui.filterDept && ui.filterDept !== 'all') _triageScopeDeptId = ui.filterDept;
     else _triageScopeDeptId = 'all';
+    _triageExpanded = false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     seedTriageSessionForScope(db, _triageScopeDeptId);
     showModal(renderCarryOverTriageBody(), 'max-w-xl');
   }
 
+  function ppTriageToggleExpand() {
+    _triageExpanded = !_triageExpanded;
+    refreshTriageModal();
+    return _triageExpanded;
+  }
+
   function refreshTriageModal() {
-    if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), 'max-w-xl');
+    if (typeof showModal === 'function') showModal(renderCarryOverTriageBody(), _triageExpanded ? 'pp-triage-expanded' : 'max-w-xl');
   }
 
   function ppTriageChangeScope(deptId) {
@@ -2099,6 +2112,7 @@
   globalThis.ppCaptureFacilitatorAction = ppCaptureFacilitatorAction;
   globalThis.ppGetCarryOverTriageItems = ppGetCarryOverTriageItems;
   globalThis.ppOpenCarryOverTriageModal = ppOpenCarryOverTriageModal;
+  globalThis.ppTriageToggleExpand = ppTriageToggleExpand;
   globalThis.ppTriageChangeScope = ppTriageChangeScope;
   globalThis.ppTriageMarkDone = ppTriageMarkDone;
   globalThis.ppTriageAcknowledge = ppTriageAcknowledge;

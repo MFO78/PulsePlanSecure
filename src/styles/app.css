@@ -4876,3 +4876,26 @@
     .pp-log-details > summary::-webkit-details-marker { display: none; }
     .pp-log-details[open] .pp-log-dchev { transform: rotate(90deg); }
 
+    /* Carry-Over & Blocker Triage Modal Full-Screen Expand Mode (mirrors Gantt & PBS) */
+    #modalCard.pp-triage-expanded {
+      width: 99vw !important;
+      max-width: 99vw !important;
+      height: 97dvh !important;
+      max-height: 97dvh !important;
+      border-radius: 0.75rem !important;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden !important;
+    }
+    #modalCard.pp-triage-expanded > [data-pp-triage-modal="1"] {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+    }
+    #modalCard.pp-triage-expanded .pp-triage-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: none !important;
+    }
+
