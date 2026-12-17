@@ -16041,6 +16041,9 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
         && cardHtml.includes('Open &amp; Rolled Tasks (3)')
         && cardHtml.includes(prev2Wk + ' &rarr; ' + nowWk)
         && cardHtml.includes('data-pp-health-saydo-trend')
+        && cardHtml.includes('pp-ht-trend-svg')
+        && cardHtml.includes('pp-ht-trend-live')
+        && Boolean(trend.currentWeek && trend.currentWeek.weekKey === nowWk && trend.currentWeek.open === 2 && trend.currentWeek.total === 2)
         && cardHtml.includes('Window Say-Do: 2/3 (67%)')
         && cardHtml.includes('>3 Open<')
         && cardHtml.includes('1 Rolled Open')
@@ -16228,6 +16231,7 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
   assert.equal(out.inlineHasCodeAndAt, true, 'Roadmap inline task pill displays [CODE] @Owner while keeping @Name');
   assert.equal(out.modalHasLeadAndCodes, true, 'Allocation modal owner dropdown includes dept.lead and People Directory codes');
   assert.equal(out.initialHasAllSections, true, 'Health Tasks card renders single unified Open & Rolled Tasks table (no duplicate rolled table), By-Owner summary, Trend, blockerNote, and carryReason');
+  assert.ok(html.includes('sm\\:table-cell'), 'Compiled offline CSS includes sm:table-cell utility for desktop Health table columns');
   assert.equal(out.reconcilesSayDo, true, 'By-Owner breakdown reconciles Window Say-Do numerator/denominator and Open WIP exactly');
   assert.equal(out.trendOk, true, '8-week Say-Do trend accurately computes closed-week completion rates and overall average');
   assert.equal(out.filteredPriyaOk && out.filteredRolledChipOk && out.filteredBlockedOk && out.filteredSearchOk && out.toggledUnassignedOk && out.viewOnlyOpenOk, true, 'Owner dropdown, Rolled/Blocked chips, search, owner-row toggle, and section views filter Health task tables cleanly');

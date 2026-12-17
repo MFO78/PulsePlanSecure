@@ -169,6 +169,8 @@ function compileUtilityDecl(util) {
     'inline-flex': 'display: inline-flex;',
     grid: 'display: grid;',
     table: 'display: table;',
+    'table-cell': 'display: table-cell;',
+    'table-row': 'display: table-row;',
     hidden: 'display: none;',
     relative: 'position: relative;',
     absolute: 'position: absolute;',
@@ -712,8 +714,13 @@ function minifyJs(src) {
         i++;
         let j = i;
         while (j < len && (code[j] === ' ' || code[j] === '\t')) j++;
-        if (j > i && j < len && code[j] === '<' && j + 1 < len && /[a-zA-Z/!]/.test(code[j + 1])) {
-          i = j;
+        if (j > i && j < len) {
+          const nc = code[j];
+          if ((nc === '<' && j + 1 < len && /[a-zA-Z/!]/.test(code[j + 1]))
+            || /^(?:class|onclick|onchange|oninput|onkeydown|onmousedown|title|style|aria-[a-z-]+|data-[a-z-]+|id|type|value|placeholder|for)=/.test(code.slice(j, j + 24))
+            || /^(?:\.pp-|html\.dark|body\.dark|@media\b|@keyframes\b|dialog#pp|#pp[A-Z])/.test(code.slice(j, j + 16))) {
+            i = j;
+          }
         }
         continue;
       }

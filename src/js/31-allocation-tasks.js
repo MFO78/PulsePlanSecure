@@ -127,7 +127,19 @@
       html.dark .pp-task-blocker-line, body.dark .pp-task-blocker-line { color: #fda4af; }
       html.dark .pp-task-blocked-pill, body.dark .pp-task-blocked-pill { background: rgba(225, 29, 72, .28); color: #fda4af; border-color: #e11d48; }
       html.dark .pp-task-reason-line, body.dark .pp-task-reason-line { color: #fcd34d; }
-      .pp-ht-trend-bar { width: 100%; border-radius: .3rem .3rem 0 0; min-height: 3px; transition: height .18s ease; }
+      .pp-ht-trend-svg { width: 100%; height: 132px; display: block; overflow: visible; }
+      .pp-ht-trend-grid { stroke: #e2e8f0; stroke-width: 1; }
+      .pp-ht-trend-base { stroke: #cbd5e1; stroke-width: 1.25; }
+      .pp-ht-trend-axis { fill: #94a3b8; font-size: 9.5px; font-weight: 600; font-family: ui-monospace, monospace; }
+      .pp-ht-trend-val { fill: #334155; font-size: 10px; font-weight: 800; }
+      .pp-ht-trend-lbl { fill: #475569; font-size: 10px; font-weight: 700; font-family: ui-monospace, monospace; }
+      .pp-ht-trend-sub { fill: #94a3b8; font-size: 9px; font-weight: 600; }
+      .pp-ht-trend-line { fill: none; stroke: #475569; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      html.dark .pp-ht-trend-grid, body.dark .pp-ht-trend-grid { stroke: #334155; }
+      html.dark .pp-ht-trend-base, body.dark .pp-ht-trend-base { stroke: #475569; }
+      html.dark .pp-ht-trend-val, body.dark .pp-ht-trend-val { fill: #e2e8f0; }
+      html.dark .pp-ht-trend-lbl, body.dark .pp-ht-trend-lbl { fill: #cbd5e1; }
+      html.dark .pp-ht-trend-line, body.dark .pp-ht-trend-line { stroke: #94a3b8; }
       .pp-ht-sec-hdr { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .55rem; border-radius: .65rem; background: #f8fafc; border: 1px solid #e2e8f0; }
       html.dark .pp-ht-sec-hdr, body.dark .pp-ht-sec-hdr { background: rgba(15, 23, 42, .55); border-color: #334155; }
       .pp-task-mob-more-btn { display: none; }
@@ -694,12 +706,13 @@
       if (isValidWeekKey(wk)) weekKeys.push(wk);
     }
     const buckets = new Map(weekKeys.map(wk => [wk, { weekKey: wk, shortLabel: wk.split('-')[1] || wk, done: 0, missed: 0, total: 0, pct: null }]));
+    const curBucket = { weekKey: nowWk, shortLabel: nowWk.split('-')[1] || nowWk, done: 0, open: 0, total: 0, pct: null, isLive: true };
     const deptSet = visibleDeptIds ? new Set(visibleDeptIds) : null;
     const projSet = visibleProjIds ? new Set(visibleProjIds) : null;
     const cleanOwner = String(ownerFilter || 'all').trim();
     const ownerNorm = (cleanOwner && cleanOwner !== 'all') ? normalizeOwnerKey(cleanOwner === '__unassigned__' ? '' : cleanOwner) : 'all';
 
-    if (db && Array.isArray(db.allocationTasks) && weekKeys.length) {
+    if (db && Array.isArray(db.allocationTasks) && (weekKeys.length || nowWk)) {
       db.allocationTasks.forEach(raw => {
         if (!raw) return;
         if (deptSet && !deptSet.has(raw.deptId)) return;
@@ -708,6 +721,10 @@
         const eff = ppGetEffectiveTaskState(raw, nowWk);
         if (!eff || eff.dropped) return;
 
+        if (eff.currentWeek === nowWk) {
+          if (eff.done) curBucket.done++;
+          else curBucket.open++;
+        }
         weekKeys.forEach(wk => {
           const entry = buckets.get(wk);
           if (eff.done && eff.currentWeek === wk) {
@@ -729,8 +746,10 @@
       totalCommitted += entry.total;
       return entry;
     });
+    curBucket.total = curBucket.done + curBucket.open;
+    curBucket.pct = curBucket.total > 0 ? Math.round((curBucket.done / curBucket.total) * 100) : null;
     const avgPct = totalCommitted > 0 ? Math.round((totalDone / totalCommitted) * 100) : null;
-    return { weeks, avgPct, totalDone, totalCommitted };
+    return { weeks, avgPct, totalDone, totalCommitted, currentWeek: curBucket };
   }
 
   function renderRollBadgeHtml(task) {
@@ -2309,33 +2328,94 @@
         class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition ${on ? 'bg-slate-800 text-white border-slate-800 dark:bg-indigo-600 dark:border-indigo-500' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}">${label}</button>`;
     };
 
-    // 8-Week Closed Say-Do Trend Mini-Chart
-    const trendBarsHtml = trend.weeks.map(w => {
-      const barH = w.pct !== null ? Math.max(4, Math.round((w.pct / 100) * 32)) : 3;
-      const barColor = w.pct === null
-        ? 'bg-slate-200 dark:bg-slate-700'
-        : (w.pct >= 80 ? 'bg-emerald-500' : (w.pct >= 50 ? 'bg-amber-500' : 'bg-rose-500'));
-      const tip = w.total > 0 ? `${w.weekKey}: ${w.done}/${w.total} (${w.pct}%)` : `${w.weekKey}: No closed tasks`;
-      return `<div class="flex-1 min-w-[26px] flex flex-col items-center gap-0.5" title="${escapeHtml(tip)}">
-        <span class="text-[9px] font-bold tabular-nums ${w.pct === null ? 'text-slate-300 dark:text-slate-600' : 'text-slate-600 dark:text-slate-300'}">${w.pct !== null ? `${w.pct}%` : '—'}</span>
-        <div class="w-full h-8 flex items-end justify-center px-0.5">
-          <div class="pp-ht-trend-bar ${barColor}" style="height:${barH}px"></div>
-        </div>
-        <span class="text-[9px] font-mono text-slate-400">${escapeHtml(w.shortLabel)}</span>
-      </div>`;
-    }).join('');
+    // 8-Week Closed Say-Do Trend + Live This Week Full-Width SVG Chart
+    const svgW = 760, padL = 34, padR = 12, gapLive = 12, plotTop = 18, plotH = 78, baseY = 96;
+    const totalCols = trend.weeks.length + 1;
+    const slotW = (svgW - padL - padR - gapLive) / totalCols;
+    const barW = Math.min(34, Math.max(18, Math.round(slotW * 0.44)));
+    const yAt = (pct) => Math.round((baseY - (Math.max(0, Math.min(100, pct)) / 100) * plotH) * 10) / 10;
+    const closedPts = [];
+    let livePt = null;
 
+    const svgCols = [];
+    const renderSvgCol = (w, idx, isLive) => {
+      const cx = Math.round((padL + (idx + 0.5) * slotW + (isLive ? gapLive : 0)) * 10) / 10;
+      const bx = Math.round((cx - barW / 2) * 10) / 10;
+      const hasData = w && w.pct !== null;
+      const pct = hasData ? w.pct : 0;
+      const barH = hasData ? Math.max(4, Math.round((pct / 100) * plotH)) : 0;
+      const barY = Math.round((baseY - barH) * 10) / 10;
+      const barFill = isLive
+        ? (hasData && pct >= 80 ? '#10b981' : '#6366f1')
+        : (pct >= 80 ? '#10b981' : (pct >= 50 ? '#f59e0b' : '#f43f5e'));
+      const tip = w && w.total > 0
+        ? `${w.weekKey}${isLive ? ' (Live)' : ''}: ${w.done}/${w.total} (${pct}%)`
+        : `${w ? w.weekKey : ''}${isLive ? ' (Live)' : ''}: No tasks`;
+
+      let barShape = '';
+      if (hasData) {
+        const ptY = yAt(pct);
+        if (isLive) livePt = { x: cx, y: ptY, fill: barFill };
+        else closedPts.push({ x: cx, y: ptY, fill: barFill });
+        barShape = `<rect x="${bx}" y="${barY}" width="${barW}" height="${barH}" rx="${barH >= 8 ? 4 : 2}" fill="${barFill}" opacity="${isLive ? '0.88' : '0.85'}" />`
+          + `<text x="${cx}" y="${Math.max(11, barY - 5)}" text-anchor="middle" class="pp-ht-trend-val"${isLive ? ' style="fill:#4f46e5"' : ''}>${pct}%</text>`;
+      } else {
+        barShape = `<text x="${cx}" y="${baseY - 6}" text-anchor="middle" class="pp-ht-trend-sub">&mdash;</text>`;
+      }
+      const liveBg = isLive
+        ? `<rect x="${Math.round((cx - slotW / 2) * 10) / 10}" y="4" width="${Math.round(slotW * 10) / 10}" height="124" rx="8" fill="rgba(99,102,241,0.07)" stroke="rgba(99,102,241,0.32)" stroke-dasharray="3 3" />`
+        : '';
+      const subTxt = w && w.total > 0 ? `<text x="${cx}" y="124" text-anchor="middle" class="pp-ht-trend-sub">${w.done}/${w.total}</text>` : '';
+      return `<g${isLive ? ' class="pp-ht-trend-live"' : ''}><title>${escapeHtml(tip)}</title>${liveBg}${barShape}<text x="${cx}" y="111" text-anchor="middle" class="pp-ht-trend-lbl"${isLive ? ' style="fill:#4f46e5"' : ''}>${isLive ? 'Now' : escapeHtml(w.shortLabel)}</text>${subTxt}</g>`;
+    };
+
+    trend.weeks.forEach((w, idx) => svgCols.push(renderSvgCol(w, idx, false)));
+    const sepX = Math.round((padL + trend.weeks.length * slotW + gapLive / 2) * 10) / 10;
+    svgCols.push(`<line x1="${sepX}" y1="6" x2="${sepX}" y2="${baseY + 4}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 3" />`);
+    svgCols.push(renderSvgCol(trend.currentWeek, trend.weeks.length, true));
+
+    const trendPolyHtml = closedPts.length >= 2
+      ? `<polyline class="pp-ht-trend-line" points="${closedPts.map(p => `${p.x},${p.y}`).join(' ')}" />`
+      : '';
+    const liveConnHtml = (closedPts.length >= 1 && livePt)
+      ? `<line x1="${closedPts[closedPts.length - 1].x}" y1="${closedPts[closedPts.length - 1].y}" x2="${livePt.x}" y2="${livePt.y}" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3 3" />`
+      : '';
+    const dotsHtml = [...closedPts, ...(livePt ? [livePt] : [])].map(p =>
+      `<circle cx="${p.x}" cy="${p.y}" r="3.2" fill="${p.fill}" stroke="#ffffff" stroke-width="1.5" />`
+    ).join('');
+
+    const trendSvgHtml = `<svg class="pp-ht-trend-svg" viewBox="0 0 ${svgW} 132" role="img" aria-label="8-Week Say-Do Trend chart">
+      <line x1="${padL}" y1="${yAt(100)}" x2="${svgW - padR}" y2="${yAt(100)}" class="pp-ht-trend-grid" />
+      <text x="${padL - 4}" y="${yAt(100) + 3}" text-anchor="end" class="pp-ht-trend-axis">100%</text>
+      <line x1="${padL}" y1="${yAt(80)}" x2="${svgW - padR}" y2="${yAt(80)}" stroke="#10b981" stroke-width="1" stroke-dasharray="4 3" opacity="0.65" />
+      <text x="${padL - 4}" y="${yAt(80) + 3}" text-anchor="end" class="pp-ht-trend-axis" style="fill:#059669">80%</text>
+      <line x1="${padL}" y1="${yAt(50)}" x2="${svgW - padR}" y2="${yAt(50)}" class="pp-ht-trend-grid" />
+      <text x="${padL - 4}" y="${yAt(50) + 3}" text-anchor="end" class="pp-ht-trend-axis">50%</text>
+      <line x1="${padL}" y1="${baseY}" x2="${svgW - padR}" y2="${baseY}" class="pp-ht-trend-base" />
+      <text x="${padL - 4}" y="${baseY + 3}" text-anchor="end" class="pp-ht-trend-axis">0%</text>
+      ${svgCols.join('')}
+      ${trendPolyHtml}${liveConnHtml}${dotsHtml}
+    </svg>`;
+
+    const curTrend = trend.currentWeek;
     const trendOwnerNote = curOwnerKey !== 'all'
       ? ` (${escapeHtml(curOwnerKey === '__unassigned__' ? 'Unassigned' : healthTasksState.owner)})`
       : '';
-    const trendHtml = `<div data-pp-health-saydo-trend class="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap items-center gap-3">
-      <div class="min-w-[140px]">
+    const trendHtml = `<div data-pp-health-saydo-trend class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 flex flex-col md:flex-row md:items-center gap-3">
+      <div class="md:w-[190px] shrink-0 space-y-1">
         <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">8-Week Say-Do Trend${trendOwnerNote}</div>
-        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">
-          ${trend.avgPct !== null ? `${trend.avgPct}% avg <span class="text-[10.5px] font-normal text-slate-500">(${trend.totalDone}/${trend.totalCommitted})</span>` : '<span class="text-[11px] font-normal text-slate-400">No closed weeks yet</span>'}
+        <div class="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+          ${trend.avgPct !== null ? `${trend.avgPct}% avg <span class="text-[11px] font-semibold text-slate-500">(${trend.totalDone}/${trend.totalCommitted})</span>` : '<span class="text-xs font-semibold text-slate-400">No closed weeks yet</span>'}
+        </div>
+        ${curTrend && curTrend.total > 0 ? `<div class="text-[10.5px] font-bold text-indigo-600 dark:text-indigo-300">This Wk (${escapeHtml(curTrend.shortLabel)}): ${curTrend.done}/${curTrend.total} (${curTrend.pct}%)</div>` : ''}
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] font-semibold text-slate-500 pt-0.5">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>&ge;80%</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>50–79%</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>&lt;50%</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Live</span>
         </div>
       </div>
-      <div class="flex-1 flex items-end gap-1.5 min-w-[220px]">${trendBarsHtml}</div>
+      <div class="flex-1 min-w-0">${trendSvgHtml}</div>
     </div>`;
 
     // Section 1: By-Owner Execution & WIP Summary Table
