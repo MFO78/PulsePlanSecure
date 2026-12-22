@@ -3387,8 +3387,10 @@
       const fsControls = document.getElementById('desktopFsSyncControls');
       const btnReconnect = document.getElementById('btnReconnectFile');
       const btnUnlink = document.getElementById('btnUnlinkFile');
+      const btnBackup = document.getElementById('btnBackupConnectedToFolder');
 
       if (fsControls) fsControls.classList.toggle('hidden', !hasFsApi);
+      if (btnBackup) btnBackup.classList.toggle('hidden', !hasFsApi);
 
       const chkSave = document.getElementById('chkAutoSave');
       const chkRel = document.getElementById('chkAutoReload');
@@ -3444,7 +3446,7 @@
         if (statusBox) statusBox.innerHTML = `
           <div class="text-slate-700 break-words">
             ${rememberedFileHandle
-              ? `Last linked file: <code class="font-mono font-bold break-all">${escapeHtml(remDisplayPath)}</code> — click <strong>Reconnect Remembered File</strong> or relink it.`
+              ? `Last linked file: <code class="font-mono font-bold break-all">${escapeHtml(remDisplayPath)}</code> — click <strong>Reconnect</strong> or relink it.`
               : 'Currently saving to browser storage only. Link a shared <code class="font-mono">.json</code> file in your Google Drive Desktop or network folder to sync with your team.'}
           </div>`;
         if (btnReconnect) btnReconnect.classList.toggle('hidden', !rememberedFileHandle);
