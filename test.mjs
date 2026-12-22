@@ -4846,7 +4846,7 @@ test('Sprint 3 Financial Analytics, PDF, Build & UX fixes', async () => {
   const prevGetById = sandbox.document.getElementById;
   const prevCreateEl = sandbox.document.createElement;
   try {
-    const out = await vm.runInContext(`(async () => {
+    const out = vm.runInContext(`(() => {
       const auth = globalThis.__ppAuthRbacTestApi;
       const hb = globalThis.__ppHealthBurnTestApi;
 
@@ -5668,7 +5668,7 @@ test('UX Rationalisation suite: Health sub-tabs, 4-tile Sync strip, undoable sna
 });
 
 test('Bundle 1 Weekly Ops Suite (Monday Last+This Week window, Facilitator, Task Owner/Blocked/Defer, Triage, Readiness, Minutes)', async () => {
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const db = createSampleDemoDB();
     liveDB = db;
     ui.demoMode = false;
@@ -5843,7 +5843,7 @@ test('Bundle 1 Weekly Ops Suite (Monday Last+This Week window, Facilitator, Task
 });
 
 test('Say-Do closed-week accuracy, Admin-only Facilitate RBAC & dedupe, and Check-In bugfixes + colorful UI', async () => {
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const db = createSampleDemoDB();
     liveDB = db;
     ui.demoMode = false;
@@ -6027,7 +6027,7 @@ test('Streamlined Weekly Ops: Check-In removal, Weekly Ops toggle ON/OFF, Facili
   const hasNoPopoverTriageDup = popSlice.length > 0 && !popSlice.includes('ppOpenCarryOverTriageModal');
   const hasFocusCss = htmlText.includes('html.pp-facilitator-focus header') && htmlText.includes('html.pp-facilitator-focus #desktopMatrixToolbar');
 
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const db = createSampleDemoDB();
     liveDB = db;
     ui.demoMode = false;
@@ -6128,7 +6128,7 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
     && htmlNow.includes('html.pp-weekly-ops-focus .meeting-nav-arrow')
     && htmlNow.includes('position: sticky');
 
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const db = createSampleDemoDB();
     db.departments[0].manager = 'Marco';
     db.allocationTasks = [];
@@ -6882,7 +6882,7 @@ test('Batch 2: Full removal of + Update Cell, matrix empty-cell/filter guardrail
   assert.ok(!htmlNow.includes('Allocate / Update Cell'), 'Compiled index.html removes Allocate / Update Cell palette label');
   assert.ok(htmlNow.includes("id: 'act:alloc'") && htmlNow.includes("label: 'Allocate Manpower'"), 'Command Palette retains Allocate Manpower action');
 
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const auth = globalThis.__ppAuthRbacTestApi;
     if (!auth) throw new Error('Missing auth test API');
 
@@ -7474,7 +7474,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
   );
 
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const auth = globalThis.__ppAuthRbacTestApi;
     if (!auth) throw new Error('Missing auth test API');
 
@@ -15939,7 +15939,7 @@ test('Full-DB encrypted snapshots, Admin-only restore, detailed grouped Change L
 });
 
 test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, By-Owner Say-Do/WIP, Trend, Filters, Inline Actions, CSV & Audit Log', async () => {
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const prevLive = liveDB;
     const prevWhatIf = whatIfDB;
     const prevDemo = ui.demoMode;
@@ -16246,7 +16246,7 @@ test('Weekly Task Execution (Health Tracker): Owners + Codes, Open Tasks Table, 
 });
 
 test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pills, +Note beside +Task, Quick-Allocate pillboxes & Facilitator Blocked/Note capture', async () => {
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const prevLive = liveDB;
     const prevWhatIf = whatIfDB;
     const prevDemo = ui.demoMode;
@@ -16639,7 +16639,7 @@ test('Inline Roadmap / Weekly Ops / Facilitate pills: Block/Drop/Owner task pill
 });
 
 test('What-If Sandbox: Compare vs Live diffs allocations, milestones, capacity, PBS/Gantt & financials before commit, and resets cleanly on exit', async () => {
-  const out = await vm.runInContext(`(async () => {
+  const out = vm.runInContext(`(() => {
     const prevLive = liveDB;
     const prevWhatIf = whatIfDB;
     const prevDemo = ui.demoMode;
@@ -17300,13 +17300,13 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
   assert.equal(out.paretoCrispOk, true, 'Pareto Analysis renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
 });
 
-test('Master Gantt full-width green banner buttons, collapsed-by-default load & wrapping User Manual buttons', () => {
+test('Master Gantt full-width green banner buttons, collapsed-by-default load & wrapping User Manual buttons', async () => {
   // Compiled HTML has exactly one #ppMasterGanttBannerHost directly before the Projects table
   const bannerMatches = html.match(/id="ppMasterGanttBannerHost"/g) || [];
   assert.equal(bannerMatches.length, 1, 'Compiled HTML has exactly one #ppMasterGanttBannerHost');
   assert.equal(/id="ppMasterGanttBannerHost"[\s\S]{0,200}id="dataProjectsBody"|id="ppMasterGanttBannerHost"[\s\S]{0,600}Configured company projects/.test(html), true, '#ppMasterGanttBannerHost sits directly above Projects Portfolio table');
 
-  const out = vm.runInContext(`(() => {
+  const out = await vm.runInContext(`(async () => {
     const gt = globalThis.__ppGanttTestApi;
     const prevLive = liveDB;
     const prevDemo = ui.demoMode;
@@ -17401,6 +17401,30 @@ test('Master Gantt full-width green banner buttons, collapsed-by-default load & 
       const reopened = gt.core.openMasterSession();
       const recollapsedOk = reopened.scheduled.tasks.filter(t => t.isProjectRoot).every(r => r.collapsed === true);
 
+      // 2b. Opening Master Gantt activates Fit All by default; opening a project Gantt restores editable zoom
+      const prevFitAll = gt.uiState.fitAll;
+      const prevZoom = gt.uiState.zoom;
+      const prevAutoFit = gt.uiState._masterAutoFit;
+      gt.uiState.fitAll = false;
+      gt.uiState.zoom = 'week';
+      const origOpenDlg = document.getElementById;
+      const fakeDlg = {
+        ...mkEl('ppGanttDialog'),
+        open: false,
+        contains: () => false,
+        showModal() { this.open = true; },
+        close() { this.open = false; },
+      };
+      document.getElementById = (id) => (id === 'ppGanttDialog' ? fakeDlg : (domMap[id] || prevGetById.call(document, id)));
+      await globalThis.openMasterGanttModal();
+      const masterFitAllOk = gt.uiState.fitAll === true && gt.uiState.zoom === 'fit' && gt.uiState._masterAutoFit === true;
+      await globalThis.openProjectGanttModal(p1.id);
+      const projRestoresZoomOk = gt.uiState.fitAll === false && gt.uiState.zoom === 'week' && gt.uiState._masterAutoFit === false;
+      document.getElementById = origOpenDlg;
+      gt.uiState.fitAll = prevFitAll;
+      gt.uiState.zoom = prevZoom;
+      gt.uiState._masterAutoFit = prevAutoFit;
+
       // 3. User Manual buttons wrap instead of clipping off the right
       let manualModalHtml = '';
       showModal = (h) => { manualModalHtml = String(h || ''); };
@@ -17410,7 +17434,7 @@ test('Master Gantt full-width green banner buttons, collapsed-by-default load & 
         && manualModalHtml.includes('flex flex-wrap items-start justify-between gap-3')
         && manualModalHtml.includes('flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100');
 
-      return { projBannerOk, healthBannerOk, collapsedDefaultOk, expandedExplicitOk, recollapsedOk, manualWrapOk };
+      return { projBannerOk, healthBannerOk, collapsedDefaultOk, expandedExplicitOk, recollapsedOk, masterFitAllOk, projRestoresZoomOk, manualWrapOk };
     } finally {
       document.getElementById = prevGetById;
       document.createElement = prevCreateEl;
@@ -17428,8 +17452,385 @@ test('Master Gantt full-width green banner buttons, collapsed-by-default load & 
   assert.equal(out.projBannerOk, true, 'Projects renders full-width green #ppMasterGanttBannerBtn above table and removes duplicate sync-bar button');
   assert.equal(out.healthBannerOk, true, 'Health Gantt Rollup renders full-width green Open Full Master Gantt button');
   assert.equal(out.collapsedDefaultOk && out.recollapsedOk, true, 'Master Gantt always loads with all project roots collapsed');
+  assert.equal(out.masterFitAllOk && out.projRestoresZoomOk, true, 'Master Gantt opens in Fit All by default and opening a project Gantt restores normal zoom');
   assert.equal(out.expandedExplicitOk, true, 'buildMasterGanttSession(db, new Set()) still supports explicit expanded view');
   assert.equal(out.manualWrapOk, true, 'User Manual header, topic tabs, and footer wrap cleanly without right-side cropping');
+});
+
+test('Snapshots & Log Link Backups Folder: fallback onclick, unencrypted/encrypted linking, single write, TypeError retry, blocked AbortError, Demo guard, write-fail handling & reconnect fallback', async () => {
+  assert.equal(
+    html.includes('id="syncHeroAuditBtn" onclick="window.ppHandleAuditSyncBtnClick && window.ppHandleAuditSyncBtnClick()"'),
+    true,
+    '#syncHeroAuditBtn includes fallback onclick handler'
+  );
+
+  const out = await vm.runInContext(`(async () => {
+    const api = window.ppAuditLogSidecar;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevWi = ui.whatIfMode;
+    const prevPass = ppSyncPassphrase;
+    const prevPicker = window.showDirectoryPicker;
+    const prevToast = showToast;
+    const prevGetById = document.getElementById;
+    const prevDir = api.state.dirHandle;
+    const prevRem = api.state.rememberedDirHandle;
+    const prevLogs = api.state.logEntries.slice();
+    const authApi = globalThis.__ppAuthRbacTestApi;
+
+    const toasts = [];
+    showToast = (msg, type) => toasts.push({ msg: String(msg || ''), type: String(type || 'info') });
+
+    const makeFakeDir = (name, { failWrite = false, perm = 'granted' } = {}) => {
+      const files = new Map();
+      let writes = 0;
+      return {
+        name,
+        files,
+        getWriteCount: () => writes,
+        queryPermission: async () => perm,
+        requestPermission: async () => perm,
+        getFileHandle: async (fname, opts) => {
+          if (!files.has(fname)) {
+            if (!opts || !opts.create) {
+              const e = new Error('Not found');
+              e.name = 'NotFoundError';
+              throw e;
+            }
+            files.set(fname, { text: '', lastModified: Date.now() });
+          }
+          return {
+            getFile: async () => ({ name: fname, lastModified: files.get(fname).lastModified, text: async () => files.get(fname).text }),
+            createWritable: async () => ({
+              write: async (t) => {
+                if (failWrite) throw new Error('disk full');
+                writes++;
+                files.set(fname, { text: String(t), lastModified: Date.now() });
+              },
+              close: async () => {},
+              abort: async () => {},
+            }),
+          };
+        },
+      };
+    };
+
+    const mkDomEl = () => {
+      const cls = new Set();
+      return {
+        innerHTML: '', textContent: '', className: '', onclick: null,
+        style: { setProperty: () => {} },
+        classList: {
+          add: (...a) => a.forEach(x => cls.add(x)),
+          remove: (...a) => a.forEach(x => cls.delete(x)),
+          toggle: (x, f) => { const on = f === undefined ? !cls.has(x) : Boolean(f); if (on) cls.add(x); else cls.delete(x); },
+          contains: x => cls.has(x),
+        },
+      };
+    };
+
+    try {
+      authApi.ppApplyAuthenticatedSession('open');
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      liveDB = createSampleDemoDB();
+      liveDB.accessControl = { ...(liveDB.accessControl || {}), enabled: false };
+      ppSyncPassphrase = '';
+      api.state.dirHandle = null;
+      api.state.rememberedDirHandle = null;
+      api.state.logEntries = [];
+
+      const tileBadge = mkDomEl();
+      const tileTitle = mkDomEl();
+      const tileSub = mkDomEl();
+      const tileBtn = mkDomEl();
+      const domMap = {
+        syncHeroAuditTile: mkDomEl(),
+        syncHeroAuditBadge: tileBadge,
+        syncHeroAuditTitle: tileTitle,
+        syncHeroAuditSub: tileSub,
+        syncHeroAuditBtn: tileBtn,
+      };
+      document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+
+      // 1. Unencrypted open workspace writes pulseplan-audit-log.json and updates Sync Hub badge
+      const plainDir = makeFakeDir('PlainBackups');
+      window.showDirectoryPicker = async () => plainDir;
+      const plainOk = await api.linkFolder();
+      ppRefreshSyncHubUI();
+      const plainLinkOk = plainOk === true
+        && plainDir.files.has('pulseplan-audit-log.json')
+        && plainDir.getWriteCount() === 1
+        && tileBadge.textContent === 'Synced'
+        && typeof tileBtn.onclick === 'function';
+
+      // 2. Encrypted workspace writes pulseplan-audit-log.enc.json ONCE (no double write)
+      api.state.dirHandle = null;
+      api.state.rememberedDirHandle = null;
+      ppSyncPassphrase = 'MainAdminKey#2026';
+      const encDir = makeFakeDir('EncBackups');
+      let pickerCalls = 0;
+      window.showDirectoryPicker = async () => {
+        pickerCalls++;
+        if (pickerCalls === 1) {
+          const e = new Error('unsupported id option');
+          e.name = 'TypeError';
+          throw e;
+        }
+        return encDir;
+      };
+      const encOk = await api.linkFolder();
+      ppRefreshSyncHubUI();
+      const encRetrySingleWriteOk = encOk === true
+        && pickerCalls === 2
+        && encDir.files.has('pulseplan-audit-log.enc.json')
+        && encDir.getWriteCount() === 1
+        && tileBadge.textContent === 'Encrypted Sync';
+
+      // 3. Blocked immediate AbortError displays warning toast
+      toasts.length = 0;
+      window.showDirectoryPicker = async () => {
+        const e = new Error('blocked');
+        e.name = 'AbortError';
+        throw e;
+      };
+      const blockedRes = await api.linkFolder();
+      const blockedToastOk = blockedRes === false && toasts.some(t => t.type === 'warning' && t.msg.includes('blocked'));
+
+      // 4. Demo mode blocks cleanly
+      toasts.length = 0;
+      ui.demoMode = true;
+      const demoRes = await api.linkFolder();
+      ui.demoMode = false;
+      const demoGuardOk = demoRes === false && toasts.some(t => t.msg.includes('Demo'));
+
+      // 5. Failed initial write returns false without false success toast
+      toasts.length = 0;
+      const failDir = makeFakeDir('FailDir', { failWrite: true });
+      window.showDirectoryPicker = async () => failDir;
+      const failRes = await api.linkFolder();
+      const writeFailHandledOk = failRes === false
+        && !toasts.some(t => t.type === 'success')
+        && toasts.some(t => t.type === 'error' && t.msg.includes('Could not write'));
+
+      // 6. reconnectFolder falls back to linkFolder when remembered handle permission is denied
+      api.state.dirHandle = null;
+      api.state.rememberedDirHandle = makeFakeDir('DeniedDir', { perm: 'denied' });
+      const fallbackDir = makeFakeDir('FallbackDir');
+      let fbPickerCalled = false;
+      window.showDirectoryPicker = async () => { fbPickerCalled = true; return fallbackDir; };
+      const recOk = await api.reconnectFolder();
+      const reconnectFallbackOk = recOk === true && fbPickerCalled === true && api.state.dirHandle === fallbackDir;
+
+      return { plainLinkOk, encRetrySingleWriteOk, blockedToastOk, demoGuardOk, writeFailHandledOk, reconnectFallbackOk };
+    } finally {
+      window.showDirectoryPicker = prevPicker;
+      showToast = prevToast;
+      document.getElementById = prevGetById;
+      api.state.dirHandle = prevDir;
+      api.state.rememberedDirHandle = prevRem;
+      api.state.logEntries = prevLogs;
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWi;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, ctx);
+
+  assert.equal(out.plainLinkOk, true, 'linkFolder works on unencrypted open workspace and updates Sync Hub badge');
+  assert.equal(out.encRetrySingleWriteOk, true, 'linkFolder retries on TypeError and writes encrypted audit log once');
+  assert.equal(out.blockedToastOk, true, 'linkFolder warns when immediate AbortError blocks picker');
+  assert.equal(out.demoGuardOk, true, 'linkFolder blocks linking cleanly in Demo mode');
+  assert.equal(out.writeFailHandledOk, true, 'linkFolder returns false without success toast when initial write fails');
+  assert.equal(out.reconnectFallbackOk, true, 'reconnectFolder falls back to linkFolder when remembered permission is denied');
+});
+
+test('Opening a database or workspace folder defaults Gantt, PBS, Snapshots & Finance Vault to the database folder while preserving explicit separate links', async () => {
+  assert.equal(html.includes('id="btnOpenWorkspaceFolder"'), true, 'Compiled index.html includes Open Workspace Folder button');
+  assert.equal(html.includes('onclick="openWorkspaceFolder()"'), true, 'Open Workspace Folder button calls openWorkspaceFolder()');
+
+  const out = await vm.runInContext(`(async () => {
+    const prevPicker = window.showDirectoryPicker;
+    const prevOpenPicker = window.showOpenFilePicker;
+    const prevSavePicker = window.showSaveFilePicker;
+    const prevToast = showToast;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevWi = ui.whatIfMode;
+    const prevPass = ppSyncPassphrase;
+    const prevLinkedFile = linkedFileHandle;
+    const prevPbsDir = globalThis.__ppPbsV2?.core?.state?.dirHandle;
+    const prevPbsRem = globalThis.__ppPbsV2?.core?.state?.rememberedDirHandle;
+    const prevGanttDir = globalThis.__ppGantt?.core?.state?.dirHandle;
+    const prevGanttRem = globalThis.__ppGantt?.core?.state?.rememberedDirHandle;
+    const prevAuditDir = window.ppAuditLogSidecar?.state?.dirHandle;
+    const prevAuditRem = window.ppAuditLogSidecar?.state?.rememberedDirHandle;
+    const prevFinDir = await (window.ppGetFinanceVaultDirHandle ? window.ppGetFinanceVaultDirHandle() : null);
+
+    const makeFakeFile = (name, text, dirTag) => ({
+      name,
+      kind: 'file',
+      _tag: dirTag + '::' + name,
+      async getFile() {
+        return { name, lastModified: 1700000000000, text: async () => text };
+      },
+      async createWritable() {
+        return { async write() {}, async close() {}, async abort() {} };
+      },
+      async queryPermission() { return 'granted'; },
+      async requestPermission() { return 'granted'; },
+      async isSameEntry(other) { return Boolean(other && other._tag === this._tag); },
+    });
+
+    const makeFakeDir = (name, filesMap) => {
+      const store = new Map(Object.entries(filesMap || {}));
+      const dir = {
+        name,
+        kind: 'directory',
+        async queryPermission() { return 'granted'; },
+        async requestPermission() { return 'granted'; },
+        async getFileHandle(fname, opts = {}) {
+          if (store.has(fname)) return store.get(fname);
+          if (opts && opts.create) {
+            const fh = makeFakeFile(fname, '{}', name);
+            store.set(fname, fh);
+            return fh;
+          }
+          const err = new Error('not found: ' + fname);
+          err.name = 'NotFoundError';
+          throw err;
+        },
+        async *values() {
+          for (const fh of store.values()) yield fh;
+        },
+        async *entries() {
+          for (const [k, fh] of store.entries()) yield [k, fh];
+        },
+      };
+      return dir;
+    };
+
+    try {
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ppSyncPassphrase = '';
+      showToast = () => {};
+
+      const sampleDb = createSampleDemoDB();
+      const dbJson = JSON.stringify(sampleDb);
+      const wsDbFile = makeFakeFile('company_roadmap.json', dbJson, 'WorkspaceDir');
+      const wsDir = makeFakeDir('WorkspaceDir', {
+        'company_roadmap.json': wsDbFile,
+        'pbs_NVA.json': makeFakeFile('pbs_NVA.json', '{}', 'WorkspaceDir'),
+        'gantt_NVA.json': makeFakeFile('gantt_NVA.json', '{}', 'WorkspaceDir'),
+        'snap_20261222_1.json': makeFakeFile('snap_20261222_1.json', '{}', 'WorkspaceDir'),
+        'pulseplan-audit-log.json': makeFakeFile('pulseplan-audit-log.json', '{}', 'WorkspaceDir'),
+        'pulseplan-finance.enc.json': makeFakeFile('pulseplan-finance.enc.json', '{}', 'WorkspaceDir'),
+      });
+
+      // Reset all 4 sidecar dir handles
+      globalThis.__ppPbsV2.core.state.dirHandle = null;
+      globalThis.__ppPbsV2.core.state.rememberedDirHandle = null;
+      globalThis.__ppGantt.core.state.dirHandle = null;
+      globalThis.__ppGantt.core.state.rememberedDirHandle = null;
+      window.ppAuditLogSidecar.state.dirHandle = null;
+      window.ppAuditLogSidecar.state.rememberedDirHandle = null;
+      if (globalThis.__ppFinanceVaultTestApi) globalThis.__ppFinanceVaultTestApi.setTestHandles({ fileHandle: null, dirHandle: null });
+
+      // 1. openWorkspaceFolder picks the single main DB (ignoring sidecars) and adopts wsDir for all 4 modules
+      window.showOpenFilePicker = async () => [];
+      window.showSaveFilePicker = async () => wsDbFile;
+      window.showDirectoryPicker = async () => wsDir;
+      const wsOpened = await openWorkspaceFolder();
+      if (window.__ppLastSidecarSyncPromise) await window.__ppLastSidecarSyncPromise;
+
+      const pbsAdopted = globalThis.__ppPbsV2.core.state.dirHandle === wsDir;
+      const ganttAdopted = globalThis.__ppGantt.core.state.dirHandle === wsDir;
+      const auditAdopted = window.ppAuditLogSidecar.state.dirHandle === wsDir;
+      const finAdopted = (await window.ppGetFinanceVaultDirHandle()) === wsDir;
+      const startInReturnsWsDir = window.ppGetDefaultDatabaseFolderStartIn() === wsDir;
+      const firstLoadedName = linkedFileHandle ? linkedFileHandle.name : '';
+
+      // 2. Preserve an explicitly linked separate folder when propagating again (onlyIfUnlinked: true)
+      const customGanttDir = makeFakeDir('CustomGanttDir', {});
+      const db2File = makeFakeFile('company_roadmap_2.json', dbJson, 'Db2Dir');
+      const db2Dir = makeFakeDir('Db2Dir', { 'company_roadmap_2.json': db2File });
+      globalThis.__ppPbsV2.core.state.dirHandle = null;
+      globalThis.__ppGantt.core.state.dirHandle = customGanttDir;
+      window.ppAuditLogSidecar.state.dirHandle = null;
+      if (globalThis.__ppFinanceVaultTestApi) globalThis.__ppFinanceVaultTestApi.setTestHandles({ fileHandle: null, dirHandle: null });
+
+      await window.ppPropagateWorkspaceFolder(db2Dir, { onlyIfUnlinked: true, silent: true, persist: false });
+      const preservedCustomGantt = globalThis.__ppGantt.core.state.dirHandle === customGanttDir;
+      const adoptedUnlinkedPbs = globalThis.__ppPbsV2.core.state.dirHandle === db2Dir;
+      const adoptedUnlinkedAudit = window.ppAuditLogSidecar.state.dirHandle === db2Dir;
+      const adoptedUnlinkedFin = (await window.ppGetFinanceVaultDirHandle()) === db2Dir;
+
+      // 3. Verify attachAndLoadFileHandle auto-propagates matching sibling dir handle
+      globalThis.__ppPbsV2.core.state.dirHandle = null;
+      globalThis.__ppGantt.core.state.dirHandle = null;
+      window.ppAuditLogSidecar.state.dirHandle = null;
+      window.ppAuditLogSidecar.state.rememberedDirHandle = db2Dir;
+      if (globalThis.__ppFinanceVaultTestApi) globalThis.__ppFinanceVaultTestApi.setTestHandles({ fileHandle: null, dirHandle: null });
+      linkedWorkspaceDirHandle = null;
+      await attachAndLoadFileHandle(db2File, false);
+      if (window.__ppLastSidecarSyncPromise) await window.__ppLastSidecarSyncPromise;
+      const autoMatchedFromRemembered = globalThis.__ppPbsV2.core.state.dirHandle === db2Dir
+        && globalThis.__ppGantt.core.state.dirHandle === db2Dir
+        && window.ppAuditLogSidecar.state.dirHandle === db2Dir
+        && (await window.ppGetFinanceVaultDirHandle()) === db2Dir;
+
+      // 4. startIn falls back to linkedFileHandle when workspace dir handle is null
+      linkedFileHandle = db2File;
+      linkedWorkspaceDirHandle = null;
+      const startInFallsBackToFile = window.ppGetDefaultDatabaseFolderStartIn() === db2File;
+
+      return {
+        wsOpened,
+        loadedName: firstLoadedName,
+        pbsAdopted,
+        ganttAdopted,
+        auditAdopted,
+        finAdopted,
+        startInReturnsWsDir,
+        preservedCustomGantt,
+        adoptedUnlinkedPbs,
+        adoptedUnlinkedAudit,
+        adoptedUnlinkedFin,
+        autoMatchedFromRemembered,
+        startInFallsBackToFile,
+      };
+    } finally {
+      window.showDirectoryPicker = prevPicker;
+      window.showOpenFilePicker = prevOpenPicker;
+      window.showSaveFilePicker = prevSavePicker;
+      showToast = prevToast;
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWi;
+      ppSyncPassphrase = prevPass;
+      linkedFileHandle = prevLinkedFile;
+      globalThis.__ppPbsV2.core.state.dirHandle = prevPbsDir;
+      globalThis.__ppPbsV2.core.state.rememberedDirHandle = prevPbsRem;
+      globalThis.__ppGantt.core.state.dirHandle = prevGanttDir;
+      globalThis.__ppGantt.core.state.rememberedDirHandle = prevGanttRem;
+      window.ppAuditLogSidecar.state.dirHandle = prevAuditDir;
+      window.ppAuditLogSidecar.state.rememberedDirHandle = prevAuditRem;
+      if (globalThis.__ppFinanceVaultTestApi) globalThis.__ppFinanceVaultTestApi.setTestHandles({ fileHandle: null, dirHandle: prevFinDir });
+    }
+  })()`, ctx);
+
+  assert.equal(out.wsOpened, true, 'openWorkspaceFolder succeeds with single DB JSON in folder');
+  assert.equal(out.loadedName, 'company_roadmap.json', 'openWorkspaceFolder loads the DB JSON and ignores sidecar files');
+  assert.equal(out.pbsAdopted, true, 'PBS folder defaults to workspace DB folder');
+  assert.equal(out.ganttAdopted, true, 'Gantt folder defaults to workspace DB folder');
+  assert.equal(out.auditAdopted, true, 'Snapshots & Log folder defaults to workspace DB folder');
+  assert.equal(out.finAdopted, true, 'Finance Vault folder defaults to workspace DB folder');
+  assert.equal(out.startInReturnsWsDir, true, 'ppGetDefaultDatabaseFolderStartIn returns workspace dir handle');
+  assert.equal(out.preservedCustomGantt, true, 'Existing custom Gantt folder link is preserved when onlyIfUnlinked=true');
+  assert.equal(out.adoptedUnlinkedPbs && out.adoptedUnlinkedAudit && out.adoptedUnlinkedFin, true, 'Unlinked PBS, Snapshots & Finance adopt DB folder');
+  assert.equal(out.autoMatchedFromRemembered, true, 'attachAndLoadFileHandle auto-propagates matching remembered sibling folder to all 4 modules');
+  assert.equal(out.startInFallsBackToFile, true, 'ppGetDefaultDatabaseFolderStartIn falls back to linkedFileHandle');
 });
 
 let passed = 0;

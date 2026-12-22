@@ -9,8 +9,11 @@
   const G = (globalThis.__ppAuditSnaps = globalThis.__ppAuditSnaps || {});
 
   const SNAP_FORMAT = 'pulseplan-snapshot-v2';
+  const PLAIN_SNAP_FORMAT = 'pulseplan-snapshot-plain-v1';
   const LOG_FORMAT = 'pulseplan-auditlog-v1';
+  const PLAIN_LOG_FORMAT = 'pulseplan-auditlog-plain-v1';
   const AUDIT_LOG_FILENAME = 'pulseplan-audit-log.enc.json';
+  const PLAIN_LOG_FILENAME = 'pulseplan-audit-log.json';
   const IDB_NAME = 'pulseplan_audit_snaps_handles_v1';
   const IDB_STORE = 'handles';
   const IDB_DIR_KEY = 'audit_snaps_dir_handle';
@@ -59,6 +62,10 @@
   function getMainKey() {
     if (isSessionLocked()) return '';
     return (typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8) ? ppSyncPassphrase : '';
+  }
+
+  function isPlaintextWorkspaceAllowed() {
+    return Boolean(!isSessionLocked() && !getMainKey() && !(getLiveDbRef()?.accessControl?.enabled));
   }
 
   function isSplitDekActive(db = getLiveDbRef()) {
@@ -703,21 +710,35 @@
     }
   }
 
-  async function syncAuditLogFromFolder({ silent = false } = {}) {
+  async function syncAuditLogFromFolder({ silent = false, skipInitialWrite = false } = {}) {
     if (isSandboxMode() || isSessionLocked() || !S.dirHandle) return false;
     const mainKey = getMainKey();
-    if (!mainKey) return false;
+    const usePlain = !mainKey && isPlaintextWorkspaceAllowed();
+    if (!mainKey && !usePlain) return false;
+    const targetFile = usePlain ? PLAIN_LOG_FILENAME : AUDIT_LOG_FILENAME;
     try {
-      const res = await readJsonFromFolder(S.dirHandle, AUDIT_LOG_FILENAME);
+      const res = await readJsonFromFolder(S.dirHandle, targetFile);
       if (res.parsed && res.parsed.writeId && S.lastLogWriteId && res.parsed.writeId === S.lastLogWriteId) {
         S.logFileModified = Math.max(S.logFileModified, res.lastModified);
         return false;
       }
-      const dec = await decryptAuditLogEnvelope(res.parsed);
-      S.preservedFinanceCipher = dec.preservedFinanceCipher || null;
+      let remoteEntries = [];
+      let preservedFin = null;
+      if (usePlain) {
+        if (res.parsed && res.parsed.format === PLAIN_LOG_FORMAT && Array.isArray(res.parsed.entries)) {
+          remoteEntries = res.parsed.entries;
+        } else if (res.parsed && res.parsed.format === LOG_FORMAT) {
+          return false;
+        }
+      } else {
+        const dec = await decryptAuditLogEnvelope(res.parsed);
+        remoteEntries = dec.entries;
+        preservedFin = dec.preservedFinanceCipher || null;
+      }
+      S.preservedFinanceCipher = preservedFin;
       const db = getDb();
       const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSettings(db).maxChangeLog : 100) || 100;
-      const merged = mergeLogListsById(dec.entries, mergeLogListsById(S.logEntries, db.changeLog || [], maxLog), maxLog);
+      const merged = mergeLogListsById(remoteEntries, mergeLogListsById(S.logEntries, db.changeLog || [], maxLog), maxLog);
       S.logEntries = merged;
       db.changeLog = merged.slice();
       S.logFileModified = res.lastModified;
@@ -727,11 +748,13 @@
       return true;
     } catch (err) {
       if (err && err.name === 'NotFoundError') {
-        // First time linking folder: push any existing main DB changeLog entries into the encrypted log file
-        const db = getDb();
-        if (Array.isArray(db.changeLog) && db.changeLog.length > 0) {
-          S.logEntries = mergeLogListsById(S.logEntries, db.changeLog, 500);
-          await writeAuditLogToFolder();
+        if (!skipInitialWrite) {
+          // First time linking folder: push any existing main DB changeLog entries into the audit log file
+          const db = getDb();
+          if (Array.isArray(db.changeLog) && db.changeLog.length > 0) {
+            S.logEntries = mergeLogListsById(S.logEntries, db.changeLog, 500);
+            await writeAuditLogToFolder();
+          }
         }
         return false;
       }
@@ -745,7 +768,9 @@
   async function writeAuditLogToFolder() {
     if (isSandboxMode() || isSessionLocked() || !S.dirHandle) return false;
     const mainKey = getMainKey();
-    if (!mainKey) return false;
+    const usePlain = !mainKey && isPlaintextWorkspaceAllowed();
+    if (!mainKey && !usePlain) return false;
+    const targetFile = usePlain ? PLAIN_LOG_FILENAME : AUDIT_LOG_FILENAME;
     if (S.isSavingLog) { S.logDirty = true; return false; }
     S.isSavingLog = true;
     try {
@@ -753,16 +778,20 @@
       const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSettings(db).maxChangeLog : 100) || 100;
       // Merge with any remote entries first if file exists and is newer
       try {
-        const fh = await withTimeout(S.dirHandle.getFileHandle(AUDIT_LOG_FILENAME, { create: false }), IO_TIMEOUT_MS);
+        const fh = await withTimeout(S.dirHandle.getFileHandle(targetFile, { create: false }), IO_TIMEOUT_MS);
         const f = await withTimeout(fh.getFile(), IO_TIMEOUT_MS);
         const fMod = Number(f.lastModified || 0);
         if (fMod > S.logFileModified + 500) {
           const text = typeof ppReadRawFileText === 'function' ? await ppReadRawFileText(f) : await f.text();
           const parsed = JSON.parse(text);
           if (!parsed.writeId || parsed.writeId !== S.lastLogWriteId) {
-            const dec = await decryptAuditLogEnvelope(parsed);
-            S.preservedFinanceCipher = dec.preservedFinanceCipher || S.preservedFinanceCipher;
-            S.logEntries = mergeLogListsById(S.logEntries, dec.entries, maxLog);
+            if (usePlain && parsed && parsed.format === PLAIN_LOG_FORMAT && Array.isArray(parsed.entries)) {
+              S.logEntries = mergeLogListsById(S.logEntries, parsed.entries, maxLog);
+            } else if (!usePlain) {
+              const dec = await decryptAuditLogEnvelope(parsed);
+              S.preservedFinanceCipher = dec.preservedFinanceCipher || S.preservedFinanceCipher;
+              S.logEntries = mergeLogListsById(S.logEntries, dec.entries, maxLog);
+            }
           }
         }
       } catch (_e) {}
@@ -770,8 +799,18 @@
       const merged = mergeLogListsById(S.logEntries, db.changeLog || [], maxLog);
       S.logEntries = merged;
       const writeId = `logw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-      const env = await buildEncryptedAuditLogEnvelope(merged, { writeId });
-      const wr = await writeJsonToFolder(S.dirHandle, AUDIT_LOG_FILENAME, env);
+      const payload = usePlain
+        ? {
+            format: PLAIN_LOG_FORMAT,
+            version: 1,
+            updatedAt: new Date().toISOString(),
+            updatedBy: getUserName(),
+            writeId,
+            entryCount: merged.length,
+            entries: merged,
+          }
+        : await buildEncryptedAuditLogEnvelope(merged, { writeId });
+      const wr = await writeJsonToFolder(S.dirHandle, targetFile, payload);
       S.lastLogWriteId = writeId;
       S.logFileModified = wr.lastModified;
       S.logDirty = false;
@@ -792,7 +831,7 @@
   }
 
   function scheduleAuditLogSave() {
-    if (isSandboxMode() || isSessionLocked() || !S.dirHandle || !getMainKey()) return;
+    if (isSandboxMode() || isSessionLocked() || !S.dirHandle || (!getMainKey() && !isPlaintextWorkspaceAllowed())) return;
     S.logDirty = true;
     if (S.logSaveTimer) clearTimeout(S.logSaveTimer);
     S.logSaveTimer = setTimeout(() => {
@@ -807,7 +846,7 @@
       const db = getDb();
       const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSettings(db).maxChangeLog : 100) || 100;
       S.logEntries = mergeLogListsById([entry], S.logEntries, maxLog);
-      if (S.dirHandle && getMainKey()) {
+      if (S.dirHandle && (getMainKey() || isPlaintextWorkspaceAllowed())) {
         scheduleAuditLogSave();
       }
     }
@@ -821,7 +860,7 @@
   }
 
   function isAuditLogFileActive() {
-    return Boolean(!isSandboxMode() && S.dirHandle && getMainKey());
+    return Boolean(!isSandboxMode() && S.dirHandle && (getMainKey() || isPlaintextWorkspaceAllowed()));
   }
 
   function getTrimmedCloneForMainDb(db) {
@@ -860,52 +899,138 @@
   }
 
   async function linkFolder() {
+    if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); return false; }
+    if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return false; }
     if (!supportsDirSync()) {
       toast('Shared folder sync requires a modern desktop browser (Chrome / Edge).', 'warning');
       return false;
     }
-    if (!getMainKey() && !isSandboxMode()) {
+    if (!getMainKey() && !isPlaintextWorkspaceAllowed()) {
       toast('Enable workspace encryption first (Data & Sync -> Security & Access) before linking the Encrypted Snapshots & Audit Log folder.', 'warning');
       if (typeof openSyncEncryptionDialog === 'function') {
         openSyncEncryptionDialog('Set an Administrator encryption passphrase to encrypt separate Snapshot and Audit Log files.');
       }
       return false;
     }
+    const t0 = Date.now();
+    let handle = null;
     try {
-      const handle = await window.showDirectoryPicker({ id: 'pulseplan_audit_snapshots', mode: 'readwrite' });
+      const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+        ? window.ppGetDefaultDatabaseFolderStartIn()
+        : null;
+      const pickerOpts = { id: 'pulseplan-audit-folder', mode: 'readwrite' };
+      if (startIn) pickerOpts.startIn = startIn;
+      handle = await window.showDirectoryPicker(pickerOpts);
+    } catch (err) {
+      if (err && err.name === 'TypeError') {
+        try {
+          handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        } catch (err2) {
+          if (err2 && err2.name === 'TypeError') {
+            try {
+              handle = await window.showDirectoryPicker();
+            } catch (err3) {
+              if (err3 && err3.name === 'AbortError') {
+                if ((Date.now() - t0) < 200) {
+                  toast('Folder picker was blocked by browser policy or file:// restrictions. Use desktop Chrome or Edge over https:// or localhost.', 'warning');
+                }
+                return false;
+              }
+              toast(`Could not link folder: ${err3?.message || 'Error'}`, 'error');
+              return false;
+            }
+          } else if (err2 && err2.name === 'AbortError') {
+            if ((Date.now() - t0) < 200) {
+              toast('Folder picker was blocked by browser policy or file:// restrictions. Use desktop Chrome or Edge over https:// or localhost.', 'warning');
+            }
+            return false;
+          } else {
+            toast(`Could not link folder: ${err2?.message || 'Error'}`, 'error');
+            return false;
+          }
+        }
+      } else if (err && err.name === 'AbortError') {
+        if ((Date.now() - t0) < 200) {
+          toast('Folder picker was blocked by browser policy or file:// restrictions. Use desktop Chrome or Edge over https:// or localhost.', 'warning');
+        }
+        return false;
+      } else {
+        toast(`Could not link folder: ${err?.message || 'Error'}`, 'error');
+        return false;
+      }
+    }
+    if (!handle) return false;
+    try {
+      if (!(await ensureDirPermission(handle, true))) {
+        toast('Folder permission was not granted.', 'warning');
+        return false;
+      }
       S.dirHandle = handle;
       S.rememberedDirHandle = handle;
       await saveRememberedDirHandle(handle);
       syncFolderMetaToMainDb(handle);
-      await syncAuditLogFromFolder({ silent: false });
-      await writeAuditLogToFolder();
+      await syncAuditLogFromFolder({ silent: true, skipInitialWrite: true });
+      const wrote = S.dirHandle ? await writeAuditLogToFolder() : false;
+      if (!S.dirHandle || !wrote) {
+        toast(`Could not write to "${handle.name}": ${S.lastError || 'permission or I/O error'}`, 'error');
+        if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+        return false;
+      }
       startPolling();
-      toast(`Linked Encrypted Snapshots & Audit folder: ${handle.name}`, 'success');
+      toast(`Linked Snapshots & Audit folder: ${handle.name}${getMainKey() ? ' (AES-256-GCM)' : ''}`, 'success');
+      if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+        await window.ppMaybeAdoptSiblingFoldersForDb(handle);
+      }
       if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
       if (typeof renderAll === 'function') renderAll();
       return true;
     } catch (err) {
-      if (err && err.name !== 'AbortError') toast(`Could not link folder: ${err.message || 'Error'}`, 'error');
+      toast(`Could not link folder: ${err?.message || 'Error'}`, 'error');
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
       return false;
     }
+  }
+
+  async function adoptFolderHandle(dirHandle, opts = {}) {
+    if (!dirHandle || isSandboxMode() || isSessionLocked()) return false;
+    if (opts.onlyIfUnlinked !== false && S.dirHandle) return false;
+    if (!getMainKey() && !isPlaintextWorkspaceAllowed()) {
+      S.rememberedDirHandle = dirHandle;
+      await saveRememberedDirHandle(dirHandle);
+      return false;
+    }
+    S.dirHandle = dirHandle;
+    S.rememberedDirHandle = dirHandle;
+    await saveRememberedDirHandle(dirHandle);
+    if (!getLiveDbRef()?.settings?.auditSnapshotsFolder?.folderName) {
+      syncFolderMetaToMainDb(dirHandle);
+    }
+    await syncAuditLogFromFolder({ silent: true, skipInitialWrite: true });
+    if (S.dirHandle) await writeAuditLogToFolder();
+    startPolling();
+    if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+    return Boolean(S.dirHandle);
   }
 
   async function reconnectFolder() {
     if (!supportsDirSync()) return false;
     if (!S.rememberedDirHandle) S.rememberedDirHandle = await loadRememberedDirHandle();
     if (!S.rememberedDirHandle) return linkFolder();
-    const ok = await ensureDirPermission(S.rememberedDirHandle, true);
-    if (!ok) {
-      toast('Folder permission was not granted.', 'warning');
-      return false;
+    try {
+      const ok = await ensureDirPermission(S.rememberedDirHandle, true);
+      if (!ok) {
+        return linkFolder();
+      }
+      S.dirHandle = S.rememberedDirHandle;
+      syncFolderMetaToMainDb(S.dirHandle);
+      await syncAuditLogFromFolder({ silent: false });
+      startPolling();
+      toast(`Reconnected folder: ${S.dirHandle.name}`, 'success');
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+      return true;
+    } catch (_e) {
+      return linkFolder();
     }
-    S.dirHandle = S.rememberedDirHandle;
-    syncFolderMetaToMainDb(S.dirHandle);
-    await syncAuditLogFromFolder({ silent: false });
-    startPolling();
-    toast(`Reconnected folder: ${S.dirHandle.name}`, 'success');
-    if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
-    return true;
   }
 
   async function tryAutoReconnectFolder(opts = {}) {
@@ -1019,12 +1144,56 @@
     if (isSessionLocked()) return { ok: false, reason: 'locked' };
     const db = getDb();
     const mainKey = getMainKey();
-    if (!isSandboxMode() && !mainKey) {
+    const allowPlain = !isSandboxMode() && !mainKey && isPlaintextWorkspaceAllowed() && Boolean(S.dirHandle);
+    if (!isSandboxMode() && !mainKey && !allowPlain) {
       toast('Enable workspace encryption first (Data & Sync -> Security & Access) to save encrypted snapshot files.', 'warning');
       if (typeof openSyncEncryptionDialog === 'function') {
         openSyncEncryptionDialog('Snapshots must be encrypted with AES-256-GCM. Set or unlock your workspace passphrase first.');
       }
       return { ok: false, reason: 'no-key' };
+    }
+
+    if (allowPlain) {
+      const snapId = typeof uid === 'function' ? uid('snap') : `snap_${Date.now().toString(36)}`;
+      const createdAt = new Date().toISOString();
+      const dbClone = JSON.parse(JSON.stringify(db || {}));
+      dbClone.snapshots = [];
+      const pbsDocs = collectPbsDocsMap(db);
+      const ganttDocs = collectGanttDocsMap(db);
+      const fname = makeSnapFilename(snapId, createdAt).replace(/\.enc\.json$/, '.json');
+      const summary = {
+        departments: (dbClone.departments || []).length,
+        projects: (dbClone.projects || []).length,
+        pbsTrees: Object.keys(pbsDocs).length,
+        ganttSchedules: Object.keys(ganttDocs).length,
+      };
+      const env = {
+        format: PLAIN_SNAP_FORMAT,
+        version: 1,
+        id: snapId,
+        name,
+        notes,
+        pinned: Boolean(pinned),
+        createdAt,
+        createdBy: getUserName(),
+        hasFinanceLayer: false,
+        summary,
+        db: dbClone,
+        pbsDocs,
+        ganttDocs,
+      };
+      const jsonText = JSON.stringify(env, null, 2);
+      await writeJsonToFolder(S.dirHandle, fname, env);
+      const manifest = {
+        id: snapId, name, notes, pinned: Boolean(pinned), createdAt, createdBy: env.createdBy,
+        externalFile: true, fileName: fname, sizeBytes: jsonText.length, hasFinanceLayer: false, summary,
+      };
+      S.snapMemoryCache.set(snapId, { manifest, db: dbClone, pbsDocs, ganttDocs, financials: null, hasFinanceDecrypted: true });
+      db.snapshots.unshift(manifest);
+      if (typeof recordDumpEvent === 'function') {
+        recordDumpEvent('JSON', fname, jsonText.length, `Snapshot (${summary.projects} projs, ${summary.pbsTrees} PBS, ${summary.ganttSchedules} Gantt)`);
+      }
+      return { ok: true, id: snapId, manifest, fileName: fname, savedToFolder: true };
     }
 
     // In Demo / What-If / headless tests without key, store full snapshot payload in session memory
@@ -1108,9 +1277,10 @@
     if (!snapId || snapId === '__CURRENT__') return null;
     if (S.snapMemoryCache.has(snapId)) return S.snapMemoryCache.get(snapId);
     const mainKey = getMainKey();
-    if (!mainKey) return null;
+    const allowPlain = !mainKey && isPlaintextWorkspaceAllowed();
+    if (!mainKey && !allowPlain) return null;
 
-    if (S.snapEnvelopeCache.has(snapId)) {
+    if (mainKey && S.snapEnvelopeCache.has(snapId)) {
       const dec = await decryptSnapshotEnvelope(S.snapEnvelopeCache.get(snapId));
       S.snapMemoryCache.set(snapId, dec);
       return dec;
@@ -1121,9 +1291,21 @@
     if (manifest && manifest.fileName && S.dirHandle) {
       try {
         const res = await readJsonFromFolder(S.dirHandle, manifest.fileName);
-        if (res.parsed && res.parsed.format === SNAP_FORMAT) {
+        if (mainKey && res.parsed && res.parsed.format === SNAP_FORMAT) {
           S.snapEnvelopeCache.set(snapId, res.parsed);
           const dec = await decryptSnapshotEnvelope(res.parsed);
+          S.snapMemoryCache.set(snapId, dec);
+          return dec;
+        }
+        if (allowPlain && res.parsed && res.parsed.format === PLAIN_SNAP_FORMAT) {
+          const dec = {
+            manifest: { ...manifest, externalFile: true },
+            db: res.parsed.db || {},
+            pbsDocs: res.parsed.pbsDocs || {},
+            ganttDocs: res.parsed.ganttDocs || {},
+            financials: null,
+            hasFinanceDecrypted: true,
+          };
           S.snapMemoryCache.set(snapId, dec);
           return dec;
         }
@@ -1401,6 +1583,7 @@
     getTrimmedCloneForMainDb,
     linkFolder,
     reconnectFolder,
+    adoptFolderHandle,
     tryAutoReconnectFolder,
     syncAuditLogFromFolder,
     writeAuditLogToFolder,
@@ -1417,6 +1600,15 @@
     window.ppReencryptAllAuditSnapshotFilesInFolder = (oldM, newM, oldF, newF) => reencryptAllFilesInFolder(oldM, newM, oldF, newF);
     window.ppRestoreSnapshotFromFile = () => restoreFromSnapshotFile();
     window.ppLinkAuditSnapshotsFolder = () => linkFolder();
+    window.ppAdoptAuditSnapshotsFolderHandle = (dirHandle, opts) => adoptFolderHandle(dirHandle, opts);
+    window.ppHandleAuditSyncBtnClick = async () => {
+      if (!S.dirHandle && S.rememberedDirHandle) await reconnectFolder();
+      else await linkFolder();
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+    };
+  }
+  if (typeof ppRefreshSyncHubUI === 'function') {
+    try { ppRefreshSyncHubUI(); } catch (_e) {}
   }
 
   globalThis.__ppEncryptedSnapshotsAuditApi = {

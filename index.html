@@ -7192,7 +7192,7 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <div id="syncHeroAuditSub" class="pp-sync-tile-sub">Link a folder to store separate encrypted snapshot backups and the audit log file.</div>
 </div>
 <div class="flex flex-wrap items-center gap-1.5 pt-1">
-<button type="button" id="syncHeroAuditBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link Backups Folder</button>
+<button type="button" id="syncHeroAuditBtn" onclick="window.ppHandleAuditSyncBtnClick && window.ppHandleAuditSyncBtnClick()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link Backups Folder</button>
 </div>
 </div>
 </div>
@@ -7216,6 +7216,7 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776" /></svg>
 <span>Open &amp; Link Shared File</span>
 </button>
+<button type="button" id="btnOpenWorkspaceFolder" onclick="openWorkspaceFolder()" title="Open a folder containing your database and automatically use it for Gantt, PBS, Snapshots &amp; Finance Vault" class="pp-action-tile">Open Workspace Folder&hellip;</button>
 <button type="button" onclick="createSharedDatabaseFile()" class="pp-action-tile">Create New Sync File</button>
 <button id="btnBackupConnectedToFolder" type="button" onclick="backupConnectedJsonToFolder()" title="Save a timestamped JSON backup copy in a folder you choose (without changing your active sync link)" class="pp-action-tile">Save Backup Copy&hellip;</button>
 <button id="btnReconnectFile" type="button" onclick="reconnectRememberedFile()" class="hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">Reconnect File</button>
@@ -17000,6 +17001,274 @@ ppDebug('WARN', 'Could not clear remembered handle in IndexedDB', { name: e?.nam
 try { if (db) db.close(); } catch (e) {}
 }
 }
+const WORKSPACE_DIR_KEY = 'workspace_dir_handle';
+let linkedWorkspaceDirHandle = null;
+async function saveRememberedWorkspaceDirHandle(handle) {
+let db = null;
+try {
+db = await openHandleIDB();
+await withTimeout(new Promise((resolve, reject) => {
+const tx = db.transaction(IDB_STORE, 'readwrite');
+tx.oncomplete = () => resolve();
+tx.onerror = () => reject(tx.error || new Error('IDB write error'));
+tx.onabort = () => reject(tx.error || new Error('IDB write aborted'));
+tx.objectStore(IDB_STORE).put(handle, WORKSPACE_DIR_KEY);
+}), 1500, 'IndexedDB workspace dir save timed out');
+} catch (_e) {
+} finally {
+try { if (db) db.close(); } catch (_e) {}
+}
+}
+async function loadRememberedWorkspaceDirHandle() {
+let db = null;
+try {
+db = await openHandleIDB();
+return await withTimeout(new Promise((resolve) => {
+const tx = db.transaction(IDB_STORE, 'readonly');
+const req = tx.objectStore(IDB_STORE).get(WORKSPACE_DIR_KEY);
+req.onsuccess = () => resolve(req.result || null);
+req.onerror = () => resolve(null);
+}), 1500, 'IndexedDB workspace dir read timed out');
+} catch (_e) {
+return null;
+} finally {
+try { if (db) db.close(); } catch (_e) {}
+}
+}
+async function clearRememberedWorkspaceDirHandle() {
+let db = null;
+try {
+db = await openHandleIDB();
+await withTimeout(new Promise((resolve) => {
+const tx = db.transaction(IDB_STORE, 'readwrite');
+tx.oncomplete = () => resolve();
+tx.onerror = () => resolve();
+tx.onabort = () => resolve();
+tx.objectStore(IDB_STORE).delete(WORKSPACE_DIR_KEY);
+}), 1500, 'IndexedDB workspace dir delete timed out');
+} catch (_e) {
+} finally {
+try { if (db) db.close(); } catch (_e) {}
+}
+}
+function ppGetDefaultDatabaseFolderStartIn() {
+return linkedWorkspaceDirHandle || linkedFileHandle || null;
+}
+async function ensureWorkspaceDirPermission(handle, allowPrompt) {
+if (!handle) return false;
+if (typeof handle.queryPermission === 'function') {
+const q = await handle.queryPermission({ mode: 'readwrite' });
+if (q === 'granted') return true;
+if (allowPrompt && typeof handle.requestPermission === 'function') {
+try {
+return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted';
+} catch (_e) {
+return false;
+}
+}
+return false;
+}
+return true;
+}
+async function ppVerifyDirContainsFile(dirHandle, fileHandle) {
+if (!dirHandle || !fileHandle || !fileHandle.name || typeof dirHandle.getFileHandle !== 'function') return false;
+try {
+const fh = await dirHandle.getFileHandle(fileHandle.name, { create: false });
+if (!fh) return false;
+if (typeof fh.isSameEntry === 'function') {
+return Boolean(await fh.isSameEntry(fileHandle));
+}
+return true;
+} catch (_e) {
+return false;
+}
+}
+async function ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked = true, silent = true, persist = true } = {}) {
+if (!dirHandle) return { adopted: [] };
+linkedWorkspaceDirHandle = dirHandle;
+if (persist) {
+await saveRememberedWorkspaceDirHandle(dirHandle);
+}
+const adopted = [];
+const tryAdopt = async (label, fn) => {
+if (typeof fn !== 'function') return;
+try {
+const ok = await fn(dirHandle, { onlyIfUnlinked, silent });
+if (ok) adopted.push(label);
+} catch (_e) {}
+};
+await tryAdopt('PBS', window.ppAdoptPbsFolderHandle);
+await tryAdopt('Gantt', window.ppAdoptGanttFolderHandle);
+await tryAdopt('Snapshots & Log', window.ppAdoptAuditSnapshotsFolderHandle);
+await tryAdopt('Finance Vault', window.ppAdoptFinanceVaultDirHandle);
+if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+return { adopted };
+}
+async function ppMaybeAdoptSiblingFoldersForDb(dirHandle) {
+if (!dirHandle || !linkedFileHandle) return { adopted: [] };
+const matchesDb = await ppVerifyDirContainsFile(dirHandle, linkedFileHandle);
+if (!matchesDb) return { adopted: [] };
+return ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked: true, silent: true });
+}
+function isSidecarJsonFilename(name) {
+const n = String(name || '');
+if (!/\.json$/i.test(n)) return true;
+return /^pbs_/i.test(n)
+|| /^gantt_/i.test(n)
+|| /^snap_/i.test(n)
+|| /^pulseplan-audit-log/i.test(n)
+|| /finance.*vault/i.test(n)
+|| /^pulseplan-finance/i.test(n);
+}
+async function pickDirectoryWithStartIn(id) {
+const startIn = ppGetDefaultDatabaseFolderStartIn();
+try {
+const opts = { mode: 'readwrite' };
+if (id) opts.id = id;
+if (startIn) opts.startIn = startIn;
+return await window.showDirectoryPicker(opts);
+} catch (err) {
+if (err && err.name === 'TypeError') {
+try {
+return await window.showDirectoryPicker({ mode: 'readwrite' });
+} catch (err2) {
+if (err2 && err2.name === 'TypeError') {
+return await window.showDirectoryPicker();
+}
+throw err2;
+}
+}
+throw err;
+}
+}
+async function ppLinkDatabaseFolderForAllModules() {
+if (!supportsFileSystemAccess() || typeof window.showDirectoryPicker !== 'function') {
+showToast('Direct folder linking requires desktop Chrome or Edge over HTTPS.', 'warning');
+return false;
+}
+try {
+const dirHandle = await pickDirectoryWithStartIn('pulseplan-workspace-folder');
+if (!dirHandle) return false;
+if (!(await ensureWorkspaceDirPermission(dirHandle, true))) {
+showToast('Folder permission was not granted.', 'warning');
+return false;
+}
+const res = await ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked: true, silent: true, persist: true });
+if (res.adopted.length > 0) {
+showToast(`Using "${dirHandle.name}" for ${res.adopted.join(', ')}.`, 'success');
+} else {
+showToast(`Saved "${dirHandle.name}" as default workspace folder (existing custom folder links were preserved).`, 'info');
+}
+return true;
+} catch (err) {
+if (err && err.name === 'AbortError') return false;
+showToast(`Could not link workspace folder: ${err?.message || 'Error'}`, 'error');
+return false;
+}
+}
+async function openWorkspaceFolder() {
+if (!supportsFileSystemAccess() || typeof window.showDirectoryPicker !== 'function') {
+showToast('Direct folder sync requires desktop Chrome or Edge over HTTPS.', 'warning');
+return false;
+}
+if (typeof location !== 'undefined' && location.protocol === 'file:') {
+showToast('Browser security blocks direct folder linking on local file:// pages. Open PulsePlan via HTTPS.', 'warning');
+return false;
+}
+let dirHandle = null;
+try {
+dirHandle = await pickDirectoryWithStartIn('pulseplan-workspace-folder');
+} catch (err) {
+if (err && err.name === 'AbortError') return false;
+showToast(`Could not open workspace folder: ${err?.message || 'Error'}`, 'error');
+return false;
+}
+if (!dirHandle) return false;
+if (!(await ensureWorkspaceDirPermission(dirHandle, true))) {
+showToast('Folder permission was not granted.', 'warning');
+return false;
+}
+const candidates = [];
+try {
+const iter = typeof dirHandle.values === 'function'
+? dirHandle.values()
+: (typeof dirHandle.entries === 'function' ? dirHandle.entries() : null);
+if (iter) {
+for await (const raw of iter) {
+const entry = (Array.isArray(raw) && raw.length >= 2) ? raw[1] : raw;
+if (!entry || entry.kind !== 'file') continue;
+if (!isSidecarJsonFilename(entry.name)) candidates.push(entry);
+}
+}
+} catch (err) {
+showToast(`Could not read folder "${dirHandle.name}": ${err?.message || 'Error'}`, 'error');
+return false;
+}
+linkedWorkspaceDirHandle = dirHandle;
+await saveRememberedWorkspaceDirHandle(dirHandle);
+if (candidates.length === 0) {
+await ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked: true, silent: true, persist: false });
+showToast(`No PulsePlan database (.json) file found in "${dirHandle.name}".`, 'warning');
+return false;
+}
+candidates.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+if (candidates.length === 1) {
+await attachAndLoadFileHandle(candidates[0], false);
+if (typeof window !== 'undefined' && window.__ppLastSidecarSyncPromise) {
+await window.__ppLastSidecarSyncPromise;
+}
+return true;
+}
+if (typeof showModal === 'function') {
+const rowsHtml = candidates.map((fh, idx) => `
+<button type="button" data-ws-db-idx="${idx}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 transition">
+<span class="truncate">${escapeHtml(fh.name || 'database.json')}</span>
+<span class="text-[11px] font-bold text-indigo-600 shrink-0">Open</span>
+</button>
+        `).join('');
+showModal(`
+<div class="p-5 space-y-3">
+<div>
+<h3 class="text-sm font-bold text-slate-900">Select Database in &ldquo;${escapeHtml(dirHandle.name || 'folder')}&rdquo;</h3>
+<p class="text-xs text-slate-500 mt-0.5">All other modules (Gantt, PBS, Snapshots &amp; Finance Vault) will default to this same folder.</p>
+</div>
+<div id="ppWorkspaceDbList" class="space-y-2 max-h-72 overflow-y-auto">${rowsHtml}</div>
+<div class="flex justify-end pt-2 border-t border-slate-100">
+<button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancel</button>
+</div>
+</div>
+        `, 'max-w-md');
+const listEl = document.getElementById('ppWorkspaceDbList');
+if (listEl) {
+listEl.querySelectorAll('[data-ws-db-idx]').forEach((btn) => {
+btn.addEventListener('click', async () => {
+const idx = parseInt(btn.getAttribute('data-ws-db-idx') || '-1', 10);
+const chosen = candidates[idx];
+if (typeof closeModal === 'function') closeModal();
+if (chosen) {
+await attachAndLoadFileHandle(chosen, false);
+if (typeof window !== 'undefined' && window.__ppLastSidecarSyncPromise) {
+await window.__ppLastSidecarSyncPromise;
+}
+}
+});
+});
+}
+return true;
+}
+await attachAndLoadFileHandle(candidates[0], false);
+if (typeof window !== 'undefined' && window.__ppLastSidecarSyncPromise) {
+await window.__ppLastSidecarSyncPromise;
+}
+return true;
+}
+if (typeof window !== 'undefined') {
+window.ppGetDefaultDatabaseFolderStartIn = ppGetDefaultDatabaseFolderStartIn;
+window.ppPropagateWorkspaceFolder = ppPropagateWorkspaceFolder;
+window.ppMaybeAdoptSiblingFoldersForDb = ppMaybeAdoptSiblingFoldersForDb;
+window.ppLinkDatabaseFolderForAllModules = ppLinkDatabaseFolderForAllModules;
+window.openWorkspaceFolder = openWorkspaceFolder;
+}
 function getDetectedChromeVersion() {
 try {
 const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
@@ -17665,7 +17934,13 @@ try {
 renderAll();
 ppDebug('INFO', 'Post-load renderAll completed', { activeTab: ui.activeTab, elapsedMs: Date.now() - tStart });
 if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
-ppHooks.emit('file:loaded', { db: liveDB, fileName: handle.name, isAutoReconnect, isSilentAutoReload });
+ppHooks.emit('file:loaded', {
+db: liveDB,
+fileName: handle.name,
+isAutoReconnect,
+isSilentAutoReload,
+deferSidecarReconnect: !isSilentAutoReload,
+});
 }
 } catch (renderErr) {
 ppDebug('ERROR', 'Post-load renderAll error', { name: renderErr?.name, message: renderErr?.message });
@@ -17692,7 +17967,40 @@ if (!isSilentAutoReload) {
 saveRememberedHandle(handle);
 }
 if (!isSilentAutoReload && typeof window !== 'undefined') {
-(async () => {
+window.__ppLastSidecarSyncPromise = (async () => {
+let matchedDir = null;
+try {
+const candidateDirs = [];
+const pushCand = (h) => { if (h && !candidateDirs.includes(h)) candidateDirs.push(h); };
+pushCand(linkedWorkspaceDirHandle);
+pushCand(await loadRememberedWorkspaceDirHandle());
+pushCand(globalThis.__ppGantt?.core?.state?.dirHandle);
+pushCand(globalThis.__ppGantt?.core?.state?.rememberedDirHandle);
+pushCand(globalThis.__ppPbsV2?.core?.state?.dirHandle);
+pushCand(globalThis.__ppPbsV2?.core?.state?.rememberedDirHandle);
+pushCand(window.ppAuditLogSidecar?.state?.dirHandle);
+pushCand(window.ppAuditLogSidecar?.state?.rememberedDirHandle);
+if (typeof window.ppGetFinanceVaultDirHandle === 'function') {
+pushCand(await window.ppGetFinanceVaultDirHandle());
+}
+for (const cand of candidateDirs) {
+if (await ensureWorkspaceDirPermission(cand, false) && await ppVerifyDirContainsFile(cand, handle)) {
+matchedDir = cand;
+break;
+}
+}
+if (!matchedDir && !isAutoReconnect) {
+for (const cand of candidateDirs) {
+if (await ensureWorkspaceDirPermission(cand, true) && await ppVerifyDirContainsFile(cand, handle)) {
+matchedDir = cand;
+break;
+}
+}
+}
+if (matchedDir) {
+await ppPropagateWorkspaceFolder(matchedDir, { onlyIfUnlinked: true, silent: true, persist: true });
+}
+} catch (_e) {}
 const finTask = async () => {
 if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
 try {
@@ -17741,6 +18049,27 @@ await pbsTask();
 await ganttTask();
 await auditSnapsTask();
 }
+if (!matchedDir && !isAutoReconnect && typeof window.showDirectoryPicker === 'function') {
+const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+const finStatus = typeof window.ppGetFinanceVaultStatus === 'function' ? window.ppGetFinanceVaultStatus() : null;
+const anyUnlinked = !locked && (
+!globalThis.__ppPbsV2?.core?.state?.dirHandle
+|| !globalThis.__ppGantt?.core?.state?.dirHandle
+|| !window.ppAuditLogSidecar?.state?.dirHandle
+|| !(finStatus && (finStatus.unlocked || finStatus.hasDirHandle))
+);
+if (anyUnlinked) {
+showToast(
+'Link the database folder once to auto-connect Gantt, PBS, Snapshots & Finance Vault.',
+'info',
+{
+actionLabel: 'Link DB Folder',
+onAction: () => { ppLinkDatabaseFolderForAllModules(); },
+durationMs: 9500,
+}
+);
+}
+}
 })();
 } else if (isSilentAutoReload && typeof window !== 'undefined') {
 if (typeof window.ppPollPbsFolderNow === 'function') {
@@ -17780,12 +18109,14 @@ saveQueued = false;
 linkedFileHandle = null;
 linkedFileDetectedPath = '';
 rememberedFileHandle = null;
+linkedWorkspaceDirHandle = null;
 lastKnownFileModified = 0;
 lastWrittenId = '';
 lastSyncedSnapshot = null;
 pendingAutoReload = false;
 stopFilePolling();
 clearRememberedHandle();
+clearRememberedWorkspaceDirHandle();
 if (isProtected && typeof ppSignOutAndLockSession === 'function') {
 await ppSignOutAndLockSession('unlinked', { fileName: targetName, skipFlush: true, skipEnvelope: true });
 }
@@ -33641,9 +33972,23 @@ updateHeaderPill();
  
 async function pickAndReadFinanceFile() {
 if (typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function') {
-const [handle] = await window.showOpenFilePicker({
+const startIn = typeof window.ppGetDefaultDatabaseFolderStartIn === 'function'
+? window.ppGetDefaultDatabaseFolderStartIn()
+: null;
+const baseOpts = {
 types: [{ description: 'PulsePlan Encrypted Finance Vault', accept: { 'application/json': ['.json'] } }],
-});
+};
+let handle = null;
+try {
+const opts = startIn ? { ...baseOpts, startIn } : baseOpts;
+[handle] = await window.showOpenFilePicker(opts);
+} catch (err) {
+if (err && err.name === 'TypeError' && startIn) {
+[handle] = await window.showOpenFilePicker(baseOpts);
+} else {
+throw err;
+}
+}
 const info = await readRawFileInfoFromHandle(handle);
 return { handle, raw: info.text, lastModified: info.lastModified, fileName: handle.name || info.name || state.fileName };
 }
@@ -34039,7 +34384,21 @@ toast(`Saved Finance Vault path in main database (${fname}).`, 'success');
 });
 bg.querySelector('#ppFinLinkDirBtn')?.addEventListener('click', async () => {
 try {
-const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+? window.ppGetDefaultDatabaseFolderStartIn()
+: null;
+let dirHandle = null;
+try {
+const opts = { mode: 'readwrite' };
+if (startIn) opts.startIn = startIn;
+dirHandle = await window.showDirectoryPicker(opts);
+} catch (optErr) {
+if (optErr && optErr.name === 'TypeError' && startIn) {
+dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+} else {
+throw optErr;
+}
+}
 state.dirHandle = dirHandle;
 await saveHandleInIDB(FIN_DIR_KEY, dirHandle);
 if (!state.unlocked) {
@@ -34048,6 +34407,9 @@ state.pendingReconnectHandle = null;
 await deleteHandleFromIDB(FIN_HANDLE_KEY);
 }
 toast(`Linked shared folder "${dirHandle.name}" for automatic Finance Vault lookup.`, 'success');
+if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+await window.ppMaybeAdoptSiblingFoldersForDb(dirHandle);
+}
 if (!state.unlocked && getSessionFinanceKey()) {
 const res = await tryAutoOpenFinanceVault({ allowPermissionPrompt: true, silent: false });
 if (res.opened) {
@@ -34395,6 +34757,17 @@ updateHeaderPill();
 return res;
 };
 }
+async function adoptDirHandle(dirHandle, opts = {}) {
+if (!dirHandle || isNonLiveMode() || isSessionLocked()) return false;
+if (opts.onlyIfUnlinked !== false && (state.unlocked || state.dirHandle)) return false;
+state.dirHandle = dirHandle;
+await saveHandleInIDB(FIN_DIR_KEY, dirHandle);
+if (!state.unlocked && getSessionFinanceKey()) {
+await tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: opts.silent !== false });
+}
+if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+return true;
+}
 if (typeof window !== 'undefined') {
 window.ppOpenFinanceVaultModal = openFinanceVaultModal;
 window.ppLockFinanceVaultSilently = lockFinanceVaultSilently;
@@ -34402,6 +34775,8 @@ window.ppGetFinanceVaultStatus = getFinanceVaultStatus;
 window.ppReencryptFinanceVaultNow = reencryptFinanceVaultNow;
 window.ppTryAutoOpenFinanceVault = tryAutoOpenFinanceVault;
 window.ppReconnectFinanceVault = reconnectFinanceVault;
+window.ppAdoptFinanceVaultDirHandle = adoptDirHandle;
+window.ppGetFinanceVaultDirHandle = async () => state.dirHandle || await loadHandleFromIDB(FIN_DIR_KEY);
 window.ppOnMainDbSavedForFinance = onMainDbSavedForFinance;
 window.ppOnMainDbReloadedForFinance = onMainDbReloadedForFinance;
 window.ppReapplyFinanceOverlayAfterMainReload = reapplyFinanceOverlayAfterMainReload;
@@ -37898,15 +38273,46 @@ if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); r
 if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return; }
 if (!supportsDirSync()) { toast('Direct folder auto-sync requires desktop Chrome or Edge. Use Save / Load JSON in other browsers.', 'info'); return; }
 try {
-const handle = await window.showDirectoryPicker({ id: 'pulseplan-pbs-folder', mode: 'readwrite' });
+const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+? window.ppGetDefaultDatabaseFolderStartIn()
+: null;
+let handle = null;
+try {
+const opts = { id: 'pulseplan-pbs-folder', mode: 'readwrite' };
+if (startIn) opts.startIn = startIn;
+handle = await window.showDirectoryPicker(opts);
+} catch (optErr) {
+if (optErr && optErr.name === 'TypeError') {
+handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+} else {
+throw optErr;
+}
+}
 if (!(await ensureDirPermission(handle, true))) { toast('Folder permission was not granted.', 'warning'); return; }
 S.dirHandle = handle; S.rememberedDirHandle = handle;
 await saveRememberedDirHandle(handle);
 await afterFolderConnected();
+if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+await window.ppMaybeAdoptSiblingFoldersForDb(handle);
+}
 } catch (err) {
 if (err && err.name === 'AbortError') return;
 toast((err && err.message) || 'Could not link PBS folder.', 'error');
 }
+}
+async function adoptFolderHandle(dirHandle, opts = {}) {
+if (!dirHandle || isSandboxMode() || isSessionLocked()) return false;
+if (opts.onlyIfUnlinked !== false && S.dirHandle) return false;
+S.dirHandle = dirHandle;
+S.rememberedDirHandle = dirHandle;
+await saveRememberedDirHandle(dirHandle);
+if (!getLiveDbRef()?.settings?.pbsFolder?.folderName) {
+syncPbsMetaToMainDb(dirHandle);
+}
+await scanFolderForBadges({ force: true, skipActive: Boolean(S.activeProjectId && S.hooks.isDialogOpen()) });
+startPolling();
+S.hooks.onBadges();
+return true;
 }
 async function reconnectFolder() {
 if (!S.rememberedDirHandle) return linkFolder();
@@ -38393,10 +38799,13 @@ state: S, getDb, getLiveDbRef, isPbsModuleEnabled, getProject, getUserName, toas
 setSyncStatus, logChange, getOwnerSuggestions, getManufacturerSuggestions, getProcStatusSuggestions,
 isWhatIfMode, discardWhatIfCache, commitWhatIfCache,
 openSession, initFolder, tryAutoReconnectFolder, scanFolderForBadges, pollFolderBackground, getFolderSyncSummary,
-replaceDoc, linkFolder, reconnectFolder, syncFromFolder, writeToFolder, scheduleSave, pollOnce, startPolling, stopPolling,
+replaceDoc, linkFolder, reconnectFolder, adoptFolderHandle, syncFromFolder, writeToFolder, scheduleSave, pollOnce, startPolling, stopPolling,
 flushBeforeLock, clearMemoryAndStopSync, reencryptAllPbsFilesInFolder, onProjectCodeRenamed,
 getItemCount, listCloneSources, downloadText, fileNameFor,
 };
+if (typeof window !== 'undefined') {
+window.ppAdoptPbsFolderHandle = adoptFolderHandle;
+}
 })();
 (function ppPbsV2ViewPart() {
 const P = (globalThis.__ppPbsV2 = globalThis.__ppPbsV2 || {});
@@ -41179,12 +41588,13 @@ renderPbsSettingsModuleToggle();
 });
 globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
 globalThis.ppHooks.on('auth:changed', renderPbsSettingsModuleToggle);
-globalThis.ppHooks.on('file:loaded', () => {
+globalThis.ppHooks.on('file:loaded', (payload) => {
 refreshProjectsTableBadges();
 renderPbsSettingsModuleToggle();
 const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
 const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
-if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+const defer = Boolean(payload && payload.deferSidecarReconnect);
+if (!locked && !inDemo && !defer && typeof C.pollFolderBackground === 'function') {
 C.pollFolderBackground({ force: true }).catch(() => {});
 }
 });
@@ -44758,7 +45168,7 @@ const remName = info.rememberedName || info.dbFolderName || '';
 const dotCls = dirName ? 'pp-status-dot-ok' : (remName ? 'pp-status-dot-warn' : 'pp-status-dot-neutral');
 auditTitle.innerHTML = `<span id="syncHeroAuditDot" class="pp-status-dot ${dotCls}" aria-hidden="true"></span><span class="truncate">${esc(dirName || remName || 'Not Linked')}</span>`;
 if (auditBadge) {
-auditBadge.textContent = dirName ? 'Encrypted Sync' : (info.rememberedName ? 'Reconnect' : 'In-Memory');
+auditBadge.textContent = dirName ? (encActive ? 'Encrypted Sync' : 'Synced') : (info.rememberedName ? 'Reconnect' : 'In-Memory');
 auditBadge.className = dirName
 ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase whitespace-nowrap'
 : (info.rememberedName
@@ -44766,7 +45176,7 @@ auditBadge.className = dirName
 : 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap');
 }
 auditSub.textContent = dirName
-? `Storing encrypted snapshot backups & audit log in "${dirName}".`
+? `Storing ${encActive ? 'encrypted ' : ''}snapshot backups & audit log in "${dirName}".`
 : (info.rememberedName
 ? `Remembered backups folder "${info.rememberedName}" — click once to resume sync.`
 : (info.dbFolderName
@@ -44775,8 +45185,10 @@ auditSub.textContent = dirName
 if (auditBtn) {
 auditBtn.textContent = dirName ? 'Change Folder' : (info.rememberedName ? 'Reconnect Folder' : 'Link Backups Folder');
 auditBtn.onclick = async () => {
-if (!dirName && info.rememberedName) await auditSidecar.reconnectFolder();
-else await auditSidecar.linkFolder();
+const api = typeof window !== 'undefined' ? window.ppAuditLogSidecar : null;
+if (!api) return;
+if (!dirName && info.rememberedName) await api.reconnectFolder();
+else await api.linkFolder();
 ppRefreshSyncHubUI();
 };
 }
@@ -61851,16 +62263,47 @@ if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); r
 if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return; }
 if (!supportsDirSync()) { toast('Direct folder auto-sync requires desktop Chrome or Edge. Use Save / Load JSON in other browsers.', 'info'); return; }
 try {
-const handle = await window.showDirectoryPicker({ id: 'pulseplan-gantt-folder', mode: 'readwrite' });
+const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+? window.ppGetDefaultDatabaseFolderStartIn()
+: null;
+let handle = null;
+try {
+const opts = { id: 'pulseplan-gantt-folder', mode: 'readwrite' };
+if (startIn) opts.startIn = startIn;
+handle = await window.showDirectoryPicker(opts);
+} catch (optErr) {
+if (optErr && optErr.name === 'TypeError') {
+handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+} else {
+throw optErr;
+}
+}
 if (!(await ensureDirPermission(handle, true))) { toast('Folder permission was not granted.', 'warning'); return; }
 S.dirHandle = handle;
 S.rememberedDirHandle = handle;
 await saveRememberedDirHandle(handle);
 await afterFolderConnected();
+if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+await window.ppMaybeAdoptSiblingFoldersForDb(handle);
+}
 } catch (err) {
 if (err && err.name === 'AbortError') return;
 toast((err && err.message) || 'Could not link Gantt folder.', 'error');
 }
+}
+async function adoptFolderHandle(dirHandle, opts = {}) {
+if (!dirHandle || isSandboxMode() || isSessionLocked()) return false;
+if (opts.onlyIfUnlinked !== false && S.dirHandle) return false;
+S.dirHandle = dirHandle;
+S.rememberedDirHandle = dirHandle;
+await saveRememberedDirHandle(dirHandle);
+if (!getLiveDbRef()?.settings?.ganttFolder?.folderName) {
+syncGanttMetaToMainDb(dirHandle);
+}
+await scanFolderForBadges({ force: true, skipActive: Boolean(S.activeProjectId && S.hooks.isDialogOpen()) });
+startPolling();
+S.hooks.onBadges();
+return true;
 }
 async function reconnectFolder() {
 if (!S.rememberedDirHandle) return linkFolder();
@@ -62394,6 +62837,7 @@ getFolderSyncSummary,
 replaceDoc,
 linkFolder,
 reconnectFolder,
+adoptFolderHandle,
 syncFromFolder,
 writeToFolder,
 scheduleSave,
@@ -62409,6 +62853,9 @@ getTaskCount,
 downloadText,
 fileNameFor,
 };
+if (typeof window !== 'undefined') {
+window.ppAdoptGanttFolderHandle = adoptFolderHandle;
+}
 })();
 (function ppGanttViewModule() {
 const G = (globalThis.__ppGantt = globalThis.__ppGantt || {});
@@ -64855,6 +65302,7 @@ uiState.fitAll = false;
 render();
 }
 function fitAllGantt() {
+uiState._masterAutoFit = false;
 if (uiState.fitAll) {
 uiState.fitAll = false;
 uiState.zoom = (uiState.prevZoom && uiState.prevZoom !== 'fit') ? uiState.prevZoom : 'week';
@@ -66392,6 +66840,13 @@ return exportFullPdfDirect(projectId);
 uiState.selectedId = '';
 uiState.selectedIds = new Set();
 uiState.lastSelectedId = '';
+if (uiState._masterAutoFit) {
+uiState._masterAutoFit = false;
+uiState.fitAll = false;
+uiState.zoom = (uiState.prevZoom && uiState.prevZoom !== 'fit') ? uiState.prevZoom : 'week';
+uiState.rowHeight = Number(uiState.prevRowHeight) >= 16 ? uiState.prevRowHeight : 34;
+uiState.customPxPerDay = Number(uiState.prevCustomPxPerDay) || 0;
+}
 if (opts && opts.openFlowchart) {
 uiState.flowchartOpts = {
 ...(uiState.flowchartOpts || {}),
@@ -66433,6 +66888,15 @@ uiState.selectedId = '';
 uiState.selectedIds = new Set();
 uiState.lastSelectedId = '';
 uiState.overlay = null;
+if (!uiState.fitAll) {
+uiState.prevZoom = uiState.zoom || 'week';
+if (uiState.rowHeight >= 16) uiState.prevRowHeight = uiState.rowHeight;
+uiState.prevCustomPxPerDay = uiState.customPxPerDay || 0;
+}
+uiState.zoom = 'fit';
+uiState.fitAll = true;
+uiState.customPxPerDay = 0;
+uiState._masterAutoFit = true;
 uiState.masterUserExpanded = new Set();
 const built = typeof C.openMasterSession === 'function' ? C.openMasterSession(null) : null;
 uiState.masterCollapsed = new Set(
@@ -66447,6 +66911,20 @@ if (typeof dlg.showModal === 'function') {
 if (!dlg.open) dlg.showModal();
 } else {
 dlg.setAttribute('open', 'open');
+}
+if (typeof requestAnimationFrame === 'function') {
+requestAnimationFrame(() => {
+if (isDialogOpen() && uiState.fitAll) {
+render();
+const curDlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+if (curDlg) {
+const gp = curDlg.querySelector('#ppGtGridPane');
+const tp = curDlg.querySelector('#ppGtTlPane');
+if (gp) { gp.scrollTop = 0; gp.scrollLeft = 0; }
+if (tp) { tp.scrollTop = 0; tp.scrollLeft = 0; }
+}
+}
+});
 }
 if (typeof C.pollLinkedXmlFiles === 'function') C.pollLinkedXmlFiles({ force: false }).catch(() => {});
 if (typeof C.pollFolderBackground === 'function') {
@@ -66667,11 +67145,12 @@ C.state.hooks.onBadges = refreshProjectsTableBadges;
 if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
 globalThis.ppHooks.on('data:rendered', refreshProjectsTableBadges);
 globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
-globalThis.ppHooks.on('file:loaded', () => {
+globalThis.ppHooks.on('file:loaded', (payload) => {
 refreshProjectsTableBadges();
 const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
 const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
-if (!locked && !inDemo && C.isGanttModuleEnabled()) {
+const defer = Boolean(payload && payload.deferSidecarReconnect);
+if (!locked && !inDemo && !defer && C.isGanttModuleEnabled()) {
 C.pollFolderBackground({ force: true }).catch(() => {});
 }
 });
@@ -70253,8 +70732,11 @@ skip: () => adv(false), prev: () => goStep(Math.max(0, st.idx - 1), true), evalu
 (function ppEncryptedSnapshotsAuditModule() {
 const G = (globalThis.__ppAuditSnaps = globalThis.__ppAuditSnaps || {});
 const SNAP_FORMAT = 'pulseplan-snapshot-v2';
+const PLAIN_SNAP_FORMAT = 'pulseplan-snapshot-plain-v1';
 const LOG_FORMAT = 'pulseplan-auditlog-v1';
+const PLAIN_LOG_FORMAT = 'pulseplan-auditlog-plain-v1';
 const AUDIT_LOG_FILENAME = 'pulseplan-audit-log.enc.json';
+const PLAIN_LOG_FILENAME = 'pulseplan-audit-log.json';
 const IDB_NAME = 'pulseplan_audit_snaps_handles_v1';
 const IDB_STORE = 'handles';
 const IDB_DIR_KEY = 'audit_snaps_dir_handle';
@@ -70300,6 +70782,9 @@ function toast(msg, type, opts) { if (typeof showToast === 'function') showToast
 function getMainKey() {
 if (isSessionLocked()) return '';
 return (typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8) ? ppSyncPassphrase : '';
+}
+function isPlaintextWorkspaceAllowed() {
+return Boolean(!isSessionLocked() && !getMainKey() && !(getLiveDbRef()?.accessControl?.enabled));
 }
 function isSplitDekActive(db = getLiveDbRef()) {
 return Boolean(
@@ -70899,21 +71384,35 @@ try { await writable.abort(); } catch (_a) {}
 throw err;
 }
 }
-async function syncAuditLogFromFolder({ silent = false } = {}) {
+async function syncAuditLogFromFolder({ silent = false, skipInitialWrite = false } = {}) {
 if (isSandboxMode() || isSessionLocked() || !S.dirHandle) return false;
 const mainKey = getMainKey();
-if (!mainKey) return false;
+const usePlain = !mainKey && isPlaintextWorkspaceAllowed();
+if (!mainKey && !usePlain) return false;
+const targetFile = usePlain ? PLAIN_LOG_FILENAME : AUDIT_LOG_FILENAME;
 try {
-const res = await readJsonFromFolder(S.dirHandle, AUDIT_LOG_FILENAME);
+const res = await readJsonFromFolder(S.dirHandle, targetFile);
 if (res.parsed && res.parsed.writeId && S.lastLogWriteId && res.parsed.writeId === S.lastLogWriteId) {
 S.logFileModified = Math.max(S.logFileModified, res.lastModified);
 return false;
 }
+let remoteEntries = [];
+let preservedFin = null;
+if (usePlain) {
+if (res.parsed && res.parsed.format === PLAIN_LOG_FORMAT && Array.isArray(res.parsed.entries)) {
+remoteEntries = res.parsed.entries;
+} else if (res.parsed && res.parsed.format === LOG_FORMAT) {
+return false;
+}
+} else {
 const dec = await decryptAuditLogEnvelope(res.parsed);
-S.preservedFinanceCipher = dec.preservedFinanceCipher || null;
+remoteEntries = dec.entries;
+preservedFin = dec.preservedFinanceCipher || null;
+}
+S.preservedFinanceCipher = preservedFin;
 const db = getDb();
 const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSettings(db).maxChangeLog : 100) || 100;
-const merged = mergeLogListsById(dec.entries, mergeLogListsById(S.logEntries, db.changeLog || [], maxLog), maxLog);
+const merged = mergeLogListsById(remoteEntries, mergeLogListsById(S.logEntries, db.changeLog || [], maxLog), maxLog);
 S.logEntries = merged;
 db.changeLog = merged.slice();
 S.logFileModified = res.lastModified;
@@ -70923,10 +71422,12 @@ renderChangeLog();
 return true;
 } catch (err) {
 if (err && err.name === 'NotFoundError') {
+if (!skipInitialWrite) {
 const db = getDb();
 if (Array.isArray(db.changeLog) && db.changeLog.length > 0) {
 S.logEntries = mergeLogListsById(S.logEntries, db.changeLog, 500);
 await writeAuditLogToFolder();
+}
 }
 return false;
 }
@@ -70939,31 +71440,47 @@ return false;
 async function writeAuditLogToFolder() {
 if (isSandboxMode() || isSessionLocked() || !S.dirHandle) return false;
 const mainKey = getMainKey();
-if (!mainKey) return false;
+const usePlain = !mainKey && isPlaintextWorkspaceAllowed();
+if (!mainKey && !usePlain) return false;
+const targetFile = usePlain ? PLAIN_LOG_FILENAME : AUDIT_LOG_FILENAME;
 if (S.isSavingLog) { S.logDirty = true; return false; }
 S.isSavingLog = true;
 try {
 const db = getDb();
 const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSettings(db).maxChangeLog : 100) || 100;
 try {
-const fh = await withTimeout(S.dirHandle.getFileHandle(AUDIT_LOG_FILENAME, { create: false }), IO_TIMEOUT_MS);
+const fh = await withTimeout(S.dirHandle.getFileHandle(targetFile, { create: false }), IO_TIMEOUT_MS);
 const f = await withTimeout(fh.getFile(), IO_TIMEOUT_MS);
 const fMod = Number(f.lastModified || 0);
 if (fMod > S.logFileModified + 500) {
 const text = typeof ppReadRawFileText === 'function' ? await ppReadRawFileText(f) : await f.text();
 const parsed = JSON.parse(text);
 if (!parsed.writeId || parsed.writeId !== S.lastLogWriteId) {
+if (usePlain && parsed && parsed.format === PLAIN_LOG_FORMAT && Array.isArray(parsed.entries)) {
+S.logEntries = mergeLogListsById(S.logEntries, parsed.entries, maxLog);
+} else if (!usePlain) {
 const dec = await decryptAuditLogEnvelope(parsed);
 S.preservedFinanceCipher = dec.preservedFinanceCipher || S.preservedFinanceCipher;
 S.logEntries = mergeLogListsById(S.logEntries, dec.entries, maxLog);
+}
 }
 }
 } catch (_e) {}
 const merged = mergeLogListsById(S.logEntries, db.changeLog || [], maxLog);
 S.logEntries = merged;
 const writeId = `logw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-const env = await buildEncryptedAuditLogEnvelope(merged, { writeId });
-const wr = await writeJsonToFolder(S.dirHandle, AUDIT_LOG_FILENAME, env);
+const payload = usePlain
+? {
+format: PLAIN_LOG_FORMAT,
+version: 1,
+updatedAt: new Date().toISOString(),
+updatedBy: getUserName(),
+writeId,
+entryCount: merged.length,
+entries: merged,
+}
+: await buildEncryptedAuditLogEnvelope(merged, { writeId });
+const wr = await writeJsonToFolder(S.dirHandle, targetFile, payload);
 S.lastLogWriteId = writeId;
 S.logFileModified = wr.lastModified;
 S.logDirty = false;
@@ -70983,7 +71500,7 @@ scheduleAuditLogSave();
 }
 }
 function scheduleAuditLogSave() {
-if (isSandboxMode() || isSessionLocked() || !S.dirHandle || !getMainKey()) return;
+if (isSandboxMode() || isSessionLocked() || !S.dirHandle || (!getMainKey() && !isPlaintextWorkspaceAllowed())) return;
 S.logDirty = true;
 if (S.logSaveTimer) clearTimeout(S.logSaveTimer);
 S.logSaveTimer = setTimeout(() => {
@@ -70997,7 +71514,7 @@ if (!isSandboxMode()) {
 const db = getDb();
 const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSettings(db).maxChangeLog : 100) || 100;
 S.logEntries = mergeLogListsById([entry], S.logEntries, maxLog);
-if (S.dirHandle && getMainKey()) {
+if (S.dirHandle && (getMainKey() || isPlaintextWorkspaceAllowed())) {
 scheduleAuditLogSave();
 }
 }
@@ -71009,7 +71526,7 @@ const maxLog = (typeof getRetentionSettings === 'function' ? getRetentionSetting
 return mergeLogListsById(S.logEntries, dbLogs, maxLog);
 }
 function isAuditLogFileActive() {
-return Boolean(!isSandboxMode() && S.dirHandle && getMainKey());
+return Boolean(!isSandboxMode() && S.dirHandle && (getMainKey() || isPlaintextWorkspaceAllowed()));
 }
 function getTrimmedCloneForMainDb(db) {
 if (!db || typeof db !== 'object' || !isAuditLogFileActive()) return db;
@@ -71043,43 +71560,125 @@ if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
 if (typeof renderChangeLog === 'function' && typeof ui !== 'undefined' && ui.activeTab === 'health') renderChangeLog();
 }
 async function linkFolder() {
+if (isDemoMode()) { toast('Folder linking is disabled in Demo mode.', 'info'); return false; }
+if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return false; }
 if (!supportsDirSync()) {
 toast('Shared folder sync requires a modern desktop browser (Chrome / Edge).', 'warning');
 return false;
 }
-if (!getMainKey() && !isSandboxMode()) {
+if (!getMainKey() && !isPlaintextWorkspaceAllowed()) {
 toast('Enable workspace encryption first (Data & Sync -> Security & Access) before linking the Encrypted Snapshots & Audit Log folder.', 'warning');
 if (typeof openSyncEncryptionDialog === 'function') {
 openSyncEncryptionDialog('Set an Administrator encryption passphrase to encrypt separate Snapshot and Audit Log files.');
 }
 return false;
 }
+const t0 = Date.now();
+let handle = null;
 try {
-const handle = await window.showDirectoryPicker({ id: 'pulseplan_audit_snapshots', mode: 'readwrite' });
+const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+? window.ppGetDefaultDatabaseFolderStartIn()
+: null;
+const pickerOpts = { id: 'pulseplan-audit-folder', mode: 'readwrite' };
+if (startIn) pickerOpts.startIn = startIn;
+handle = await window.showDirectoryPicker(pickerOpts);
+} catch (err) {
+if (err && err.name === 'TypeError') {
+try {
+handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+} catch (err2) {
+if (err2 && err2.name === 'TypeError') {
+try {
+handle = await window.showDirectoryPicker();
+} catch (err3) {
+if (err3 && err3.name === 'AbortError') {
+if ((Date.now() - t0) < 200) {
+toast('Folder picker was blocked by browser policy or file:// restrictions. Use desktop Chrome or Edge over https:// or localhost.', 'warning');
+}
+return false;
+}
+toast(`Could not link folder: ${err3?.message || 'Error'}`, 'error');
+return false;
+}
+} else if (err2 && err2.name === 'AbortError') {
+if ((Date.now() - t0) < 200) {
+toast('Folder picker was blocked by browser policy or file:// restrictions. Use desktop Chrome or Edge over https:// or localhost.', 'warning');
+}
+return false;
+} else {
+toast(`Could not link folder: ${err2?.message || 'Error'}`, 'error');
+return false;
+}
+}
+} else if (err && err.name === 'AbortError') {
+if ((Date.now() - t0) < 200) {
+toast('Folder picker was blocked by browser policy or file:// restrictions. Use desktop Chrome or Edge over https:// or localhost.', 'warning');
+}
+return false;
+} else {
+toast(`Could not link folder: ${err?.message || 'Error'}`, 'error');
+return false;
+}
+}
+if (!handle) return false;
+try {
+if (!(await ensureDirPermission(handle, true))) {
+toast('Folder permission was not granted.', 'warning');
+return false;
+}
 S.dirHandle = handle;
 S.rememberedDirHandle = handle;
 await saveRememberedDirHandle(handle);
 syncFolderMetaToMainDb(handle);
-await syncAuditLogFromFolder({ silent: false });
-await writeAuditLogToFolder();
+await syncAuditLogFromFolder({ silent: true, skipInitialWrite: true });
+const wrote = S.dirHandle ? await writeAuditLogToFolder() : false;
+if (!S.dirHandle || !wrote) {
+toast(`Could not write to "${handle.name}": ${S.lastError || 'permission or I/O error'}`, 'error');
+if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+return false;
+}
 startPolling();
-toast(`Linked Encrypted Snapshots & Audit folder: ${handle.name}`, 'success');
+toast(`Linked Snapshots & Audit folder: ${handle.name}${getMainKey() ? ' (AES-256-GCM)' : ''}`, 'success');
+if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+await window.ppMaybeAdoptSiblingFoldersForDb(handle);
+}
 if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
 if (typeof renderAll === 'function') renderAll();
 return true;
 } catch (err) {
-if (err && err.name !== 'AbortError') toast(`Could not link folder: ${err.message || 'Error'}`, 'error');
+toast(`Could not link folder: ${err?.message || 'Error'}`, 'error');
+if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
 return false;
 }
+}
+async function adoptFolderHandle(dirHandle, opts = {}) {
+if (!dirHandle || isSandboxMode() || isSessionLocked()) return false;
+if (opts.onlyIfUnlinked !== false && S.dirHandle) return false;
+if (!getMainKey() && !isPlaintextWorkspaceAllowed()) {
+S.rememberedDirHandle = dirHandle;
+await saveRememberedDirHandle(dirHandle);
+return false;
+}
+S.dirHandle = dirHandle;
+S.rememberedDirHandle = dirHandle;
+await saveRememberedDirHandle(dirHandle);
+if (!getLiveDbRef()?.settings?.auditSnapshotsFolder?.folderName) {
+syncFolderMetaToMainDb(dirHandle);
+}
+await syncAuditLogFromFolder({ silent: true, skipInitialWrite: true });
+if (S.dirHandle) await writeAuditLogToFolder();
+startPolling();
+if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+return Boolean(S.dirHandle);
 }
 async function reconnectFolder() {
 if (!supportsDirSync()) return false;
 if (!S.rememberedDirHandle) S.rememberedDirHandle = await loadRememberedDirHandle();
 if (!S.rememberedDirHandle) return linkFolder();
+try {
 const ok = await ensureDirPermission(S.rememberedDirHandle, true);
 if (!ok) {
-toast('Folder permission was not granted.', 'warning');
-return false;
+return linkFolder();
 }
 S.dirHandle = S.rememberedDirHandle;
 syncFolderMetaToMainDb(S.dirHandle);
@@ -71088,6 +71687,9 @@ startPolling();
 toast(`Reconnected folder: ${S.dirHandle.name}`, 'success');
 if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
 return true;
+} catch (_e) {
+return linkFolder();
+}
 }
 async function tryAutoReconnectFolder(opts = {}) {
 if (isSandboxMode() || isSessionLocked() || !supportsDirSync()) return false;
@@ -71195,12 +71797,55 @@ async function saveSnapshotAsEncryptedFile({ name, notes = '', pinned = false } 
 if (isSessionLocked()) return { ok: false, reason: 'locked' };
 const db = getDb();
 const mainKey = getMainKey();
-if (!isSandboxMode() && !mainKey) {
+const allowPlain = !isSandboxMode() && !mainKey && isPlaintextWorkspaceAllowed() && Boolean(S.dirHandle);
+if (!isSandboxMode() && !mainKey && !allowPlain) {
 toast('Enable workspace encryption first (Data & Sync -> Security & Access) to save encrypted snapshot files.', 'warning');
 if (typeof openSyncEncryptionDialog === 'function') {
 openSyncEncryptionDialog('Snapshots must be encrypted with AES-256-GCM. Set or unlock your workspace passphrase first.');
 }
 return { ok: false, reason: 'no-key' };
+}
+if (allowPlain) {
+const snapId = typeof uid === 'function' ? uid('snap') : `snap_${Date.now().toString(36)}`;
+const createdAt = new Date().toISOString();
+const dbClone = JSON.parse(JSON.stringify(db || {}));
+dbClone.snapshots = [];
+const pbsDocs = collectPbsDocsMap(db);
+const ganttDocs = collectGanttDocsMap(db);
+const fname = makeSnapFilename(snapId, createdAt).replace(/\.enc\.json$/, '.json');
+const summary = {
+departments: (dbClone.departments || []).length,
+projects: (dbClone.projects || []).length,
+pbsTrees: Object.keys(pbsDocs).length,
+ganttSchedules: Object.keys(ganttDocs).length,
+};
+const env = {
+format: PLAIN_SNAP_FORMAT,
+version: 1,
+id: snapId,
+name,
+notes,
+pinned: Boolean(pinned),
+createdAt,
+createdBy: getUserName(),
+hasFinanceLayer: false,
+summary,
+db: dbClone,
+pbsDocs,
+ganttDocs,
+};
+const jsonText = JSON.stringify(env, null, 2);
+await writeJsonToFolder(S.dirHandle, fname, env);
+const manifest = {
+id: snapId, name, notes, pinned: Boolean(pinned), createdAt, createdBy: env.createdBy,
+externalFile: true, fileName: fname, sizeBytes: jsonText.length, hasFinanceLayer: false, summary,
+};
+S.snapMemoryCache.set(snapId, { manifest, db: dbClone, pbsDocs, ganttDocs, financials: null, hasFinanceDecrypted: true });
+db.snapshots.unshift(manifest);
+if (typeof recordDumpEvent === 'function') {
+recordDumpEvent('JSON', fname, jsonText.length, `Snapshot (${summary.projects} projs, ${summary.pbsTrees} PBS, ${summary.ganttSchedules} Gantt)`);
+}
+return { ok: true, id: snapId, manifest, fileName: fname, savedToFolder: true };
 }
 if (!mainKey) {
 const snapId = typeof uid === 'function' ? uid('snap') : `snap_${Date.now().toString(36)}`;
@@ -71277,8 +71922,9 @@ async function loadExternalSnapshotPayload(snapId) {
 if (!snapId || snapId === '__CURRENT__') return null;
 if (S.snapMemoryCache.has(snapId)) return S.snapMemoryCache.get(snapId);
 const mainKey = getMainKey();
-if (!mainKey) return null;
-if (S.snapEnvelopeCache.has(snapId)) {
+const allowPlain = !mainKey && isPlaintextWorkspaceAllowed();
+if (!mainKey && !allowPlain) return null;
+if (mainKey && S.snapEnvelopeCache.has(snapId)) {
 const dec = await decryptSnapshotEnvelope(S.snapEnvelopeCache.get(snapId));
 S.snapMemoryCache.set(snapId, dec);
 return dec;
@@ -71288,9 +71934,21 @@ const manifest = (db.snapshots || []).find(s => s && s.id === snapId);
 if (manifest && manifest.fileName && S.dirHandle) {
 try {
 const res = await readJsonFromFolder(S.dirHandle, manifest.fileName);
-if (res.parsed && res.parsed.format === SNAP_FORMAT) {
+if (mainKey && res.parsed && res.parsed.format === SNAP_FORMAT) {
 S.snapEnvelopeCache.set(snapId, res.parsed);
 const dec = await decryptSnapshotEnvelope(res.parsed);
+S.snapMemoryCache.set(snapId, dec);
+return dec;
+}
+if (allowPlain && res.parsed && res.parsed.format === PLAIN_SNAP_FORMAT) {
+const dec = {
+manifest: { ...manifest, externalFile: true },
+db: res.parsed.db || {},
+pbsDocs: res.parsed.pbsDocs || {},
+ganttDocs: res.parsed.ganttDocs || {},
+financials: null,
+hasFinanceDecrypted: true,
+};
 S.snapMemoryCache.set(snapId, dec);
 return dec;
 }
@@ -71547,6 +72205,7 @@ getMergedChangeLog,
 getTrimmedCloneForMainDb,
 linkFolder,
 reconnectFolder,
+adoptFolderHandle,
 tryAutoReconnectFolder,
 syncAuditLogFromFolder,
 writeAuditLogToFolder,
@@ -71562,6 +72221,15 @@ window.ppTryAutoReconnectAuditSnapshotsFolder = (opts) => tryAutoReconnectFolder
 window.ppReencryptAllAuditSnapshotFilesInFolder = (oldM, newM, oldF, newF) => reencryptAllFilesInFolder(oldM, newM, oldF, newF);
 window.ppRestoreSnapshotFromFile = () => restoreFromSnapshotFile();
 window.ppLinkAuditSnapshotsFolder = () => linkFolder();
+window.ppAdoptAuditSnapshotsFolderHandle = (dirHandle, opts) => adoptFolderHandle(dirHandle, opts);
+window.ppHandleAuditSyncBtnClick = async () => {
+if (!S.dirHandle && S.rememberedDirHandle) await reconnectFolder();
+else await linkFolder();
+if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+};
+}
+if (typeof ppRefreshSyncHubUI === 'function') {
+try { ppRefreshSyncHubUI(); } catch (_e) {}
 }
 globalThis.__ppEncryptedSnapshotsAuditApi = {
 buildEncryptedSnapshotEnvelope,

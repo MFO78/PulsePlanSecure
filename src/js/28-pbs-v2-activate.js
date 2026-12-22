@@ -273,12 +273,13 @@
     });
     globalThis.ppHooks.on('projects:rendered', refreshProjectsTableBadges);
     globalThis.ppHooks.on('auth:changed', renderPbsSettingsModuleToggle);
-    globalThis.ppHooks.on('file:loaded', () => {
+    globalThis.ppHooks.on('file:loaded', (payload) => {
       refreshProjectsTableBadges();
       renderPbsSettingsModuleToggle();
       const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
       const inDemo = typeof ui !== 'undefined' && ui && ui.demoMode;
-      if (!locked && !inDemo && typeof C.pollFolderBackground === 'function') {
+      const defer = Boolean(payload && payload.deferSidecarReconnect);
+      if (!locked && !inDemo && !defer && typeof C.pollFolderBackground === 'function') {
         C.pollFolderBackground({ force: true }).catch(() => {});
       }
     });

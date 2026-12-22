@@ -618,15 +618,47 @@
     if (isWhatIfMode()) { toast('Folder linking is disabled in What-If Sandbox.', 'info'); return; }
     if (!supportsDirSync()) { toast('Direct folder auto-sync requires desktop Chrome or Edge. Use Save / Load JSON in other browsers.', 'info'); return; }
     try {
-      const handle = await window.showDirectoryPicker({ id: 'pulseplan-pbs-folder', mode: 'readwrite' });
+      const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+        ? window.ppGetDefaultDatabaseFolderStartIn()
+        : null;
+      let handle = null;
+      try {
+        const opts = { id: 'pulseplan-pbs-folder', mode: 'readwrite' };
+        if (startIn) opts.startIn = startIn;
+        handle = await window.showDirectoryPicker(opts);
+      } catch (optErr) {
+        if (optErr && optErr.name === 'TypeError') {
+          handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        } else {
+          throw optErr;
+        }
+      }
       if (!(await ensureDirPermission(handle, true))) { toast('Folder permission was not granted.', 'warning'); return; }
       S.dirHandle = handle; S.rememberedDirHandle = handle;
       await saveRememberedDirHandle(handle);
       await afterFolderConnected();
+      if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+        await window.ppMaybeAdoptSiblingFoldersForDb(handle);
+      }
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       toast((err && err.message) || 'Could not link PBS folder.', 'error');
     }
+  }
+
+  async function adoptFolderHandle(dirHandle, opts = {}) {
+    if (!dirHandle || isSandboxMode() || isSessionLocked()) return false;
+    if (opts.onlyIfUnlinked !== false && S.dirHandle) return false;
+    S.dirHandle = dirHandle;
+    S.rememberedDirHandle = dirHandle;
+    await saveRememberedDirHandle(dirHandle);
+    if (!getLiveDbRef()?.settings?.pbsFolder?.folderName) {
+      syncPbsMetaToMainDb(dirHandle);
+    }
+    await scanFolderForBadges({ force: true, skipActive: Boolean(S.activeProjectId && S.hooks.isDialogOpen()) });
+    startPolling();
+    S.hooks.onBadges();
+    return true;
   }
 
   async function reconnectFolder() {
@@ -1138,8 +1170,11 @@
     setSyncStatus, logChange, getOwnerSuggestions, getManufacturerSuggestions, getProcStatusSuggestions,
     isWhatIfMode, discardWhatIfCache, commitWhatIfCache,
     openSession, initFolder, tryAutoReconnectFolder, scanFolderForBadges, pollFolderBackground, getFolderSyncSummary,
-    replaceDoc, linkFolder, reconnectFolder, syncFromFolder, writeToFolder, scheduleSave, pollOnce, startPolling, stopPolling,
+    replaceDoc, linkFolder, reconnectFolder, adoptFolderHandle, syncFromFolder, writeToFolder, scheduleSave, pollOnce, startPolling, stopPolling,
     flushBeforeLock, clearMemoryAndStopSync, reencryptAllPbsFilesInFolder, onProjectCodeRenamed,
     getItemCount, listCloneSources, downloadText, fileNameFor,
   };
+  if (typeof window !== 'undefined') {
+    window.ppAdoptPbsFolderHandle = adoptFolderHandle;
+  }
 })();

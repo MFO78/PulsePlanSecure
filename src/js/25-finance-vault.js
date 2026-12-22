@@ -992,9 +992,23 @@
   /* ---------- Pick, Auto-Open & Unlock ---------- */
   async function pickAndReadFinanceFile() {
     if (typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function') {
-      const [handle] = await window.showOpenFilePicker({
+      const startIn = typeof window.ppGetDefaultDatabaseFolderStartIn === 'function'
+        ? window.ppGetDefaultDatabaseFolderStartIn()
+        : null;
+      const baseOpts = {
         types: [{ description: 'PulsePlan Encrypted Finance Vault', accept: { 'application/json': ['.json'] } }],
-      });
+      };
+      let handle = null;
+      try {
+        const opts = startIn ? { ...baseOpts, startIn } : baseOpts;
+        [handle] = await window.showOpenFilePicker(opts);
+      } catch (err) {
+        if (err && err.name === 'TypeError' && startIn) {
+          [handle] = await window.showOpenFilePicker(baseOpts);
+        } else {
+          throw err;
+        }
+      }
       const info = await readRawFileInfoFromHandle(handle);
       return { handle, raw: info.text, lastModified: info.lastModified, fileName: handle.name || info.name || state.fileName };
     }
@@ -1415,7 +1429,21 @@
 
     bg.querySelector('#ppFinLinkDirBtn')?.addEventListener('click', async () => {
       try {
-        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        const startIn = (typeof window !== 'undefined' && typeof window.ppGetDefaultDatabaseFolderStartIn === 'function')
+          ? window.ppGetDefaultDatabaseFolderStartIn()
+          : null;
+        let dirHandle = null;
+        try {
+          const opts = { mode: 'readwrite' };
+          if (startIn) opts.startIn = startIn;
+          dirHandle = await window.showDirectoryPicker(opts);
+        } catch (optErr) {
+          if (optErr && optErr.name === 'TypeError' && startIn) {
+            dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          } else {
+            throw optErr;
+          }
+        }
         state.dirHandle = dirHandle;
         await saveHandleInIDB(FIN_DIR_KEY, dirHandle);
         if (!state.unlocked) {
@@ -1424,6 +1452,9 @@
           await deleteHandleFromIDB(FIN_HANDLE_KEY);
         }
         toast(`Linked shared folder "${dirHandle.name}" for automatic Finance Vault lookup.`, 'success');
+        if (typeof window !== 'undefined' && typeof window.ppMaybeAdoptSiblingFoldersForDb === 'function') {
+          await window.ppMaybeAdoptSiblingFoldersForDb(dirHandle);
+        }
         if (!state.unlocked && getSessionFinanceKey()) {
           const res = await tryAutoOpenFinanceVault({ allowPermissionPrompt: true, silent: false });
           if (res.opened) {
@@ -1785,6 +1816,18 @@
     };
   }
 
+  async function adoptDirHandle(dirHandle, opts = {}) {
+    if (!dirHandle || isNonLiveMode() || isSessionLocked()) return false;
+    if (opts.onlyIfUnlinked !== false && (state.unlocked || state.dirHandle)) return false;
+    state.dirHandle = dirHandle;
+    await saveHandleInIDB(FIN_DIR_KEY, dirHandle);
+    if (!state.unlocked && getSessionFinanceKey()) {
+      await tryAutoOpenFinanceVault({ allowPermissionPrompt: false, silent: opts.silent !== false });
+    }
+    if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+    return true;
+  }
+
   if (typeof window !== 'undefined') {
     window.ppOpenFinanceVaultModal = openFinanceVaultModal;
     window.ppLockFinanceVaultSilently = lockFinanceVaultSilently;
@@ -1792,6 +1835,8 @@
     window.ppReencryptFinanceVaultNow = reencryptFinanceVaultNow;
     window.ppTryAutoOpenFinanceVault = tryAutoOpenFinanceVault;
     window.ppReconnectFinanceVault = reconnectFinanceVault;
+    window.ppAdoptFinanceVaultDirHandle = adoptDirHandle;
+    window.ppGetFinanceVaultDirHandle = async () => state.dirHandle || await loadHandleFromIDB(FIN_DIR_KEY);
     window.ppOnMainDbSavedForFinance = onMainDbSavedForFinance;
     window.ppOnMainDbReloadedForFinance = onMainDbReloadedForFinance;
     window.ppReapplyFinanceOverlayAfterMainReload = reapplyFinanceOverlayAfterMainReload;

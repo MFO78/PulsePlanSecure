@@ -1368,7 +1368,7 @@
               <div id="syncHeroAuditSub" class="pp-sync-tile-sub">Link a folder to store separate encrypted snapshot backups and the audit log file.</div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 pt-1">
-              <button type="button" id="syncHeroAuditBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link Backups Folder</button>
+              <button type="button" id="syncHeroAuditBtn" onclick="window.ppHandleAuditSyncBtnClick && window.ppHandleAuditSyncBtnClick()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold transition cursor-pointer">Link Backups Folder</button>
             </div>
           </div>
         </div>
@@ -1392,6 +1392,7 @@
                 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776" /></svg>
                 <span>Open &amp; Link Shared File</span>
               </button>
+              <button type="button" id="btnOpenWorkspaceFolder" onclick="openWorkspaceFolder()" title="Open a folder containing your database and automatically use it for Gantt, PBS, Snapshots &amp; Finance Vault" class="pp-action-tile">Open Workspace Folder&hellip;</button>
               <button type="button" onclick="createSharedDatabaseFile()" class="pp-action-tile">Create New Sync File</button>
               <button id="btnBackupConnectedToFolder" type="button" onclick="backupConnectedJsonToFolder()" title="Save a timestamped JSON backup copy in a folder you choose (without changing your active sync link)" class="pp-action-tile">Save Backup Copy&hellip;</button>
               <button id="btnReconnectFile" type="button" onclick="reconnectRememberedFile()" class="hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">Reconnect File</button>

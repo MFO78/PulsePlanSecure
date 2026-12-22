@@ -3560,7 +3560,7 @@
       const dotCls = dirName ? 'pp-status-dot-ok' : (remName ? 'pp-status-dot-warn' : 'pp-status-dot-neutral');
       auditTitle.innerHTML = `<span id="syncHeroAuditDot" class="pp-status-dot ${dotCls}" aria-hidden="true"></span><span class="truncate">${esc(dirName || remName || 'Not Linked')}</span>`;
       if (auditBadge) {
-        auditBadge.textContent = dirName ? 'Encrypted Sync' : (info.rememberedName ? 'Reconnect' : 'In-Memory');
+        auditBadge.textContent = dirName ? (encActive ? 'Encrypted Sync' : 'Synced') : (info.rememberedName ? 'Reconnect' : 'In-Memory');
         auditBadge.className = dirName
           ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase whitespace-nowrap'
           : (info.rememberedName
@@ -3568,7 +3568,7 @@
               : 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 uppercase whitespace-nowrap');
       }
       auditSub.textContent = dirName
-        ? `Storing encrypted snapshot backups & audit log in "${dirName}".`
+        ? `Storing ${encActive ? 'encrypted ' : ''}snapshot backups & audit log in "${dirName}".`
         : (info.rememberedName
             ? `Remembered backups folder "${info.rememberedName}" — click once to resume sync.`
             : (info.dbFolderName
@@ -3577,8 +3577,10 @@
       if (auditBtn) {
         auditBtn.textContent = dirName ? 'Change Folder' : (info.rememberedName ? 'Reconnect Folder' : 'Link Backups Folder');
         auditBtn.onclick = async () => {
-          if (!dirName && info.rememberedName) await auditSidecar.reconnectFolder();
-          else await auditSidecar.linkFolder();
+          const api = typeof window !== 'undefined' ? window.ppAuditLogSidecar : null;
+          if (!api) return;
+          if (!dirName && info.rememberedName) await api.reconnectFolder();
+          else await api.linkFolder();
           ppRefreshSyncHubUI();
         };
       }

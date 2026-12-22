@@ -1236,6 +1236,294 @@
       }
     }
 
+    const WORKSPACE_DIR_KEY = 'workspace_dir_handle';
+    let linkedWorkspaceDirHandle = null;
+
+    async function saveRememberedWorkspaceDirHandle(handle) {
+      let db = null;
+      try {
+        db = await openHandleIDB();
+        await withTimeout(new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('IDB write error'));
+          tx.onabort = () => reject(tx.error || new Error('IDB write aborted'));
+          tx.objectStore(IDB_STORE).put(handle, WORKSPACE_DIR_KEY);
+        }), 1500, 'IndexedDB workspace dir save timed out');
+      } catch (_e) {
+      } finally {
+        try { if (db) db.close(); } catch (_e) {}
+      }
+    }
+
+    async function loadRememberedWorkspaceDirHandle() {
+      let db = null;
+      try {
+        db = await openHandleIDB();
+        return await withTimeout(new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(WORKSPACE_DIR_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        }), 1500, 'IndexedDB workspace dir read timed out');
+      } catch (_e) {
+        return null;
+      } finally {
+        try { if (db) db.close(); } catch (_e) {}
+      }
+    }
+
+    async function clearRememberedWorkspaceDirHandle() {
+      let db = null;
+      try {
+        db = await openHandleIDB();
+        await withTimeout(new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+          tx.objectStore(IDB_STORE).delete(WORKSPACE_DIR_KEY);
+        }), 1500, 'IndexedDB workspace dir delete timed out');
+      } catch (_e) {
+      } finally {
+        try { if (db) db.close(); } catch (_e) {}
+      }
+    }
+
+    function ppGetDefaultDatabaseFolderStartIn() {
+      return linkedWorkspaceDirHandle || linkedFileHandle || null;
+    }
+
+    async function ensureWorkspaceDirPermission(handle, allowPrompt) {
+      if (!handle) return false;
+      if (typeof handle.queryPermission === 'function') {
+        const q = await handle.queryPermission({ mode: 'readwrite' });
+        if (q === 'granted') return true;
+        if (allowPrompt && typeof handle.requestPermission === 'function') {
+          try {
+            return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted';
+          } catch (_e) {
+            return false;
+          }
+        }
+        return false;
+      }
+      return true;
+    }
+
+    async function ppVerifyDirContainsFile(dirHandle, fileHandle) {
+      if (!dirHandle || !fileHandle || !fileHandle.name || typeof dirHandle.getFileHandle !== 'function') return false;
+      try {
+        const fh = await dirHandle.getFileHandle(fileHandle.name, { create: false });
+        if (!fh) return false;
+        if (typeof fh.isSameEntry === 'function') {
+          return Boolean(await fh.isSameEntry(fileHandle));
+        }
+        return true;
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    async function ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked = true, silent = true, persist = true } = {}) {
+      if (!dirHandle) return { adopted: [] };
+      linkedWorkspaceDirHandle = dirHandle;
+      if (persist) {
+        await saveRememberedWorkspaceDirHandle(dirHandle);
+      }
+      const adopted = [];
+      const tryAdopt = async (label, fn) => {
+        if (typeof fn !== 'function') return;
+        try {
+          const ok = await fn(dirHandle, { onlyIfUnlinked, silent });
+          if (ok) adopted.push(label);
+        } catch (_e) {}
+      };
+      await tryAdopt('PBS', window.ppAdoptPbsFolderHandle);
+      await tryAdopt('Gantt', window.ppAdoptGanttFolderHandle);
+      await tryAdopt('Snapshots & Log', window.ppAdoptAuditSnapshotsFolderHandle);
+      await tryAdopt('Finance Vault', window.ppAdoptFinanceVaultDirHandle);
+      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+      return { adopted };
+    }
+
+    async function ppMaybeAdoptSiblingFoldersForDb(dirHandle) {
+      if (!dirHandle || !linkedFileHandle) return { adopted: [] };
+      const matchesDb = await ppVerifyDirContainsFile(dirHandle, linkedFileHandle);
+      if (!matchesDb) return { adopted: [] };
+      return ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked: true, silent: true });
+    }
+
+    function isSidecarJsonFilename(name) {
+      const n = String(name || '');
+      if (!/\.json$/i.test(n)) return true;
+      return /^pbs_/i.test(n)
+        || /^gantt_/i.test(n)
+        || /^snap_/i.test(n)
+        || /^pulseplan-audit-log/i.test(n)
+        || /finance.*vault/i.test(n)
+        || /^pulseplan-finance/i.test(n);
+    }
+
+    async function pickDirectoryWithStartIn(id) {
+      const startIn = ppGetDefaultDatabaseFolderStartIn();
+      try {
+        const opts = { mode: 'readwrite' };
+        if (id) opts.id = id;
+        if (startIn) opts.startIn = startIn;
+        return await window.showDirectoryPicker(opts);
+      } catch (err) {
+        if (err && err.name === 'TypeError') {
+          try {
+            return await window.showDirectoryPicker({ mode: 'readwrite' });
+          } catch (err2) {
+            if (err2 && err2.name === 'TypeError') {
+              return await window.showDirectoryPicker();
+            }
+            throw err2;
+          }
+        }
+        throw err;
+      }
+    }
+
+    async function ppLinkDatabaseFolderForAllModules() {
+      if (!supportsFileSystemAccess() || typeof window.showDirectoryPicker !== 'function') {
+        showToast('Direct folder linking requires desktop Chrome or Edge over HTTPS.', 'warning');
+        return false;
+      }
+      try {
+        const dirHandle = await pickDirectoryWithStartIn('pulseplan-workspace-folder');
+        if (!dirHandle) return false;
+        if (!(await ensureWorkspaceDirPermission(dirHandle, true))) {
+          showToast('Folder permission was not granted.', 'warning');
+          return false;
+        }
+        const res = await ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked: true, silent: true, persist: true });
+        if (res.adopted.length > 0) {
+          showToast(`Using "${dirHandle.name}" for ${res.adopted.join(', ')}.`, 'success');
+        } else {
+          showToast(`Saved "${dirHandle.name}" as default workspace folder (existing custom folder links were preserved).`, 'info');
+        }
+        return true;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false;
+        showToast(`Could not link workspace folder: ${err?.message || 'Error'}`, 'error');
+        return false;
+      }
+    }
+
+    async function openWorkspaceFolder() {
+      if (!supportsFileSystemAccess() || typeof window.showDirectoryPicker !== 'function') {
+        showToast('Direct folder sync requires desktop Chrome or Edge over HTTPS.', 'warning');
+        return false;
+      }
+      if (typeof location !== 'undefined' && location.protocol === 'file:') {
+        showToast('Browser security blocks direct folder linking on local file:// pages. Open PulsePlan via HTTPS.', 'warning');
+        return false;
+      }
+      let dirHandle = null;
+      try {
+        dirHandle = await pickDirectoryWithStartIn('pulseplan-workspace-folder');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false;
+        showToast(`Could not open workspace folder: ${err?.message || 'Error'}`, 'error');
+        return false;
+      }
+      if (!dirHandle) return false;
+      if (!(await ensureWorkspaceDirPermission(dirHandle, true))) {
+        showToast('Folder permission was not granted.', 'warning');
+        return false;
+      }
+
+      const candidates = [];
+      try {
+        const iter = typeof dirHandle.values === 'function'
+          ? dirHandle.values()
+          : (typeof dirHandle.entries === 'function' ? dirHandle.entries() : null);
+        if (iter) {
+          for await (const raw of iter) {
+            const entry = (Array.isArray(raw) && raw.length >= 2) ? raw[1] : raw;
+            if (!entry || entry.kind !== 'file') continue;
+            if (!isSidecarJsonFilename(entry.name)) candidates.push(entry);
+          }
+        }
+      } catch (err) {
+        showToast(`Could not read folder "${dirHandle.name}": ${err?.message || 'Error'}`, 'error');
+        return false;
+      }
+
+      linkedWorkspaceDirHandle = dirHandle;
+      await saveRememberedWorkspaceDirHandle(dirHandle);
+
+      if (candidates.length === 0) {
+        await ppPropagateWorkspaceFolder(dirHandle, { onlyIfUnlinked: true, silent: true, persist: false });
+        showToast(`No PulsePlan database (.json) file found in "${dirHandle.name}".`, 'warning');
+        return false;
+      }
+
+      candidates.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      if (candidates.length === 1) {
+        await attachAndLoadFileHandle(candidates[0], false);
+        if (typeof window !== 'undefined' && window.__ppLastSidecarSyncPromise) {
+          await window.__ppLastSidecarSyncPromise;
+        }
+        return true;
+      }
+
+      if (typeof showModal === 'function') {
+        const rowsHtml = candidates.map((fh, idx) => `
+          <button type="button" data-ws-db-idx="${idx}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 transition">
+            <span class="truncate">${escapeHtml(fh.name || 'database.json')}</span>
+            <span class="text-[11px] font-bold text-indigo-600 shrink-0">Open</span>
+          </button>
+        `).join('');
+        showModal(`
+          <div class="p-5 space-y-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Select Database in &ldquo;${escapeHtml(dirHandle.name || 'folder')}&rdquo;</h3>
+              <p class="text-xs text-slate-500 mt-0.5">All other modules (Gantt, PBS, Snapshots &amp; Finance Vault) will default to this same folder.</p>
+            </div>
+            <div id="ppWorkspaceDbList" class="space-y-2 max-h-72 overflow-y-auto">${rowsHtml}</div>
+            <div class="flex justify-end pt-2 border-t border-slate-100">
+              <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancel</button>
+            </div>
+          </div>
+        `, 'max-w-md');
+        const listEl = document.getElementById('ppWorkspaceDbList');
+        if (listEl) {
+          listEl.querySelectorAll('[data-ws-db-idx]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const idx = parseInt(btn.getAttribute('data-ws-db-idx') || '-1', 10);
+              const chosen = candidates[idx];
+              if (typeof closeModal === 'function') closeModal();
+              if (chosen) {
+                await attachAndLoadFileHandle(chosen, false);
+                if (typeof window !== 'undefined' && window.__ppLastSidecarSyncPromise) {
+                  await window.__ppLastSidecarSyncPromise;
+                }
+              }
+            });
+          });
+        }
+        return true;
+      }
+
+      await attachAndLoadFileHandle(candidates[0], false);
+      if (typeof window !== 'undefined' && window.__ppLastSidecarSyncPromise) {
+        await window.__ppLastSidecarSyncPromise;
+      }
+      return true;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.ppGetDefaultDatabaseFolderStartIn = ppGetDefaultDatabaseFolderStartIn;
+      window.ppPropagateWorkspaceFolder = ppPropagateWorkspaceFolder;
+      window.ppMaybeAdoptSiblingFoldersForDb = ppMaybeAdoptSiblingFoldersForDb;
+      window.ppLinkDatabaseFolderForAllModules = ppLinkDatabaseFolderForAllModules;
+      window.openWorkspaceFolder = openWorkspaceFolder;
+    }
+
     function getDetectedChromeVersion() {
       try {
         const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
@@ -1949,7 +2237,13 @@
             renderAll();
             ppDebug('INFO', 'Post-load renderAll completed', { activeTab: ui.activeTab, elapsedMs: Date.now() - tStart });
             if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
-              ppHooks.emit('file:loaded', { db: liveDB, fileName: handle.name, isAutoReconnect, isSilentAutoReload });
+              ppHooks.emit('file:loaded', {
+                db: liveDB,
+                fileName: handle.name,
+                isAutoReconnect,
+                isSilentAutoReload,
+                deferSidecarReconnect: !isSilentAutoReload,
+              });
             }
           } catch (renderErr) {
             ppDebug('ERROR', 'Post-load renderAll error', { name: renderErr?.name, message: renderErr?.message });
@@ -1979,9 +2273,46 @@
             saveRememberedHandle(handle);
           }
 
-          // Automatically open the linked Finance Vault & reconnect PBS/Gantt folders if remembered and authorized
+          // Automatically open the linked Finance Vault & reconnect PBS/Gantt/Snapshots folders,
+          // and default unlinked sidecar modules to the database's folder when a matching folder handle is available.
           if (!isSilentAutoReload && typeof window !== 'undefined') {
-            (async () => {
+            window.__ppLastSidecarSyncPromise = (async () => {
+              let matchedDir = null;
+              try {
+                const candidateDirs = [];
+                const pushCand = (h) => { if (h && !candidateDirs.includes(h)) candidateDirs.push(h); };
+                pushCand(linkedWorkspaceDirHandle);
+                pushCand(await loadRememberedWorkspaceDirHandle());
+                pushCand(globalThis.__ppGantt?.core?.state?.dirHandle);
+                pushCand(globalThis.__ppGantt?.core?.state?.rememberedDirHandle);
+                pushCand(globalThis.__ppPbsV2?.core?.state?.dirHandle);
+                pushCand(globalThis.__ppPbsV2?.core?.state?.rememberedDirHandle);
+                pushCand(window.ppAuditLogSidecar?.state?.dirHandle);
+                pushCand(window.ppAuditLogSidecar?.state?.rememberedDirHandle);
+                if (typeof window.ppGetFinanceVaultDirHandle === 'function') {
+                  pushCand(await window.ppGetFinanceVaultDirHandle());
+                }
+                // First pass: check already-granted handles without prompting
+                for (const cand of candidateDirs) {
+                  if (await ensureWorkspaceDirPermission(cand, false) && await ppVerifyDirContainsFile(cand, handle)) {
+                    matchedDir = cand;
+                    break;
+                  }
+                }
+                // Second pass: allow prompt only on interactive DB open
+                if (!matchedDir && !isAutoReconnect) {
+                  for (const cand of candidateDirs) {
+                    if (await ensureWorkspaceDirPermission(cand, true) && await ppVerifyDirContainsFile(cand, handle)) {
+                      matchedDir = cand;
+                      break;
+                    }
+                  }
+                }
+                if (matchedDir) {
+                  await ppPropagateWorkspaceFolder(matchedDir, { onlyIfUnlinked: true, silent: true, persist: true });
+                }
+              } catch (_e) {}
+
               const finTask = async () => {
                 if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
                   try {
@@ -2030,6 +2361,28 @@
                 await ganttTask();
                 await auditSnapsTask();
               }
+
+              if (!matchedDir && !isAutoReconnect && typeof window.showDirectoryPicker === 'function') {
+                const locked = typeof ppIsSessionLocked === 'function' && ppIsSessionLocked();
+                const finStatus = typeof window.ppGetFinanceVaultStatus === 'function' ? window.ppGetFinanceVaultStatus() : null;
+                const anyUnlinked = !locked && (
+                  !globalThis.__ppPbsV2?.core?.state?.dirHandle
+                  || !globalThis.__ppGantt?.core?.state?.dirHandle
+                  || !window.ppAuditLogSidecar?.state?.dirHandle
+                  || !(finStatus && (finStatus.unlocked || finStatus.hasDirHandle))
+                );
+                if (anyUnlinked) {
+                  showToast(
+                    'Link the database folder once to auto-connect Gantt, PBS, Snapshots & Finance Vault.',
+                    'info',
+                    {
+                      actionLabel: 'Link DB Folder',
+                      onAction: () => { ppLinkDatabaseFolderForAllModules(); },
+                      durationMs: 9500,
+                    }
+                  );
+                }
+              }
             })();
           } else if (isSilentAutoReload && typeof window !== 'undefined') {
             if (typeof window.ppPollPbsFolderNow === 'function') {
@@ -2070,12 +2423,14 @@
           linkedFileHandle = null;
           linkedFileDetectedPath = '';
           rememberedFileHandle = null;
+          linkedWorkspaceDirHandle = null;
           lastKnownFileModified = 0;
           lastWrittenId = '';
           lastSyncedSnapshot = null;
           pendingAutoReload = false;
           stopFilePolling();
           clearRememberedHandle();
+          clearRememberedWorkspaceDirHandle();
 
           if (isProtected && typeof ppSignOutAndLockSession === 'function') {
             await ppSignOutAndLockSession('unlinked', { fileName: targetName, skipFlush: true, skipEnvelope: true });
