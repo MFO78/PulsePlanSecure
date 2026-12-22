@@ -1016,7 +1016,9 @@
         ? Math.min(totalFloat.get(e.id) || 0, remTotalFloat.get(e.id) || 0)
         : (totalFloat.get(e.id) || 0);
       const ff = freeFloat.get(e.id) || 0;
-      const isCritical = !isCompleted && tf <= 0;
+      const autoCritical = !isCompleted && tf <= 0;
+      const isManualCritical = typeof t.manualCritical === 'boolean';
+      const isCritical = isCompleted ? false : (isManualCritical ? t.manualCritical : autoCritical);
       const isDriving = !isCompleted && projectDrivingIds.has(e.id);
       const esMs = ES.get(e.id);
       const efMs = EF.get(e.id);
@@ -1064,6 +1066,8 @@
         finishVarianceDays: hasTaskBase ? workingDaysDelta(bFinishMs, efMs, cal) : null,
         totalFloat: tf,
         freeFloat: ff,
+        autoCritical,
+        isManualCritical,
         isCritical,
         isDriving,
         hasCycleWarning: cycleTaskIds.has(e.id),

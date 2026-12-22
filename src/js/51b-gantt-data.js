@@ -123,6 +123,7 @@
         externalSource: String(t.externalSource || '').trim().slice(0, 40),
       };
       if (rawWbs !== '') rec.wbs = rawWbs;
+      if (typeof t.manualCritical === 'boolean') rec.manualCritical = t.manualCritical;
       if (t.lastSyncedDate && ISO_DATE_RE.test(String(t.lastSyncedDate).trim())) {
         rec.lastSyncedDate = String(t.lastSyncedDate).trim();
       }
@@ -155,7 +156,7 @@
       ? String(raw.projectStart).trim()
       : base.projectStart;
 
-    return {
+    const docOut = {
       schema: GANTT_SCHEMA,
       projectId: project ? project.id : String(raw.projectId || base.projectId),
       projectCode: project ? (project.code || '') : String(raw.projectCode || ''),
@@ -175,6 +176,16 @@
       },
       tasks,
     };
+    if (raw.xmlLink && typeof raw.xmlLink === 'object' && raw.xmlLink.enabled) {
+      docOut.xmlLink = {
+        enabled: true,
+        fileName: String(raw.xmlLink.fileName || '').trim().slice(0, 180),
+        lastModified: Number(raw.xmlLink.lastModified) || 0,
+        lastSyncedAt: String(raw.xmlLink.lastSyncedAt || '').trim().slice(0, 40),
+        syncRoadmap: raw.xmlLink.syncRoadmap !== false,
+      };
+    }
+    return docOut;
   }
 
   /* ---------- Browser Cache (all projects' Gantt docs) ---------- */
@@ -286,6 +297,7 @@
       t.notes || '',
       t.milestoneId || '',
       t.syncToRoadmap !== false,
+      typeof t.manualCritical === 'boolean' ? (t.manualCritical ? 'true' : 'false') : 'auto',
     ]);
   }
 
@@ -301,6 +313,7 @@
       ['constraintDate', 'Constraint Date'],
       ['baselineStart', 'Baseline Start'],
       ['baselineFinish', 'Baseline Finish'],
+      ['manualCritical', 'Critical Override'],
       ['notes', 'Notes'],
     ];
     fields.forEach(([key, label]) => {

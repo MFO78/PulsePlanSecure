@@ -884,7 +884,7 @@
         <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped ? 'disabled' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
         <span class="pp-task-body">
-          <label for="${cbDomId}" class="pp-task-txt ${txtCls} ${isLocked || t.dropped ? '' : 'cursor-pointer'}">${wkTag}${escapeHtml(t.text)}</label>
+          <span class="pp-task-txt ${txtCls} ${isLocked ? '' : 'cursor-text hover:underline'}" ${isLocked ? '' : `data-task-id="${safeId}" role="button" tabindex="0" onclick="ppOpenInlineTaskTextEdit(this.dataset.taskId, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ppOpenInlineTaskTextEdit(this.dataset.taskId, event);}" onmousedown="event.stopPropagation()" title="Click to edit task text"`}>${wkTag}${escapeHtml(t.text)}</span>
           ${blockerLineHtml}
           ${rollNoteLineHtml}
           ${metaHtml}
@@ -1645,6 +1645,86 @@
     return true;
   }
 
+  function ppOpenInlineTaskTextEdit(taskId, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+    if (!task || !triggerEl || !triggerEl.parentElement) return false;
+
+    const existing = triggerEl.parentElement.querySelector('.pp-task-text-edit-wrap');
+    if (existing) {
+      const exInp = existing.querySelector('input');
+      if (exInp && typeof exInp.focus === 'function') exInp.focus();
+      return true;
+    }
+
+    const parentCard = triggerEl.closest ? triggerEl.closest('.matrix-card[draggable="true"]') : null;
+    if (parentCard) parentCard.setAttribute('draggable', 'false');
+    const restoreDraggable = () => { if (parentCard) parentCard.setAttribute('draggable', 'true'); };
+
+    const wrap = document.createElement('div');
+    wrap.className = 'pp-task-quick-wrap pp-task-text-edit-wrap';
+    wrap.setAttribute('onclick', 'event.stopPropagation()');
+    wrap.setAttribute('onmousedown', 'event.stopPropagation()');
+
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'pp-task-quick-input';
+    inp.maxLength = 300;
+    inp.value = task.text || '';
+    inp.setAttribute('aria-label', 'Edit task text');
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'pp-task-quick-save';
+    saveBtn.textContent = 'Save';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'pp-task-action-pill';
+    cancelBtn.textContent = '\u00d7';
+    cancelBtn.title = 'Cancel';
+
+    let closed = false;
+    const restoreTrigger = () => {
+      if (closed) return;
+      closed = true;
+      restoreDraggable();
+      if (wrap.parentElement) wrap.replaceWith(triggerEl);
+    };
+    const commit = () => {
+      const next = inp.value.trim();
+      if (!next || next === task.text) {
+        restoreTrigger();
+        return;
+      }
+      closed = true;
+      restoreDraggable();
+      ppUpdateAllocationTaskText(taskId, next);
+    };
+
+    inp.addEventListener('click', (e) => e.stopPropagation());
+    inp.addEventListener('mousedown', (e) => e.stopPropagation());
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); restoreTrigger(); }
+    });
+    saveBtn.addEventListener('click', (e) => { e.stopPropagation(); commit(); });
+    cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); restoreTrigger(); });
+
+    wrap.appendChild(inp);
+    wrap.appendChild(saveBtn);
+    wrap.appendChild(cancelBtn);
+    triggerEl.replaceWith(wrap);
+    inp.focus();
+    if (typeof inp.select === 'function') inp.select();
+    return true;
+  }
+
   function ppOpenInlineNoteInput(deptId, projId, periodKey, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -1652,15 +1732,34 @@
 
     const slotKey = `${deptId}::${projId}::${periodKey}`;
     const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
+    const isNoteBtn = Boolean(triggerEl && triggerEl.classList && triggerEl.classList.contains('pp-note-add-btn'));
+    const cardRoot = triggerEl && typeof triggerEl.closest === 'function' ? triggerEl.closest('.matrix-card, .rounded-xl') : null;
     const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-task-slot]'))
+      || (cardRoot && cardRoot.querySelector ? cardRoot.querySelector('[data-pp-task-slot]') : null)
       || document.querySelector(`[data-pp-task-slot="${CSS.escape(slotKey)}"]`);
-    if (!slot) {
+    if (!slot && !triggerEl) {
       if (typeof openAllocationModal === 'function') openAllocationModal(deptId, projId, periodKey);
       return false;
     }
+    const hostEl = slot || triggerEl.parentElement || triggerEl;
 
-    const existingWrap = slot.querySelector('.pp-note-quick-wrap');
-    if (existingWrap) { existingWrap.remove(); return true; }
+    const existingWrap = hostEl.querySelector('.pp-note-quick-wrap');
+    if (existingWrap) {
+      if (isNoteBtn && existingWrap.getAttribute('data-pp-note-pk') === periodKey) {
+        existingWrap.remove();
+        return true;
+      }
+      if (existingWrap.getAttribute('data-pp-note-pk') === periodKey) {
+        const exTa = existingWrap.querySelector('textarea');
+        if (exTa && typeof exTa.focus === 'function') exTa.focus();
+        return true;
+      }
+      existingWrap.remove();
+    }
+
+    const parentCard = (slot || triggerEl)?.closest ? (slot || triggerEl).closest('.matrix-card[draggable="true"]') : null;
+    if (parentCard) parentCard.setAttribute('draggable', 'false');
+    const restoreDraggable = () => { if (parentCard) parentCard.setAttribute('draggable', 'true'); };
 
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     const curNote = (db && typeof getCommentKey === 'function' && db.comments)
@@ -1669,8 +1768,16 @@
 
     const wrap = document.createElement('div');
     wrap.className = 'pp-note-quick-wrap';
+    wrap.setAttribute('data-pp-note-pk', periodKey);
     wrap.setAttribute('onclick', 'event.stopPropagation()');
     wrap.setAttribute('onmousedown', 'event.stopPropagation()');
+
+    if (typeof ui !== 'undefined' && ui && ui.timeUnit === 'month' && /W\d{2}$/.test(String(periodKey || ''))) {
+      const subLbl = document.createElement('div');
+      subLbl.className = 'text-[9.5px] font-bold text-indigo-600 mb-0.5';
+      subLbl.textContent = `Editing ${periodKey} note`;
+      wrap.appendChild(subLbl);
+    }
 
     const ta = document.createElement('textarea');
     ta.rows = 2;
@@ -1695,8 +1802,10 @@
     cancelBtn.className = 'pp-task-action-pill';
     cancelBtn.textContent = 'Cancel';
 
+    const closeWrap = () => { restoreDraggable(); wrap.remove(); };
     const commitNote = (valOverride) => {
       const nextVal = valOverride !== undefined ? valOverride : ta.value;
+      restoreDraggable();
       const saved = ppSaveInlineCellNote(deptId, projId, periodKey, nextVal);
       if (!saved) wrap.remove();
     };
@@ -1705,10 +1814,10 @@
     ta.addEventListener('mousedown', (e) => e.stopPropagation());
     ta.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); commitNote(); }
-      else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); wrap.remove(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeWrap(); }
     });
     saveBtn.addEventListener('click', (e) => { e.stopPropagation(); commitNote(); });
-    cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); wrap.remove(); });
+    cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); closeWrap(); });
 
     if (curNote) {
       const clearBtn = document.createElement('button');
@@ -1723,7 +1832,7 @@
 
     wrap.appendChild(ta);
     wrap.appendChild(actRow);
-    slot.appendChild(wrap);
+    hostEl.appendChild(wrap);
     ta.focus();
     return true;
   }
@@ -2910,6 +3019,7 @@
   globalThis.ppOpenInlineTaskOwnerMenu = ppOpenInlineTaskOwnerMenu;
   globalThis.ppOpenInlineTaskBlockerNote = ppOpenInlineTaskBlockerNote;
   globalThis.ppOpenInlineTaskRollNote = ppOpenInlineTaskRollNote;
+  globalThis.ppOpenInlineTaskTextEdit = ppOpenInlineTaskTextEdit;
   globalThis.ppSaveInlineCellNote = ppSaveInlineCellNote;
   globalThis.ppOpenInlineNoteInput = ppOpenInlineNoteInput;
 })();

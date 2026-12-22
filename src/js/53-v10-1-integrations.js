@@ -615,15 +615,84 @@
     return { minMs, maxMs, todayMs, months, projects: entries };
   }
 
+  function ppBuildMasterPortfolioGanttHtml(model) {
+    if (!model || !Array.isArray(model.projects) || model.projects.length === 0) return '';
+    const spanMs = Math.max(86400000, model.maxMs - model.minMs);
+    const pctOf = (ms) => Math.max(0, Math.min(100, ((ms - model.minMs) / spanMs) * 100));
+
+    const monthLabelsHtml = (model.months || []).map(mo => {
+      const left = pctOf(mo.ms);
+      if (left > 94) return '';
+      return `<span class="pp-hg-mg-mo" style="left:${left.toFixed(2)}%">${esc(mo.label)}</span>`;
+    }).join('');
+
+    const monthGridHtml = (model.months || []).map(mo => {
+      const left = pctOf(mo.ms);
+      return `<span class="pp-hg-mg-gridline" style="left:${left.toFixed(2)}%" aria-hidden="true"></span>`;
+    }).join('');
+
+    const todayPct = pctOf(model.todayMs);
+    const showToday = model.todayMs >= model.minMs && model.todayMs <= model.maxMs;
+    const todayHtml = showToday ? `<span class="pp-hg-mg-today" style="left:${todayPct.toFixed(2)}%" aria-hidden="true"></span>` : '';
+
+    const rowsHtml = model.projects.map(p => {
+      const lPct = pctOf(p.startMs);
+      const rPct = Math.max(lPct + 1.2, pctOf(p.finishMs));
+      const wPct = Math.max(1.2, rPct - lPct);
+      const progW = Math.max(0, Math.min(100, Number(p.percentComplete) || 0));
+      const slipLbl = p.slipDays > 0 ? `+${p.slipDays}d` : `${p.percentComplete}%`;
+      const valCls = p.slipDays > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-teal-700 dark:text-teal-300';
+      const label = `[${p.code}] ${p.name}`;
+      const tip = `${label}: ${p.start} → ${p.finish} · ${p.percentComplete}%${p.slipDays > 0 ? ` (+${p.slipDays}d vs baseline)` : ''}`;
+      const msHtml = (p.milestones || []).map(ms => {
+        const ml = pctOf(ms.dateMs);
+        return `<span class="pp-hg-mg-ms" style="left:${ml.toFixed(2)}%;background:${ms.isCritical ? '#e11d48' : '#7c3aed'}" title="${esc(ms.name)} (${esc(ms.date)})"></span>`;
+      }).join('');
+      const barBg = hexToRgbaSafe(p.color || '#0d9488', 0.24);
+      return `<button type="button" data-hg-open-gantt="${esc(p.id)}" title="${esc(tip)}" class="pp-hg-mg-item">
+        <span class="w-36 sm:w-44 shrink-0 text-[11px] font-bold truncate text-right text-slate-600 dark:text-slate-300">${esc(label)}</span>
+        <span class="pp-hg-mg-track">
+          ${monthGridHtml}
+          <span class="pp-hg-mg-bar" style="left:${lPct.toFixed(2)}%;width:${wPct.toFixed(2)}%;background:${barBg};border-color:${esc(p.color || '#0d9488')}">
+            <span class="pp-hg-mg-prog" style="width:${progW.toFixed(1)}%;background:${esc(p.color || '#0d9488')}"></span>
+          </span>
+          ${msHtml}
+          ${todayHtml}
+        </span>
+        <span class="w-12 shrink-0 text-[11px] font-extrabold tabular-nums text-left ${valCls}">${esc(slipLbl)}</span>
+      </button>`;
+    }).join('');
+
+    return `<div class="pp-hg-mg-list" role="region" aria-label="Portfolio Master Gantt">
+      <div class="pp-hg-mg-axis-row" aria-hidden="true">
+        <span class="w-36 sm:w-44 shrink-0"></span>
+        <span class="pp-hg-mg-axis">${monthLabelsHtml}</span>
+        <span class="w-12 shrink-0"></span>
+      </div>
+      ${rowsHtml}
+    </div>`;
+  }
+
+  function hexToRgbaSafe(hex, alpha) {
+    const clean = String(hex || '#0d9488').trim().replace('#', '');
+    if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+    return `rgba(13,148,136,${alpha})`;
+  }
+
   function ppBuildMasterPortfolioGanttSvg(model) {
     if (!model || !Array.isArray(model.projects) || model.projects.length === 0) return '';
     const W = 860;
     const labelW = 190;
     const rightPad = 48;
     const chartW = W - labelW - rightPad;
-    const topH = 26;
-    const rowH = 30;
-    const H = topH + model.projects.length * rowH + 10;
+    const topH = 24;
+    const rowH = 28;
+    const H = topH + model.projects.length * rowH + 8;
     const spanMs = Math.max(86400000, model.maxMs - model.minMs);
     const xOf = (ms) => labelW + ((ms - model.minMs) / spanMs) * chartW;
 
@@ -631,7 +700,7 @@
       const x = xOf(mo.ms);
       if (x < labelW || x > W - rightPad) return '';
       return `<line x1="${x.toFixed(1)}" y1="${topH - 4}" x2="${x.toFixed(1)}" y2="${H - 4}" stroke="#cbd5e1" stroke-opacity="0.6" stroke-dasharray="2,2" />`
-        + `<text x="${(x + 3).toFixed(1)}" y="16" font-size="9.5" font-weight="700" fill="#64748b">${esc(mo.label)}</text>`;
+        + `<text x="${(x + 3).toFixed(1)}" y="15" font-size="10" font-weight="700" fill="#64748b">${esc(mo.label)}</text>`;
     }).join('');
 
     const todayX = xOf(model.todayMs);
@@ -650,20 +719,20 @@
       const msSvg = p.milestones.map(ms => {
         const mx = xOf(ms.dateMs);
         const cy = y + 14;
-        return `<polygon points="${mx.toFixed(1)},${cy - 5} ${(mx + 5).toFixed(1)},${cy} ${mx.toFixed(1)},${cy + 5} ${(mx - 5).toFixed(1)},${cy}" fill="${ms.isCritical ? '#e11d48' : '#7c3aed'}" stroke="#ffffff" stroke-width="1"><title>${esc(ms.name)} (${esc(ms.date)})</title></polygon>`;
+        return `<polygon points="${mx.toFixed(1)},${cy - 4.5} ${(mx + 4.5).toFixed(1)},${cy} ${mx.toFixed(1)},${cy + 4.5} ${(mx - 4.5).toFixed(1)},${cy}" fill="${ms.isCritical ? '#e11d48' : '#7c3aed'}" stroke="#ffffff" stroke-width="1"><title>${esc(ms.name)} (${esc(ms.date)})</title></polygon>`;
       }).join('');
       return `
         <g data-hg-open-gantt="${esc(p.id)}" style="cursor:pointer">
           <rect x="0" y="${y}" width="${W}" height="${rowH}" fill="${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}" fill-opacity="0.65" />
-          <text x="8" y="${y + 18}" font-size="10.5" font-weight="700" fill="#1e293b">[${esc(p.code)}] ${esc(p.name.slice(0, 20))}${p.name.length > 20 ? '…' : ''}</text>
-          <rect x="${x1.toFixed(1)}" y="${y + 6}" width="${bw.toFixed(1)}" height="16" rx="4" fill="${esc(p.color)}" fill-opacity="0.24" stroke="${esc(p.color)}" stroke-width="1.2" />
-          <rect x="${x1.toFixed(1)}" y="${y + 6}" width="${progW.toFixed(1)}" height="16" rx="4" fill="${esc(p.color)}" fill-opacity="0.82" />
+          <text x="8" y="${y + 18}" font-size="11" font-weight="700" fill="#475569">[${esc(p.code)}] ${esc(p.name.slice(0, 20))}${p.name.length > 20 ? '…' : ''}</text>
+          <rect x="${x1.toFixed(1)}" y="${y + 5}" width="${bw.toFixed(1)}" height="18" rx="3" fill="${esc(p.color)}" fill-opacity="0.24" stroke="${esc(p.color)}" stroke-width="1.1" />
+          <rect x="${x1.toFixed(1)}" y="${y + 5}" width="${progW.toFixed(1)}" height="18" rx="3" fill="${esc(p.color)}" fill-opacity="0.82" />
           ${msSvg}
-          <text x="${(x2 + 6).toFixed(1)}" y="${y + 18}" font-size="9.5" font-weight="800" fill="${slipColor}">${esc(slipLbl)}</text>
+          <text x="${(x2 + 6).toFixed(1)}" y="${y + 18}" font-size="11" font-weight="800" fill="${slipColor}">${esc(slipLbl)}</text>
         </g>`;
     }).join('');
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" class="w-full min-w-[640px] h-auto select-none" role="img" aria-label="Portfolio Master Gantt">${monthGrid}${rowsSvg}${todayLine}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="font-family:'Inter',system-ui,-apple-system,sans-serif" class="w-full min-w-[640px] h-auto select-none" role="img" aria-label="Portfolio Master Gantt">${monthGrid}${rowsSvg}${todayLine}</svg>`;
   }
 
   if (globalThis.ppHooks && typeof globalThis.ppHooks.on === 'function') {
@@ -916,6 +985,7 @@
   globalThis.ppPullGanttTasksIntoWeeklyOps = ppPullGanttTasksIntoWeeklyOps;
   globalThis.ppPushPbsItemToGantt = ppPushPbsItemToGantt;
   globalThis.ppBuildMasterPortfolioGanttModel = ppBuildMasterPortfolioGanttModel;
+  globalThis.ppBuildMasterPortfolioGanttHtml = ppBuildMasterPortfolioGanttHtml;
   globalThis.ppBuildMasterPortfolioGanttSvg = ppBuildMasterPortfolioGanttSvg;
   globalThis.ppComputeSinceLastOpenDigest = ppComputeSinceLastOpenDigest;
 
@@ -926,6 +996,7 @@
     ppPullGanttTasksIntoWeeklyOps,
     ppPushPbsItemToGantt,
     ppBuildMasterPortfolioGanttModel,
+    ppBuildMasterPortfolioGanttHtml,
     ppBuildMasterPortfolioGanttSvg,
     ppComputeSinceLastOpenDigest,
   };

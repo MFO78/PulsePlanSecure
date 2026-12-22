@@ -34,7 +34,7 @@
       style: 'glass', // 'glass' | 'solid'
     };
 
-    const PULSEPLAN_BUILD_ID = '2026-12-17-v10.2';
+    const PULSEPLAN_BUILD_ID = '2026-12-22-v10.3';
     const ppHooks = (typeof globalThis !== 'undefined' && globalThis.ppHooks) ? globalThis.ppHooks : (() => {
       const _listeners = Object.create(null);
       const bus = {
@@ -879,4 +879,58 @@
       }
       return options;
     }
+
+    /**
+     * Returns true when the user is actively typing or editing inside a text/number/date field,
+     * select, textarea, contenteditable element, or an open inline quick-editor popover.
+     */
+    function ppIsUserActivelyEditing(rootEl = null) {
+      if (typeof document === 'undefined') return false;
+      const active = document.activeElement;
+      if (active && (!rootEl || (typeof rootEl.contains === 'function' && rootEl.contains(active)))) {
+        const tag = String(active.tagName || '').toUpperCase();
+        if (tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) return true;
+        if (tag === 'INPUT') {
+          const type = String(active.type || 'text').toLowerCase();
+          if (!['checkbox', 'radio', 'button', 'submit', 'reset', 'file'].includes(type)) return true;
+        }
+      }
+      if (!rootEl && typeof document.querySelector === 'function') {
+        if (document.querySelector('.pp-task-quick-wrap, .pp-note-quick-wrap, .inline-val-input, [data-pp-inline-quick-alloc], .pp-task-text-edit-wrap')) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Runs fn() immediately when not editing, or waits until the active field loses focus
+     * (without focus moving to another input in the same editor wrapper).
+     */
+    function ppDeferUntilEditingEnds(fn, rootEl = null) {
+      if (typeof fn !== 'function') return;
+      if (!ppIsUserActivelyEditing(rootEl) || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+        fn();
+        return;
+      }
+      let settled = false;
+      let timer = null;
+      const checkAndRun = () => {
+        if (settled) return;
+        if (!ppIsUserActivelyEditing(rootEl)) {
+          settled = true;
+          document.removeEventListener('focusout', onFocusOut, true);
+          fn();
+        }
+      };
+      const onFocusOut = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(checkAndRun, 120);
+      };
+      document.addEventListener('focusout', onFocusOut, true);
+    }
+
+    globalThis.ppIsUserActivelyEditing = ppIsUserActivelyEditing;
+    globalThis.ppDeferUntilEditingEnds = ppDeferUntilEditingEnds;
+
 

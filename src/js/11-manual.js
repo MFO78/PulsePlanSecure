@@ -10,7 +10,7 @@
         keywords: 'getting started demo live database fte days hours weekly pro rata 5-tab roadmap projects health setup data sync visual guide',
         bodyHtml: `
           <p class="text-slate-600 leading-relaxed">
-            <strong>PulsePlanSecure v10.2</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
+            <strong>PulsePlanSecure v10.3</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
             All data lives locally in your browser or inside AES-256-GCM encrypted <code class="px-1 py-0.5 rounded bg-slate-100 font-mono">.json</code> files synced via OneDrive, Google Drive Desktop, SharePoint, or a company network folder.
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -43,8 +43,8 @@
               <div class="font-bold text-slate-900">Clean Meeting-Ready Canvas with Weekly Ops &amp; Facilitate Modes</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
                 <li>&bull; <strong>Grouping, Timeline &amp; Sorting:</strong> Switch rows between <strong>By Dept</strong> (capacity vs. load), <strong>By Project</strong> (effort across teams with <strong>&#9888; Over</strong> badges), and <strong>Timeline</strong> (Executive Gantt bars with effort intensity &amp; milestone diamonds).</li>
-                <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners.</li>
-                <li>&bull; <strong>Inline Task Pillboxes, Rolled/Blocker Notes &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), and <strong>Drop / Restore</strong> pills. Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
+                <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners. Exiting Weekly Ops or Facilitate preserves your currently displayed weeks/months.</li>
+                <li>&bull; <strong>Inline Task Pillboxes, Click-to-Edit &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), and <strong>Drop / Restore</strong> pills. In Roadmap, Weekly Ops, and Facilitate, click any task text or note directly to edit inline (only the checkbox marks a task done). Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
                 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
                 <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
               </ul>
@@ -52,8 +52,8 @@
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="font-bold text-slate-900">Fast Inline Editing, Quick Allocate &amp; 3-Level Glass vs. Solid Finish</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>+ Quick Alloc Pillboxes, Inline Edit &amp; Hover Steppers:</strong> Click <strong>+ Quick Alloc</strong> (beside <strong>+ Add</strong>) on any cell or mobile card to allocate in one click using <strong>Copy prev</strong> pills, project/dept dropdowns, preset effort pills, or Admin quick notes&mdash;without opening the Allocate modal. Click any value (including <code class="px-1 rounded bg-white font-mono">0 FTE</code> task cards) to edit inline, navigate with <strong>Arrow Keys + Enter/F2</strong>, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
-                <li>&bull; <strong>One-Click Bottleneck Resolver:</strong> Click <strong>Fix</strong> on any overallocated (&gt;100%) cell to trim, defer +1 period, or add a temporary contractor buffer (1-click Undoable).</li>
+                <li>&bull; <strong>+ Quick Alloc Pillboxes, Inline Edit &amp; Hover Steppers:</strong> Click <strong>+ Quick Alloc</strong> (beside <strong>+ Add</strong>) on any cell or mobile card to allocate in one click using <strong>Copy prev</strong> pills, project/dept dropdowns, preset effort pills, or Admin quick notes&mdash;without opening the Allocate modal. Click any value (including all <code class="px-1 rounded bg-white font-mono">0 FTE</code> non-Admin cards across note-only, tasks-only, and mobile views) to edit effort inline or tap <strong>+</strong> to step, navigate with <strong>Arrow Keys + Enter/F2</strong>, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
+                <li>&bull; <strong>One-Click Bottleneck Resolver:</strong> Click <strong>Fix</strong> on any overallocated cell to trim (honouring custom over-thresholds, rounding safely down, and preserving zero weeks in uneven months), defer +1 period, or add a temporary contractor buffer (1-click Undoable).</li>
                 <li>&bull; <strong>4 Card Colour Schemes (incl. Glass vs. Solid 3-Level):</strong> Choose <strong>Accent</strong>, <strong>Fill</strong>, <strong>By FTE</strong> (6-tier heat scale), or <strong>3-Level</strong> (Green / Yellow / Red demand tiers). Open <strong>&#9881; Tune</strong> to configure thresholds and switch between the modern semi-transparent <strong>Glass</strong> finish and the high-opacity <strong>Solid</strong> finish.</li>
               </ul>
             </div>
@@ -76,9 +76,9 @@
             <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
               <div class="font-bold text-indigo-950">Per-Project Gantt Schedule (CPM, Baselines &amp; Vector PDF)</div>
               <ul class="space-y-1 text-slate-700 leading-relaxed">
-                <li>&bull; <strong>WBS Hierarchy &amp; Predecessor Logic:</strong> Build phases and leaf tasks with Expand/Collapse summary folders, multi-select checkboxes for bulk task deletion, <code class="px-1 rounded bg-white font-mono">FS / SS / FF / SF</code> links + lag days, automatic cycle detection naming exact conflicting tasks, and live CPM <strong>Critical Path</strong> highlighting.</li>
-                <li>&bull; <strong>Company Holidays, Baselines &amp; Sync:</strong> Sync Company Holidays defined in <strong>Setup</strong> straight into project calendars, capture Schedule Baselines to inspect task/project variance slips, and sync Gantt milestones bidirectionally with Roadmap milestones.</li>
-                <li>&bull; <strong>MS Project XML, Loading Check &amp; Vector PDF with Chart:</strong> Import/export full MS Project <code class="px-1 rounded bg-white font-mono">.xml</code> schedules, run <strong>Loading Check</strong> to detect Gantt weeks with <code class="px-1 rounded bg-white font-mono">0 FTE</code> allocated on the Roadmap (and seed capacity in one click), export multi-page Vector PDFs showing both the WBS table and chart with task names rendered inside/beside bars, and store encrypted <code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code> sidecars in a linked Gantt folder.</li>
+                <li>&bull; <strong>WBS Hierarchy, Predecessor Logic &amp; Manual Critical Override:</strong> Build phases and leaf tasks with Expand/Collapse summary folders, multi-select checkboxes for bulk task deletion, <code class="px-1 rounded bg-white font-mono">FS / SS / FF / SF</code> links + lag days, automatic cycle detection naming exact conflicting tasks, live CPM <strong>Critical Path</strong> highlighting, a manual <strong>Crit</strong> checkbox column overriding CPM (rolling up to summaries), and live computed end previews inside Task Details as you adjust duration.</li>
+                <li>&bull; <strong>Company Holidays, Baselines, Master Gantt &amp; Sync:</strong> Sync Company Holidays defined in <strong>Setup</strong> straight into project calendars, capture Schedule Baselines to inspect task/project variance slips, sync Gantt milestones bidirectionally with Roadmap milestones, and open the read-only <strong>Automatic Master Gantt</strong> (built live from all available project Gantts) from Projects, Health, any Gantt header, or <code class="px-1 rounded bg-white font-mono">Ctrl+K</code>.</li>
+                <li>&bull; <strong>Independent Link XML (Live Read-Only) &amp; Import MS Project:</strong> Use <strong>Import MS Project</strong> for one-time <code class="px-1 rounded bg-white font-mono">.xml</code> schedule import/export, or click the separate <strong>Link XML</strong> button to connect an external MS Project <code class="px-1 rounded bg-white font-mono">.xml</code> source for automatic updates (live polling in desktop Chrome/Edge; one-click <strong>Reload XML</strong> in other browsers). Linked XML Gantts stay read-only until you click <strong>Unlink XML</strong>. Run <strong>Loading Check</strong> to detect Gantt weeks with <code class="px-1 rounded bg-white font-mono">0 FTE</code> on the Roadmap, export multi-page Vector PDFs showing both the WBS table and chart with task names rendered inside/beside bars, and store encrypted <code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code> sidecars in a linked Gantt folder.</li>
               </ul>
             </div>
             <div class="p-3 rounded-xl bg-teal-50/60 border border-teal-200 space-y-1.5">
@@ -158,9 +158,9 @@
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="font-bold text-slate-900">4 Focused Health Sub-Tabs (With Project Filter Sync)</div>
               <ul class="space-y-1 text-slate-600 leading-relaxed">
-                <li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, Load vs. Capacity charts, clickable Heatmap, and the upgraded <strong>Weekly Task Execution Tracker</strong> featuring an <strong>8-Week Say-Do Trend</strong>, <strong>By-Owner</strong> Say-Do/WIP summary, a unified <strong>Open &amp; Rolled Tasks</strong> table (with inline Owner/Block/Rolled Note/Defer/Done actions that stay checked until switching menus), Owner/Status/Search filters, and <strong>CSV export</strong>.</li>
-                <li>&bull; <strong>Delivery &amp; Schedule:</strong> Inspect the interactive <strong>Portfolio Master Gantt</strong> (also embeddable in Vector PDFs), live <strong>Gantt Schedule Health Rollup</strong>, <strong>Gantt &harr; Roadmap Loading Check</strong>, and <strong>PBS Procurement Lead-Time Risks</strong> with one-click <strong>&rarr; Gantt</strong> procurement task creation.</li>
-                <li>&bull; <strong>Budget &amp; Drivers:</strong> Inspect <strong>Burn &amp; Budget Analysis</strong> (Labour + External Consultants + PBS Materials), multi-period consultant attribution, <strong>Spending Split</strong>, and interactive <strong>80/20 Pareto</strong> charts.</li>
+                <li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, unified crisp HTML/CSS <strong>Organisation Load vs. Variable Capacity</strong> chart (aligned with <strong>Portfolio Master Gantt</strong>, <strong>Open WIP by Owner</strong>, and <strong>8-Week Say-Do Trend</strong>), clickable Heatmap, and the upgraded <strong>Weekly Task Execution Tracker</strong> featuring an <strong>8-Week Say-Do Trend</strong>, <strong>By-Owner</strong> Say-Do/WIP summary, a unified <strong>Open &amp; Rolled Tasks</strong> table (with inline Owner/Block/Rolled Note/Defer/Done actions that stay checked until switching menus), Owner/Status/Search filters, and <strong>CSV export</strong>.</li>
+                <li>&bull; <strong>Delivery &amp; Schedule:</strong> Inspect the aligned HTML/CSS <strong>Portfolio Master Gantt</strong> (with <strong>Open Full Master Gantt</strong> shortcut and Vector PDF embed), live <strong>Gantt Schedule Health Rollup</strong>, <strong>Gantt &harr; Roadmap Loading Check</strong>, and <strong>PBS Procurement Lead-Time Risks</strong> with one-click <strong>&rarr; Gantt</strong> procurement task creation.</li>
+                <li>&bull; <strong>Budget &amp; Drivers:</strong> Inspect <strong>Burn &amp; Budget Analysis</strong> (Labour + External Consultants + PBS Materials), multi-period consultant attribution, <strong>Spending Split</strong>, and crisp HTML/CSS interactive <strong>80/20 Pareto</strong> charts aligned with the Health dashboard styling.</li>
                 <li>&bull; <strong>Baselines &amp; Audit:</strong> Pin/save full-DB encrypted snapshots (with <strong>Admin-only restore</strong> and Finance-gated values), compare <strong>Baseline (A)</strong> against Live or Snapshot (B), inspect the <strong>Grouped / Flat</strong> Audit &amp; <strong>Change Log</strong> (with expandable before/after field diffs across Roadmap, Tasks, Notes, Gantt, PBS, Setup &amp; External Costs, Finance-gated), and review the <strong>What Changed Since Last Open</strong> digest.</li>
               </ul>
             </div>
@@ -248,17 +248,17 @@
       showModal(`
         <div class="p-5 space-y-4 text-xs">
           <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
                 <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlanSecure User Manual</h2>
-                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">v10.2 &bull; Offline-Ready</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase shrink-0">v10.3 &bull; Offline-Ready</span>
               </div>
               <p class="text-[11px] text-slate-500 mt-0.5">Complete guide to the 5-tab workspace, Roadmap, Projects (PBS &amp; Gantt), Health, Setup, and Encrypted Sync.</p>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="closeModal(); openWelcomeModal();" class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer">Visual Quick Guide</button>
-              <button type="button" aria-label="Close manual" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none">&times;</button>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button type="button" onclick="closeModal(); openWelcomeModal();" class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer whitespace-nowrap">Visual Quick Guide</button>
+              <button type="button" aria-label="Close manual" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0">&times;</button>
             </div>
           </div>
 
@@ -268,13 +268,13 @@
               class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
           </div>
 
-          <div id="manualTopicTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+          <div id="manualTopicTabs" class="flex flex-wrap items-center gap-1.5 pb-0.5"></div>
 
           <div id="manualBodyContent" class="space-y-4 max-h-[56dvh] overflow-y-auto pr-1"></div>
 
-          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
             <span>Tip: Press <code class="px-1 rounded bg-slate-100 font-mono">?</code> anytime to open this guide.</span>
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Close Manual</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0">Close Manual</button>
           </div>
         </div>`, 'max-w-4xl');
 

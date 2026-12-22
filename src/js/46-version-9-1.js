@@ -1,6 +1,6 @@
-/* Ensure PP_BUILD_INFO reports v10.2-secure even on local builds run without scripts/verify-sri.mjs --apply. */
+/* Ensure PP_BUILD_INFO reports v10.3-secure even on local builds run without scripts/verify-sri.mjs --apply. */
 (function ppVersion10Module() {
   if (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && typeof PP_BUILD_INFO === 'object') {
-    PP_BUILD_INFO.version = 'v10.2-secure';
+    PP_BUILD_INFO.version = 'v10.3-secure';
   }
 })();

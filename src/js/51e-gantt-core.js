@@ -5,8 +5,12 @@
   const IDB_NAME = 'pulseplan_gantt_handles_v1';
   const IDB_STORE = 'handles';
   const IDB_DIR_KEY = 'gantt_dir_handle';
+  const IDB_XML_PREFIX = 'xml_link::';
+  const XML_LINKS_META_KEY = 'pulseplan_gantt_xml_links_v1';
+  const MASTER_PROJECT_ID = '__master__';
   const MSP_META_KEY = 'pulseplan_msp_meta_v1';
   const POLL_MS = 15000;
+  const XML_POLL_MS = 8000;
   const SAVE_DEBOUNCE_MS = 650;
   const IO_TIMEOUT_MS = 10000;
   const MAX_UNDO = 30;
@@ -22,6 +26,11 @@
     lastWrittenId: '',
     saveTimer: null,
     pollTimer: null,
+    xmlPollTimer: null,
+    isXmlPolling: false,
+    xmlLinkHandles: new Map(),
+    xmlLinkRemembered: new Map(),
+    xmlLinkMeta: null,
     isSaving: false,
     saveQueued: false,
     isFlushingForLock: false,
@@ -46,6 +55,7 @@
       rerender() {},
       onBadges() {},
       onStatus() {},
+      onNotify: null,
       isDialogOpen() { return false; },
     },
   };
@@ -70,8 +80,21 @@
   const isWhatIfMode = () => Boolean(typeof ui !== 'undefined' && ui && ui.whatIfMode);
   const isSandboxMode = () => isDemoMode() || isWhatIfMode();
   const getUserName = () => ((typeof ui !== 'undefined' && ui && ui.userName) ? ui.userName : 'Project Mgr');
-  const toast = (msg, type) => { if (typeof showToast === 'function') showToast(msg, type || 'info'); };
-  const getProject = (id) => (getDb().projects || []).find(p => p.id === id) || null;
+  const toast = (msg, type) => {
+    const tone = type || 'info';
+    if (S.hooks && typeof S.hooks.isDialogOpen === 'function' && S.hooks.isDialogOpen() && typeof S.hooks.onNotify === 'function') {
+      S.hooks.onNotify(msg, tone);
+      return;
+    }
+    if (typeof showToast === 'function') showToast(msg, tone);
+  };
+  function getProject(id) {
+    if (id === MASTER_PROJECT_ID) {
+      return { id: MASTER_PROJECT_ID, code: 'MASTER', name: 'Automatic Master Gantt', color: '#0d9488' };
+    }
+    return (getDb().projects || []).find(p => p.id === id) || null;
+  }
+  const isMasterActive = () => S.activeProjectId === MASTER_PROJECT_ID;
 
   function isGanttModuleEnabled() {
     const db = getLiveDbRef();
@@ -377,6 +400,9 @@
 
   /* ---------- Scheduling & Undo/Redo ---------- */
   function recomputeSchedule(opts = {}) {
+    if (isMasterActive()) {
+      return S.activeScheduled;
+    }
     if (!S.activeDoc) {
       S.activeScheduled = null;
       return null;
@@ -428,7 +454,7 @@
   }
 
   function pushUndo(label) {
-    if (!S.activeDoc) return;
+    if (!S.activeDoc || isMasterActive() || isProjectXmlLinked(S.activeProjectId)) return;
     S.undoStack.push({
       label: label || 'Edit schedule',
       snapshot: JSON.stringify(S.activeDoc),
@@ -439,7 +465,7 @@
   }
 
   function undo() {
-    if (S.undoStack.length === 0 || !S.activeDoc) return false;
+    if (S.undoStack.length === 0 || !S.activeDoc || isMasterActive() || isProjectXmlLinked(S.activeProjectId)) return false;
     const item = S.undoStack.pop();
     S.redoStack.push({
       label: item.label,
@@ -456,7 +482,7 @@
   }
 
   function redo() {
-    if (S.redoStack.length === 0 || !S.activeDoc) return false;
+    if (S.redoStack.length === 0 || !S.activeDoc || isMasterActive() || isProjectXmlLinked(S.activeProjectId)) return false;
     const item = S.redoStack.pop();
     S.undoStack.push({
       label: item.label,
@@ -481,8 +507,688 @@
     }
   }
 
+  /* ---------- Live Linked MS Project XML (Auto-Update & Read-Only) ---------- */
+  const shouldSuppressXmlMeta = () => (typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage()) || isSessionLocked();
+
+  function getXmlLinkMeta() {
+    if (S.xmlLinkMeta && typeof S.xmlLinkMeta === 'object') return S.xmlLinkMeta;
+    if (shouldSuppressXmlMeta()) { S.xmlLinkMeta = {}; return S.xmlLinkMeta; }
+    try {
+      const raw = typeof safeGetStorage === 'function' ? safeGetStorage(XML_LINKS_META_KEY) : (typeof localStorage !== 'undefined' ? localStorage.getItem(XML_LINKS_META_KEY) : '');
+      const parsed = raw ? JSON.parse(raw) : {};
+      S.xmlLinkMeta = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_e) {
+      S.xmlLinkMeta = {};
+    }
+    return S.xmlLinkMeta;
+  }
+
+  function saveXmlLinkMeta() {
+    try {
+      if (isSandboxMode() || shouldSuppressXmlMeta()) {
+        if (!isSandboxMode()) {
+          if (typeof safeRemoveStorage === 'function') safeRemoveStorage(XML_LINKS_META_KEY);
+          else if (typeof localStorage !== 'undefined') localStorage.removeItem(XML_LINKS_META_KEY);
+        }
+        return;
+      }
+      const raw = JSON.stringify(getXmlLinkMeta());
+      if (typeof safeSetStorage === 'function') safeSetStorage(XML_LINKS_META_KEY, raw);
+      else if (typeof localStorage !== 'undefined') localStorage.setItem(XML_LINKS_META_KEY, raw);
+    } catch (_e) {}
+  }
+
+  async function saveXmlLinkHandle(projectId, handle) {
+    let db = null;
+    try {
+      db = await withTimeout(openHandleDb(), 5000, 'Gantt IDB open timed out');
+      if (!db) return;
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(handle, IDB_XML_PREFIX + projectId);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_e) {
+    } finally {
+      try { if (db) db.close(); } catch (_e) {}
+    }
+  }
+
+  async function deleteXmlLinkHandle(projectId) {
+    let db = null;
+    try {
+      db = await withTimeout(openHandleDb(), 5000, 'Gantt IDB open timed out');
+      if (!db) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(IDB_XML_PREFIX + projectId);
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    } catch (_e) {
+    } finally {
+      try { if (db) db.close(); } catch (_e) {}
+    }
+  }
+
+  async function loadAllXmlLinkHandles() {
+    let db = null;
+    try {
+      db = await withTimeout(openHandleDb(), 5000, 'Gantt IDB open timed out');
+      if (!db) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) { resolve(); return; }
+          const key = String(cursor.key || '');
+          if (key.startsWith(IDB_XML_PREFIX)) {
+            S.xmlLinkRemembered.set(key.slice(IDB_XML_PREFIX.length), cursor.value);
+          }
+          cursor.continue();
+        };
+        req.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      });
+    } catch (_e) {
+    } finally {
+      try { if (db) db.close(); } catch (_e) {}
+    }
+  }
+
+  async function ensureReadPermission(handle, promptUser) {
+    if (!handle || typeof handle.queryPermission !== 'function') return Boolean(handle);
+    const opts = { mode: 'read' };
+    if ((await handle.queryPermission(opts)) === 'granted') return true;
+    if (promptUser && typeof handle.requestPermission === 'function') {
+      try { return (await handle.requestPermission(opts)) === 'granted'; } catch (_e) { return false; }
+    }
+    return false;
+  }
+
+  function getDocForProject(projectId) {
+    if (!projectId) return null;
+    if (S.activeProjectId === projectId && S.activeDoc) return S.activeDoc;
+    return getCache()[projectId] || null;
+  }
+
+  function getProjectXmlLinkInfo(projectId) {
+    const supported = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
+    if (!projectId || projectId === MASTER_PROJECT_ID) {
+      return { enabled: false, fileName: '', lastModified: 0, lastSyncedAt: '', syncRoadmap: true, connected: false, remembered: false, supported };
+    }
+    const metaEntry = getXmlLinkMeta()[projectId];
+    const doc = getDocForProject(projectId);
+    const docLink = doc && doc.xmlLink && doc.xmlLink.enabled ? doc.xmlLink : null;
+    const src = (metaEntry && metaEntry.enabled) ? metaEntry : docLink;
+    return {
+      enabled: Boolean(src && src.enabled),
+      fileName: src ? String(src.fileName || '') : '',
+      lastModified: src ? (Number(src.lastModified) || 0) : 0,
+      lastSyncedAt: src ? String(src.lastSyncedAt || '') : '',
+      syncRoadmap: src ? (src.syncRoadmap !== false) : true,
+      connected: S.xmlLinkHandles.has(projectId),
+      remembered: S.xmlLinkRemembered.has(projectId),
+      supported,
+    };
+  }
+
+  function isProjectXmlLinked(projectId) {
+    return Boolean(getProjectXmlLinkInfo(projectId).enabled);
+  }
+
+  function applyLinkedXmlText(projectId, xmlText, fileMeta = {}) {
+    if (!projectId || projectId === MASTER_PROJECT_ID || !G.xml) {
+      return { ok: false, error: 'XML parser unavailable.' };
+    }
+    const project = getProject(projectId);
+    if (!project) return { ok: false, error: 'Project not found.' };
+    const db = getDb();
+    const prevDoc = getDocForProject(projectId);
+    const parsed = G.xml.parseMspXmlToGantt(xmlText, project, {
+      userName: 'MS Project XML',
+      departments: db && Array.isArray(db.departments) ? db.departments : [],
+    });
+    const incoming = parsed.doc;
+    const syncRoadmap = fileMeta.syncRoadmap !== undefined
+      ? Boolean(fileMeta.syncRoadmap)
+      : (prevDoc && prevDoc.xmlLink ? prevDoc.xmlLink.syncRoadmap !== false : true);
+    const prevCollapsedByKey = new Map();
+    if (prevDoc && Array.isArray(prevDoc.tasks)) {
+      prevDoc.tasks.forEach(t => {
+        if (!t || !t.collapsed) return;
+        if (t.externalUid) prevCollapsedByKey.set('ext:' + t.externalUid, true);
+        prevCollapsedByKey.set('id:' + t.id, true);
+      });
+    }
+    incoming.tasks.forEach(t => {
+      t.syncToRoadmap = syncRoadmap;
+      if ((t.externalUid && prevCollapsedByKey.get('ext:' + t.externalUid)) || prevCollapsedByKey.get('id:' + t.id)) {
+        t.collapsed = true;
+      }
+    });
+    const prevInfo = getProjectXmlLinkInfo(projectId);
+    const linkInfo = {
+      enabled: true,
+      fileName: String(fileMeta.fileName || prevInfo.fileName || 'schedule.xml').trim().slice(0, 180),
+      lastModified: Number(fileMeta.lastModified) || Date.now(),
+      lastSyncedAt: new Date().toISOString(),
+      syncRoadmap,
+    };
+    incoming.xmlLink = linkInfo;
+
+    getXmlLinkMeta()[projectId] = { ...linkInfo };
+    saveXmlLinkMeta();
+
+    getCache()[projectId] = incoming;
+    persistCache();
+
+    const sched = C().scheduleGantt(incoming, { db });
+    incoming.tasks.forEach(t => {
+      const st = sched.byId.get(t.id);
+      if (st) { t.start = st.start; t.finish = st.finish; }
+    });
+    if (syncRoadmap && !isSandboxMode()) {
+      const syncRes = D().syncGanttMilestonesToDb(incoming, sched, projectId, db);
+      if (syncRes.changed && typeof touchDBAndSave === 'function') touchDBAndSave();
+    }
+
+    if (S.activeProjectId === projectId) {
+      S.activeDoc = incoming;
+      S.activeScheduled = sched;
+      S.dirtyProjectIds.delete(projectId);
+      setSyncStatus(`XML Linked (Read-only): ${linkInfo.fileName}`, 'ok');
+      S.hooks.rerender();
+    } else if (isMasterActive()) {
+      refreshMasterSession();
+      S.hooks.rerender();
+    }
+
+    if (!isSandboxMode() && S.dirHandle) {
+      // Best-effort sync to shared Gantt sidecar folder
+      const prevActive = S.activeProjectId;
+      if (prevActive === projectId) writeToFolder(false).catch(() => {});
+    }
+
+    S.hooks.onBadges();
+    if (typeof globalThis.ppRenderHealthGanttRollup === 'function' && typeof ui !== 'undefined' && ui && ui.activeTab === 'health') {
+      try { globalThis.ppRenderHealthGanttRollup(); } catch (_e) {}
+    }
+    return { ok: true, taskCount: incoming.tasks.length, milestoneCount: parsed.stats.milestoneCount, doc: incoming, scheduled: sched };
+  }
+
+  async function linkXmlFile(projectId, opts = {}) {
+    if (!projectId || projectId === MASTER_PROJECT_ID) return false;
+    const fallback = (opts && typeof opts.onFallbackFileInput === 'function') ? opts.onFallbackFileInput : null;
+    if (typeof window === 'undefined' || typeof window.showOpenFilePicker !== 'function') {
+      if (fallback) {
+        fallback();
+        return false;
+      }
+      toast('Live XML file linking requires desktop Chrome or Edge. Use Import MS Project XML in other browsers.', 'info');
+      return false;
+    }
+    const t0 = Date.now();
+    let handle = null;
+    try {
+      const handles = await window.showOpenFilePicker({
+        id: 'pulseplan-gantt-xml',
+        multiple: false,
+        excludeAcceptAllOption: false,
+        types: [{ description: 'Microsoft Project XML', accept: { 'application/xml': ['.xml'] } }],
+      });
+      handle = handles && handles[0];
+    } catch (err) {
+      const elapsedMs = Date.now() - t0;
+      if (err && err.name === 'TypeError') {
+        try {
+          const handles = await window.showOpenFilePicker({ multiple: false });
+          handle = handles && handles[0];
+        } catch (err2) {
+          if (err2 && (err2.name === 'SecurityError' || (err2.name === 'AbortError' && (Date.now() - t0) < 200)) && fallback) {
+            toast('Direct file picker blocked — using standard XML selector (click Reload XML to refresh).', 'info');
+            fallback();
+            return false;
+          }
+          if (err2 && err2.name === 'AbortError') return false;
+          toast((err2 && err2.message) || 'Could not open MS Project XML file picker.', 'error');
+          return false;
+        }
+      } else if (err && (err.name === 'SecurityError' || (err.name === 'AbortError' && elapsedMs < 200)) && fallback) {
+        toast('Direct file picker blocked — using standard XML selector (click Reload XML to refresh).', 'info');
+        fallback();
+        return false;
+      } else if (err && err.name === 'AbortError') {
+        return false;
+      } else {
+        toast((err && err.message) || 'Could not link MS Project XML file.', 'error');
+        return false;
+      }
+    }
+    if (!handle) return false;
+    try {
+      if (!(await ensureReadPermission(handle, true))) {
+        toast('Read permission was not granted for the XML file.', 'warning');
+        return false;
+      }
+      const file = await withTimeout(handle.getFile(), IO_TIMEOUT_MS);
+      const xmlText = await readRawFileText(file);
+      S.xmlLinkHandles.set(projectId, handle);
+      S.xmlLinkRemembered.set(projectId, handle);
+      const res = applyLinkedXmlText(projectId, xmlText, {
+        fileName: file.name || handle.name || 'schedule.xml',
+        lastModified: Number(file.lastModified) || Date.now(),
+        syncRoadmap: opts.syncRoadmap !== false,
+      });
+      if (!res.ok) {
+        S.xmlLinkHandles.delete(projectId);
+        S.xmlLinkRemembered.delete(projectId);
+        toast(res.error || 'Could not link XML file.', 'error');
+        return false;
+      }
+      if (!isSandboxMode()) {
+        await saveXmlLinkHandle(projectId, handle);
+      }
+      startXmlPolling();
+      logChange(`Linked live XML "${file.name}" (${res.taskCount} tasks, read-only)`);
+      toast(`Linked "${file.name}" — Gantt is now read-only and auto-updates from XML.`, 'success');
+      S.hooks.rerender();
+      return true;
+    } catch (err) {
+      S.xmlLinkHandles.delete(projectId);
+      S.xmlLinkRemembered.delete(projectId);
+      if (err && err.name === 'AbortError') return false;
+      toast((err && err.message) || 'Could not link MS Project XML file.', 'error');
+      return false;
+    }
+  }
+
+  async function reconnectXmlFile(projectId) {
+    if (!projectId || projectId === MASTER_PROJECT_ID) return false;
+    if (!S.xmlLinkRemembered.has(projectId)) await loadAllXmlLinkHandles();
+    const handle = S.xmlLinkRemembered.get(projectId);
+    if (!handle) return linkXmlFile(projectId);
+    try {
+      if (!(await ensureReadPermission(handle, true))) {
+        toast('Read permission was not granted.', 'warning');
+        return false;
+      }
+      const file = await withTimeout(handle.getFile(), IO_TIMEOUT_MS);
+      const xmlText = await readRawFileText(file);
+      S.xmlLinkHandles.set(projectId, handle);
+      applyLinkedXmlText(projectId, xmlText, {
+        fileName: file.name || handle.name,
+        lastModified: Number(file.lastModified) || Date.now(),
+      });
+      startXmlPolling();
+      toast(`Reconnected live XML "${file.name}".`, 'success');
+      S.hooks.rerender();
+      return true;
+    } catch (_e) {
+      return linkXmlFile(projectId);
+    }
+  }
+
+  async function syncLinkedXmlNow(projectId, opts = {}) {
+    if (!projectId || projectId === MASTER_PROJECT_ID || isSessionLocked()) return false;
+    const force = opts.force !== false;
+    const silent = Boolean(opts.silent);
+    let handle = S.xmlLinkHandles.get(projectId);
+    if (!handle && S.xmlLinkRemembered.has(projectId)) {
+      const rem = S.xmlLinkRemembered.get(projectId);
+      if (await ensureReadPermission(rem, false)) {
+        handle = rem;
+        S.xmlLinkHandles.set(projectId, rem);
+      }
+    }
+    if (!handle) {
+      if (!silent) toast('Reconnect the linked XML file to refresh it.', 'info');
+      return false;
+    }
+    try {
+      const ok = await ensureReadPermission(handle, false);
+      if (!ok) {
+        S.xmlLinkHandles.delete(projectId);
+        if (!silent) toast('XML file permission lost — click Reconnect XML.', 'warning');
+        S.hooks.rerender();
+        return false;
+      }
+      const file = await withTimeout(handle.getFile(), IO_TIMEOUT_MS);
+      const fileMod = Number(file.lastModified || 0);
+      const info = getProjectXmlLinkInfo(projectId);
+      if (!force && info.lastModified > 0 && fileMod <= info.lastModified + 200) return false;
+      const xmlText = await readRawFileText(file);
+      const res = applyLinkedXmlText(projectId, xmlText, {
+        fileName: file.name || info.fileName,
+        lastModified: fileMod || Date.now(),
+        syncRoadmap: info.syncRoadmap,
+      });
+      if (res.ok && !silent) {
+        toast(`Updated Gantt from "${file.name || info.fileName}" (${res.taskCount} tasks).`, 'success');
+      }
+      return Boolean(res.ok);
+    } catch (err) {
+      if (!silent) toast((err && err.message) || 'Could not refresh linked XML.', 'error');
+      return false;
+    }
+  }
+
+  async function unlinkXmlFile(projectId) {
+    if (!projectId || projectId === MASTER_PROJECT_ID) return false;
+    S.xmlLinkHandles.delete(projectId);
+    S.xmlLinkRemembered.delete(projectId);
+    await deleteXmlLinkHandle(projectId);
+    delete getXmlLinkMeta()[projectId];
+    saveXmlLinkMeta();
+
+    const cached = getCache()[projectId];
+    if (cached && cached.xmlLink) {
+      delete cached.xmlLink;
+      persistCache();
+    }
+    if (S.activeProjectId === projectId && S.activeDoc) {
+      delete S.activeDoc.xmlLink;
+      setSyncStatus(S.dirHandle ? `Synced (${fileNameFor()})` : 'Saved locally in browser', S.dirHandle ? 'ok' : 'idle');
+      scheduleSave();
+    }
+    if (S.xmlLinkHandles.size === 0) stopXmlPolling();
+    logChange('Unlinked source XML — Gantt is now editable');
+    toast('Unlinked XML — Gantt is now editable.', 'info');
+    S.hooks.onBadges();
+    S.hooks.rerender();
+    return true;
+  }
+
+  async function pollLinkedXmlFiles(opts = {}) {
+    if (!isGanttModuleEnabled() || isSessionLocked() || S.isXmlPolling) return 0;
+    const force = Boolean(opts.force);
+    S.isXmlPolling = true;
+    let updatedCount = 0;
+    try {
+      if (!isSandboxMode()) {
+        const meta = getXmlLinkMeta();
+        const hasLinked = Object.values(meta).some(m => m && m.enabled)
+          || Object.values(getCache()).some(d => d && d.xmlLink && d.xmlLink.enabled);
+        if (hasLinked && S.xmlLinkRemembered.size === 0 && typeof indexedDB !== 'undefined') {
+          await loadAllXmlLinkHandles();
+        }
+        for (const [pid, remHandle] of S.xmlLinkRemembered.entries()) {
+          if (S.xmlLinkHandles.has(pid)) continue;
+          try {
+            if (await ensureReadPermission(remHandle, false)) S.xmlLinkHandles.set(pid, remHandle);
+          } catch (_e) {}
+        }
+      }
+      for (const pid of S.xmlLinkHandles.keys()) {
+        if (isSessionLocked()) break;
+        const didUpdate = await syncLinkedXmlNow(pid, { force, silent: true });
+        if (didUpdate) {
+          updatedCount++;
+          const proj = getProject(pid);
+          toast(`Gantt auto-updated from linked XML${proj ? ` for [${proj.code}]` : ''}.`, 'info');
+        }
+      }
+    } finally {
+      S.isXmlPolling = false;
+    }
+    return updatedCount;
+  }
+
+  function startXmlPolling() {
+    stopXmlPolling();
+    if (!isGanttModuleEnabled() || isSessionLocked()) return;
+    if (S.xmlLinkHandles.size === 0 && (isSandboxMode() || S.xmlLinkRemembered.size === 0)) return;
+    S.xmlPollTimer = setInterval(() => {
+      pollLinkedXmlFiles({ force: false }).catch(() => {});
+    }, XML_POLL_MS);
+  }
+
+  function stopXmlPolling() {
+    if (S.xmlPollTimer) { clearInterval(S.xmlPollTimer); S.xmlPollTimer = null; }
+  }
+
+  /* ---------- Automatic Master Gantt (Aggregated from All Available Project Gantts) ---------- */
+  function buildMasterGanttSession(dbInput, collapsedSet) {
+    const db = dbInput || getDb();
+    const rawProjs = typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || []);
+    const projs = rawProjs.filter(p => p && !p.archived);
+    const cache = getCache();
+    const cal = C().buildCalendar({}, db);
+    const collapsed = collapsedSet instanceof Set ? collapsedSet : new Set();
+    const collapseRootsByDefault = (collapsedSet === undefined || collapsedSet === null);
+
+    const masterTasks = [];
+    const scheduledTasks = [];
+    const byId = new Map();
+    const idToRowNum = new Map();
+    const sourceProjectIds = [];
+
+    let minStartMs = Infinity;
+    let maxFinishMs = -Infinity;
+    let maxBaseFinishMs = -Infinity;
+    let hasBaseline = false;
+    let criticalCount = 0;
+    let drivingCount = 0;
+    let completedCount = 0;
+    let milestoneCount = 0;
+    let overdueCount = 0;
+    let totalW = 0;
+    let doneW = 0;
+    let projIdx = 0;
+
+    projs.forEach(p => {
+      const pDoc = (S.activeProjectId === p.id && S.activeDoc) ? S.activeDoc : cache[p.id];
+      if (!pDoc || !Array.isArray(pDoc.tasks) || pDoc.tasks.length === 0) return;
+      const sched = C().scheduleGantt(pDoc, { db });
+      if (!sched || !Array.isArray(sched.tasks) || sched.tasks.length === 0) return;
+
+      projIdx++;
+      sourceProjectIds.push(p.id);
+      const rootId = `master_proj__${p.id}`;
+      const pStartMs = C().parseIsoDate(sched.projectStart);
+      const pFinishMs = C().parseIsoDate(sched.projectFinish);
+      const pBaseStartMs = sched.tasks.reduce((mn, t) => (Number.isFinite(t.baselineStartMs) && t.baselineStartMs < mn ? t.baselineStartMs : mn), Infinity);
+      const pBaseFinishMs = sched.tasks.reduce((mx, t) => (Number.isFinite(t.baselineFinishMs) && t.baselineFinishMs > mx ? t.baselineFinishMs : mx), -Infinity);
+      const pHasBase = Number.isFinite(pBaseStartMs) && Number.isFinite(pBaseFinishMs);
+
+      if (Number.isFinite(pStartMs) && pStartMs < minStartMs) minStartMs = pStartMs;
+      if (Number.isFinite(pFinishMs) && pFinishMs > maxFinishMs) maxFinishMs = pFinishMs;
+      if (pHasBase) {
+        hasBaseline = true;
+        if (pBaseFinishMs > maxBaseFinishMs) maxBaseFinishMs = pBaseFinishMs;
+      }
+
+      const rootRow = {
+        id: rootId,
+        parentId: null,
+        rowNum: scheduledTasks.length + 1,
+        wbs: String(projIdx),
+        depth: 0,
+        name: `[${p.code || p.id}] ${p.name || 'Project'}`,
+        deptId: '',
+        durationDays: sched.totalWorkingDays || 0,
+        start: sched.projectStart,
+        finish: sched.projectFinish,
+        startMs: Number.isFinite(pStartMs) ? pStartMs : C().parseIsoDate(C().getTodayIsoUtc()),
+        finishMs: Number.isFinite(pFinishMs) ? pFinishMs : C().parseIsoDate(C().getTodayIsoUtc()),
+        earlyStart: sched.projectStart,
+        earlyFinish: sched.projectFinish,
+        lateStart: sched.projectStart,
+        lateFinish: sched.projectFinish,
+        baselineStart: pHasBase ? C().formatIsoDate(pBaseStartMs) : '',
+        baselineFinish: pHasBase ? C().formatIsoDate(pBaseFinishMs) : '',
+        baselineStartMs: pHasBase ? pBaseStartMs : NaN,
+        baselineFinishMs: pHasBase ? pBaseFinishMs : NaN,
+        startVarianceDays: pHasBase ? C().workingDaysDelta(pBaseStartMs, pStartMs, cal) : null,
+        finishVarianceDays: sched.baselineSlipDays,
+        percentComplete: sched.overallPercent || 0,
+        isSummary: true,
+        isProjectRoot: true,
+        isMilestone: false,
+        isCompleted: (sched.overallPercent || 0) >= 100,
+        isOverdue: (sched.overdueCount || 0) > 0,
+        totalFloat: 0,
+        freeFloat: 0,
+        autoCritical: (sched.criticalCount || 0) > 0,
+        isManualCritical: false,
+        isCritical: (sched.criticalCount || 0) > 0,
+        isDriving: (sched.drivingCount || 0) > 0,
+        predecessors: [],
+        predecessorText: '',
+        collapsed: collapseRootsByDefault ? true : collapsed.has(rootId),
+        syncToRoadmap: false,
+        sourceProjectId: p.id,
+        projectCode: p.code || p.id,
+        projectColor: p.color || '#0d9488',
+        xmlLinked: isProjectXmlLinked(p.id),
+      };
+      masterTasks.push(rootRow);
+      scheduledTasks.push(rootRow);
+      byId.set(rootId, rootRow);
+      idToRowNum.set(rootId, rootRow.rowNum);
+
+      const idMap = new Map();
+      sched.tasks.forEach(t => idMap.set(t.id, `master_${p.id}__${t.id}`));
+
+      sched.tasks.forEach(t => {
+        const mid = idMap.get(t.id);
+        const mParentId = t.parentId && idMap.has(t.parentId) ? idMap.get(t.parentId) : rootId;
+        const mPreds = (t.predecessors || [])
+          .map(pr => ({ ...pr, taskId: idMap.get(pr.taskId) || '' }))
+          .filter(pr => pr.taskId);
+        const row = {
+          ...t,
+          id: mid,
+          parentId: mParentId,
+          rowNum: scheduledTasks.length + 1,
+          wbs: `${projIdx}.${t.wbs || ''}`,
+          depth: (t.depth || 0) + 1,
+          predecessors: mPreds,
+          collapsed: collapsed.has(mid),
+          sourceProjectId: p.id,
+          sourceTaskId: t.id,
+          projectColor: p.color || '#0d9488',
+        };
+        if (!t.isSummary) {
+          if (t.isCritical) criticalCount++;
+          if (t.isDriving) drivingCount++;
+          if (t.isCompleted) completedCount++;
+          if (t.isMilestone) milestoneCount++;
+          if (t.isOverdue) overdueCount++;
+          if (t.durationDays > 0) {
+            totalW += t.durationDays;
+            doneW += (t.percentComplete || 0) * t.durationDays;
+          }
+        }
+        masterTasks.push(row);
+        scheduledTasks.push(row);
+        byId.set(mid, row);
+        idToRowNum.set(mid, row.rowNum);
+      });
+    });
+
+    scheduledTasks.forEach(r => {
+      if (r.predecessors && r.predecessors.length > 0 && G.cpm && G.cpm.formatPredecessorString) {
+        r.predecessorText = G.cpm.formatPredecessorString(r.predecessors, idToRowNum);
+      } else {
+        r.predecessorText = '';
+      }
+    });
+
+    const today = C().getTodayIsoUtc();
+    const todayMs = C().parseIsoDate(today);
+    const projectStart = Number.isFinite(minStartMs) ? C().formatIsoDate(minStartMs) : today;
+    const projectFinish = Number.isFinite(maxFinishMs) ? C().formatIsoDate(maxFinishMs) : today;
+    const overallPercent = totalW > 0 ? Math.round(doneW / totalW) : 0;
+    const baselineFinish = hasBaseline && Number.isFinite(maxBaseFinishMs) ? C().formatIsoDate(maxBaseFinishMs) : '';
+    const baselineSlipDays = (hasBaseline && Number.isFinite(maxBaseFinishMs) && Number.isFinite(maxFinishMs))
+      ? C().workingDaysDelta(maxBaseFinishMs, maxFinishMs, cal)
+      : null;
+
+    const project = {
+      id: MASTER_PROJECT_ID,
+      code: 'MASTER',
+      name: `Automatic Master Gantt (${sourceProjectIds.length})`,
+      color: '#0d9488',
+    };
+    const doc = {
+      schema: D().GANTT_SCHEMA,
+      projectId: MASTER_PROJECT_ID,
+      projectCode: 'MASTER',
+      projectName: project.name,
+      projectStart,
+      baselineSavedAt: '',
+      calendar: { workDays: [1, 2, 3, 4, 5], holidays: [], includeCompanyShutdowns: true },
+      meta: { revision: 1, lastModifiedAt: new Date().toISOString(), lastModifiedBy: 'Auto', lastWriteId: '' },
+      tasks: masterTasks,
+    };
+    const scheduled = {
+      tasks: scheduledTasks,
+      byId,
+      idToRowNum,
+      projectStart,
+      projectFinish,
+      totalWorkingDays: C().workingDaysBetween(projectStart, projectFinish, cal) || (Number.isFinite(maxFinishMs) && Number.isFinite(minStartMs) ? Math.max(1, Math.round((maxFinishMs - minStartMs) / C().DAY_MS)) : 0),
+      criticalCount,
+      drivingCount,
+      drivingPathIds: new Set(),
+      drivingEdgeKeys: new Set(),
+      drivingPredsById: new Map(),
+      completedCount,
+      milestoneCount,
+      overdueCount,
+      hasBaseline,
+      baselineFinish,
+      baselineSlipDays,
+      overallPercent,
+      cycleWarnings: [],
+      cycleDetails: [],
+      calendar: cal,
+      sourceProjectCount: sourceProjectIds.length,
+      todayMs,
+    };
+    return { project, doc, scheduled, sourceProjectIds };
+  }
+
+  function refreshMasterSession(collapsedSet) {
+    const curCollapsed = collapsedSet instanceof Set ? collapsedSet : (
+      S.activeDoc && Array.isArray(S.activeDoc.tasks)
+        ? new Set(S.activeDoc.tasks.filter(t => t && t.collapsed).map(t => t.id))
+        : new Set()
+    );
+    const built = buildMasterGanttSession(getDb(), curCollapsed);
+    S.activeProjectId = MASTER_PROJECT_ID;
+    S.activeDoc = built.doc;
+    S.activeScheduled = built.scheduled;
+    setSyncStatus(`Auto-generated from ${built.sourceProjectIds.length} Gantt${built.sourceProjectIds.length === 1 ? '' : 's'}`, 'ok');
+    return built;
+  }
+
+  function openMasterSession(collapsedSet) {
+    flushPendingTimerNow();
+    S.activeProjectId = MASTER_PROJECT_ID;
+    S.activeFileModified = 0;
+    S.lastWrittenId = '';
+    S.saveQueued = false;
+    S.conflictRemoteText = null;
+    S.conflictRemoteDoc = null;
+    S.conflictRemoteModified = 0;
+    clearUndo();
+    if (collapsedSet === undefined || collapsedSet === null) {
+      const built = buildMasterGanttSession(getDb(), null);
+      S.activeDoc = built.doc;
+      S.activeScheduled = built.scheduled;
+      setSyncStatus(`Auto-generated from ${built.sourceProjectIds.length} Gantt${built.sourceProjectIds.length === 1 ? '' : 's'}`, 'ok');
+      return built;
+    }
+    return refreshMasterSession(collapsedSet);
+  }
+
   /* ---------- Session ---------- */
   function openSession(projectId) {
+    if (projectId === MASTER_PROJECT_ID) return openMasterSession().doc;
     const project = getProject(projectId);
     if (!project) return null;
     flushPendingTimerNow();
@@ -511,6 +1217,9 @@
       setSyncStatus('Demo Gantt (in-memory)', 'idle');
     } else if (isWhatIfMode()) {
       setSyncStatus('What-If Sandbox (in-memory)', 'idle');
+    } else if (isProjectXmlLinked(projectId)) {
+      const xi = getProjectXmlLinkInfo(projectId);
+      setSyncStatus(`XML Linked (Read-only): ${xi.fileName || 'source.xml'}`, xi.connected ? 'ok' : 'warn');
     } else {
       setSyncStatus(S.dirHandle ? `Synced (${fileNameFor()})` : 'Saved locally in browser', S.dirHandle ? 'ok' : 'idle');
     }
@@ -735,7 +1444,7 @@
   }
 
   async function syncFromFolder(opts = {}) {
-    if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
+    if (!isGanttModuleEnabled() || isSandboxMode() || isMasterActive() || !S.dirHandle || !S.activeProjectId || isSessionLocked()) return false;
     const targetProjectId = S.activeProjectId;
     const targetFileName = fileNameFor(targetProjectId);
     const project = getProject(targetProjectId);
@@ -793,7 +1502,7 @@
   }
 
   async function writeToFolder(forceOverwrite) {
-    if (isSandboxMode()) return false;
+    if (isSandboxMode() || isMasterActive()) return false;
     if (isSessionLocked() && !S.isFlushingForLock) return false;
     if (!S.dirHandle || !S.activeProjectId || !S.activeDoc) return false;
     if (S.isSaving) { S.saveQueued = true; return false; }
@@ -914,7 +1623,7 @@
   }
 
   function scheduleSave() {
-    if (!S.activeProjectId || !S.activeDoc || isSessionLocked()) return;
+    if (!S.activeProjectId || !S.activeDoc || isSessionLocked() || isMasterActive()) return;
     if (isDemoMode()) {
       getCache()[S.activeProjectId] = S.activeDoc;
       S.hooks.onBadges();
@@ -974,11 +1683,15 @@
               S.conflictRemoteDoc = (await D().decodeGanttFromText(rawText, getProject(S.activeProjectId), undefined, getUserName(), { silentPrompt: true })).doc;
             } catch (_e) {}
             setSyncStatus('Conflict detected — auto-save paused', 'warn');
-            S.hooks.rerender();
+            const gtDlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+            if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), gtDlg);
+            else S.hooks.rerender();
             return;
           } else if (await syncFromFolder({ silentMissing: true, silentErrors: true })) {
             toast('Gantt schedule updated from shared folder.', 'info');
-            S.hooks.rerender();
+            const gtDlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+            if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), gtDlg);
+            else S.hooks.rerender();
           }
         }
       }
@@ -992,6 +1705,7 @@
 
   async function pollFolderBackground(opts = {}) {
     if (!isGanttModuleEnabled() || isSessionLocked()) return false;
+    pollLinkedXmlFiles({ force: Boolean(opts && opts.force) }).catch(() => {});
     const force = Boolean(opts && opts.force);
     const allowPrompt = Boolean(opts && opts.allowPrompt);
     const minIntervalMs = Number(opts && opts.minIntervalMs) || 0;
@@ -1048,6 +1762,14 @@
 
   function clearMemoryAndStopSync() {
     stopPolling();
+    stopXmlPolling();
+    S.xmlLinkHandles.clear();
+    S.xmlLinkRemembered.clear();
+    S.xmlLinkMeta = {};
+    try {
+      if (typeof safeRemoveStorage === 'function') safeRemoveStorage(XML_LINKS_META_KEY);
+      else if (typeof localStorage !== 'undefined') localStorage.removeItem(XML_LINKS_META_KEY);
+    } catch (_e) {}
     if (S.saveTimer) { clearTimeout(S.saveTimer); S.saveTimer = null; }
     S.saveQueued = false;
     S.isFlushingForLock = false;
@@ -1220,10 +1942,12 @@
   }
 
   G.core = {
+    MASTER_PROJECT_ID,
     state: S,
     getDb,
     getLiveDbRef,
     getProject,
+    isMasterActive,
     getUserName,
     toast,
     getCache,
@@ -1232,6 +1956,19 @@
     getSessionPassphrase,
     isGanttModuleEnabled,
     hasActiveMspLink,
+    isProjectXmlLinked,
+    getProjectXmlLinkInfo,
+    applyLinkedXmlText,
+    linkXmlFile,
+    reconnectXmlFile,
+    syncLinkedXmlNow,
+    unlinkXmlFile,
+    pollLinkedXmlFiles,
+    startXmlPolling,
+    stopXmlPolling,
+    buildMasterGanttSession,
+    openMasterSession,
+    refreshMasterSession,
     isWhatIfMode,
     discardWhatIfCache,
     commitWhatIfCache,

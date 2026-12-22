@@ -1353,12 +1353,14 @@
       if (!dept) return null;
       const capFte = getDeptCapacityForPeriod(deptId, pk, timeUnit, db).avgFte;
       const allocFte = getDeptTotalAllocatedFte(deptId, pk, timeUnit, db);
-      const excessFte = Math.max(0, Math.round((allocFte - capFte) * 1000) / 1000);
+      const overT = Number(db?.settings?.overThreshold) || 100;
+      const targetCapFte = capFte * (Math.min(100, overT) / 100);
+      const excessFte = Math.max(0, Math.round((allocFte - targetCapFte) * 1000) / 1000);
       const pct = capFte > 0 ? Math.round((allocFte / capFte) * 100) : (allocFte > 0 ? 999 : 0);
 
       const prioRank = { Low: 0, Medium: 1, High: 2, Critical: 3 };
       const items = (db.projects || [])
-        .filter(p => !p.archived && isProjectIncludedInPlan(p))
+        .filter(p => !p.archived && (typeof isNonFteProject !== 'function' || !isNonFteProject(p)) && isProjectIncludedInPlan(p))
         .map(p => {
           const a = getAllocationForPeriod(deptId, p.id, pk, timeUnit, db.allocations);
           return a.hasData ? { proj: p, fte: a.avgFte } : null;
@@ -1373,7 +1375,7 @@
         });
 
       const candidate = items[0] || null;
-      const trimTargetFte = candidate ? Math.max(0, Math.round((candidate.fte - excessFte) * 100) / 100) : 0;
+      const trimTargetFte = candidate ? Math.max(0, Math.floor((candidate.fte - excessFte + 1e-9) * 100) / 100) : 0;
       const afterTrimAlloc = candidate ? Math.max(0, allocFte - (candidate.fte - trimTargetFte)) : allocFte;
       const afterTrimPct = capFte > 0 ? Math.round((afterTrimAlloc / capFte) * 100) : 0;
 
@@ -1420,7 +1422,7 @@
           ${plan.items.length > 0 ? `
             <div>
               <label for="mBotProjSelect" class="block font-semibold text-slate-700 mb-1">Target Project for Trim / Shift (auto-suggested lowest priority / pipeline)</label>
-              <select id="mBotProjSelect" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800">
+              <select id="mBotProjSelect" onchange="updateBottleneckModalPreview('${deptId}', '${pk}')" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800">
                 ${candOpts}
               </select>
             </div>` : ''}
@@ -1430,7 +1432,7 @@
               <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="font-bold text-slate-900">1. Trim Allocation to Fit Capacity</div>
-                  <div class="text-[11px] text-slate-600">Reduce selected project by excess (${formatValue(fteToDisplayValue(plan.excessFte, pk, ui.timeUnit))}) so utilisation drops toward <strong>&le;100%</strong>.</div>
+                  <div id="mBotTrimDesc" class="text-[11px] text-slate-600">Reduce <strong>[${escapeHtml(plan.candidate.proj.code)}]</strong> from ${formatValue(fteToDisplayValue(plan.candidate.fte, pk, ui.timeUnit))} &rarr; <strong>${formatValue(fteToDisplayValue(plan.trimTargetFte, pk, ui.timeUnit))}</strong> (utilisation &rarr; <strong>${plan.afterTrimPct}%</strong>).</div>
                 </div>
                 <button type="button" onclick="applyBottleneckTrim('${deptId}', '${pk}')"
                   class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 transition">Apply Trim</button>
@@ -1438,7 +1440,7 @@
               <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="font-bold text-slate-900">2. Defer Slot to ${escapeHtml(nextHdr.title)} (+1 ${ui.timeUnit})</div>
-                  <div class="text-[11px] text-slate-600">Move selected project&rsquo;s load in ${escapeHtml(hdr.title)} forward into ${escapeHtml(nextHdr.title)} (current ${plan.afterShiftPctHere}% / next ~${plan.afterShiftPctNext}%).</div>
+                  <div id="mBotShiftDesc" class="text-[11px] text-slate-600">Move selected project&rsquo;s load in ${escapeHtml(hdr.title)} forward into ${escapeHtml(nextHdr.title)} (current ${plan.afterShiftPctHere}% / next ~${plan.afterShiftPctNext}%).</div>
                 </div>
                 <button type="button" onclick="applyBottleneckShift('${deptId}', '${pk}')"
                   class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0 transition">Move +1</button>
@@ -1461,6 +1463,35 @@
         </div>`, 'max-w-lg');
     }
 
+    function updateBottleneckModalPreview(deptId, pk) {
+      const db = getActiveDB();
+      const projId = document.getElementById('mBotProjSelect')?.value;
+      const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
+      if (!plan || !projId) return;
+      const it = plan.items.find(x => x.proj.id === projId);
+      if (!it) return;
+      const nextFte = Math.max(0, Math.floor((it.fte - plan.excessFte + 1e-9) * 100) / 100);
+      const afterTrimAlloc = Math.max(0, plan.allocFte - (it.fte - nextFte));
+      const afterTrimPct = plan.capFte > 0 ? Math.round((afterTrimAlloc / plan.capFte) * 100) : 0;
+      const trimEl = document.getElementById('mBotTrimDesc');
+      if (trimEl) {
+        const remWarn = afterTrimPct > (Number(db?.settings?.overThreshold) || 100)
+          ? ' <span class="text-rose-600 font-semibold">(still overloaded — trim another project too)</span>'
+          : '';
+        trimEl.innerHTML = `Reduce <strong>[${escapeHtml(it.proj.code)}]</strong> from ${formatValue(fteToDisplayValue(it.fte, pk, ui.timeUnit))} &rarr; <strong>${formatValue(fteToDisplayValue(nextFte, pk, ui.timeUnit))}</strong> (utilisation &rarr; <strong>${afterTrimPct}%</strong>).${remWarn}`;
+      }
+      const nextCap = getDeptCapacityForPeriod(deptId, plan.nextPk, ui.timeUnit, db).avgFte;
+      const nextAlloc = getDeptTotalAllocatedFte(deptId, plan.nextPk, ui.timeUnit, db);
+      const afterShiftPctHere = plan.capFte > 0 ? Math.round((Math.max(0, plan.allocFte - it.fte) / plan.capFte) * 100) : plan.pct;
+      const afterShiftPctNext = nextCap > 0 ? Math.round(((nextAlloc + it.fte) / nextCap) * 100) : 0;
+      const shiftEl = document.getElementById('mBotShiftDesc');
+      if (shiftEl) {
+        const hdr = formatPeriodHeader(pk, ui.timeUnit);
+        const nextHdr = formatPeriodHeader(plan.nextPk, ui.timeUnit);
+        shiftEl.innerHTML = `Move selected project&rsquo;s load in ${escapeHtml(hdr.title)} forward into ${escapeHtml(nextHdr.title)} (current ${afterShiftPctHere}% / next ~${afterShiftPctNext}%).`;
+      }
+    }
+
     function applyBottleneckTrim(deptId, pk) {
       if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
       const db = getActiveDB();
@@ -1468,10 +1499,23 @@
       const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
       if (!plan || !projId) return;
       const cur = getAllocationForPeriod(deptId, projId, pk, ui.timeUnit, db.allocations);
-      const nextFte = Math.max(0, Math.round((cur.avgFte - plan.excessFte) * 100) / 100);
+      const nextFte = Math.max(0, Math.floor((cur.avgFte - plan.excessFte + 1e-9) * 100) / 100);
       const pCode = db.projects.find(p => p.id === projId)?.code || projId;
       pushUndoState(`Trim [${plan.dept.code} -> ${pCode}] in ${pk}`);
-      setAllocationForPeriod(deptId, projId, pk, ui.timeUnit, nextFte, db);
+      if (ui.timeUnit === 'month' && cur.isUneven && nextFte > 0.0001 && cur.avgFte > 0.0001) {
+        const ratio = nextFte / cur.avgFte;
+        cur.weeks.forEach(wk => {
+          const k = `${deptId}::${projId}::${wk}`;
+          const wVal = Number(db.allocations[k] || 0);
+          if (wVal > 0.0001) {
+            const scaled = Math.max(0, Math.floor((wVal * ratio + 1e-9) * 100) / 100);
+            if (scaled <= 0.0001) delete db.allocations[k];
+            else db.allocations[k] = scaled;
+          }
+        });
+      } else {
+        setAllocationForPeriod(deptId, projId, pk, ui.timeUnit, nextFte, db);
+      }
       recordChange('Bottleneck', `Resolved [${plan.dept.code}] bottleneck in ${pk}: trimmed [${pCode}] from ${formatValue(cur.avgFte, 'fte')} to ${formatValue(nextFte, 'fte')}`);
       closeModal();
       renderAll();

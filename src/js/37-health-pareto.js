@@ -527,79 +527,89 @@
     return { width: 720, height: 240 };
   }
 
-  function buildSvg(rows, total, useCost, db) {
+  function buildParetoChartHtml(rows, total, useCost, db) {
     if (!rows.length || !(total > 0)) return '';
     const displayRows = rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
-    const { width, height } = getReferenceChartDims();
-    const pad = { top: 26, right: 38, bottom: 34, left: useCost ? 64 : 48 };
-    const plotW = width - pad.left - pad.right;
-    const plotH = height - pad.top - pad.bottom;
     const maxVal = Math.max(1, displayRows[0].val) * 1.15;
-
-    const yBar = (v) => pad.top + plotH - (v / maxVal) * plotH;
-    const yPct = (p) => pad.top + plotH - (Math.min(100, p) / 100) * plotH;
-    const slotW = plotW / displayRows.length;
-    const barW = Math.min(42, slotW * 0.56);
-
-    const gridCol = dark ? '#334155' : '#e2e8f0';
-    const axisCol = dark ? '#94a3b8' : '#64748b';
-    const labelCol = dark ? '#cbd5e1' : '#475569';
+    const pctOfMax = (v) => Math.max(0, Math.min(100, (v / maxVal) * 100));
     const lineCol = '#f59e0b';
-    const refCol = '#ef4444';
     const extCol = '#0ea5e9'; // sky-500 matching Spending Split by Period
+    const groupLbl = state.groupBy === 'departments' ? 'departments and consultants' : state.groupBy;
+    const minWStyle = displayRows.length > 6 ? ` style="min-width:${displayRows.length * 58}px"` : '';
+    const gridColsStyle = `grid-template-columns:repeat(${displayRows.length},minmax(0,1fr));`;
 
-    let grid = '';
+    let leftTicks = '';
+    let rightTicks = '';
+    let gridLines = '';
     for (let i = 0; i <= 4; i++) {
       const val = (maxVal / 4) * i;
       const pct = i * 25;
-      const y = yPct(pct);
-      grid += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="${gridCol}" stroke-dasharray="${i === 0 ? '' : '3,3'}" />`;
-      grid += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="${axisCol}">${esc(useCost ? formatMetric(val, true, db) : (typeof formatValue === 'function' ? formatValue(val, ui && ui.manpowerUnit, false) : Math.round(val)))}</text>`;
-      grid += `<text x="${width - pad.right + 6}" y="${y + 4}" text-anchor="start" font-size="10" fill="${axisCol}">${pct}%</text>`;
+      const topPct = 100 - pct;
+      const leftLbl = useCost
+        ? formatMetric(val, true, db)
+        : (typeof formatValue === 'function' ? formatValue(val, ui && ui.manpowerUnit, false) : Math.round(val));
+      leftTicks += `<span style="top:${topPct}%">${esc(leftLbl)}</span>`;
+      rightTicks += `<span style="top:${topPct}%">${pct}%</span>`;
+      if (i > 0) gridLines += `<div class="pp-hc-gridline" style="top:${topPct}%"></div>`;
     }
-    const y80 = yPct(80);
-    grid += `<line x1="${pad.left}" y1="${y80}" x2="${width - pad.right}" y2="${y80}" stroke="${refCol}" stroke-width="1.2" stroke-dasharray="5,4" opacity="0.8" />`;
-    grid += `<text x="${pad.left + 6}" y="${y80 - 5}" font-size="10" font-weight="700" fill="${refCol}">80%</text>`;
+    gridLines += `<div class="pp-hc-gridline is-ref" style="top:20%"><span class="pp-hc-ref-badge">80%</span></div>`;
 
-    let bars = '';
     const pts = [];
-    const baseY = pad.top + plotH;
-    displayRows.forEach((r, idx) => {
-      const cx = pad.left + idx * slotW + slotW / 2;
-      const x = cx - barW / 2;
-      const totalH = Math.max(2, baseY - yBar(r.val));
+    const dotsHtml = [];
+    const colsHtml = displayRows.map((r, idx) => {
+      const totalH = Math.max(1.5, pctOfMax(r.val));
       const extVal = useCost ? (Number(r.externalVal) || 0) : 0;
       const intVal = Math.max(0, r.val - extVal);
       const intH = r.val > 0 ? (intVal / r.val) * totalH : 0;
       const extH = r.val > 0 ? (extVal / r.val) * totalH : 0;
       const intFill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
       const axisLblRaw = String(r.code || r.name || '');
-      const axisLbl = axisLblRaw.length > 14 ? `${axisLblRaw.slice(0, 13)}\u2026` : axisLblRaw;
       const splitTip = extVal > 0.005
         ? ` [Internal ${formatMetric(intVal, true, db)}, Consultants ${formatMetric(extVal, true, db)}]`
         : '';
       const tip = `[${axisLblRaw}] ${r.name}: ${formatMetric(r.val, useCost, db)}${splitTip} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
+      const cxPct = ((idx + 0.5) / displayRows.length) * 100;
+      const cumPct = Math.max(0, Math.min(100, Number(r.cum) || 0));
+      pts.push(`${(cxPct * 10).toFixed(1)},${(100 - cumPct).toFixed(2)}`);
+      dotsHtml.push(`<span class="pp-hc-dot is-interactive" title="${esc(tip)}" style="left:${cxPct.toFixed(2)}%;bottom:${cumPct.toFixed(2)}%;border-color:${lineCol};"></span>`);
 
-      bars += '<g>';
-      if (intH > 0.5) {
-        const yInt = baseY - intH;
-        bars += `<rect x="${x}" y="${yInt}" width="${barW}" height="${intH}" rx="${extH > 0.5 ? 2 : 6}" fill="${intFill}" opacity="0.92"><title>${esc(tip)}</title></rect>`;
-      }
-      if (extH > 0.5) {
-        const yExt = baseY - intH - extH;
-        bars += `<rect x="${x}" y="${yExt}" width="${barW}" height="${extH}" rx="${intH > 0.5 ? 3 : 6}" fill="${extCol}" opacity="0.94"><title>${esc(tip)}</title></rect>`;
-      }
-      bars += `<text x="${cx}" y="${height - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelCol}">${esc(axisLbl)}</text></g>`;
-      pts.push({ cx, cy: yPct(r.cum), tip });
-    });
+      const extSeg = extH > 0.3
+        ? `<div class="pp-hc-bar-seg" style="height:${extH.toFixed(2)}%;background:${extCol};border-radius:4px 4px 0 0;opacity:.94;"></div>`
+        : '';
+      const intSeg = intH > 0.1
+        ? `<div class="pp-hc-bar-seg" style="height:${intH.toFixed(2)}%;background:${intFill};border-radius:${extH > 0.3 ? '0' : '4px 4px 0 0'};opacity:.92;"></div>`
+        : '';
+      return `
+        <div class="pp-hc-col" title="${esc(tip)}">
+          <span class="pp-hc-bar-stack">${extSeg}${intSeg}</span>
+        </div>`;
+    }).join('');
 
-    const poly = `<polyline fill="none" stroke="${lineCol}" stroke-width="2.5" stroke-dasharray="6,4" points="${pts.map((p) => `${p.cx},${p.cy}`).join(' ')}" />`;
-    const dots = pts.map((p) => `<circle cx="${p.cx}" cy="${p.cy}" r="3.5" fill="${dark ? '#0f172a' : '#ffffff'}" stroke="${lineCol}" stroke-width="2"><title>${esc(p.tip)}</title></circle>`).join('');
+    const polySvg = `<svg class="pp-hc-line-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${lineCol}" stroke-width="2" stroke-dasharray="6,4" vector-effect="non-scaling-stroke" points="${pts.join(' ')}" /></svg>`;
+    const xAxisHtml = displayRows.map((r) => {
+      const axisLblRaw = String(r.code || r.name || '');
+      const axisLbl = axisLblRaw.length > 14 ? `${axisLblRaw.slice(0, 13)}\u2026` : axisLblRaw;
+      return `<span class="pp-hc-xlbl" title="${esc(r.name || axisLblRaw)}">${esc(axisLbl)}</span>`;
+    }).join('');
 
-    const svgMinWCls = width > 520 ? 'min-w-[480px]' : 'min-w-0';
-    const groupLbl = state.groupBy === 'departments' ? 'departments and consultants' : state.groupBy;
-    return `<svg role="img" aria-label="Pareto chart of ${esc(groupLbl)} by ${useCost ? 'planned cost' : 'allocation effort'}" viewBox="0 0 ${width} ${height}" class="w-full ${svgMinWCls} h-auto">${grid}${bars}${poly}${dots}</svg>`;
+    const wideCls = useCost ? ' is-wide' : '';
+    return `
+      <div class="pp-hc-surface" role="region" aria-label="Pareto chart of ${esc(groupLbl)} by ${useCost ? 'planned cost' : 'allocation effort'}">
+        <div class="pp-hc-chart"${minWStyle}>
+          <div class="pp-hc-plot-row">
+            <div class="pp-hc-yaxis${wideCls}" aria-hidden="true">${leftTicks}</div>
+            <div class="pp-hc-plot" style="${gridColsStyle}">
+              ${gridLines}
+              ${colsHtml}
+              ${polySvg}
+              ${dotsHtml.join('')}
+            </div>
+            <div class="pp-hc-yaxis-r" aria-hidden="true">${rightTicks}</div>
+          </div>
+          <div class="pp-hc-xaxis${wideCls} has-right" style="${gridColsStyle}">${xAxisHtml}</div>
+        </div>
+      </div>`;
   }
 
   function buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db) {
@@ -747,7 +757,7 @@
           </div>
         </div>
         <div class="overflow-x-auto">
-          ${rows.length && total > 0 ? buildSvg(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No active data in the selected horizon.</p>'}
+          ${rows.length && total > 0 ? buildParetoChartHtml(rows, total, useCost, db) : '<p class="text-xs text-slate-400 py-8 text-center">No active data in the selected horizon.</p>'}
         </div>
         ${buildExplanatoryNotes(rows, total, vitalCount, vitalPct, useCost, db)}
       </div>

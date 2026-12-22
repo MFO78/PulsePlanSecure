@@ -115,6 +115,14 @@
       hint: 'Teal brand / Indigo classic',
       run: () => typeof setAccentTheme === 'function' && setAccentTheme(ui.accentTheme === 'indigo' ? 'teal' : 'indigo'),
     });
+    if ((canTab('projects') || canTab('data')) && globalThis.__ppGantt?.ui?.openMaster && (!globalThis.__ppGantt?.core?.isGanttModuleEnabled || globalThis.__ppGantt.core.isGanttModuleEnabled())) {
+      items.push({
+        id: 'act:master_gantt', group: 'Actions',
+        label: 'Open Automatic Master Gantt',
+        hint: 'Read-only portfolio Gantt generated from all available project Gantts',
+        run: () => globalThis.__ppGantt.ui.openMaster(),
+      });
+    }
 
     // 3. Projects (Spotlight + PBS)
     if (db && Array.isArray(db.projects)) {

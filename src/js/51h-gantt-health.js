@@ -33,6 +33,20 @@
       #ppHealthGanttRollupCard .pp-hg-badge-risk { display: inline-block; padding: .1rem .45rem; border-radius: 9999px; font-size: 10px; font-weight: 800; background: #ffe4e6; color: #9f1239; }
       #ppHealthGanttRollupCard .pp-hg-badge-tight { display: inline-block; padding: .1rem .45rem; border-radius: 9999px; font-size: 10px; font-weight: 700; background: #fef3c7; color: #92400e; }
       #ppHealthGanttRollupCard .pp-hg-badge-ok { display: inline-block; padding: .1rem .45rem; border-radius: 9999px; font-size: 10px; font-weight: 700; background: #dcfce7; color: #166534; }
+      #ppHealthGanttRollupCard .pp-hg-mg-list { display: flex; flex-direction: column; gap: .4rem; min-width: 560px; }
+      #ppHealthGanttRollupCard .pp-hg-mg-axis-row { display: flex; align-items: center; gap: .55rem; padding: 0 .38rem; }
+      #ppHealthGanttRollupCard .pp-hg-mg-axis { position: relative; flex: 1 1 auto; height: 14px; }
+      #ppHealthGanttRollupCard .pp-hg-mg-mo { position: absolute; top: 0; font-size: 9.5px; font-weight: 700; color: #64748b; white-space: nowrap; }
+      #ppHealthGanttRollupCard .pp-hg-mg-item { display: flex; align-items: center; gap: .55rem; width: 100%; text-align: left; padding: .24rem .38rem; border-radius: .5rem; cursor: pointer; transition: background .12s; }
+      #ppHealthGanttRollupCard .pp-hg-mg-item:hover { background: rgba(99,102,241,.08); }
+      #ppHealthGanttRollupCard .pp-hg-mg-track { position: relative; flex: 1 1 auto; height: 18px; border-radius: .35rem; background: rgba(148,163,184,.16); overflow: visible; }
+      #ppHealthGanttRollupCard .pp-hg-mg-gridline { position: absolute; top: -2px; bottom: -2px; width: 1px; border-left: 1px dashed rgba(148,163,184,.45); pointer-events: none; }
+      #ppHealthGanttRollupCard .pp-hg-mg-bar { position: absolute; top: 0; height: 18px; border-radius: 3px; border: 1px solid; overflow: hidden; box-sizing: border-box; }
+      #ppHealthGanttRollupCard .pp-hg-mg-prog { display: block; height: 100%; opacity: .82; border-radius: 2px; }
+      #ppHealthGanttRollupCard .pp-hg-mg-ms { position: absolute; top: 5px; width: 8px; height: 8px; transform: translateX(-50%) rotate(45deg); border: 1px solid #fff; border-radius: 1px; z-index: 3; }
+      #ppHealthGanttRollupCard .pp-hg-mg-today { position: absolute; top: -3px; bottom: -3px; width: 1.5px; background: #e11d48; opacity: .75; pointer-events: none; z-index: 4; }
+      html.dark #ppHealthGanttRollupCard .pp-hg-mg-track, body.dark #ppHealthGanttRollupCard .pp-hg-mg-track { background: rgba(51,65,85,.55); }
+      html.dark #ppHealthGanttRollupCard .pp-hg-mg-mo, body.dark #ppHealthGanttRollupCard .pp-hg-mg-mo { color: #94a3b8; }
       html.dark #ppHealthGanttRollupCard .pp-hg-chip, body.dark #ppHealthGanttRollupCard .pp-hg-chip { background: #0f172a; border-color: #475569; color: #cbd5e1; }
       html.dark #ppHealthGanttRollupCard .pp-hg-chip.is-active, body.dark #ppHealthGanttRollupCard .pp-hg-chip.is-active { background: rgba(13,148,136,.28); border-color: #2dd4bf; color: #99f6e4; }
     `;
@@ -215,13 +229,17 @@
     const masterGanttModel = typeof globalThis.ppBuildMasterPortfolioGanttModel === 'function'
       ? globalThis.ppBuildMasterPortfolioGanttModel(db)
       : null;
-    const masterGanttHtml = (masterGanttModel && masterGanttModel.projects.length > 0 && typeof globalThis.ppBuildMasterPortfolioGanttSvg === 'function')
-      ? `<div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 overflow-x-auto">
-           <div class="flex items-center justify-between gap-2 mb-1.5">
-             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Portfolio Master Gantt (${masterGanttModel.projects.length} scheduled)</span>
-             <span class="text-[10px] text-slate-400">Click any project bar to open its interactive Gantt</span>
+    const masterGanttBtnHtml = (masterGanttModel && masterGanttModel.projects.length > 0 && typeof globalThis.openMasterGanttModal === 'function')
+      ? `<button type="button" data-hg-open-master="1" title="Open Automatic Master Gantt built from all available project Gantts" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"><svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h10M7 12h12M5 18h8" /></svg><span>Open Full Master Gantt (${masterGanttModel.projects.length} project schedule${masterGanttModel.projects.length === 1 ? '' : 's'})</span></button>`
+      : '';
+    const masterGanttHtml = (masterGanttModel && masterGanttModel.projects.length > 0 && (typeof globalThis.ppBuildMasterPortfolioGanttHtml === 'function' || typeof globalThis.ppBuildMasterPortfolioGanttSvg === 'function'))
+      ? `${masterGanttBtnHtml}
+         <div class="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 p-3 flex flex-col gap-2 overflow-x-auto">
+           <div class="flex flex-wrap items-center justify-between gap-2">
+             <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Portfolio Master Gantt (${masterGanttModel.projects.length} scheduled)</span>
+             <span class="text-[10px] text-slate-400">Click any project bar to open its Gantt</span>
            </div>
-           ${globalThis.ppBuildMasterPortfolioGanttSvg(masterGanttModel)}
+           ${typeof globalThis.ppBuildMasterPortfolioGanttHtml === 'function' ? globalThis.ppBuildMasterPortfolioGanttHtml(masterGanttModel) : globalThis.ppBuildMasterPortfolioGanttSvg(masterGanttModel)}
          </div>`
       : '';
 
@@ -273,6 +291,11 @@
         const lcBtn = e.target && e.target.closest ? e.target.closest('button[data-hg-loading-check]') : null;
         if (lcBtn && typeof globalThis.ppOpenGanttRoadmapGapModal === 'function') {
           globalThis.ppOpenGanttRoadmapGapModal('');
+          return;
+        }
+        const mgBtn = e.target && e.target.closest ? e.target.closest('button[data-hg-open-master]') : null;
+        if (mgBtn && typeof globalThis.openMasterGanttModal === 'function') {
+          globalThis.openMasterGanttModal();
           return;
         }
         const gBtn = e.target && e.target.closest ? e.target.closest('[data-hg-open-gantt]') : null;

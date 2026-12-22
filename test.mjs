@@ -3275,9 +3275,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v10.2-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v10.3-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.2.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.2.0');
+  assert.ok(swText.includes('pulseplan-v10.3.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.3.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3378,11 +3378,12 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.2-secure vers
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v10.2-secure', 'PP_BUILD_INFO.version updated to v10.2-secure');
-  assert.ok(out.buildId.includes('v10.2'), 'PULSEPLAN_BUILD_ID updated to v10.2');
-  assert.ok(out.wnTitle.includes('v10.2-secure'), 'Manual What\'s New title updated to v10.2-secure');
+  assert.equal(out.appVersion, 'v10.3-secure', 'PP_BUILD_INFO.version updated to v10.3-secure');
+  assert.ok(out.buildId.includes('v10.3'), 'PULSEPLAN_BUILD_ID updated to v10.3');
+  assert.ok(out.wnTitle.includes('v10.3-secure'), 'Manual What\'s New title updated to v10.3-secure');
   assert.ok(
-    out.wnBody.includes('v10.2-secure Highlights')
+    out.wnBody.includes('v10.3-secure Highlights')
+    && out.wnBody.includes('v10.2-secure')
     && out.wnBody.includes('v10.1-secure')
     && out.wnBody.includes('v10.0-secure')
     && out.wnBody.includes('v9.2-secure')
@@ -3393,7 +3394,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.2-secure vers
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes v10.2-secure highlights and historical v10.1/v10.0/v9 updates'
+    'Manual What\'s New includes v10.3-secure highlights and historical v10.2/v10.1/v10.0/v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -6064,7 +6065,7 @@ test('Streamlined Weekly Ops: Check-In removal, Weekly Ops toggle ON/OFF, Facili
       const prevWk = addWeeksToWeekKey(getCurrentWeekKey(), -1);
       const opsTurnedOn = ppIsWeeklyOpsActive() === true && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === prevWk && weeklyBtnEl.textContent.includes('Weekly Ops');
       ppToggleWeeklyOps();
-      const opsTurnedOffRestored = ppIsWeeklyOpsActive() === false && ui.timeUnit === 'month' && Number(ui.horizon) === 6 && ui.compactRowLabels === false;
+      const opsTurnedOffRestored = ppIsWeeklyOpsActive() === false && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === prevWk && ui.compactRowLabels === false;
 
       // 2. Facilitate enters Focus Mode (pp-facilitator-focus) & Exit restores full prior view
       ui.timeUnit = 'month';
@@ -6087,7 +6088,7 @@ test('Streamlined Weekly Ops: Check-In removal, Weekly Ops toggle ON/OFF, Facili
       const singleTriageInFac = (facWithTriageHtml.match(/ppOpenCarryOverTriageModal/g) || []).length === 1;
 
       ppToggleWeeklyFacilitator(false);
-      const facExitRestored = !docClasses.has('pp-facilitator-focus') && ui.weeklyFacilitatorMode === false && ui.timeUnit === 'month' && Number(ui.horizon) === 4 && ui.filterDept === 'all';
+      const facExitRestored = !docClasses.has('pp-facilitator-focus') && ui.weeklyFacilitatorMode === false && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === prevWk && ui.filterDept === 'all';
 
       const noCheckInCmd = !ppGetCommandPaletteItems('check-in').some(it => it.id === 'act:checkin');
 
@@ -6107,8 +6108,8 @@ test('Streamlined Weekly Ops: Check-In removal, Weekly Ops toggle ON/OFF, Facili
   assert.equal(hasNoToolbarCheckInBtn, true, 'Toolbar removes separate Check-In modal button');
   assert.equal(hasNoPopoverTriageDup, true, 'Actions menu removes duplicate Carry-Over Triage item');
   assert.equal(hasFocusCss, true, 'Focus mode stylesheet hides header, toolbar & distracting bars');
-  assert.equal(out.opsTurnedOn && out.opsTurnedOffRestored, true, 'Weekly Ops toggles ON (2W Last+This Week) and OFF restoring prior horizon/unit/labels');
-  assert.equal(out.facEnteredFocus && out.facExitRestored, true, 'Facilitate enters distraction-free Focus Mode and exits restoring prior view');
+  assert.equal(out.opsTurnedOn && out.opsTurnedOffRestored, true, 'Weekly Ops toggles ON (2W Last+This Week) and OFF preserving shown weeks while restoring labels');
+  assert.equal(out.facEnteredFocus && out.facExitRestored, true, 'Facilitate enters distraction-free Focus Mode and exits preserving shown weeks while restoring dept filter');
   assert.equal(out.zeroTriageHidden && out.singleTriageInFac, true, 'Triage appears only once when items need triage and hides when count is 0');
   assert.equal(out.noCheckInCmd, true, 'Command Palette removes redundant Check-In modal command');
 });
@@ -6242,7 +6243,7 @@ test('User Setup Weekly Ops Focus options, Weekly Ops Focus Mode bar & CSS, and 
       const opsBarHtml = ppRenderWeeklyFacilitatorBar(db, [prevWk, getCurrentWeekKey()], db.projects);
       const opsFocusBarOk = ui.weeklyOpsFocusMode === true && docClasses.has('pp-weekly-ops-focus') && opsBarHtml.includes('id="ppWeeklyOpsFocusBar"') && opsBarHtml.includes('Exit Weekly Ops');
       ppToggleWeeklyOps(false);
-      const opsFocusExitOk = ui.weeklyOpsFocusMode === false && !docClasses.has('pp-weekly-ops-focus') && ui.timeUnit === 'month' && Number(ui.horizon) === 4;
+      const opsFocusExitOk = ui.weeklyOpsFocusMode === false && !docClasses.has('pp-weekly-ops-focus') && ui.timeUnit === 'week' && Number(ui.horizon) === 2;
 
       // 3b. Period prev/next/jump buttons render normally, and are hidden in Weekly Ops & Facilitate
       ui.weeklyOpsFocusMode = false;
@@ -7467,7 +7468,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v10.2.0-secure-icons')
+    swText.includes('pulseplan-v10.3.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
@@ -9323,9 +9324,9 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
   }
 });
 
-test('v10.2 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
+test('v10.3 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.2.0-secure-icons'), 'sw.js cache name updated to v10.2.0');
+  assert.ok(swText.includes('pulseplan-v10.3.0-secure-icons'), 'sw.js cache name updated to v10.3.0');
 
   const prevGetById = sandbox.document.getElementById;
   const elMap = new Map();
@@ -9423,8 +9424,8 @@ test('v10.2 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
       };
     })()`, sandbox);
 
-    assert.equal(out.appVersion, 'v10.2-secure', 'PP_BUILD_INFO.version is v10.2-secure');
-    assert.ok(out.buildId.includes('v10.2'), 'PULSEPLAN_BUILD_ID reflects v10.2');
+    assert.equal(out.appVersion, 'v10.3-secure', 'PP_BUILD_INFO.version is v10.3-secure');
+    assert.ok(out.buildId.includes('v10.3'), 'PULSEPLAN_BUILD_ID reflects v10.3');
     assert.deepEqual([...out.codes], ['AIC', 'ATL', 'CLD', 'EPR', 'NVA'], 'Demo project codes remain sorted & intact');
     assert.equal(out.extLen, 5, 'Demo externalCosts keeps expected 5 entries');
     assert.ok(out.peopleLen >= 8, 'Demo People Directory populated');
@@ -9444,9 +9445,9 @@ test('v10.2 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
 
     assert.equal(out.hasProjectsSection, true, 'User Manual includes dedicated Projects Hub (PBS & Gantt) section');
     assert.ok(out.pwZeroCloudSec && out.pwZeroCloudSec.bodyHtml.includes('Data Sovereignty') && out.pwZeroCloudSec.bodyHtml.includes('Air-Gap') && out.pwZeroCloudSec.bodyHtml.includes('Delegated Administrator') && out.pwZeroCloudSec.bodyHtml.includes('cannot be decrypted'), 'User Manual includes Passwords & Zero-Cloud section explaining recovery and zero-cloud benefits');
-    assert.ok(out.wnTitle.includes('v10.2-secure') && out.wnBody.includes('v10.2-secure Highlights'), 'What\'s New updated for v10.2-secure');
+    assert.ok(out.wnTitle.includes('v10.3-secure') && out.wnBody.includes('v10.3-secure Highlights') && out.wnBody.includes('Previous release (v10.2-secure)'), 'What\'s New updated for v10.3-secure');
     assert.equal(out.ganttMentions, 1, 'Per-Project Gantt Schedule appears once in What\'s New without duplicate patch');
-    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.2 features');
+    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.3 features');
   } finally {
     sandbox.document.getElementById = prevGetById;
   }
@@ -9698,7 +9699,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     })()`, sandbox);
 
     assert.equal(out.openNow, true, 'openLandingShowcase opens landing overlay cleanly');
-    assert.ok(out.highTechHtml.includes('v10.2-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.2 branding & 4-sector selector');
+    assert.ok(out.highTechHtml.includes('v10.3-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.3 branding & 4-sector selector');
     assert.ok(!out.highTechHtml.includes('id="ppLpFooterExitBtn"') && !out.highTechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.mechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.comparePageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"'), 'Launch view is isolated to Step 6 so steps 1-5 stay focused');
     assert.ok(out.comparePageHtml.includes('id="ppLpViewCompare" class="pp-lp-panel is-active"') && out.comparePageHtml.includes('Step 5 of 6'), 'Step 5 renders dedicated Compare tab cleanly');
     assert.ok(out.lastPageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && out.lastPageHtml.includes('Step 6 of 6') && out.lastPageHtml.includes('ppLpEnterAppBtn') && out.lastPageHtml.includes('ppLpUserNameInput') && out.lastPageHtml.includes('ppLpExploreDemoBtn') && out.lastPageHtml.includes('ppLpBuildSetupBtn') && out.lastPageHtml.includes('ppLpOpenGuideBtn') && out.lastPageHtml.includes('ppLpOpenManualBtn'), 'Step 6 renders dedicated Launch view with purple action strip');
@@ -9728,7 +9729,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     assert.ok(out.manualOpenAfter && out.backToPage5AfterManual, 'Opening Full User Manual from Showcase Page 5 returns cleanly to Page 5 upon close');
     assert.ok(out.gSumTitleEsc && out.gSvgNarrow.includes(`>${out.gSumTitleEsc}`), 'Gantt chart renders regrouping summary task names beside summary bars');
     assert.ok(out.gSvgNarrow.includes('<clipPath id="ppGtMClip_'), 'Gantt SVG clips month headers per cell to eliminate overlap');
-    assert.ok(html.includes('min-width: 590px') && out.gDlgHtml.includes('width:44px;text-align:center') && out.gDlgHtml.includes('min-width:170px'), 'Gantt table prevents cropped column titles on desktop & narrow split widths');
+    assert.ok(html.includes('min-width: 630px') && out.gDlgHtml.includes('width:44px;text-align:center') && out.gDlgHtml.includes('min-width:170px'), 'Gantt table prevents cropped column titles on desktop & narrow split widths');
     assert.ok(html.includes('ui.matrixSettingsOpen = false;'), 'initApp resets Filters & Display drawer closed by default');
     assert.ok(out.appDarkAfterShowcaseDark, 'Exiting showcase in dark mode starts app in dark mode');
     assert.ok(out.appLightAfterShowcaseLight, 'Exiting showcase in light mode starts app in light mode');
@@ -11270,7 +11271,7 @@ test('Quick Wins 1-5: lock/RBAC guards on Gantt/Matrix/Sync/Tasks/UserSwitcher, 
   const expectedSwHash = createHash('sha256').update(html).digest('hex').slice(0, 8);
   const swTextNow = fs.readFileSync('sw.js', 'utf8');
   assert.equal(
-    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.2.0-secure-icons-${expectedSwHash}';`),
+    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.3.0-secure-icons-${expectedSwHash}';`),
     true,
     'sw.js CACHE_NAME carries the auto-stamped 8-char index.html content hash'
   );
@@ -11470,7 +11471,7 @@ test('Full polish pass: Projects filter bar, mobile Command Palette triggers, be
   assert.ok(appCssBlock.includes('@keyframes ppTabFadeIn'), 'CSS includes subtle tab-switch fade-in');
   assert.ok(appCssBlock.includes('prefers-reduced-motion'), 'CSS includes prefers-reduced-motion safeguard');
 
-  assert.ok(Buffer.byteLength(html, 'utf8') < 3400 * 1024, 'JS comment/indent minification trimmed compiled index.html under 3400 KB');
+  assert.ok(Buffer.byteLength(html, 'utf8') < 3600 * 1024, 'JS comment/indent minification keeps compiled index.html under 3600 KB');
 
   // 2. Runtime behavior checks
   const out = vm.runInContext(`(() => {
@@ -13783,7 +13784,7 @@ test('v10.1 suite: ppHooks, Gantt-Roadmap gaps/seed, Weekly Ops Gantt pull & syn
   assert.equal(fs.existsSync('scripts/smoke-browser.mjs'), true, 'Playwright smoke script exists at scripts/smoke-browser.mjs');
   const smokeSrc = fs.readFileSync('scripts/smoke-browser.mjs', 'utf8');
   assert.ok(smokeSrc.includes('chromium.launch') && smokeSrc.includes('dataProjectsBody'), 'Smoke script covers real browser portfolio checks');
-  assert.equal(html.includes('v10.2-secure'), true, 'Compiled index.html splash pill carries v10.2-secure');
+  assert.equal(html.includes('v10.3-secure'), true, 'Compiled index.html splash pill carries v10.3-secure');
   assert.equal(html.includes('id="milestonesSourceFilter"') && html.includes('id="departmentsFilterBar"') && html.includes('id="changeLogTypeFilter"'), true, 'Compiled HTML includes v10.1 filter bars');
 
   const out = vm.runInContext(`(() => {
@@ -16800,6 +16801,635 @@ test('What-If Sandbox: Compare vs Live diffs allocations, milestones, capacity, 
   assert.equal(out.finRestrictedOk, true, 'Live vs What-If financial diff stays hidden when Finance access is restricted');
   assert.equal(out.selectsHaveLiveOk, true, 'Evolution dropdowns list Live DB (Present Plan) and What-If Sandbox (Active) while in What-If mode');
   assert.equal(out.resetAfterDiscardOk && out.resetAfterCommitOk, true, 'Exiting What-If via Discard or Commit resets __LIVE__ comparison state cleanly');
+});
+
+test('10-item Gantt & Roadmap suite: computed end preview, manual critical toggle, Master Gantt, live XML link, focus guards, Portfolio Master Gantt alignment, inline task/note edit, Bottleneck Trim fixes, zero-FTE quick edit & Weekly Ops timeline preserve', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const gt = globalThis.__ppGanttTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevAxis = ui.axis;
+    const prevTimeUnit = ui.timeUnit;
+    const prevStartWeek = ui.startWeek;
+    const prevHorizon = ui.horizon;
+    const prevOpsFocus = ui.weeklyOpsFocusMode;
+    const prevFacMode = ui.weeklyFacilitatorMode;
+    const prevFilterDept = ui.filterDept;
+    const prevCache = gt.core.state.cache;
+    const prevWhatIfCache = gt.core.state.whatIfCache;
+    const prevActivePid = gt.core.state.activeProjectId;
+    const prevActiveDoc = gt.core.state.activeDoc;
+    const prevActiveSched = gt.core.state.activeScheduled;
+    const prevGetById = document.getElementById;
+
+    try {
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      liveDB = createSampleDemoDB();
+      const db = liveDB;
+      const p1 = db.projects[0];
+      const p2 = db.projects[1];
+      const d1 = db.departments[0];
+      const testCache = {};
+      testCache[p1.id] = gt.data.normalizeGanttDoc({
+        schema: 'pulseplan-gantt-v1',
+        projectId: p1.id, projectCode: p1.code, projectName: p1.name,
+        projectStart: '2026-06-01',
+        tasks: [
+          { id: 't_sum', parentId: null, name: 'Phase 1', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] },
+          { id: 't_long', parentId: 't_sum', name: 'Long Path', durationDays: 10, percentComplete: 0, isMilestone: false, predecessors: [] },
+          { id: 't_short', parentId: 't_sum', name: 'Short Slack', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] },
+        ],
+      }, p1, 'Tester');
+      testCache[p2.id] = gt.data.normalizeGanttDoc({
+        schema: 'pulseplan-gantt-v1',
+        projectId: p2.id, projectCode: p2.code, projectName: p2.name,
+        projectStart: '2026-06-15',
+        tasks: [
+          { id: 't_p2_1', parentId: null, name: 'P2 Task', durationDays: 5, percentComplete: 50, isMilestone: false, predecessors: [] },
+        ],
+      }, p2, 'Tester');
+      gt.core.state.whatIfCache = null;
+      gt.core.state.cache = testCache;
+
+      // Req 1: Auto-update computed end preview when duration changes without mutating activeDoc
+      gt.core.openSession(p1.id);
+      const origFinish = gt.core.state.activeScheduled.byId.get('t_short').finish;
+      const startEl = { textContent: '' };
+      const finishEl = { textContent: '' };
+      const floatEl = { textContent: '' };
+      const critEl = { innerHTML: '' };
+      const durEl = { value: '8', disabled: false };
+      const fakeForm = {
+        getAttribute: (k) => (k === 'data-task-id' ? 't_short' : null),
+        querySelector: (sel) => ({
+          'input[name="durationDays"]': durEl,
+          '#gtEdComputedStart': startEl,
+          '#gtEdComputedFinish': finishEl,
+          '#gtEdComputedFloat': floatEl,
+          '#gtEdComputedCrit': critEl,
+        }[sel] || null),
+      };
+      const prevRes = gt.updateTaskEditComputedPreview(fakeForm);
+      const req1Ok = Boolean(prevRes && finishEl.textContent > origFinish && gt.core.state.activeDoc.tasks.find(t => t.id === 't_short').durationDays === 2);
+
+      // Req 2: Manual critical toggle + Crit column + summary rollup + normalize preservation
+      const schedAuto = gt.cpm.scheduleGantt(testCache[p1.id], { db });
+      const baseCrit = schedAuto.byId.get('t_short').isCritical;
+      const baseLongCrit = schedAuto.byId.get('t_long').isCritical;
+      testCache[p1.id].tasks.find(t => t.id === 't_short').manualCritical = true;
+      testCache[p1.id].tasks.find(t => t.id === 't_long').manualCritical = false;
+      const normDoc = gt.data.normalizeGanttDoc(testCache[p1.id], p1, 'Tester');
+      const schedManual = gt.cpm.scheduleGantt(normDoc, { db });
+      const dlgHtmlCrit = gt.view.buildDialogHtml({
+        project: p1, doc: normDoc, scheduled: schedManual, uiState: gt.uiState,
+        syncText: 'Local', syncTone: 'idle', canUndo: false, canRedo: false,
+        selectedId: '', hasConflict: false, mspLinkedFile: '', hasPassphrase: false,
+        departments: db.departments, companyHolidays: [],
+      });
+      const req2Ok = baseCrit === false
+        && baseLongCrit === true
+        && schedManual.byId.get('t_short').isCritical === true
+        && schedManual.byId.get('t_short').isManualCritical === true
+        && schedManual.byId.get('t_long').isCritical === false
+        && schedManual.byId.get('t_sum').isCritical === true
+        && normDoc.tasks.find(t => t.id === 't_short').manualCritical === true
+        && dlgHtmlCrit.includes('>Crit</th>')
+        && dlgHtmlCrit.includes('data-gt-field="manualCritical"');
+
+      // Req 3: Automatic Master Gantt generated from all available project Gantts
+      const master = gt.core.buildMasterGanttSession(db, new Set());
+      const masterDlgHtml = gt.view.buildDialogHtml({
+        project: master.project, doc: master.doc, scheduled: master.scheduled, uiState: gt.uiState,
+        syncText: 'Auto', syncTone: 'ok', canUndo: false, canRedo: false,
+        selectedId: '', hasConflict: false, mspLinkedFile: '', hasPassphrase: false,
+        departments: db.departments, companyHolidays: [], isMaster: true, isReadOnly: true,
+      });
+      const req3Ok = master.sourceProjectIds.includes(p1.id)
+        && master.sourceProjectIds.includes(p2.id)
+        && master.scheduled.tasks.some(t => t.isProjectRoot && t.sourceProjectId === p1.id)
+        && master.scheduled.tasks.some(t => t.isProjectRoot && t.sourceProjectId === p2.id)
+        && masterDlgHtml.includes('Automatic Master Gantt (Read-Only)')
+        && masterDlgHtml.includes('data-gt-act="open-source-project"');
+
+      // Req 4: Link XML Gantt -> auto-update & read-only enforcement -> unlink re-enables editing
+      const xmlV1 = \`<Project><StartDate>2026-07-01T08:00:00</StartDate><Tasks><Task><UID>0</UID><Name>Root</Name><OutlineLevel>0</OutlineLevel></Task><Task><UID>1</UID><Name>XML Task V1</Name><OutlineLevel>1</OutlineLevel><Duration>PT24H0M0S</Duration><Start>2026-07-01T08:00:00</Start><Finish>2026-07-03T17:00:00</Finish><PercentComplete>20</PercentComplete></Task></Tasks></Project>\`;
+      const xmlV2 = xmlV1.replace('XML Task V1', 'XML Task V2').replace('<PercentComplete>20</PercentComplete>', '<PercentComplete>80</PercentComplete>');
+      gt.core.openSession(p1.id);
+      const linkRes1 = gt.core.applyLinkedXmlText(p1.id, xmlV1, { fileName: 'ext.xml', lastModified: 1000, syncRoadmap: false });
+      const roWhileLinked = gt.isActiveGanttReadOnly() === true && gt.core.isProjectXmlLinked(p1.id) === true;
+      const xmlRoHtml = gt.view.buildDialogHtml({
+        project: p1, doc: gt.core.state.activeDoc, scheduled: gt.core.state.activeScheduled, uiState: gt.uiState,
+        syncText: 'XML', syncTone: 'ok', canUndo: false, canRedo: false,
+        selectedId: '', hasConflict: false, mspLinkedFile: '', hasPassphrase: false,
+        departments: db.departments, companyHolidays: [], isReadOnly: true,
+        xmlLinkInfo: gt.core.getProjectXmlLinkInfo(p1.id),
+      });
+      const linkRes2 = gt.core.applyLinkedXmlText(p1.id, xmlV2, { fileName: 'ext.xml', lastModified: 2000, syncRoadmap: false });
+      const updatedFromXml = linkRes2.ok && gt.core.state.activeDoc.tasks.some(t => t.name === 'XML Task V2' && t.percentComplete === 80);
+      await gt.core.unlinkXmlFile(p1.id);
+      const unlockedAfterUnlink = gt.core.isProjectXmlLinked(p1.id) === false && gt.isActiveGanttReadOnly() === false;
+      const req4Ok = linkRes1.ok && roWhileLinked && xmlRoHtml.includes('Linked XML Gantt (Read-Only)') && !xmlRoHtml.includes('data-gantt-drag="move"') && updatedFromXml && unlockedAfterUnlink;
+
+      // Req 5: Focus-loss guard helpers exist and detect active text editing / open inline inputs
+      const prevQS = document.querySelector;
+      document.querySelector = (sel) => (sel.includes('.pp-note-quick-wrap') ? { tagName: 'DIV' } : null);
+      const activeDetectsInline = ppIsUserActivelyEditing() === true;
+      document.querySelector = prevQS;
+      let deferredRan = false;
+      ppDeferUntilEditingEnds(() => { deferredRan = true; }, { contains: () => false });
+      const req5Ok = typeof ppIsUserActivelyEditing === 'function' && activeDetectsInline && deferredRan;
+
+      // Req 6: Portfolio Master Gantt HTML aligns with Open WIP by Owner (18px bar height, 11px labels)
+      const mgModel = ppBuildMasterPortfolioGanttModel(db);
+      const mgHtml = ppBuildMasterPortfolioGanttHtml(mgModel);
+      const mgSvg = ppBuildMasterPortfolioGanttSvg(mgModel);
+      const req6Ok = mgHtml.includes('pp-hg-mg-track')
+        && mgHtml.includes('text-[11px] font-bold')
+        && mgHtml.includes('text-[11px] font-extrabold tabular-nums')
+        && mgSvg.includes('height="18"')
+        && mgSvg.includes('font-size="11"');
+
+      // Req 7: Click task/note to edit; check task only via tick box
+      const nowWk = getCurrentWeekKey();
+      const sampleTasks = [{
+        id: 't_ed_1', deptId: d1.id, projectId: p1.id, originWeek: nowWk, currentWeek: nowWk,
+        text: 'Editable task', done: false, rollCount: 0, dropped: false,
+      }];
+      const taskRowHtml = ppRenderInlineCellTasksHtml(d1.id, p1.id, nowWk, sampleTasks, null, false, false);
+      const req7Ok = taskRowHtml.includes('ppOpenInlineTaskTextEdit')
+        && !taskRowHtml.includes('<label for="ppTaskCb_t_ed_1"')
+        && taskRowHtml.includes('onchange="ppToggleAllocationTask(\\'t_ed_1\\', event)"')
+        && typeof ppOpenInlineTaskTextEdit === 'function';
+
+      // Req 8: Bottleneck Trim respects overThreshold < 100%, never rounds up past cap, and preserves uneven zero weeks
+      db.settings.overThreshold = 90;
+      const cap = d1.defaultCapacity || 1;
+      const testWk = '2026-W30';
+      db.allocations = {};
+      db.allocations[d1.id + '::' + p1.id + '::' + testWk] = cap * 0.95;
+      const bPlan90 = computeBottleneckOptions(d1.id, testWk, 'week', db);
+      db.settings.overThreshold = 100;
+      const bPlan100 = computeBottleneckOptions(d1.id, testWk, 'week', db);
+      const trimCheck = Math.floor((cap * 0.95 - bPlan90.excessFte + 1e-9) * 100) / 100;
+
+      // Uneven month trim via applyBottleneckTrim preserves zero week and brings avg <= cap
+      ui.timeUnit = 'month';
+      const testMo = '2026-07';
+      const moWeeks = getWeeksInMonth(testMo);
+      db.allocations = {};
+      moWeeks.forEach((wk, i) => {
+        if (i === 0) return; // keep week 0 explicitly zero
+        db.allocations[d1.id + '::' + p1.id + '::' + wk] = cap * 1.5;
+      });
+      document.getElementById = (id) => (id === 'mBotProjSelect' ? { value: p1.id } : prevGetById.call(document, id));
+      applyBottleneckTrim(d1.id, testMo);
+      document.getElementById = prevGetById;
+      const wk0After = Number(db.allocations[d1.id + '::' + p1.id + '::' + moWeeks[0]] || 0);
+      const moAfterAvg = getAllocationForPeriod(d1.id, p1.id, testMo, 'month', db.allocations).avgFte;
+      const req8Ok = bPlan90.excessFte > 0 && bPlan100.excessFte === 0 && trimCheck <= cap * 0.9 + 0.001
+        && wk0After === 0 && moAfterAvg <= cap + 0.001;
+
+      // Req 9: Zero-FTE cards in Roadmap expose quick inline edit & + stepper
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.startWeek = nowWk;
+      ui.horizon = 2;
+      db.allocations = {};
+      db.comments = {};
+      db.comments[getCommentKey(d1.id, p1.id, nowWk)] = 'Zero-FTE note only';
+      const req9MatrixEl = {
+        innerHTML: '', textContent: '', style: { setProperty: () => {} },
+        classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+        setAttribute: () => {}, getAttribute: () => null,
+        querySelector: () => null, querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 600 }),
+        dataset: {},
+      };
+      document.getElementById = (id) => (id === 'matrixWrapper' ? req9MatrixEl : prevGetById.call(document, id));
+      renderMatrix();
+      document.getElementById = prevGetById;
+      const mHtml = String(req9MatrixEl.innerHTML || '');
+      const req9Ok = mHtml.includes(\`startInlineValueEdit(event, '\${d1.id}', '\${p1.id}', '\${nowWk}')\`)
+        && mHtml.includes(\`quickStepAllocation(event, '\${d1.id}', '\${p1.id}', '\${nowWk}', 1)\`)
+        && mHtml.includes('ppOpenInlineNoteInput(');
+
+      // Req 10: Exiting Weekly Ops & Facilitate preserves shown weeks/months
+      ui.timeUnit = 'month';
+      ui.horizon = 4;
+      ppToggleWeeklyOps(true);
+      const opsWk = ui.startWeek;
+      ppToggleWeeklyOps(false);
+      const opsKept = ui.weeklyOpsFocusMode === false && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === opsWk;
+      ui.timeUnit = 'month';
+      ui.horizon = 5;
+      ppToggleWeeklyFacilitator(true);
+      const facWk = ui.startWeek;
+      ppToggleWeeklyFacilitator(false);
+      const facKept = ui.weeklyFacilitatorMode === false && ui.timeUnit === 'week' && Number(ui.horizon) === 2 && ui.startWeek === facWk;
+      const req10Ok = opsKept && facKept;
+
+      return { req1Ok, req2Ok, req3Ok, req4Ok, req5Ok, req6Ok, req7Ok, req8Ok, req9Ok, req10Ok };
+    } finally {
+      document.getElementById = prevGetById;
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevTimeUnit;
+      ui.startWeek = prevStartWeek;
+      ui.horizon = prevHorizon;
+      ui.weeklyOpsFocusMode = prevOpsFocus;
+      ui.weeklyFacilitatorMode = prevFacMode;
+      ui.filterDept = prevFilterDept;
+      gt.core.state.cache = prevCache;
+      gt.core.state.whatIfCache = prevWhatIfCache;
+      gt.core.state.activeProjectId = prevActivePid;
+      gt.core.state.activeDoc = prevActiveDoc;
+      gt.core.state.activeScheduled = prevActiveSched;
+    }
+  })()`, ctx);
+
+  assert.equal(out.req1Ok, true, 'Req 1: Task Details duration input updates computed end preview live');
+  assert.equal(out.req2Ok, true, 'Req 2: Manual critical toggle checkbox column overrides CPM and rolls up');
+  assert.equal(out.req3Ok, true, 'Req 3: Automatic Master Gantt builds read-only aggregated schedule');
+  assert.equal(out.req4Ok, true, 'Req 4: Linked XML Gantt enforces read-only, auto-updates on XML change & unlocks on unlink');
+  assert.equal(out.req5Ok, true, 'Req 5: Focus-loss guards detect active edits and defer background re-renders');
+  assert.equal(out.req6Ok, true, 'Req 6: Portfolio Master Gantt HTML/SVG matches Open WIP fonts & 18px bar height');
+  assert.equal(out.req7Ok, true, 'Req 7: Clicking task text edits inline; only checkbox toggles completion');
+  assert.equal(out.req8Ok, true, 'Req 8: Bottleneck Trim respects overThreshold <100% and floors safely');
+  assert.equal(out.req9Ok, true, 'Req 9: Zero-FTE cards support quick inline FTE editing & + stepping');
+  assert.equal(out.req10Ok, true, 'Req 10: Exiting Weekly Ops / Facilitate preserves displayed weeks/months');
+});
+
+test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisation Load + Pareto charts aligned with Open WIP', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const gt = globalThis.__ppGanttTestApi;
+    const prevLiveDb = liveDB;
+    const prevDemoMode = ui.demoMode;
+    const prevWhatIfMode = ui.whatIfMode;
+    const prevSubTab = ui.healthSubTab;
+    const prevSelBar = ui.selectedChartPeriodIdx;
+    const prevStartWeek = ui.startWeek;
+    const prevTimeUnit = ui.timeUnit;
+    const prevHorizon = ui.horizon;
+    const prevPicker = window.showOpenFilePicker;
+    const prevGetById = document.getElementById;
+    const prevCreateEl = document.createElement;
+    const prevIsDlgOpen = gt.core.state.hooks.isDialogOpen;
+    const prevOnNotify = gt.core.state.hooks.onNotify;
+    const prevCache = gt.core.state.cache;
+    const prevDemoCache = gt.core.state.demoCache;
+    const prevActivePid = gt.core.state.activeProjectId;
+    const prevActiveDoc = gt.core.state.activeDoc;
+    const prevActiveSched = gt.core.state.activeScheduled;
+
+    const mkChartEl = (id) => {
+      const cls = new Set();
+      return {
+        id,
+        innerHTML: '',
+        textContent: '',
+        className: '',
+        parentElement: { appendChild: () => {} },
+        children: [],
+        style: { setProperty: () => {} },
+        attrs: {},
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        addEventListener: () => {},
+        appendChild: () => {},
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        classList: {
+          add: (...a) => a.forEach(x => cls.add(x)),
+          remove: (...a) => a.forEach(x => cls.delete(x)),
+          toggle: (x, f) => {
+            const on = f === undefined ? !cls.has(x) : Boolean(f);
+            if (on) cls.add(x); else cls.delete(x);
+          },
+          contains: (x) => cls.has(x),
+        },
+      };
+    };
+
+    const xmlSample = '<Project><StartDate>2026-07-01T08:00:00</StartDate><Tasks><Task><UID>0</UID><Name>Root</Name><OutlineLevel>0</OutlineLevel></Task><Task><UID>1</UID><Name>Linked Sandbox Task</Name><OutlineLevel>1</OutlineLevel><Duration>PT16H0M0S</Duration><Start>2026-07-01T08:00:00</Start><Finish>2026-07-02T17:00:00</Finish><PercentComplete>40</PercentComplete></Task></Tasks></Project>';
+
+    try {
+      // 1. Link XML Gantt tests
+      liveDB = createSampleDemoDB();
+      const db = liveDB;
+      const p1 = db.projects[0];
+      const notified = [];
+      gt.core.state.hooks.isDialogOpen = () => true;
+      gt.core.state.hooks.onNotify = (msg, tone) => notified.push({ msg, tone });
+      gt.core.toast('In-dialog ping', 'success');
+      const notifyRoutedOk = notified.length === 1 && notified[0].msg === 'In-dialog ping' && notified[0].tone === 'success';
+
+      // 1a. Sandbox mode (Demo) with TypeError retry on showOpenFilePicker succeeds & marks connected
+      ui.demoMode = true;
+      ui.whatIfMode = false;
+      gt.core.state.demoCache = { [p1.id]: gt.data.createEmptyGantt(p1, 'Demo', p1.id) };
+      gt.core.openSession(p1.id);
+      let pickerCalls = 0;
+      window.showOpenFilePicker = async (opts) => {
+        pickerCalls++;
+        if (pickerCalls === 1) {
+          const e = new Error('bad options');
+          e.name = 'TypeError';
+          throw e;
+        }
+        return [{
+          name: 'demo_live.xml',
+          queryPermission: async () => 'granted',
+          getFile: async () => ({ name: 'demo_live.xml', lastModified: 12345, text: async () => xmlSample }),
+        }];
+      };
+      const sandboxOk = await gt.core.linkXmlFile(p1.id);
+      const sandboxLinkedOk = sandboxOk === true && pickerCalls === 2
+        && gt.core.isProjectXmlLinked(p1.id) === true
+        && gt.core.getProjectXmlLinkInfo(p1.id).connected === true
+        && gt.core.state.activeDoc.tasks.some(t => t.name === 'Linked Sandbox Task');
+      await gt.core.unlinkXmlFile(p1.id);
+
+      // 1b. SecurityError falls back to onFallbackFileInput
+      let fallbackCalls = 0;
+      window.showOpenFilePicker = async () => {
+        const e = new Error('blocked');
+        e.name = 'SecurityError';
+        throw e;
+      };
+      await gt.core.linkXmlFile(p1.id, { onFallbackFileInput: () => { fallbackCalls++; } });
+      const secFallbackOk = fallbackCalls === 1;
+
+      // 1c. Missing showOpenFilePicker invokes fallback & Reload XML button renders when unsupported
+      delete window.showOpenFilePicker;
+      await gt.core.linkXmlFile(p1.id, { onFallbackFileInput: () => { fallbackCalls++; } });
+      const missingFallbackOk = fallbackCalls === 2;
+      gt.core.applyLinkedXmlText(p1.id, xmlSample, { fileName: 'manual_fb.xml', lastModified: 555 });
+      const fbHtml = gt.view.buildDialogHtml({
+        project: p1, doc: gt.core.state.activeDoc, scheduled: gt.core.state.activeScheduled, uiState: gt.uiState,
+        syncText: 'XML', syncTone: 'ok', canUndo: false, canRedo: false,
+        selectedId: '', hasConflict: false, mspLinkedFile: '', hasPassphrase: false,
+        departments: db.departments, companyHolidays: [], isReadOnly: true,
+        xmlLinkInfo: gt.core.getProjectXmlLinkInfo(p1.id),
+      });
+      const reloadBtnOk = fbHtml.includes('id="ppGtXmlLinkInput"') && fbHtml.includes('>Reload XML</button>') && fbHtml.includes('data-gt-act="open-link-xml"') === false;
+
+      // 1d. Toolbar/empty state open dedicated Link XML popup; Import MS Project XML popup has NO Link XML button or mention
+      await gt.core.unlinkXmlFile(p1.id);
+      const baseDlgCtx = {
+        project: p1, doc: gt.core.state.activeDoc, scheduled: gt.core.state.activeScheduled, uiState: gt.uiState,
+        syncText: 'Local', syncTone: 'idle', canUndo: false, canRedo: false,
+        selectedId: '', hasConflict: false, mspLinkedFile: '', hasPassphrase: false,
+        departments: db.departments, companyHolidays: [], isReadOnly: false,
+        xmlLinkInfo: gt.core.getProjectXmlLinkInfo(p1.id),
+      };
+      const toolbarHtml = gt.view.buildDialogHtml(baseDlgCtx);
+      const importXmlModalHtml = gt.view.buildDialogHtml({ ...baseDlgCtx, overlay: { type: 'xml', preview: null, fileName: '' } });
+      const linkXmlModalHtml = gt.view.buildDialogHtml({ ...baseDlgCtx, overlay: { type: 'link-xml', syncRoadmap: true } });
+      const popupSepOk = toolbarHtml.includes('data-gt-act="open-link-xml"')
+        && !importXmlModalHtml.includes('data-gt-act="link-xml"')
+        && !/link xml/i.test(importXmlModalHtml.match(/<form id="ppGtXmlImportForm"[\\s\\S]*?<\\/form>/)?.[0] || '')
+        && linkXmlModalHtml.includes('Link External MS Project XML (Live Read-Only)')
+        && linkXmlModalHtml.includes('id="ppGtLinkXmlSyncRoadmap"')
+        && linkXmlModalHtml.includes('data-gt-act="link-xml"');
+
+      // 1e. Empty-state Link XML button also opens explanatory popup
+      const emptyDoc = gt.data.createEmptyGantt(p1, 'Demo', p1.id);
+      const emptySched = gt.cpm.scheduleGantt(emptyDoc, { db });
+      const emptyHtml = gt.view.buildDialogHtml({ ...baseDlgCtx, doc: emptyDoc, scheduled: emptySched });
+      const emptyPopupOk = emptyHtml.includes('data-gt-act="open-link-xml"') && !emptyHtml.includes('data-gt-act="link-xml"');
+
+      // 1f. Manual & What's New reflect v10.3
+      const wnSec = (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : []).find(s => s.id === 'whatsnew');
+      const ovSec = (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : []).find(s => s.id === 'overview');
+      const docsV103Ok = Boolean(
+        wnSec && wnSec.title.includes('v10.3-secure') && wnSec.bodyHtml.includes('v10.3-secure Highlights')
+        && wnSec.bodyHtml.includes('Automatic Master Gantt') && wnSec.bodyHtml.includes('Link XML Gantt')
+        && ovSec && ovSec.bodyHtml.includes('PulsePlanSecure v10.3')
+      );
+
+      // 2. Organisation Load vs. Variable Capacity & Pareto Analysis crisp HTML/CSS chart alignment
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.healthSubTab = 'budget';
+      ui.timeUnit = 'week';
+      ui.startWeek = getCurrentWeekKey();
+      ui.horizon = 4;
+      ui.selectedChartPeriodIdx = -1;
+      const d1 = db.departments[0];
+      db.allocations = {};
+      db.allocations[d1.id + '::' + p1.id + '::' + ui.startWeek] = 2;
+
+      const healthChartEl = mkChartEl('healthSvgChart');
+      const healthReadoutEl = mkChartEl('healthChartReadout');
+      const healthKpisEl = mkChartEl('healthKpis');
+      const deptListEl = mkChartEl('deptHealthList');
+      const paretoMountEl = mkChartEl('healthMountPareto');
+      const paretoCardEl = mkChartEl('ppHealthParetoCard');
+      paretoMountEl.appendChild = (node) => { node.parentElement = paretoMountEl; };
+      const domMap = {
+        healthSvgChart: healthChartEl,
+        healthChartReadout: healthReadoutEl,
+        healthKpis: healthKpisEl,
+        deptHealthList: deptListEl,
+        healthMountPareto: paretoMountEl,
+        ppHealthParetoCard: paretoCardEl,
+      };
+      document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+      document.createElement = (tag) => (tag === 'div' ? mkChartEl('dyn') : prevCreateEl.call(document, tag));
+
+      renderHealthDashboard();
+      if (typeof globalThis.ppRenderHealthPareto === 'function') globalThis.ppRenderHealthPareto();
+
+      const loadHtml = healthChartEl.innerHTML;
+      const loadCrispOk = loadHtml.includes('pp-hc-surface')
+        && loadHtml.includes('pp-hc-chart')
+        && loadHtml.includes('pp-hc-dot')
+        && loadHtml.includes('vector-effect="non-scaling-stroke"')
+        && !loadHtml.includes('<text ');
+
+      let barToggleCalled = false;
+      const fakeBtn0 = { getAttribute: (k) => (k === 'data-hc-bar-idx' ? '0' : null), setAttribute: () => {}, classList: { toggle: (c, on) => { if (c === 'is-selected' && on) barToggleCalled = true; } } };
+      healthChartEl.querySelectorAll = () => [fakeBtn0];
+      selectHealthChartBar(0);
+      const barSelectOk = barToggleCalled && !healthReadoutEl.classList.contains('hidden');
+
+      const paretoHtml = paretoCardEl.innerHTML;
+      const paretoCrispOk = paretoHtml.includes('pp-hc-surface')
+        && paretoHtml.includes('pp-hc-chart')
+        && paretoHtml.includes('pp-hc-yaxis-r')
+        && paretoHtml.includes('pp-hc-ref-badge')
+        && paretoHtml.includes('pp-hc-dot')
+        && paretoHtml.includes('vector-effect="non-scaling-stroke"')
+        && !paretoHtml.includes('<text ');
+
+      return { notifyRoutedOk, sandboxLinkedOk, secFallbackOk, missingFallbackOk, reloadBtnOk, popupSepOk, emptyPopupOk, docsV103Ok, loadCrispOk, barSelectOk, paretoCrispOk };
+    } finally {
+      window.showOpenFilePicker = prevPicker;
+      document.getElementById = prevGetById;
+      document.createElement = prevCreateEl;
+      gt.core.state.hooks.isDialogOpen = prevIsDlgOpen;
+      gt.core.state.hooks.onNotify = prevOnNotify;
+      gt.core.state.cache = prevCache;
+      gt.core.state.demoCache = prevDemoCache;
+      gt.core.state.activeProjectId = prevActivePid;
+      gt.core.state.activeDoc = prevActiveDoc;
+      gt.core.state.activeScheduled = prevActiveSched;
+      liveDB = prevLiveDb;
+      ui.demoMode = prevDemoMode;
+      ui.whatIfMode = prevWhatIfMode;
+      ui.healthSubTab = prevSubTab;
+      ui.selectedChartPeriodIdx = prevSelBar;
+      ui.startWeek = prevStartWeek;
+      ui.timeUnit = prevTimeUnit;
+      ui.horizon = prevHorizon;
+    }
+  })()`, ctx);
+
+  assert.equal(out.notifyRoutedOk, true, 'Gantt core toast routes through in-dialog onNotify when dialog is open');
+  assert.equal(out.sandboxLinkedOk, true, 'Link XML works in Demo/sandbox mode and retries on TypeError');
+  assert.equal(out.secFallbackOk && out.missingFallbackOk, true, 'Link XML falls back to file input on SecurityError or missing showOpenFilePicker');
+  assert.equal(out.reloadBtnOk, true, 'Gantt renders #ppGtXmlLinkInput and Reload XML button in non-FS-API fallback mode');
+  assert.equal(out.popupSepOk && out.emptyPopupOk, true, 'Link XML opens dedicated explanatory popup and is fully separated from Import MS Project XML');
+  assert.equal(out.docsV103Ok, true, 'User Manual and What\'s New updated for v10.3-secure');
+  assert.equal(out.loadCrispOk, true, 'Organisation Load renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
+  assert.equal(out.barSelectOk, true, 'selectHealthChartBar highlights active bar and populates readout');
+  assert.equal(out.paretoCrispOk, true, 'Pareto Analysis renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
+});
+
+test('Master Gantt full-width green banner buttons, collapsed-by-default load & wrapping User Manual buttons', () => {
+  // Compiled HTML has exactly one #ppMasterGanttBannerHost directly before the Projects table
+  const bannerMatches = html.match(/id="ppMasterGanttBannerHost"/g) || [];
+  assert.equal(bannerMatches.length, 1, 'Compiled HTML has exactly one #ppMasterGanttBannerHost');
+  assert.equal(/id="ppMasterGanttBannerHost"[\s\S]{0,200}id="dataProjectsBody"|id="ppMasterGanttBannerHost"[\s\S]{0,600}Configured company projects/.test(html), true, '#ppMasterGanttBannerHost sits directly above Projects Portfolio table');
+
+  const out = vm.runInContext(`(() => {
+    const gt = globalThis.__ppGanttTestApi;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevWhatIf = ui.whatIfMode;
+    const prevCache = gt.core.state.cache;
+    const prevActivePid = gt.core.state.activeProjectId;
+    const prevActiveDoc = gt.core.state.activeDoc;
+    const prevActiveSched = gt.core.state.activeScheduled;
+    const prevGetById = document.getElementById;
+    const prevShowModal = showModal;
+    const prevCreateEl = document.createElement;
+
+    const mkEl = (id) => ({
+      id,
+      innerHTML: '',
+      textContent: '',
+      className: '',
+      value: '',
+      style: { setProperty: () => {} },
+      dataset: {},
+      classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+      setAttribute: () => {},
+      getAttribute: () => null,
+      addEventListener: () => {},
+      appendChild: () => {},
+      insertBefore: () => {},
+      remove: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      parentElement: null,
+      nextSibling: null,
+      firstChild: null,
+    });
+
+    try {
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      liveDB = createSampleDemoDB();
+      const db = liveDB;
+      const p1 = db.projects[0];
+      const p2 = db.projects[1];
+      gt.core.state.cache = {
+        [p1.id]: gt.data.normalizeGanttDoc({
+          schema: 'pulseplan-gantt-v1', projectId: p1.id, projectCode: p1.code, projectName: p1.name, projectStart: '2026-06-01',
+          tasks: [{ id: 't1', parentId: null, name: 'P1 Task', durationDays: 5, percentComplete: 20, isMilestone: false, predecessors: [] }],
+        }, p1, 'Tester'),
+        [p2.id]: gt.data.normalizeGanttDoc({
+          schema: 'pulseplan-gantt-v1', projectId: p2.id, projectCode: p2.code, projectName: p2.name, projectStart: '2026-06-10',
+          tasks: [{ id: 't2', parentId: null, name: 'P2 Task', durationDays: 4, percentComplete: 0, isMilestone: false, predecessors: [] }],
+        }, p2, 'Tester'),
+      };
+
+      // 1. Full-width green Master Gantt button in Projects Portfolio & Health Rollup
+      const bannerHost = mkEl('ppMasterGanttBannerHost');
+      const sidecarHost = mkEl('ppProjectsSidecarHost');
+      const syncBar = mkEl('ppGanttProjectsSyncBar');
+      const healthMount = mkEl('healthMountGanttRollup');
+      const healthRollup = mkEl('ppHealthGanttRollupCard');
+      const domMap = {
+        ppMasterGanttBannerHost: bannerHost,
+        ppProjectsSidecarHost: sidecarHost,
+        ppGanttProjectsSyncBar: syncBar,
+        healthMountGanttRollup: healthMount,
+        ppHealthGanttRollupCard: healthRollup,
+      };
+      document.getElementById = (id) => domMap[id] || prevGetById.call(document, id);
+      document.createElement = (tag) => (tag === 'div' ? mkEl('dyn') : prevCreateEl.call(document, tag));
+
+      gt.core.state.hooks.onBadges();
+      const projBannerOk = bannerHost.innerHTML.includes('id="ppMasterGanttBannerBtn"')
+        && bannerHost.innerHTML.includes('w-full')
+        && bannerHost.innerHTML.includes('bg-emerald-600')
+        && bannerHost.innerHTML.includes('Open Automatic Master Gantt (2 project schedules)')
+        && !syncBar.innerHTML.includes('data-gantt-bar-act="open-master"');
+
+      if (typeof globalThis.ppRenderHealthGanttRollup === 'function') globalThis.ppRenderHealthGanttRollup();
+      const healthBannerOk = healthRollup.innerHTML.includes('data-hg-open-master="1"')
+        && healthRollup.innerHTML.includes('w-full')
+        && healthRollup.innerHTML.includes('bg-emerald-600');
+
+      // 2. Master Gantt always loads collapsed by default; explicit empty Set expands roots
+      const opened = gt.core.openMasterSession();
+      const rootsDefault = opened.scheduled.tasks.filter(t => t.isProjectRoot);
+      const collapsedDefaultOk = rootsDefault.length === 2 && rootsDefault.every(r => r.collapsed === true);
+
+      const openedExpanded = gt.core.buildMasterGanttSession(db, new Set());
+      const rootsExp = openedExpanded.scheduled.tasks.filter(t => t.isProjectRoot);
+      const expandedExplicitOk = rootsExp.length === 2 && rootsExp.every(r => r.collapsed === false);
+
+      // Even after expanding, calling openMasterSession() with no arg collapses all roots again
+      gt.core.state.activeDoc.tasks.forEach(t => { t.collapsed = false; });
+      const reopened = gt.core.openMasterSession();
+      const recollapsedOk = reopened.scheduled.tasks.filter(t => t.isProjectRoot).every(r => r.collapsed === true);
+
+      // 3. User Manual buttons wrap instead of clipping off the right
+      let manualModalHtml = '';
+      showModal = (h) => { manualModalHtml = String(h || ''); };
+      openManualModal('all');
+      const manualWrapOk = manualModalHtml.includes('id="manualTopicTabs" class="flex flex-wrap items-center gap-1.5 pb-0.5"')
+        && !manualModalHtml.includes('overflow-x-auto no-scrollbar')
+        && manualModalHtml.includes('flex flex-wrap items-start justify-between gap-3')
+        && manualModalHtml.includes('flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100');
+
+      return { projBannerOk, healthBannerOk, collapsedDefaultOk, expandedExplicitOk, recollapsedOk, manualWrapOk };
+    } finally {
+      document.getElementById = prevGetById;
+      document.createElement = prevCreateEl;
+      showModal = prevShowModal;
+      gt.core.state.cache = prevCache;
+      gt.core.state.activeProjectId = prevActivePid;
+      gt.core.state.activeDoc = prevActiveDoc;
+      gt.core.state.activeScheduled = prevActiveSched;
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWhatIf;
+    }
+  })()`, ctx);
+
+  assert.equal(out.projBannerOk, true, 'Projects renders full-width green #ppMasterGanttBannerBtn above table and removes duplicate sync-bar button');
+  assert.equal(out.healthBannerOk, true, 'Health Gantt Rollup renders full-width green Open Full Master Gantt button');
+  assert.equal(out.collapsedDefaultOk && out.recollapsedOk, true, 'Master Gantt always loads with all project roots collapsed');
+  assert.equal(out.expandedExplicitOk, true, 'buildMasterGanttSession(db, new Set()) still supports explicit expanded view');
+  assert.equal(out.manualWrapOk, true, 'User Manual header, topic tabs, and footer wrap cleanly without right-side cropping');
 });
 
 let passed = 0;

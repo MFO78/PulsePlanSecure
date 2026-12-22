@@ -54,10 +54,7 @@
 
   function ppIsWeeklyOpsActive() {
     if (typeof ui === 'undefined' || !ui) return false;
-    if (ui.weeklyOpsFocusMode) return true;
-    const activeHor = typeof getActiveHorizon === 'function' ? getActiveHorizon() : Number(ui.horizon);
-    const win = ppGetMondayWeeklyWindow();
-    return ui.axis === 'department' && ui.timeUnit === 'week' && activeHor === 2 && ui.startWeek === win.prevWeek;
+    return Boolean(ui.weeklyOpsFocusMode);
   }
 
   function snapshotCurrentMatrixView() {
@@ -74,20 +71,25 @@
     };
   }
 
-  function restoreMatrixViewSnapshot(snap) {
+  function restoreMatrixViewSnapshot(snap, opts = {}) {
+    const preserveTimeline = opts.preserveTimeline !== false;
     if (!snap) {
-      ui.axis = 'department';
-      ui.timeUnit = 'month';
-      ui.horizon = 4;
-      ui.startMonth = typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : ui.startMonth;
+      if (!preserveTimeline) {
+        ui.axis = 'department';
+        ui.timeUnit = 'month';
+        ui.horizon = 4;
+        ui.startMonth = typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : ui.startMonth;
+      }
       ui.filterDept = 'all';
       return;
     }
-    ui.axis = snap.axis || 'department';
-    ui.timeUnit = snap.timeUnit || 'month';
-    ui.horizon = Number(snap.horizon) || 4;
-    if (snap.startMonth) ui.startMonth = snap.startMonth;
-    if (snap.startWeek) ui.startWeek = snap.startWeek;
+    if (!preserveTimeline) {
+      ui.axis = snap.axis || 'department';
+      ui.timeUnit = snap.timeUnit || 'month';
+      ui.horizon = Number(snap.horizon) || 4;
+      if (snap.startMonth) ui.startMonth = snap.startMonth;
+      if (snap.startWeek) ui.startWeek = snap.startWeek;
+    }
     if (snap.compactRowLabels !== undefined) ui.compactRowLabels = Boolean(snap.compactRowLabels);
     if (snap.matrixSettingsOpen !== undefined) ui.matrixSettingsOpen = Boolean(snap.matrixSettingsOpen);
     ui.filterDept = snap.filterDept || 'all';
@@ -115,7 +117,7 @@
     ui.weeklyOpsFocusMode = false;
     const snap = _preWeeklyOpsState;
     _preWeeklyOpsState = null;
-    restoreMatrixViewSnapshot(snap);
+    restoreMatrixViewSnapshot(snap, { preserveTimeline: true });
     ui.meetingPreset = '';
     if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
       document.documentElement.classList.remove('pp-facilitator-focus');
@@ -123,7 +125,7 @@
     }
     if (typeof persistUIPrefs === 'function') persistUIPrefs();
     if (typeof renderAll === 'function') renderAll();
-    if (typeof showToast === 'function') showToast('Exited Weekly Ops — restored previous view', 'info');
+    if (typeof showToast === 'function') showToast('Exited Weekly Ops Focus Mode', 'info');
   }
 
   function ppApplyMeetingPreset(preset) {
@@ -377,7 +379,7 @@
       document.documentElement.classList.remove('pp-facilitator-focus');
     }
     if (_preFacilitatorState) {
-      restoreMatrixViewSnapshot(_preFacilitatorState);
+      restoreMatrixViewSnapshot(_preFacilitatorState, { preserveTimeline: true });
       _preFacilitatorState = null;
     } else {
       ui.filterDept = 'all';

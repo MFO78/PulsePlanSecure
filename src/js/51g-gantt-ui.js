@@ -63,8 +63,10 @@
     showBaseline: true,
     colorByDept: false,
     filterDept: 'all',
-    splitWidthPx: 600,
+    splitWidthPx: 640,
     expanded: false,
+    masterCollapsed: new Set(),
+    masterUserExpanded: new Set(),
     selectedId: '',
     selectedIds: new Set(),
     lastSelectedId: '',
@@ -180,7 +182,7 @@
   }
 
   function showDialogFeedback(msg, tone) {
-    C.toast(msg, tone);
+    if (typeof showToast === 'function') showToast(msg, tone || 'info');
     const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
     if (!dlg || !isDialogOpen()) return;
     let el = dlg.querySelector('#ppGtDialogToast');
@@ -297,6 +299,96 @@
     } catch (_e) {}
   }
 
+  function isActiveGanttReadOnly() {
+    const S = C.state;
+    if (!S || !S.activeProjectId) return false;
+    if (typeof C.isMasterActive === 'function' && C.isMasterActive()) return true;
+    if (typeof C.isProjectXmlLinked === 'function' && C.isProjectXmlLinked(S.activeProjectId)) return true;
+    return false;
+  }
+
+  function refreshEncryptionBadge() {
+    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    if (!dlg || typeof dlg.querySelector !== 'function') return;
+    const btn = dlg.querySelector('button[data-gt-act="passphrase"]');
+    if (!btn) return;
+    const hasPass = Boolean(C.getSessionPassphrase());
+    btn.textContent = hasPass ? 'AES On' : 'Set Passphrase';
+    btn.className = `pp-gt-btn pp-gt-btn-xs ${hasPass ? 'pp-gt-btn-emerald-soft' : 'pp-gt-btn-amber-soft'}`;
+  }
+
+  function updateTaskEditComputedPreview(form) {
+    const S = C.state;
+    if (!form || !S || !S.activeDoc || !Array.isArray(S.activeDoc.tasks)) return null;
+    const tid = form.getAttribute && form.getAttribute('data-task-id');
+    if (!tid) return null;
+    const origTask = S.activeDoc.tasks.find(x => x.id === tid);
+    if (!origTask) return null;
+    const origSchedRow = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
+    if (origSchedRow && origSchedRow.isSummary) return null;
+
+    const clonedTasks = S.activeDoc.tasks.map(x => ({
+      ...x,
+      predecessors: Array.isArray(x.predecessors) ? x.predecessors.map(p => ({ ...p })) : [],
+    }));
+    const t = clonedTasks.find(x => x.id === tid);
+    if (!t) return null;
+
+    const isMsIn = form.querySelector('input[name="isMilestone"]');
+    if (isMsIn && !isMsIn.disabled) t.isMilestone = Boolean(isMsIn.checked);
+    const durIn = form.querySelector('input[name="durationDays"]');
+    if (durIn && !durIn.disabled) {
+      const rawVal = String(durIn.value ?? '').trim();
+      const parsed = Number(rawVal);
+      if (rawVal !== '' && Number.isFinite(parsed)) {
+        const rounded = Math.round(parsed);
+        t.durationDays = t.isMilestone ? Math.max(0, rounded) : Math.max(1, rounded);
+      }
+    }
+    const pctIn = form.querySelector('input[name="percentComplete"]');
+    if (pctIn && !pctIn.disabled) {
+      const rawP = Number(pctIn.value);
+      if (Number.isFinite(rawP)) t.percentComplete = Math.max(0, Math.min(100, Math.round(rawP)));
+    }
+    const cTypeSel = form.querySelector('select[name="constraintType"]');
+    const cDateEl = form.querySelector('#gtEdCDate');
+    if (cTypeSel && !cTypeSel.disabled) {
+      let nextCType = String(cTypeSel.value || 'ASAP');
+      const rawCDate = cDateEl ? String(cDateEl.value || '').trim() : '';
+      const origStart = cDateEl ? (cDateEl.getAttribute('data-orig-start') || '') : '';
+      if (nextCType === 'ASAP' && /^\d{4}-\d{2}-\d{2}$/.test(rawCDate) && rawCDate !== origStart) {
+        nextCType = 'SNET';
+      }
+      t.constraintType = nextCType;
+      t.constraintDate = nextCType === 'ASAP' ? '' : rawCDate;
+    }
+    const predsIn = form.querySelector('#gtEdPreds');
+    if (predsIn && typeof applyParsedPredecessorsSafe === 'function') {
+      applyParsedPredecessorsSafe(clonedTasks, t, predsIn.value);
+    }
+    const critCb = form.querySelector('input[name="manualCritical"]');
+    if (critCb && !critCb.disabled) {
+      const baseAuto = Boolean(origSchedRow && origSchedRow.autoCritical);
+      if (Boolean(critCb.checked) === baseAuto) delete t.manualCritical;
+      else t.manualCritical = Boolean(critCb.checked);
+    }
+
+    const previewDoc = { ...S.activeDoc, tasks: clonedTasks };
+    const previewSched = M.scheduleGantt(previewDoc, { db: C.getDb() });
+    const st = previewSched && previewSched.byId && previewSched.byId.get(tid);
+    if (!st) return null;
+
+    const sEl = form.querySelector('#gtEdComputedStart');
+    const fEl = form.querySelector('#gtEdComputedFinish');
+    const flEl = form.querySelector('#gtEdComputedFloat');
+    const crEl = form.querySelector('#gtEdComputedCrit');
+    if (sEl) sEl.textContent = st.start;
+    if (fEl) fEl.textContent = st.finish;
+    if (flEl) flEl.textContent = `${st.totalFloat}d`;
+    if (crEl) crEl.innerHTML = st.isCritical ? ' &middot; <strong style="color:#e11d48">Critical Path</strong>' : '';
+    return st;
+  }
+
   function refreshStatus() {
     const badge = typeof document !== 'undefined' ? document.getElementById('ppGanttSyncBadge') : null;
     if (!badge) return;
@@ -339,6 +431,9 @@
       uiState.lastSelectedId = '';
     }
 
+    const isMaster = typeof C.isMasterActive === 'function' && C.isMasterActive();
+    const xmlLinkInfo = typeof C.getProjectXmlLinkInfo === 'function' ? C.getProjectXmlLinkInfo(S.activeProjectId) : { enabled: false };
+    const isReadOnly = Boolean(isMaster || xmlLinkInfo.enabled);
     const syncInfo = C.getFolderSyncSummary();
     const ctx = {
       project,
@@ -347,14 +442,17 @@
       uiState,
       syncText: S.syncStatusText,
       syncTone: S.syncStatusTone,
-      canUndo: C.canUndo(),
-      canRedo: C.canRedo(),
+      canUndo: !isReadOnly && C.canUndo(),
+      canRedo: !isReadOnly && C.canRedo(),
       selectedId: uiState.selectedId,
-      canIndent: uiState.selectedId ? M.canIndent(tasks, uiState.selectedId) : false,
-      canOutdent: uiState.selectedId ? M.canOutdent(tasks, uiState.selectedId) : false,
-      hasConflict: Boolean(S.conflictRemoteText),
+      canIndent: !isReadOnly && (uiState.selectedId ? M.canIndent(tasks, uiState.selectedId) : false),
+      canOutdent: !isReadOnly && (uiState.selectedId ? M.canOutdent(tasks, uiState.selectedId) : false),
+      hasConflict: !isMaster && Boolean(S.conflictRemoteText),
       fileName: C.fileNameFor(),
-      mspLinkedFile: C.hasActiveMspLink(S.activeProjectId),
+      mspLinkedFile: isMaster ? '' : C.hasActiveMspLink(S.activeProjectId),
+      isMaster,
+      xmlLinkInfo,
+      isReadOnly,
       isWhatIfMode: typeof C.isWhatIfMode === 'function' ? C.isWhatIfMode() : false,
       canDirSync: syncInfo.supported,
       dirConnected: syncInfo.connected,
@@ -464,6 +562,7 @@
   }
 
   function commitScheduleEdit(label, opts = {}) {
+    if (isActiveGanttReadOnly()) return;
     C.recomputeSchedule({ syncMilestones: opts.syncMilestones !== false });
     C.scheduleSave();
     render();
@@ -478,7 +577,7 @@
   /* ---------- Task Mutations ---------- */
   function addTask({ isMilestone = false, asChild = false } = {}) {
     const S = C.state;
-    if (!S.activeDoc) return;
+    if (!S.activeDoc || isActiveGanttReadOnly()) return;
     C.pushUndo(isMilestone ? 'Add milestone' : 'Add task');
     const tasks = S.activeDoc.tasks;
     const sel = uiState.selectedId ? tasks.find(t => t.id === uiState.selectedId) : null;
@@ -532,7 +631,7 @@
 
   function deleteSelectedTasks() {
     const S = C.state;
-    if (!S.activeDoc) return;
+    if (!S.activeDoc || isActiveGanttReadOnly()) return;
     const roots = new Set();
     if (uiState.selectedIds instanceof Set && uiState.selectedIds.size > 0) {
       uiState.selectedIds.forEach(id => roots.add(id));
@@ -564,7 +663,7 @@
 
   function moveSelectedTask(dir) {
     const S = C.state;
-    if (!S.activeDoc || !uiState.selectedId) return;
+    if (!S.activeDoc || !uiState.selectedId || isActiveGanttReadOnly()) return;
     const tasks = S.activeDoc.tasks;
     const { ordered, metaById } = M.computeWbsCodes(tasks);
     const cur = metaById.get(uiState.selectedId);
@@ -604,6 +703,7 @@
 
   /* ---------- Pointer Drag-to-Move & Resize on Timeline Bars ---------- */
   function startDrag(ev, handleEl) {
+    if (isActiveGanttReadOnly()) return;
     if (ev.button !== undefined && ev.button !== 0) return;
     const S = C.state;
     if (!S.activeDoc || !S.activeScheduled) return;
@@ -832,6 +932,14 @@
     if (!tid || !S.activeDoc || !Array.isArray(S.activeDoc.tasks)) return false;
     const t = S.activeDoc.tasks.find(x => x.id === tid);
     if (!t) return false;
+    if (typeof C.isMasterActive === 'function' && C.isMasterActive()) {
+      if (t.sourceProjectId) openProjectGanttModal(t.sourceProjectId);
+      return false;
+    }
+    if (isActiveGanttReadOnly()) {
+      showDialogFeedback('Linked XML Gantt is read-only — modify the source XML or click Unlink XML.', 'info');
+      return false;
+    }
     uiState.selectedId = tid;
     uiState.selectedIds = new Set([tid]);
     uiState.lastSelectedId = tid;
@@ -992,6 +1100,7 @@
   }
 
   function startLinkDrag(ev, dotEl) {
+    if (isActiveGanttReadOnly()) return;
     if (ev.button !== undefined && ev.button !== 0) return;
     const sourceId = dotEl.getAttribute('data-gantt-link-from');
     const svg = dotEl.closest('svg');
@@ -1387,11 +1496,7 @@
       const tid = barGroup.getAttribute('data-task-id');
       const t = C.state.activeDoc.tasks.find(x => x.id === tid);
       if (t) {
-        uiState.selectedId = tid;
-        uiState.selectedIds = new Set([tid]);
-        uiState.lastSelectedId = tid;
-        uiState.overlay = { type: 'task', task: t };
-        render();
+        openTaskEditorById(tid);
       }
     });
 
@@ -1430,8 +1535,12 @@
       let fitResizeTimer = 0;
       window.addEventListener('resize', () => {
         if (!isDialogOpen() || (!uiState.fitAll && uiState.zoom !== 'fit')) return;
+        const curDlg = document.getElementById('ppGanttDialog');
+        if (typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing(curDlg)) return;
         if (fitResizeTimer) clearTimeout(fitResizeTimer);
         fitResizeTimer = setTimeout(() => {
+          const dNow = document.getElementById('ppGanttDialog');
+          if (typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing(dNow)) return;
           if (isDialogOpen() && (uiState.fitAll || uiState.zoom === 'fit')) render();
         }, 80);
       });
@@ -1443,12 +1552,12 @@
     ));
     function handleGanttKeydown(ev) {
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !ev.shiftKey) {
-        if (isTextEditable(ev.target)) return;
+        if (isTextEditable(ev.target) || isActiveGanttReadOnly()) return;
         ev.preventDefault();
         ev.stopPropagation();
         if (C.undo()) showDialogFeedback('Undid last Gantt change.', 'info');
       } else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === 'y' || (ev.key.toLowerCase() === 'z' && ev.shiftKey))) {
-        if (isTextEditable(ev.target)) return;
+        if (isTextEditable(ev.target) || isActiveGanttReadOnly()) return;
         ev.preventDefault();
         ev.stopPropagation();
         if (C.redo()) showDialogFeedback('Redid Gantt change.', 'info');
@@ -1465,7 +1574,7 @@
         render();
       } else if (ev.key === 'Delete' && !uiState.overlay) {
         const tag = ev.target && ev.target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || isActiveGanttReadOnly()) return;
         ev.preventDefault();
         ev.stopPropagation();
         deleteSelectedTasks();
@@ -1628,22 +1737,76 @@
         uiState.selectedId = '';
         uiState.lastSelectedId = '';
         render();
+      } else if (act === 'open-master') { openMasterGanttModal(); }
+      else if (act === 'refresh-master') {
+        if (typeof C.refreshMasterSession === 'function') {
+          C.refreshMasterSession(uiState.masterCollapsed);
+          render();
+          showDialogFeedback('Master Gantt refreshed.', 'info');
+        }
+      } else if (act === 'open-source-project') {
+        const srcPid = actEl.getAttribute('data-source-project-id');
+        if (srcPid) openProjectGanttModal(srcPid);
+      } else if (act === 'open-link-xml') {
+        if (S.activeProjectId && !(typeof C.isMasterActive === 'function' && C.isMasterActive())) {
+          uiState.overlay = { type: 'link-xml', syncRoadmap: true };
+          render();
+        }
+      } else if (act === 'link-xml') {
+        if (S.activeProjectId && !(typeof C.isMasterActive === 'function' && C.isMasterActive())) {
+          const syncCb = dlg.querySelector('#ppGtLinkXmlSyncRoadmap');
+          const syncRoadmap = syncCb ? Boolean(syncCb.checked) : true;
+          uiState.linkXmlSyncRoadmap = syncRoadmap;
+          const triggerFallbackInput = () => {
+            const inp = dlg.querySelector('#ppGtXmlLinkInput');
+            if (inp) { inp.value = ''; inp.click(); }
+          };
+          if (typeof window === 'undefined' || typeof window.showOpenFilePicker !== 'function') {
+            triggerFallbackInput();
+          } else {
+            const ok = await C.linkXmlFile(S.activeProjectId, { syncRoadmap, onFallbackFileInput: triggerFallbackInput });
+            if (ok) uiState.overlay = null;
+            render();
+          }
+        }
+      } else if (act === 'reconnect-xml') {
+        if (S.activeProjectId) { await C.reconnectXmlFile(S.activeProjectId); render(); }
+      } else if (act === 'sync-xml-now') {
+        if (S.activeProjectId) { await C.syncLinkedXmlNow(S.activeProjectId, { force: true, silent: false }); render(); }
+      } else if (act === 'unlink-xml') {
+        if (S.activeProjectId) { await C.unlinkXmlFile(S.activeProjectId); render(); }
       } else if (act === 'expand-all' && S.activeDoc) {
+        if (typeof C.isMasterActive === 'function' && C.isMasterActive()) {
+          uiState.masterCollapsed = new Set();
+          uiState.masterUserExpanded = new Set((S.activeDoc.tasks || []).map(t => t && t.id).filter(Boolean));
+        }
         S.activeDoc.tasks.forEach(t => { t.collapsed = false; });
         applyCollapseStateToScheduled(null, false);
-        C.getCache()[S.activeProjectId] = S.activeDoc;
-        C.persistCache();
+        if (!(typeof C.isMasterActive === 'function' && C.isMasterActive())) {
+          C.getCache()[S.activeProjectId] = S.activeDoc;
+          C.persistCache();
+        }
         render();
       } else if (act === 'collapse-all' && S.activeDoc && S.activeScheduled) {
+        const nextSet = new Set();
         S.activeDoc.tasks.forEach(t => {
           const st = S.activeScheduled.byId && S.activeScheduled.byId.get(t.id);
-          t.collapsed = Boolean(st && st.isSummary);
-          if (st && st.isSummary) st.collapsed = true;
+          const isSum = Boolean(st && st.isSummary);
+          t.collapsed = isSum;
+          if (isSum) {
+            if (st) st.collapsed = true;
+            nextSet.add(t.id);
+          }
         });
-        C.getCache()[S.activeProjectId] = S.activeDoc;
-        C.persistCache();
+        if (typeof C.isMasterActive === 'function' && C.isMasterActive()) {
+          uiState.masterCollapsed = nextSet;
+          uiState.masterUserExpanded = new Set();
+        } else {
+          C.getCache()[S.activeProjectId] = S.activeDoc;
+          C.persistCache();
+        }
         render();
-      } else if (act === 'fix-cycles' && S.activeDoc && S.activeScheduled) {
+      } else if (act === 'fix-cycles' && S.activeDoc && S.activeScheduled && !isActiveGanttReadOnly()) {
         const details = Array.isArray(S.activeScheduled.cycleDetails) ? S.activeScheduled.cycleDetails : [];
         if (details.length > 0) {
           C.pushUndo('Remove cyclic predecessor links');
@@ -1733,11 +1896,23 @@
         if (t) {
           t.collapsed = !t.collapsed;
           applyCollapseStateToScheduled(tid, t.collapsed);
-          C.getCache()[S.activeProjectId] = S.activeDoc;
-          C.persistCache();
+          if (typeof C.isMasterActive === 'function' && C.isMasterActive()) {
+            if (!(uiState.masterCollapsed instanceof Set)) uiState.masterCollapsed = new Set();
+            if (!(uiState.masterUserExpanded instanceof Set)) uiState.masterUserExpanded = new Set();
+            if (t.collapsed) {
+              uiState.masterCollapsed.add(tid);
+              uiState.masterUserExpanded.delete(tid);
+            } else {
+              uiState.masterCollapsed.delete(tid);
+              uiState.masterUserExpanded.add(tid);
+            }
+          } else {
+            C.getCache()[S.activeProjectId] = S.activeDoc;
+            C.persistCache();
+          }
           render();
         }
-      } else if (act === 'toggle-roadmap' && tid && S.activeDoc) {
+      } else if (act === 'toggle-roadmap' && tid && S.activeDoc && !isActiveGanttReadOnly()) {
         const t = S.activeDoc.tasks.find(x => x.id === tid);
         if (t && t.isMilestone) {
           C.pushUndo('Toggle roadmap milestone sync');
@@ -1747,7 +1922,7 @@
             details: [{ field: 'Sync to Roadmap', before: prevSync ? 'On' : 'Off', after: t.syncToRoadmap ? 'On' : 'Off' }],
           });
         }
-      } else if (act === 'toggle-done' && tid && S.activeDoc) {
+      } else if (act === 'toggle-done' && tid && S.activeDoc && !isActiveGanttReadOnly()) {
         const t = S.activeDoc.tasks.find(x => x.id === tid);
         const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
         if (t && !(st && st.isSummary)) {
@@ -1758,13 +1933,21 @@
             details: [{ field: '% Complete', before: `${prevPct}%`, after: `${t.percentComplete}%` }],
           });
         }
-      } else if (act === 'edit-task' && tid && S.activeDoc) {
+      } else if (act === 'toggle-critical' && tid && S.activeDoc && !isActiveGanttReadOnly()) {
         const t = S.activeDoc.tasks.find(x => x.id === tid);
-        if (t) {
-          uiState.selectedId = tid;
-          uiState.overlay = { type: 'task', task: t };
-          render();
+        const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
+        if (t && st && !st.isSummary && !st.isCompleted) {
+          C.pushUndo('Toggle critical task');
+          const nextCrit = !st.isCritical;
+          const prevLbl = st.isCritical ? 'Critical' : 'Normal';
+          if (nextCrit === Boolean(st.autoCritical)) delete t.manualCritical;
+          else t.manualCritical = nextCrit;
+          commitScheduleEdit(`Marked "${t.name}" ${nextCrit ? 'Critical' : 'Not Critical'}`, {
+            details: [{ field: 'Critical', before: prevLbl, after: nextCrit ? 'Critical' : 'Normal' }],
+          });
         }
+      } else if (act === 'edit-task' && tid && S.activeDoc) {
+        openTaskEditorById(tid);
       } else if (act === 'open-xml') {
         uiState.overlay = { type: 'xml', preview: null, fileName: '' };
         render();
@@ -1889,6 +2072,16 @@
       }
     });
 
+    dlg.addEventListener('input', (ev) => {
+      const el = ev.target;
+      if (!el || !el.closest) return;
+      const form = el.closest('#ppGtTaskEditForm');
+      if (!form) return;
+      if (el.id === 'gtEdDur' || el.id === 'gtEdPct' || el.id === 'gtEdCDate' || el.id === 'gtEdConstraint' || el.id === 'gtEdPreds' || el.name === 'isMilestone' || el.name === 'manualCritical') {
+        updateTaskEditComputedPreview(form);
+      }
+    });
+
     dlg.addEventListener('change', async (ev) => {
       const el = ev.target;
       const S = C.state;
@@ -1959,6 +2152,7 @@
         if (cSel && !cSel.disabled && cSel.value === 'ASAP' && el.value && el.value !== orig) {
           cSel.value = 'SNET';
         }
+        updateTaskEditComputedPreview(form);
         return;
       }
       if (el.name === 'isMilestone' && el.closest && el.closest('#ppGtTaskEditForm')) {
@@ -1973,6 +2167,11 @@
             durIn.value = String(Math.max(1, Math.round(Number(durIn.value) || 5)));
           }
         }
+        updateTaskEditComputedPreview(form);
+        return;
+      }
+      if ((el.id === 'gtEdDur' || el.id === 'gtEdConstraint' || el.id === 'gtEdPreds' || el.name === 'manualCritical') && el.closest && el.closest('#ppGtTaskEditForm')) {
+        updateTaskEditComputedPreview(el.closest('#ppGtTaskEditForm'));
         return;
       }
       const fcFilters = el.closest && el.closest('#ppGtFcFilters');
@@ -2015,6 +2214,7 @@
         return;
       }
       if (el.id === 'ppGtProjStart' && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
+        if (isActiveGanttReadOnly()) return;
         const prevStart = S.activeDoc.projectStart || '—';
         C.pushUndo('Change project start date');
         S.activeDoc.projectStart = el.value;
@@ -2038,6 +2238,30 @@
           render();
         } catch (err) {
           C.toast((err && err.message) || 'Could not parse MS Project XML file.', 'error');
+        } finally {
+          el.value = '';
+        }
+        return;
+      }
+      if (el.id === 'ppGtXmlLinkInput') {
+        const f = el.files && el.files[0];
+        if (!f) return;
+        try {
+          const text = await f.text();
+          const res = C.applyLinkedXmlText(S.activeProjectId, text, {
+            fileName: f.name,
+            lastModified: Number(f.lastModified) || Date.now(),
+            syncRoadmap: uiState.linkXmlSyncRoadmap !== false,
+          });
+          if (!res || !res.ok) {
+            showDialogFeedback((res && res.error) || 'Could not link MS Project XML file.', 'error');
+            return;
+          }
+          uiState.overlay = null;
+          render();
+          showDialogFeedback(`Linked "${f.name}" (Read-Only, ${res.taskCount} tasks). Click Reload XML when the source file updates.`, 'success');
+        } catch (err) {
+          showDialogFeedback((err && err.message) || 'Could not link MS Project XML file.', 'error');
         } finally {
           el.value = '';
         }
@@ -2067,6 +2291,7 @@
       const field = el.getAttribute && el.getAttribute('data-gt-field');
       const tid = el.getAttribute && el.getAttribute('data-task-id');
       if (!field || !tid) return;
+      if (isActiveGanttReadOnly()) return;
       const task = S.activeDoc.tasks.find(t => t.id === tid);
       if (!task) return;
 
@@ -2076,6 +2301,14 @@
         const prev = task.percentComplete;
         task.percentComplete = el.checked ? 100 : 0;
         if (prev !== task.percentComplete) fieldDetails.push({ field: '% Complete', before: `${prev}%`, after: `${task.percentComplete}%` });
+      } else if (field === 'manualCritical') {
+        const st = S.activeScheduled && S.activeScheduled.byId && S.activeScheduled.byId.get(tid);
+        const prevCrit = Boolean(st && st.isCritical);
+        const nextCrit = Boolean(el.checked);
+        const autoCrit = Boolean(st && st.autoCritical);
+        if (nextCrit === autoCrit) delete task.manualCritical;
+        else task.manualCritical = nextCrit;
+        if (prevCrit !== nextCrit) fieldDetails.push({ field: 'Critical', before: prevCrit ? 'Critical' : 'Normal', after: nextCrit ? 'Critical' : 'Normal' });
       } else if (field === 'name') {
         const prev = task.name;
         task.name = String(el.value || '').trim() || 'Untitled Task';
@@ -2150,6 +2383,7 @@
 
       if (form.id === 'ppGtTaskEditForm') {
         ev.preventDefault();
+        if (isActiveGanttReadOnly()) { uiState.overlay = null; render(); return; }
         const tid = form.getAttribute('data-task-id');
         const task = S.activeDoc.tasks.find(t => t.id === tid);
         if (!task) return;
@@ -2197,6 +2431,14 @@
         }
         const syncCb = form.querySelector('input[name="syncToRoadmap"]');
         if (syncCb) task.syncToRoadmap = Boolean(syncCb.checked);
+        const critCb = form.querySelector('input[name="manualCritical"]');
+        if (critCb && !critCb.disabled) {
+          const stNow = C.state.activeScheduled && C.state.activeScheduled.byId && C.state.activeScheduled.byId.get(task.id);
+          const autoCrit = Boolean(stNow && stNow.autoCritical);
+          const nextCrit = Boolean(critCb.checked);
+          if (nextCrit === autoCrit) delete task.manualCritical;
+          else task.manualCritical = nextCrit;
+        }
         const deptSel = form.querySelector('select[name="deptId"]');
         if (deptSel) task.deptId = String(deptSel.value || '').trim();
         task.notes = String(fd.get('notes') || '').trim();
@@ -2437,6 +2679,53 @@
     render();
   }
 
+  async function openMasterGanttModal() {
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
+      C.toast('Projects or Setup & Data permission is required to open the Master Gantt.', 'warning');
+      return;
+    }
+    if (!C.isGanttModuleEnabled()) {
+      C.toast('The Gantt Schedule module is currently disabled by an Administrator.', 'info');
+      return;
+    }
+    uiState.selectedId = '';
+    uiState.selectedIds = new Set();
+    uiState.lastSelectedId = '';
+    uiState.overlay = null;
+    uiState.masterUserExpanded = new Set();
+    const built = typeof C.openMasterSession === 'function' ? C.openMasterSession(null) : null;
+    uiState.masterCollapsed = new Set(
+      ((built && built.doc && Array.isArray(built.doc.tasks)) ? built.doc.tasks : [])
+        .filter(t => t && t.collapsed)
+        .map(t => t.id)
+    );
+    const dlg = ensureDialog();
+    if (!dlg) return;
+    render();
+    if (typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute('open', 'open');
+    }
+    if (typeof C.pollLinkedXmlFiles === 'function') C.pollLinkedXmlFiles({ force: false }).catch(() => {});
+    if (typeof C.pollFolderBackground === 'function') {
+      C.pollFolderBackground({ force: false, minIntervalMs: 3000 }).then(() => {
+        if (isDialogOpen() && typeof C.isMasterActive === 'function' && C.isMasterActive()) {
+          const curCache = C.getCache ? C.getCache() : {};
+          const userExp = uiState.masterUserExpanded instanceof Set ? uiState.masterUserExpanded : new Set();
+          if (!(uiState.masterCollapsed instanceof Set)) uiState.masterCollapsed = new Set();
+          Object.keys(curCache || {}).forEach(pid => {
+            const rid = `master_proj__${pid}`;
+            if (!userExp.has(rid)) uiState.masterCollapsed.add(rid);
+          });
+          C.refreshMasterSession(uiState.masterCollapsed);
+          render();
+        }
+      }).catch(() => {});
+    }
+  }
+
   /* ---------- Host Integration: Projects Table, Folder Sync Bar & Admin Settings Toggle ---------- */
   function refreshProjectsSyncBar() {
     if (typeof document === 'undefined') return;
@@ -2444,17 +2733,27 @@
     const panel = document.getElementById('subtab-projects');
     const mountTarget = sidecarHost || panel;
     const existing = document.getElementById('ppGanttProjectsSyncBar');
+    const bannerHost = document.getElementById('ppMasterGanttBannerHost');
     if (!C.isGanttModuleEnabled()) {
       if (existing) existing.remove();
+      if (bannerHost) bannerHost.innerHTML = '';
       if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
       return;
     }
     if (!mountTarget || typeof mountTarget.insertBefore !== 'function' || typeof C.getFolderSyncSummary !== 'function') return;
     const info = C.getFolderSyncSummary();
-    if (!info.supported) {
-      if (existing) existing.remove();
-      if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
-      return;
+    const cache = C.getCache ? C.getCache() : {};
+    const availCount = ((C.getDb() && C.getDb().projects) || []).filter(p => p && !p.archived && cache[p.id] && Array.isArray(cache[p.id].tasks) && cache[p.id].tasks.length > 0).length;
+    if (bannerHost) {
+      const countLbl = availCount > 0 ? ` (${availCount} project schedule${availCount === 1 ? '' : 's'})` : '';
+      bannerHost.innerHTML = `<button type="button" id="ppMasterGanttBannerBtn" data-gantt-bar-act="open-master" title="Open Automatic Master Gantt built from all available project Gantts" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"><svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h10M7 12h12M5 18h8" /></svg><span>Open Automatic Master Gantt${countLbl}</span></button>`;
+      if (!bannerHost.__ppMasterWired) {
+        bannerHost.__ppMasterWired = true;
+        bannerHost.addEventListener('click', (e) => {
+          const btn = e.target && e.target.closest ? e.target.closest('button[data-gantt-bar-act="open-master"]') : null;
+          if (btn) openMasterGanttModal().catch(() => {});
+        });
+      }
     }
     V.injectStyles();
     let bar = existing;
@@ -2471,7 +2770,7 @@
     }
     let dotColor = '#94a3b8';
     let textHtml = '<strong>Gantt Folder Sync:</strong> Local browser cache';
-    let actionsHtml = '<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gantt-bar-act="link">Link Gantt Folder</button>';
+    let actionsHtml = info.supported ? '<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gantt-bar-act="link">Link Gantt Folder</button>' : '';
     if (info.connected) {
       dotColor = '#10b981';
       textHtml = `<strong>Gantt Auto-Sync:</strong> <span>${V.esc(info.folderName || 'Shared Folder')}</span> <span style="opacity:.72">(syncing automatically)</span>`;
@@ -2484,6 +2783,8 @@
       dotColor = '#6366f1';
       textHtml = `<strong>Team Gantt Folder:</strong> <span>${V.esc(info.dbFolderName)}</span> <span style="opacity:.78">&mdash; link folder on this device to auto-sync</span>`;
       actionsHtml = '<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gantt-bar-act="link">Link Gantt Folder</button>';
+    } else if (!info.supported) {
+      textHtml = '<strong>Gantt Schedules:</strong> Local browser cache';
     }
     bar.innerHTML = `<div style="display:flex;align-items:center;gap:.45rem;min-width:0;flex-wrap:wrap"><span class="pp-gt-syncbar-dot" style="background:${dotColor}" aria-hidden="true"></span><span>${textHtml}</span></div><div style="display:flex;align-items:center;gap:.35rem;flex-shrink:0">${actionsHtml}</div>`;
     if (!bar.__ppWired) {
@@ -2492,7 +2793,8 @@
         const btn = e.target && e.target.closest ? e.target.closest('button[data-gantt-bar-act]') : null;
         if (!btn) return;
         const act = btn.getAttribute('data-gantt-bar-act');
-        if (act === 'reconnect') C.reconnectFolder().catch(() => {});
+        if (act === 'open-master') openMasterGanttModal().catch(() => {});
+        else if (act === 'reconnect') C.reconnectFolder().catch(() => {});
         else if (act === 'link') C.linkFolder().catch(() => {});
         else if (act === 'sync') C.pollFolderBackground({ force: true, notify: true }).catch(() => {});
       });
@@ -2524,10 +2826,12 @@
       const cell = editBtn.closest('td');
       if (!cell) return;
       const count = C.getTaskCount(projId);
+      const isXmlLinked = typeof C.isProjectXmlLinked === 'function' && C.isProjectXmlLinked(projId);
       const isPhone = typeof ppIsSmallMobileScreen === 'function' && ppIsSmallMobileScreen();
-      const label = isPhone
+      const baseLabel = isPhone
         ? (count > 0 ? `Gantt PDF (${count})` : 'Gantt PDF')
         : (count > 0 ? `Gantt (${count})` : 'Gantt');
+      const label = isXmlLinked ? `${baseLabel} · XML` : baseLabel;
       const project = C.getProject(projId);
       let btn = cell.querySelector(`button[data-pp-gantt-btn="${cssEsc(projId)}"]`);
       if (!btn) {
@@ -2624,6 +2928,7 @@
   /* ---------- Host Hooks ---------- */
   C.state.hooks.rerender = render;
   C.state.hooks.onStatus = refreshStatus;
+  C.state.hooks.onNotify = (msg, tone) => showDialogFeedback(msg, tone);
   C.state.hooks.isDialogOpen = isDialogOpen;
   C.state.hooks.onBadges = refreshProjectsTableBadges;
 
@@ -2674,7 +2979,7 @@
     const nativeUpdateEncBadges = updateSyncEncryptionBadges;
     updateSyncEncryptionBadges = function (...args) {
       const res = nativeUpdateEncBadges.apply(this, args);
-      if (isDialogOpen()) render();
+      if (isDialogOpen()) refreshEncryptionBadge();
       refreshProjectsTableBadges();
       const curPass = (typeof C.getSessionPassphrase === 'function')
         ? C.getSessionPassphrase()
@@ -2714,6 +3019,7 @@
   }
 
   globalThis.openProjectGanttModal = openProjectGanttModal;
+  globalThis.openMasterGanttModal = openMasterGanttModal;
   if (typeof window !== 'undefined') {
     window.ppFlushGanttBeforeLock = () => C.flushBeforeLock();
     window.ppClearGanttMemoryAndStopSync = () => {
@@ -2744,6 +3050,9 @@
       uiState,
       fitAllGantt,
       openTaskEditorById,
+      openMasterGanttModal,
+      updateTaskEditComputedPreview,
+      isActiveGanttReadOnly,
       syncAutoDrivingForPinnedSchedule,
       collectHealthRows: (db) => (G.health ? G.health.collectGanttHealthRows(db) : []),
       encFormat,
@@ -2751,7 +3060,7 @@
     };
   }
 
-  G.ui = { open: openProjectGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle, exportFullPdfDirect };
+  G.ui = { open: openProjectGanttModal, openMaster: openMasterGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle, exportFullPdfDirect };
   G.activated = true;
 
   if (!globalThis.__PP_TEST_MODE__) {

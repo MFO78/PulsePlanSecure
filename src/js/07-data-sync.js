@@ -2632,8 +2632,12 @@
         document.getElementById('externalUpdateBanner')?.classList.add('hidden');
         updateSyncStatusUI('synced');
         if (autoMergedFrom) {
-          renderAll();
-          showToast(`Auto-merged your edit with latest update from ${autoMergedFrom.by} (Rev ${autoMergedFrom.rev})`, 'info');
+          const runAutoMergeRender = () => {
+            renderAll();
+            showToast(`Auto-merged your edit with latest update from ${autoMergedFrom.by} (Rev ${autoMergedFrom.rev})`, 'info');
+          };
+          if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(runAutoMergeRender);
+          else runAutoMergeRender();
         } else if (ui.activeTab === 'sync') {
           renderSyncTab();
         }
@@ -2760,12 +2764,21 @@
 
           if (ui.autoReloadFromFile && !ui.whatIfMode) {
             if (isSavingToFile || isReloadingFromFile || saveDebounceTimer || saveQueued) return;
-            if (isModalOpen()) {
+            const hasActiveEdit = typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing();
+            const hasOpenDialog = Boolean(typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('dialog[open]'));
+            if (isModalOpen() || hasActiveEdit || hasOpenDialog) {
               pendingAutoReload = true;
               const who = parsed.meta?.lastModifiedBy || 'a teammate';
               const msgEl = document.getElementById('externalUpdateMsg');
-              if (msgEl) msgEl.textContent = `New update from ${who} will auto-load when you close this dialog.`;
+              if (msgEl) msgEl.textContent = `New update from ${who} will auto-load when you finish editing.`;
               document.getElementById('externalUpdateBanner')?.classList.remove('hidden');
+              if (hasActiveEdit && typeof ppDeferUntilEditingEnds === 'function') {
+                ppDeferUntilEditingEnds(() => {
+                  if (pendingAutoReload && !isModalOpen() && !(typeof document !== 'undefined' && document.querySelector && document.querySelector('dialog[open]'))) {
+                    checkExternalFileUpdates();
+                  }
+                });
+              }
               return;
             }
             const localSnap = cloneSyncSnapshot(liveDB);

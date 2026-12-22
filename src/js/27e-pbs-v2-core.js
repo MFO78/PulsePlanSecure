@@ -889,11 +889,15 @@
               S.conflictRemoteDoc = (await D().decodePbsFromText(rawText, getProject(S.activeProjectId), undefined, getUserName(), { silentPrompt: true })).doc;
             } catch (_e) {}
             setSyncStatus('Conflict detected \u2014 auto-save paused', 'warn');
-            S.hooks.rerender();
+            const pbsDlg = typeof document !== 'undefined' ? document.getElementById('ppPbsDialog') : null;
+            if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), pbsDlg);
+            else S.hooks.rerender();
             return;
           } else if (await syncFromFolder({ silentMissing: true, silentErrors: true })) {
             toast('PBS updated from shared folder.', 'info');
-            S.hooks.rerender();
+            const pbsDlg = typeof document !== 'undefined' ? document.getElementById('ppPbsDialog') : null;
+            if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), pbsDlg);
+            else S.hooks.rerender();
           }
         }
       }

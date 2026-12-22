@@ -93,7 +93,7 @@
       .pp-gt-splitter { cursor: col-resize; background: var(--border-subtle, #cbd5e1); transition: background-color 120ms; position: relative; }
       .pp-gt-splitter:hover, .pp-gt-splitter.is-dragging { background: #0d9488; }
       .pp-gt-tl-pane { overflow: auto; position: relative; background: var(--surface-card, #ffffff); user-select: none; min-width: 0; }
-      table.pp-gt-table { width: 100%; min-width: 590px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--gt-font-sz, 11.5px); font-variant-numeric: tabular-nums; }
+      table.pp-gt-table { width: 100%; min-width: 630px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--gt-font-sz, 11.5px); font-variant-numeric: tabular-nums; }
       table.pp-gt-table thead th { position: sticky; top: 0; z-index: 6; box-sizing: border-box; height: ${HEADER_H}px; padding: 0 6px; background: var(--surface-subtle, #e2e8f0); border-bottom: 1.5px solid var(--border-subtle, #94a3b8); border-right: 1px solid var(--border-subtle, #cbd5e1); font-size: 10.5px; font-weight: 700; color: #1e293b; text-align: left; white-space: nowrap; overflow: visible; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
       table.pp-gt-table tbody tr { height: var(--gt-row-h, ${ROW_H}px); max-height: var(--gt-row-h, ${ROW_H}px); transition: background-color 80ms; }
       table.pp-gt-table tbody tr:nth-child(even) { background: rgba(241,245,249,.68); }
@@ -128,6 +128,12 @@
       .pp-gt-fit-done { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 999px; background: transparent; cursor: pointer; flex-shrink: 0; }
       .pp-gt-fit-done.is-on { background: #059669; border-color: #059669; }
       .pp-gt-fit-done.is-dis { opacity: .35; cursor: default; }
+      .pp-gt-crit-cb { accent-color: #e11d48; cursor: pointer; }
+      .pp-gt-crit-cb.is-manual { outline: 1.5px solid #e11d48; outline-offset: 1px; border-radius: 2px; }
+      .pp-gt-fit-crit { display: inline-flex; align-items: center; justify-content: center; width: var(--gt-fit-box-sz, 10px); height: var(--gt-fit-box-sz, 10px); border: 1px solid #94a3b8; border-radius: 3px; background: transparent; cursor: pointer; flex-shrink: 0; }
+      .pp-gt-fit-crit.is-on { background: #e11d48; border-color: #e11d48; }
+      .pp-gt-fit-crit.is-dis { opacity: .35; cursor: default; }
+      .pp-gt-bar-ro { cursor: pointer; }
       .pp-gt-fit-caret { width: var(--gt-caret-sz, 12px); height: var(--gt-fit-box-sz, 10px); padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; color: #475569; flex-shrink: 0; font-size: var(--gt-caret-font, 9px); line-height: 1; }
       html.dark .pp-gt-fit-chk, body.dark .pp-gt-fit-chk { background: #0f172a; border-color: #64748b; }
       html.dark .pp-gt-fit-done, body.dark .pp-gt-fit-done { border-color: #64748b; }
@@ -639,13 +645,14 @@
         const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
         const lblX = flipLeft ? (cx - msR - 6) : (cx + msR + 7);
         const anchorAttr = flipLeft ? ' text-anchor="end"' : '';
+        const isRoTl = Boolean(uiState && uiState._isReadOnly);
         bars.push(`
-          <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
+          <g class="${isRoTl ? 'pp-gt-bar-ro' : 'pp-gt-bar-group'}" ${isRoTl ? '' : 'data-gantt-drag="move" '}data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
             <polygon class="pp-gt-ms-diamond" points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
             ${r.syncToRoadmap !== false && rowH >= 10 ? `<circle cx="${(cx + msR + 1).toFixed(1)}" cy="${(cy - msR + 1).toFixed(1)}" r="2.4" fill="#0d9488" />` : ''}
-            <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
+            ${isRoTl ? '' : `<circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(cx + msR + 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />`}
             <text x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="700" fill="${lblText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${slipBadge}</text>
           </g>`);
       } else if (r.isSummary) {
@@ -700,14 +707,15 @@
         const flipLeft = rightRoom < 70 && leftRoom > rightRoom;
         const lblX = flipLeft ? (x0 - 8) : (x0 + bw + 10);
         const anchorAttr = flipLeft ? ' text-anchor="end"' : '';
+        const isRoTl = Boolean(uiState && uiState._isReadOnly);
         bars.push(`
-          <g class="pp-gt-bar-group" data-gantt-drag="move" data-task-id="${esc(r.id)}">
+          <g class="${isRoTl ? 'pp-gt-bar-ro' : 'pp-gt-bar-group'}" ${isRoTl ? '' : 'data-gantt-drag="move" '}data-task-id="${esc(r.id)}">
             <title>${esc(tip)}</title>
             ${baselineSvg}
             <rect x="${x0.toFixed(1)}" y="${barTop}" width="${bw.toFixed(1)}" height="${barH}" rx="${barRx}" class="pp-gt-bar-main" fill="${bgCol}" stroke="${brCol}" stroke-width="${brW}"${barDash} />
             ${pw > 0 ? `<rect x="${x0.toFixed(1)}" y="${barTop}" width="${Math.max(4, pw).toFixed(1)}" height="${barH}" rx="${pwRx}" class="pp-gt-bar-prog" fill="${fgCol}" />` : ''}
-            <rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />
-            <circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />
+            ${isRoTl ? '' : `<rect class="pp-gt-resize-handle" data-gantt-drag="resize" data-task-id="${esc(r.id)}" x="${(x0 + bw - 6).toFixed(1)}" y="${barTop}" width="7" height="${barH}" rx="2" />`}
+            ${isRoTl ? '' : `<circle class="pp-gt-link-dot" data-gantt-link-from="${esc(r.id)}" cx="${(x0 + bw + 4).toFixed(1)}" cy="${(barTop + barH / 2).toFixed(1)}" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2" />`}
             <text class="pp-gt-bar-label" x="${lblX.toFixed(1)}" y="${(cy + lblDy).toFixed(1)}" font-size="${lblFont}" font-weight="600" fill="${subText}" ${lblHalo}${anchorAttr}>${esc(r.name)}${r.percentComplete > 0 ? ` (${r.percentComplete}%)` : ''}${slipBadge}</text>
           </g>`);
       }
@@ -818,6 +826,9 @@
               <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600;cursor:pointer">
                 <input type="checkbox" name="isMilestone" ${t.isMilestone ? 'checked' : ''} ${st.isSummary ? 'disabled' : ''} /> Milestone (diamond)
               </label>
+              <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600;cursor:pointer;color:#be123c" title="Override automatic CPM critical-path status for this task">
+                <input type="checkbox" name="manualCritical" ${st.isCritical ? 'checked' : ''} ${st.isSummary || st.isCompleted ? 'disabled' : ''} style="accent-color:#e11d48" /> Critical Task${st.isManualCritical ? ' (manual)' : ''}
+              </label>
               <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600;cursor:pointer">
                 <input type="checkbox" name="syncToRoadmap" ${t.syncToRoadmap !== false ? 'checked' : ''} /> Sync Milestone to Project Roadmap
               </label>
@@ -826,8 +837,8 @@
               <label for="gtEdNotes">Notes</label>
               <textarea id="gtEdNotes" name="notes" rows="2">${esc(t.notes || '')}</textarea>
             </div>
-            <div style="font-size:11px;color:#64748b">
-              Computed: <strong>${esc(st.start)}</strong> &rarr; <strong>${esc(st.finish)}</strong> &middot; Total Float: <strong>${st.totalFloat}d</strong>${st.isCritical ? ' &middot; <strong style="color:#e11d48">Critical Path</strong>' : ''}
+            <div id="gtEdComputedRow" style="font-size:11px;color:#64748b">
+              Computed: <strong id="gtEdComputedStart">${esc(st.start)}</strong> &rarr; <strong id="gtEdComputedFinish">${esc(st.finish)}</strong> &middot; Total Float: <strong id="gtEdComputedFloat">${st.totalFloat}d</strong><span id="gtEdComputedCrit">${st.isCritical ? ' &middot; <strong style="color:#e11d48">Critical Path</strong>' : ''}</span>
             </div>
             <div style="display:flex;justify-content:flex-end;gap:.45rem">
               <button type="button" class="pp-gt-btn" data-gt-act="close-overlay">Cancel</button>
@@ -849,7 +860,7 @@
             <p style="margin:0;font-size:11.5px;color:#64748b">
               Export from Microsoft Project via <strong>File &rarr; Save As &rarr; XML Format (.xml)</strong>. Imports WBS hierarchy, durations, working-day calendars/holidays, predecessors (FS/SS/FF/SF + lag), constraints, resource/department assignments, baselines, % complete, and milestones. Use <strong>Export MS Project</strong> in the toolbar to save back to Microsoft Project.
             </p>
-            <div style="display:flex;gap:.5rem;align-items:center">
+            <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
               <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="pick-xml">Choose MS Project XML File</button>
               <span style="font-size:11.5px;font-weight:600">${p ? esc(ov.fileName) : 'No file selected'}</span>
             </div>
@@ -874,6 +885,32 @@
             <div style="display:flex;justify-content:flex-end;gap:.45rem">
               <button type="button" class="pp-gt-btn" data-gt-act="close-overlay">Cancel</button>
               ${p ? `<button type="submit" class="pp-gt-btn pp-gt-btn-primary">Import Schedule</button>` : ''}
+            </div>
+          </form>
+        </div>`;
+    }
+
+    if (ov.type === 'link-xml') {
+      return `
+        <div class="pp-gt-overlay" data-gt-overlay-bg="1">
+          <form id="ppGtLinkXmlForm" class="pp-gt-modal-card">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <h3 style="margin:0;font-size:14px;font-weight:800">Link External MS Project XML (Live Read-Only)</h3>
+              <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="close-overlay">&times;</button>
+            </div>
+            <p style="margin:0;font-size:11.5px;color:#64748b;line-height:1.5">
+              Connect this project&rsquo;s Gantt directly to an external Microsoft Project <code class="font-mono">.xml</code> file exported via <strong>File &rarr; Save As &rarr; XML Format (.xml)</strong>.
+            </p>
+            <ul style="margin:0;padding-left:1.1rem;font-size:11.5px;color:#475569;line-height:1.55;display:flex;flex-direction:column;gap:.25rem">
+              <li><strong>Automatic updates:</strong> When the external XML file changes on disk, this Gantt automatically refreshes (live file monitoring in desktop Chrome/Edge; one-click <strong>Reload XML</strong> in other browsers).</li>
+              <li><strong>Read-only while linked:</strong> Direct edits to this Gantt are disabled while linked because modifications are driven externally by the XML file. Click <strong>Unlink XML</strong> in the banner anytime to make the schedule editable again.</li>
+            </ul>
+            <label style="display:inline-flex;align-items:center;gap:.4rem;font-weight:600;font-size:11.5px">
+              <input type="checkbox" id="ppGtLinkXmlSyncRoadmap" ${ov.syncRoadmap !== false ? 'checked' : ''} /> Sync linked milestones to Project Roadmap (<code>db.milestones</code>)
+            </label>
+            <div style="display:flex;justify-content:flex-end;gap:.45rem">
+              <button type="button" class="pp-gt-btn" data-gt-act="close-overlay">Cancel</button>
+              <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="link-xml">Choose XML File to Link</button>
             </div>
           </form>
         </div>`;
@@ -1120,10 +1157,13 @@
     const scale = resolveTimelineScale(scheduled, visibleRows, uiState, ctx.timelineWidth || 720);
     const effectiveRowH = resolveRowHeight(visibleRows, uiState, ctx.timelineHeight || 520);
     const isCompactFit = Boolean(uiState && uiState.fitAll && effectiveRowH <= 18);
+    const isMaster = Boolean(ctx.isMaster);
+    const xmlLink = ctx.xmlLinkInfo || { enabled: false };
+    const isReadOnly = Boolean(ctx.isReadOnly || isMaster || xmlLink.enabled);
     const driveTrace = resolveActiveDrivingTrace(scheduled, uiState, selectedId);
     const drivingIds = driveTrace.nodeIds;
     const drivingTargetLabel = driveTrace.targetLabel;
-    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, { ...uiState, _effectiveRowH: effectiveRowH, _selectedId: selectedId, _selectedIds: selectedIds }, scheduled.calendar, deptMap, driveTrace);
+    const svgHtml = buildTimelineSvg(scheduled, visibleRows, scale, { ...uiState, _effectiveRowH: effectiveRowH, _selectedId: selectedId, _selectedIds: selectedIds, _isReadOnly: isReadOnly }, scheduled.calendar, deptMap, driveTrace);
 
     const statusBadgeCls = syncTone === 'ok' ? 'pp-gt-badge pp-gt-badge-ok'
       : (syncTone === 'warn' ? 'pp-gt-badge pp-gt-badge-warn'
@@ -1132,13 +1172,16 @@
     const calBadgeCount = (calInfo.shutdownWeeks?.length || 0) + (calInfo.companyHolidayDates?.size || 0) + (calInfo.projectHolidays?.size || 0) + (calInfo.partialHolidayWeeks?.length || 0);
 
     const rowsHtml = visibleRows.length === 0
-      ? `<tr><td colspan="8" style="text-align:center;color:#64748b;padding:2rem">
-          <div style="margin-bottom:.65rem;font-weight:700">No tasks visible yet</div>
-          <div style="display:flex;justify-content:center;gap:.45rem;flex-wrap:wrap">
+      ? `<tr><td colspan="9" style="text-align:center;color:#64748b;padding:2rem">
+          <div style="margin-bottom:.65rem;font-weight:700">${isMaster ? 'No project Gantt schedules available yet' : 'No tasks visible yet'}</div>
+          ${isMaster
+            ? `<div style="font-size:11.5px;color:#64748b">Open any project in <strong>Projects &rarr; Portfolio</strong> and create or link a Gantt schedule to populate the automatic Master Gantt.</div>`
+            : (isReadOnly ? '' : `<div style="display:flex;justify-content:center;gap:.45rem;flex-wrap:wrap">
             <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="add-task">+ Add First Task</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml">Import MS Project XML</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-teal-soft" data-gt-act="open-link-xml">Link XML (Live Read-Only)</button>
             <button type="button" class="pp-gt-btn" data-gt-act="pull-ms">Pull Roadmap Milestones</button>
-          </div>
+          </div>`)}
         </td></tr>`
       : visibleRows.map(r => {
           const isSel = r.id === selectedId || selectedIds.has(r.id);
@@ -1151,25 +1194,37 @@
             r.isCompleted ? 'pp-gt-row-done' : '',
           ].filter(Boolean).join(' ');
           const pad = Math.min(isCompactFit ? 32 : 54, (r.depth || 0) * (isCompactFit ? 8 : 14));
+          const critLocked = r.isSummary || r.isCompleted || isReadOnly;
+          const critTip = r.isSummary
+            ? 'Critical status rolled up from subtasks'
+            : (r.isCompleted
+                ? 'Completed task'
+                : (isReadOnly
+                    ? (r.isCritical ? 'Critical task' : 'Not critical')
+                    : (r.isManualCritical
+                        ? `Manually marked ${r.isCritical ? 'Critical' : 'Not Critical'} (auto CPM: ${r.autoCritical ? 'Critical' : 'Not Critical'}) — click to toggle`
+                        : `Auto CPM: ${r.isCritical ? 'Critical' : 'Not Critical'} (float ${r.totalFloat}d) — click to toggle manually`)));
           if (isCompactFit) {
-            const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''} (Click Edit or double-click row to modify task & dates)`;
+            const rowTip = `#${r.rowNum} ${r.name} | ${r.durationDays}d | ${r.start} -> ${r.finish} | ${r.percentComplete}%${r.predecessorText ? ` | Pred: ${r.predecessorText}` : ''}${isReadOnly ? (isMaster ? ' (Double-click to open source project Gantt)' : ' (Read-only)') : ' (Click Edit or double-click row to modify task & dates)'}`;
             const showExtra = effectiveRowH > 9;
             return `
             <tr class="${cls}" data-task-id="${esc(r.id)}" title="${esc(rowTip)}">
-              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-chk ${isChecked ? 'is-on' : ''}" data-gt-sel-row="${esc(r.id)}" role="checkbox" aria-checked="${isChecked ? 'true' : 'false'}" title="Select row ${r.rowNum}"></span></div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-chk ${isChecked ? 'is-on' : ''}" ${isReadOnly ? 'style="opacity:.35;cursor:default"' : `data-gt-sel-row="${esc(r.id)}"`} role="checkbox" aria-checked="${isChecked ? 'true' : 'false'}" title="Select row ${r.rowNum}"></span></div></td>
               <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c" style="color:#64748b;font-weight:700">${r.rowNum}</div></td>
-              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-done ${r.isCompleted ? 'is-on' : ''} ${r.isSummary ? 'is-dis' : ''}" ${r.isSummary ? '' : `data-gt-act="toggle-done" data-task-id="${esc(r.id)}"`} title="${r.isSummary ? 'Summary' : (r.isCompleted ? 'Completed' : 'Mark 100% completed')}"></span></div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-done ${r.isCompleted ? 'is-on' : ''} ${r.isSummary || isReadOnly ? 'is-dis' : ''}" ${r.isSummary || isReadOnly ? '' : `data-gt-act="toggle-done" data-task-id="${esc(r.id)}"`} title="${r.isSummary ? 'Summary' : (r.isCompleted ? 'Completed' : 'Mark 100% completed')}"></span></div></td>
+              <td><div class="pp-gt-fit-cell pp-gt-fit-cell-c"><span class="pp-gt-fit-crit ${r.isCritical ? 'is-on' : ''} ${critLocked ? 'is-dis' : ''}" ${critLocked ? '' : `data-gt-act="toggle-critical" data-task-id="${esc(r.id)}"`} title="${esc(critTip)}"></span></div></td>
               <td>
                 <div class="pp-gt-fit-cell" style="padding-left:${pad}px">
                   ${r.isSummary
                     ? `<button type="button" class="pp-gt-fit-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
                     : `<span style="width:var(--gt-caret-sz,12px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
+                  ${r.isProjectRoot && r.projectColor ? `<span style="width:6px;height:6px;border-radius:999px;background:${esc(r.projectColor)};flex-shrink:0"></span>` : ''}
                   ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
                   ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path"></span>` : ''}
-                  ${!r.isSummary && (r.constraintType === 'MSO' || r.constraintType === 'SNET') ? `<button type="button" class="pp-gt-fit-pin" data-gt-act="clear-constraint" data-task-id="${esc(r.id)}" title="Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — click to reset to ASAP">PIN</button>` : ''}
+                  ${!isReadOnly && !r.isSummary && (r.constraintType === 'MSO' || r.constraintType === 'SNET') ? `<button type="button" class="pp-gt-fit-pin" data-gt-act="clear-constraint" data-task-id="${esc(r.id)}" title="Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — click to reset to ASAP">PIN</button>` : ''}
                   ${showExtra && !r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}">${esc(deptMap[r.deptId].code)}</span>` : ''}
                   <span class="pp-gt-fit-txt" style="${r.isSummary ? 'font-weight:800' : ''}">${esc(r.name)}</span>
-                  <button type="button" class="pp-gt-fit-edit" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task, duration, dates &amp; predecessors">&#9998;</button>
+                  ${r.isProjectRoot && r.sourceProjectId ? `<button type="button" class="pp-gt-fit-edit" data-gt-act="open-source-project" data-source-project-id="${esc(r.sourceProjectId)}" title="Open source project Gantt">&#8599;</button>` : (isReadOnly ? '' : `<button type="button" class="pp-gt-fit-edit" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task, duration, dates &amp; predecessors">&#9998;</button>`)}
                 </div>
               </td>
               <td><div class="pp-gt-fit-cell pp-gt-fit-cell-r">${r.durationDays}d</div></td>
@@ -1181,38 +1236,53 @@
           return `
             <tr class="${cls}" data-task-id="${esc(r.id)}">
               <td style="text-align:center">
-                <input type="checkbox" data-gt-sel-row="${esc(r.id)}" ${isChecked ? 'checked' : ''} aria-label="Select row ${r.rowNum}" title="Select row for bulk delete (Shift+click for range)" />
+                <input type="checkbox" data-gt-sel-row="${esc(r.id)}" ${isChecked ? 'checked' : ''} ${isReadOnly ? 'disabled' : ''} aria-label="Select row ${r.rowNum}" title="Select row for bulk delete (Shift+click for range)" />
               </td>
               <td style="text-align:center;color:#64748b;font-weight:700">${r.rowNum}</td>
               <td style="text-align:center">
-                <input type="checkbox" data-gt-field="done" data-task-id="${esc(r.id)}" ${r.isCompleted ? 'checked' : ''} ${r.isSummary ? 'disabled' : ''} title="Mark 100% completed" />
+                <input type="checkbox" data-gt-field="done" data-task-id="${esc(r.id)}" ${r.isCompleted ? 'checked' : ''} ${r.isSummary || isReadOnly ? 'disabled' : ''} title="Mark 100% completed" />
+              </td>
+              <td style="text-align:center">
+                <input type="checkbox" class="pp-gt-crit-cb ${r.isManualCritical ? 'is-manual' : ''}" data-gt-field="manualCritical" data-task-id="${esc(r.id)}" ${r.isCritical ? 'checked' : ''} ${critLocked ? 'disabled' : ''} aria-label="Critical task: ${esc(r.name)}" title="${esc(critTip)}" />
               </td>
               <td>
                 <div class="pp-gt-name-wrap" style="padding-left:${pad}px">
                   ${r.isSummary
                     ? `<button type="button" class="pp-gt-caret" data-gt-act="toggle-collapse" data-task-id="${esc(r.id)}" aria-expanded="${!r.collapsed}" title="${r.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}">${r.collapsed ? '&#9656;' : '&#9662;'}</button>`
                     : `<span style="width:var(--gt-caret-sz,20px);flex-shrink:0;text-align:center;line-height:1">${r.isMilestone ? `<span class="pp-gt-ms-icon" title="Milestone">&#9670;</span>` : ''}</span>`}
+                  ${r.isProjectRoot && r.projectColor ? `<span style="width:8px;height:8px;border-radius:999px;background:${esc(r.projectColor)};flex-shrink:0" title="Project"></span>` : ''}
                   ${uiState.showCritical && r.isCritical ? `<span class="pp-gt-crit-dot" title="Critical Path"></span>` : ''}
                   ${uiState.showDriving && !r.isCompleted && drivingIds.has(r.id) && !(uiState.showCritical && r.isCritical) ? `<span class="pp-gt-drive-dot" title="On Driving Path${drivingTargetLabel ? ` to ${esc(drivingTargetLabel)}` : ''}"></span>` : ''}
                   ${r.hasCycleWarning ? `<span class="pp-gt-badge pp-gt-badge-crit" style="padding:0 4px;font-size:9px" title="Cyclic predecessor detected — click to inspect">&#9888;</span>` : ''}
-                  ${!r.isSummary && (r.constraintType === 'MSO' || r.constraintType === 'SNET') ? `<button type="button" class="pp-gt-pin-btn" data-gt-act="clear-constraint" data-task-id="${esc(r.id)}" title="Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — click to reset to ASAP">PIN</button>` : ''}
+                  ${!isReadOnly && !r.isSummary && (r.constraintType === 'MSO' || r.constraintType === 'SNET') ? `<button type="button" class="pp-gt-pin-btn" data-gt-act="clear-constraint" data-task-id="${esc(r.id)}" title="Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — click to reset to ASAP">PIN</button>` : ''}
+                  ${r.isProjectRoot && r.xmlLinked ? `<span class="pp-gt-badge pp-gt-badge-info" style="padding:0 4px;font-size:9px">XML</span>` : ''}
                   ${!r.isSummary && r.deptId && deptMap[r.deptId] ? `<span class="pp-gt-dept-chip" style="background:${esc(deptMap[r.deptId].color || '#4f46e5')}" title="${esc(deptMap[r.deptId].name)}">${esc(deptMap[r.deptId].code)}</span>` : ''}
-                  <input type="text" class="pp-gt-cell-input" data-gt-field="name" data-task-id="${esc(r.id)}" value="${esc(r.name)}" style="${r.isSummary ? 'font-weight:800' : ''}" />
-                  ${r.isMilestone ? `<button type="button" class="pp-gt-caret" data-gt-act="toggle-roadmap" data-task-id="${esc(r.id)}" title="${r.syncToRoadmap !== false ? 'Synced to Project Roadmap (click to unlink)' : 'Local only (click to sync to Roadmap)'}" style="color:${r.syncToRoadmap !== false ? '#0d9488' : '#94a3b8'}">${r.syncToRoadmap !== false ? '&#9733;' : '&#9734;'}</button>` : ''}
-                  <button type="button" class="pp-gt-caret" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task details, constraints & notes">&#9998;</button>
+                  ${isReadOnly
+                    ? `<span class="pp-gt-fit-txt" style="padding:0 3px;${r.isSummary ? 'font-weight:800' : ''}" title="${esc(r.name)}">${esc(r.name)}</span>`
+                    : `<input type="text" class="pp-gt-cell-input" data-gt-field="name" data-task-id="${esc(r.id)}" value="${esc(r.name)}" style="${r.isSummary ? 'font-weight:800' : ''}" />`}
+                  ${!isReadOnly && r.isMilestone ? `<button type="button" class="pp-gt-caret" data-gt-act="toggle-roadmap" data-task-id="${esc(r.id)}" title="${r.syncToRoadmap !== false ? 'Synced to Project Roadmap (click to unlink)' : 'Local only (click to sync to Roadmap)'}" style="color:${r.syncToRoadmap !== false ? '#0d9488' : '#94a3b8'}">${r.syncToRoadmap !== false ? '&#9733;' : '&#9734;'}</button>` : ''}
+                  ${r.isProjectRoot && r.sourceProjectId
+                    ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" style="padding:0 5px;height:18px;font-size:9.5px" data-gt-act="open-source-project" data-source-project-id="${esc(r.sourceProjectId)}" title="Open editable Gantt for this project">Open &#8599;</button>`
+                    : (isReadOnly ? '' : `<button type="button" class="pp-gt-caret" data-gt-act="edit-task" data-task-id="${esc(r.id)}" title="Edit task details, constraints & notes">&#9998;</button>`)}
                 </div>
               </td>
               <td>
-                <input type="number" min="0" max="999" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="durationDays" data-task-id="${esc(r.id)}" value="${r.durationDays}" ${r.isSummary ? 'disabled' : ''} />
+                ${isReadOnly
+                  ? `<div style="text-align:right;padding:0 3px;color:#475569">${r.durationDays}d</div>`
+                  : `<input type="number" min="0" max="999" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="durationDays" data-task-id="${esc(r.id)}" value="${r.durationDays}" ${r.isSummary ? 'disabled' : ''} />`}
               </td>
-              ${r.isSummary
+              ${r.isSummary || isReadOnly
                 ? `<td style="font-size:10.5px;white-space:nowrap;color:#64748b;text-align:center">${esc(String(r.start || '').slice(2))}</td>`
                 : `<td><input type="date" class="pp-gt-cell-input pp-gt-date-input" data-gt-field="start" data-task-id="${esc(r.id)}" value="${esc(r.start || '')}" aria-label="Start date for ${esc(r.name)}" title="${r.constraintType === 'SNET' || r.constraintType === 'MSO' ? `Pinned (${esc(r.constraintType)} ${esc(r.constraintDate)}) — edit date or clear to reset to ASAP` : 'Edit start date (sets SNET so predecessors are still respected)'}" /></td>`}
               <td>
-                <input type="text" class="pp-gt-cell-input" data-gt-field="preds" data-task-id="${esc(r.id)}" value="${esc(r.predecessorText)}" placeholder="-" title="Predecessors e.g. 2, 3FS+2d, 4SS" />
+                ${isReadOnly
+                  ? `<div style="padding:0 3px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.predecessorText || '-')}</div>`
+                  : `<input type="text" class="pp-gt-cell-input" data-gt-field="preds" data-task-id="${esc(r.id)}" value="${esc(r.predecessorText)}" placeholder="-" title="Predecessors e.g. 2, 3FS+2d, 4SS" />`}
               </td>
               <td>
-                <input type="number" min="0" max="100" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="percentComplete" data-task-id="${esc(r.id)}" value="${r.percentComplete}" ${r.isSummary ? 'disabled' : ''} aria-label="Percent complete for ${esc(r.name)}" />
+                ${isReadOnly
+                  ? `<div style="text-align:right;padding:0 3px;color:#475569">${r.percentComplete}%</div>`
+                  : `<input type="number" min="0" max="100" class="pp-gt-cell-input pp-gt-num-input" data-gt-field="percentComplete" data-task-id="${esc(r.id)}" value="${r.percentComplete}" ${r.isSummary ? 'disabled' : ''} aria-label="Percent complete for ${esc(r.name)}" />`}
               </td>
             </tr>`;
         }).join('');
@@ -1248,7 +1318,9 @@
       <div class="pp-gt-shell">
         <header class="pp-gt-header">
           <div class="pp-gt-title-row">
-            <h2 id="ppGanttTitle" class="pp-gt-title">Gantt Schedule &mdash; [${esc(project.code)}] ${esc(project.name)}</h2>
+            <h2 id="ppGanttTitle" class="pp-gt-title">${isMaster ? `Master Gantt &mdash; All Available Projects (${scheduled.sourceProjectCount || 0})` : `Gantt Schedule &mdash; [${esc(project.code)}] ${esc(project.name)}`}</h2>
+            ${xmlLink.enabled ? `<span class="pp-gt-badge pp-gt-badge-info" title="Modifications are driven externally by XML">XML Linked &middot; Read-Only</span>` : ''}
+            ${isMaster ? `<span class="pp-gt-badge pp-gt-badge-info">Auto-Generated &middot; Read-Only</span>` : ''}
             <span class="pp-gt-badge pp-gt-badge-info" title="Calculated start to finish">${esc(scheduled.projectStart)} &rarr; ${esc(scheduled.projectFinish)} (${scheduled.totalWorkingDays}d)</span>
             <span class="pp-gt-badge pp-gt-badge-ok">${scheduled.overallPercent}% Done</span>
             ${scheduled.criticalCount > 0 ? `<span class="pp-gt-badge pp-gt-badge-crit" title="${(scheduled.byId ? Array.from(scheduled.byId.values()) : []).some(r => !r.isSummary && (r.constraintType === 'SNET' || r.constraintType === 'MSO') && r.isCritical) ? 'Tasks with 0d total float. A pinned (SNET/MSO) date later than predecessors adds slack to upstream tasks — click PIN to reset to ASAP.' : 'Tasks on the zero-float critical path'}">${scheduled.criticalCount} Critical</span>` : ''}
@@ -1261,6 +1333,7 @@
           </div>
           <div class="pp-gt-group">
             <span id="ppGanttSyncBadge" class="${statusBadgeCls}">${esc(syncText)}</span>
+            ${!isMaster ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-teal-soft" data-gt-act="open-master" title="Open Automatic Master Gantt generated from all available project Gantts">Master Gantt</button>` : `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="refresh-master" title="Refresh Master Gantt from all project Gantts">Refresh</button>`}
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="toggle-expand" title="Expand / Restore">${uiState.expanded ? 'Restore' : 'Expand'}</button>
             <button type="button" id="ppGanttCloseBtn" class="pp-gt-btn pp-gt-btn-xs" aria-label="Close Gantt dialog">&times;</button>
           </div>
@@ -1268,6 +1341,7 @@
 
         <div class="pp-gt-toolbar">
           <div class="pp-gt-group">
+            ${!isReadOnly ? `
             <button type="button" class="pp-gt-btn pp-gt-btn-primary" data-gt-act="add-task">+ Task</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-amber-soft" data-gt-act="add-ms">+ Milestone</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-teal-soft" data-gt-act="add-sub" ${selectedId ? '' : 'disabled'}>+ Subtask</button>
@@ -1282,12 +1356,15 @@
             <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px"></span>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="undo" ${canUndo ? '' : 'disabled'} title="Undo (Ctrl+Z)">Undo</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="redo" ${canRedo ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo</button>
+            ` : `
+            ${hasSummaries ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="expand-all" title="Expand all summary phases">Expand All</button><button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="collapse-all" title="Collapse all summary phases">Collapse All</button>` : ''}
+            `}
           </div>
 
           <div class="pp-gt-group">
-            <label style="font-size:10.5px;font-weight:700;color:#64748b">Start
+            ${!isReadOnly ? `<label style="font-size:10.5px;font-weight:700;color:#64748b">Start
               <input type="date" id="ppGtProjStart" value="${esc(doc.projectStart)}" style="margin-left:3px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:.4rem;font-size:11px;background:inherit;color:inherit" />
-            </label>
+            </label>` : ''}
             <div class="pp-gt-zoom-group" role="group" aria-label="Timeline horizontal zoom">
               <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="zoom-out" title="Zoom out timeline (Ctrl + scroll down)">&minus;</button>
               <select id="ppGtZoomSel" class="pp-gt-btn pp-gt-btn-xs" aria-label="Timeline zoom">
@@ -1317,25 +1394,48 @@
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.colorByDept ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-color-dept" title="Color task bars by owning department">Color: Dept</button>
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showDeps ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-deps">Deps</button>
             ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.showBaseline !== false ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-baseline">Baseline</button>` : ''}
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="set-baseline" title="Save current start/finish dates as Baseline">${scheduled.hasBaseline ? 'Update Baseline' : 'Set Baseline'}</button>
-            ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="clear-baseline" title="Clear saved baseline">Clear Base</button>` : ''}
+            ${!isReadOnly ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="set-baseline" title="Save current start/finish dates as Baseline">${scheduled.hasBaseline ? 'Update Baseline' : 'Set Baseline'}</button>
+            ${scheduled.hasBaseline ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="clear-baseline" title="Clear saved baseline">Clear Base</button>` : ''}` : ''}
             <button type="button" class="pp-gt-btn pp-gt-btn-xs ${uiState.hideCompleted ? 'pp-gt-btn-active' : ''}" data-gt-act="toggle-hide-done">Hide Done</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet-soft" data-gt-act="open-calendar" title="Manage Setup shutdown sync &amp; public holidays">Holidays${calBadgeCount > 0 ? ` (${calBadgeCount})` : ''}</button>
+            ${!isReadOnly ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet-soft" data-gt-act="open-calendar" title="Manage Setup shutdown sync &amp; public holidays">Holidays${calBadgeCount > 0 ? ` (${calBadgeCount})` : ''}</button>` : ''}
             <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px"></span>
-            <button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml" title="Import Microsoft Project XML (.xml) — WBS, durations, dependencies, calendars, baselines &amp; departments">Import MS Project</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export Microsoft Project XML (.xml) compatible with MS Project Desktop">Export MS Project</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>
+            ${!isReadOnly ? `<button type="button" class="pp-gt-btn pp-gt-btn-indigo" data-gt-act="open-xml" title="Import Microsoft Project XML (.xml) — WBS, durations, dependencies, calendars, baselines &amp; departments">Import MS Project</button>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-teal-soft" data-gt-act="open-link-xml" title="Link an external MS Project XML file for live read-only auto-updates">Link XML</button>` : ''}
+            ${!isMaster ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-xml" title="Export Microsoft Project XML (.xml) compatible with MS Project Desktop">Export MS Project</button>` : ''}
+            ${!isReadOnly ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="pull-ms" title="Import existing Roadmap milestones for this project into Gantt">Pull Milestones</button>` : ''}
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-violet" data-gt-act="open-flowchart" title="Generate interactive SVG dependency flowchart / PERT network diagram">Flowchart</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-amber" data-gt-act="loading-check" title="Compare Gantt schedule weeks against Roadmap FTE allocations">Loading Check</button>
+            ${!isMaster ? `<button type="button" class="pp-gt-btn pp-gt-btn-amber" data-gt-act="loading-check" title="Compare Gantt schedule weeks against Roadmap FTE allocations">Loading Check</button>` : ''}
             <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-emerald" data-gt-act="open-pdf">PDF</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-json">JSON &darr;</button>
-            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="import-json">JSON &uarr;</button>
+            ${!isMaster ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="export-json">JSON &darr;</button>` : ''}
+            ${!isReadOnly ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="import-json">JSON &uarr;</button>` : ''}
             <input type="file" id="ppGtJsonFileInput" accept=".json,application/json" hidden />
             <input type="file" id="ppGtXmlFileInput" accept=".xml,application/xml,text/xml" hidden />
+            <input type="file" id="ppGtXmlLinkInput" accept=".xml,application/xml,text/xml" hidden />
             ${ctx.canDirSync ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${ctx.dirConnected ? 'pp-gt-btn-emerald-soft' : 'pp-gt-btn-sky-soft'}" data-gt-act="link-folder">${ctx.dirConnected ? 'Folder &#10003;' : 'Link Folder'}</button>` : ''}
             ${typeof openSyncEncryptionDialog === 'function' ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs ${hasPassphrase ? 'pp-gt-btn-emerald-soft' : 'pp-gt-btn-amber-soft'}" data-gt-act="passphrase">${hasPassphrase ? 'AES On' : 'Set Passphrase'}</button>` : ''}
           </div>
         </div>
+
+        ${isMaster ? `
+          <div class="pp-gt-banner pp-gt-banner-info">
+            <span><strong>Automatic Master Gantt (Read-Only):</strong> Generated live from <strong>${scheduled.sourceProjectCount || 0}</strong> available project Gantt(s). Double-click any project or task row (or click <strong>Open &#8599;</strong>) to edit its source schedule.</span>
+            <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gt-act="refresh-master">Refresh</button>
+          </div>` : ''}
+
+        ${xmlLink.enabled ? `
+          <div class="pp-gt-banner ${xmlLink.connected ? 'pp-gt-banner-info' : ''}">
+            <span><strong>Linked XML Gantt (Read-Only):</strong> Driven externally by <code>${esc(xmlLink.fileName || 'source.xml')}</code>${xmlLink.connected ? ' &mdash; auto-updates when the source XML file changes.' : (xmlLink.supported ? ' &mdash; file monitor paused (reconnect to resume auto-updates).' : ' &mdash; live auto-polling requires desktop Chrome or Edge; click <strong>Reload XML</strong> to refresh updates.')}${xmlLink.lastSyncedAt ? ` Last synced ${esc(String(xmlLink.lastSyncedAt).replace('T', ' ').slice(0, 16))}.` : ''}</span>
+            <div class="pp-gt-group">
+              ${xmlLink.connected
+                ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gt-act="sync-xml-now">Sync XML Now</button>
+                   <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="link-xml">Change XML</button>`
+                : (xmlLink.supported && xmlLink.remembered
+                  ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gt-act="reconnect-xml">Reconnect XML</button>
+                     <button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="link-xml">Change XML</button>`
+                  : `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-primary" data-gt-act="link-xml">Reload XML</button>`)}
+              <button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-danger" data-gt-act="unlink-xml" title="Unlink XML source and make this Gantt editable again">Unlink XML</button>
+            </div>
+          </div>` : ''}
 
         ${hasConflict ? `
           <div class="pp-gt-banner">
@@ -1365,9 +1465,10 @@
             <table class="pp-gt-table">
               <thead>
                 <tr>
-                  <th style="width:28px;text-align:center"><input type="checkbox" id="ppGtSelAll" data-gt-sel-all="1" ${allVisibleSelected ? 'checked' : ''} aria-label="Select all rows" title="Select / deselect all visible rows" /></th>
+                  <th style="width:28px;text-align:center"><input type="checkbox" id="ppGtSelAll" data-gt-sel-all="1" ${allVisibleSelected ? 'checked' : ''} ${isReadOnly ? 'disabled' : ''} aria-label="Select all rows" title="Select / deselect all visible rows" /></th>
                   <th style="width:34px;text-align:center">#</th>
                   <th style="width:44px;text-align:center" title="Mark task 100% completed">Done</th>
+                  <th style="width:42px;text-align:center" title="Critical task (auto CPM or manual toggle)">Crit</th>
                   <th style="width:auto;min-width:170px">Task / Milestone</th>
                   <th style="width:54px;text-align:right" title="Duration in working days">Dur</th>
                   <th style="width:108px;text-align:center" title="Start date — edit to set a Start No Earlier Than (SNET) date alongside predecessors, or clear to reset to ASAP">Start</th>

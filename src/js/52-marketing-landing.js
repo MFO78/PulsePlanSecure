@@ -22,7 +22,7 @@
       badge: 'High-Tech',
       eyebrow: 'Built for High-Tech, Aerospace & Deep-Tech R&D',
       headline: 'Plan Complex Programmes, <span class="pp-lp-grad-text">Gantt Schedules &amp; Capacity</span> Without Cloud Exposure.',
-      lead: 'PulsePlanSecure v10.2 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
+      lead: 'PulsePlanSecure v10.3 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
       what: 'An offline-first HTML5 portfolio & capacity command centre uniting FTE roadmaps, CPM Gantt schedules, PBS trees, and Weekly Ops.',
       who: 'CTOs, Programme Directors, and Systems Engineering Leads managing sensitive R&D roadmaps under strict IP or export controls.',
       impact: 'Exposes team overloads and schedule slips early, isolates budgets via Split-DEK v2, and eliminates SaaS seat fees.',
@@ -886,7 +886,7 @@
               <button type="button" class="pp-lp-btn pp-lp-btn-danger pp-lp-btn-sm" aria-pressed="${state.sessionLocked}" onclick="ppLpToggleLock()">${state.sessionLocked ? 'Unlock Session' : 'Simulate 30m Lock'}</button>
             </div>
             <p style="font-size:0.81rem;color:var(--lp-text-soft);margin:0 0 0.78rem;">
-              Select a workspace persona to inspect how v10.2 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
+              Select a workspace persona to inspect how v10.3 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
             </p>
             <div class="pp-lp-persona-tabs" role="group" aria-label="Select RBAC persona">${personaBtns}</div>
             <div id="ppLpPersonaList" aria-live="polite">${permHtml}</div>
@@ -1089,7 +1089,7 @@
     const overlay = getOverlay();
     if (!overlay) return;
     const s = SECTORS[state.activeSector] || SECTORS.hightech;
-    const verStr = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.2-secure';
+    const verStr = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.3-secure';
     if (typeof overlay.setAttribute === 'function') overlay.setAttribute('data-lp-theme', state.lpTheme);
 
     const stepIdx = Math.max(0, VIEWS.indexOf(state.activeView));

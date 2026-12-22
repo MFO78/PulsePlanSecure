@@ -674,7 +674,10 @@
     state.lastError = err?.message || String(reason || 'connection_lost');
     lockFinanceVaultSilently(true);
     if (typeof clearUndoHistory === 'function') clearUndoHistory();
-    if (typeof renderAll === 'function') renderAll();
+    if (typeof renderAll === 'function') {
+      if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => renderAll());
+      else renderAll();
+    }
     if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
     const detailMsg = reason === 'key_changed'
       ? 'Finance Vault encryption key changed on disk — financials cleared until re-unlocked.'
@@ -786,8 +789,12 @@
       }
 
       if (mergedRemoteIntoLocal && typeof renderAll === 'function') {
-        renderAll();
-        toast('Finance Vault merged external updates before saving.', 'info');
+        const doMergeRender = () => {
+          renderAll();
+          toast('Finance Vault merged external updates before saving.', 'info');
+        };
+        if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(doMergeRender);
+        else doMergeRender();
       }
       return { ok: true, mergedRemoteIntoLocal };
     } catch (err) {

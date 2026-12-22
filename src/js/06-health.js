@@ -6,6 +6,14 @@
 
     function selectHealthChartBar(idx) {
       ui.selectedChartPeriodIdx = idx;
+      const chartBox = document.getElementById('healthSvgChart');
+      if (chartBox && typeof chartBox.querySelectorAll === 'function') {
+        chartBox.querySelectorAll('[data-hc-bar-idx]').forEach(el => {
+          const active = Number(el.getAttribute('data-hc-bar-idx')) === Number(idx);
+          el.classList.toggle('is-selected', active);
+          el.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
       const readout = document.getElementById('healthChartReadout');
       const s = _lastHealthChartStats[idx];
       if (!readout || !s) return;
@@ -207,7 +215,7 @@
           ${kpi4Html}
         </div>`;
 
-      // Interactive Touch-Tappable SVG Chart
+      // Interactive Touch-Tappable Crisp HTML/CSS Chart (aligned with Open WIP / Portfolio Master Gantt / Say-Do Trend)
       const chartBox = document.getElementById('healthSvgChart');
       const readoutEl = document.getElementById('healthChartReadout');
       if (chartBox) {
@@ -215,79 +223,80 @@
         chartBox.innerHTML = '<p class="text-xs text-slate-400 py-8 text-center">No periods to chart.</p>';
         if (readoutEl) readoutEl.classList.add('hidden');
       } else {
-        const width = Math.max(520, stats.length * 72);
-        const height = 240;
-        const pad = { top: 26, right: 20, bottom: 34, left: 48 };
-        const plotW = width - pad.left - pad.right;
-        const plotH = height - pad.top - pad.bottom;
-
         const maxVal = Math.max(1, ...stats.map(s => Math.max(s.allocDisp, s.capDisp))) * 1.15;
-        const yScale = v => pad.top + plotH - (v / maxVal) * plotH;
-        const slotW = plotW / stats.length;
-        const barW = Math.min(42, slotW * 0.56);
-
-        const gridStroke = ui.darkMode ? '#334155' : '#e2e8f0';
-        const axisText = ui.darkMode ? '#94a3b8' : '#64748b';
-        const labelText = ui.darkMode ? '#cbd5e1' : '#475569';
-        const pctTextNormal = ui.darkMode ? '#e2e8f0' : '#334155';
+        const pctOfMax = v => Math.max(0, Math.min(100, (v / maxVal) * 100));
         const capStroke = ui.darkMode ? '#f8fafc' : '#0f172a';
-        const capDotFill = ui.darkMode ? '#0f172a' : '#ffffff';
+        const minWStyle = stats.length > 6 ? ` style="min-width:${stats.length * 56}px"` : '';
+        const gridColsStyle = `grid-template-columns:repeat(${stats.length},minmax(0,1fr));`;
 
-        let gridHtml = '';
+        let yTicksHtml = '';
+        let gridLinesHtml = '';
         for (let i = 0; i <= 4; i++) {
           const val = (maxVal / 4) * i;
-          const y = yScale(val);
-          gridHtml += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="${gridStroke}" stroke-dasharray="${i === 0 ? '' : '3,3'}" />`;
-          gridHtml += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="${axisText}">${formatValue(val, ui.manpowerUnit, false)}</text>`;
+          const topPct = 100 - (i * 25);
+          yTicksHtml += `<span style="top:${topPct}%">${escapeHtml(formatValue(val, ui.manpowerUnit, false))}</span>`;
+          if (i > 0) gridLinesHtml += `<div class="pp-hc-gridline" style="top:${topPct}%"></div>`;
         }
 
-        let barsHtml = '';
-        const capPoints = [];
-
-        stats.forEach((s, idx) => {
-          const cx = pad.left + idx * slotW + slotW / 2;
-          const x = cx - barW / 2;
-          const yZero = yScale(0);
-          const yComm = yScale(s.committedDisp);
-          const hComm = Math.max(0, yZero - yComm);
-          const yAlloc = yScale(s.allocDisp);
-          const hTent = Math.max(0, yComm - yAlloc);
+        const capPts = [];
+        const capDotsHtml = [];
+        const colsHtml = stats.map((s, idx) => {
           const isOver = s.pct > overT;
           const commOver = s.capDisp > 0 && (s.committedDisp / s.capDisp) * 100 > overT;
-          const fillComm = commOver ? '#f43f5e' : (isOver && hTent < 0.5 ? '#f43f5e' : '#6366f1');
+          const hCommPct = pctOfMax(s.committedDisp);
+          const hAllocPct = pctOfMax(s.allocDisp);
+          const hTentPct = Math.max(0, hAllocPct - hCommPct);
+          const hCapPct = pctOfMax(s.capDisp);
+          const fillComm = commOver ? '#f43f5e' : (isOver && hTentPct < 0.3 ? '#f43f5e' : '#6366f1');
           const fillTent = isOver ? '#fb7185' : '#a78bfa';
+          const tentBorder = isOver ? '#e11d48' : '#7c3aed';
+          const isSel = Number(ui.selectedChartPeriodIdx) === idx;
 
-          capPoints.push(`${cx},${yScale(s.capDisp)}`);
+          const cxPct = ((idx + 0.5) / stats.length) * 100;
+          capPts.push(`${(cxPct * 10).toFixed(1)},${(100 - hCapPct).toFixed(2)}`);
+          capDotsHtml.push(`<span class="pp-hc-dot" style="left:${cxPct.toFixed(2)}%;bottom:${hCapPct.toFixed(2)}%;border-color:${capStroke};"></span>`);
 
           const titleTxt = s.tentativeDisp > 0.005
             ? `${escapeHtml(s.label)}: Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)} = ${formatValue(s.allocDisp)} / Cap ${formatValue(s.capDisp)} (${s.pct}%)`
             : `${escapeHtml(s.label)}: Allocated ${formatValue(s.allocDisp)} / Capacity ${formatValue(s.capDisp)} (${s.pct}%)`;
 
-          const yCap = yScale(s.capDisp);
-          const pctLabelY = Math.max(12, Math.min(yAlloc, yCap) - 8);
-          barsHtml += `
-            <g role="button" tabindex="0" aria-label="${escapeHtml(s.label)}: ${formatValue(s.allocDisp)} of ${formatValue(s.capDisp)} (${s.pct}%)"
-              onclick="selectHealthChartBar(${idx})"
-              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectHealthChartBar(${idx});}"
-              class="cursor-pointer">
-              <rect x="${pad.left + idx * slotW}" y="${pad.top}" width="${slotW}" height="${plotH + 22}" fill="transparent" />
-              ${hComm > 0 ? `<rect x="${x}" y="${yComm}" width="${barW}" height="${hComm}" rx="${hTent > 0.5 ? 2 : 6}" fill="${fillComm}" opacity="0.92"><title>${titleTxt}</title></rect>` : ''}
-              ${hTent > 0.5 ? `<rect x="${x}" y="${yAlloc}" width="${barW}" height="${hTent}" rx="4" fill="${fillTent}" stroke="${isOver ? '#e11d48' : '#7c3aed'}" stroke-width="1" stroke-dasharray="3,2" opacity="0.88"><title>${titleTxt}</title></rect>` : ''}
-              <text x="${cx}" y="${pctLabelY}" text-anchor="middle" font-size="10" font-weight="700" fill="${isOver ? '#fb7185' : pctTextNormal}">${s.pct}%</text>
-              <text x="${cx}" y="${height - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="${labelText}">${escapeHtml(s.label)}</text>
-            </g>`;
-        });
+          const lblBottomPct = Math.min(98, Math.max(hAllocPct, hCapPct));
+          const lblColorCls = isOver ? 'text-rose-500 dark:text-rose-400' : '';
+          const tentSeg = hTentPct > 0.3
+            ? `<div class="pp-hc-bar-seg" style="height:${hTentPct.toFixed(2)}%;background:${fillTent};border:1px dashed ${tentBorder};border-bottom:0;border-radius:4px 4px 0 0;opacity:.9;"></div>`
+            : '';
+          const commSeg = hCommPct > 0.1
+            ? `<div class="pp-hc-bar-seg" style="height:${hCommPct.toFixed(2)}%;background:${fillComm};border-radius:${hTentPct > 0.3 ? '0' : '4px 4px 0 0'};opacity:.92;"></div>`
+            : '';
 
-        const capLineHtml = `
-          <polyline fill="none" stroke="${capStroke}" stroke-width="2.5" stroke-dasharray="6,4" points="${capPoints.join(' ')}" pointer-events="none" />
-          ${stats.map((s, idx) => {
-            const cx = pad.left + idx * slotW + slotW / 2;
-            const cy = yScale(s.capDisp);
-            return `<circle cx="${cx}" cy="${cy}" r="4" fill="${capDotFill}" stroke="${capStroke}" stroke-width="2" pointer-events="none"></circle>`;
-          }).join('')}`;
+          return `
+            <button type="button" data-hc-bar-idx="${idx}" aria-pressed="${isSel ? 'true' : 'false'}"
+              aria-label="${escapeHtml(s.label)}: ${formatValue(s.allocDisp)} of ${formatValue(s.capDisp)} (${s.pct}%)"
+              title="${titleTxt}" onclick="selectHealthChartBar(${idx})"
+              class="pp-hc-col is-clickable${isSel ? ' is-selected' : ''}">
+              <span class="pp-hc-bar-pct ${lblColorCls}" style="bottom:calc(${lblBottomPct.toFixed(2)}% + 5px);">${s.pct}%</span>
+              <span class="pp-hc-bar-stack">${tentSeg}${commSeg}</span>
+            </button>`;
+        }).join('');
 
-        const svgMinWCls = stats.length > 6 ? 'min-w-[480px]' : 'min-w-0';
-        chartBox.innerHTML = `<svg role="img" aria-label="Organisation load versus variable capacity chart" viewBox="0 0 ${width} ${height}" class="w-full ${svgMinWCls} h-auto">${gridHtml}${barsHtml}${capLineHtml}</svg>`;
+        const capLineSvg = `<svg class="pp-hc-line-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${capStroke}" stroke-width="2" stroke-dasharray="6,4" vector-effect="non-scaling-stroke" points="${capPts.join(' ')}" /></svg>`;
+        const xAxisHtml = stats.map(s => `<span class="pp-hc-xlbl" title="${escapeHtml(s.label)}">${escapeHtml(s.label)}</span>`).join('');
+
+        chartBox.innerHTML = `
+          <div class="pp-hc-surface" role="region" aria-label="Organisation load versus variable capacity chart">
+            <div class="pp-hc-chart"${minWStyle}>
+              <div class="pp-hc-plot-row">
+                <div class="pp-hc-yaxis" aria-hidden="true">${yTicksHtml}</div>
+                <div class="pp-hc-plot" style="${gridColsStyle}">
+                  ${gridLinesHtml}
+                  ${colsHtml}
+                  ${capLineSvg}
+                  ${capDotsHtml.join('')}
+                </div>
+              </div>
+              <div class="pp-hc-xaxis" style="${gridColsStyle}">${xAxisHtml}</div>
+            </div>
+          </div>`;
 
         if (ui.selectedChartPeriodIdx >= 0 && ui.selectedChartPeriodIdx < stats.length) {
           selectHealthChartBar(ui.selectedChartPeriodIdx);

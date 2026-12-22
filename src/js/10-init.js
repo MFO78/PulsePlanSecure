@@ -646,7 +646,8 @@
           const nowMobile = isMobileViewport();
           if (nowMobile !== _lastWasMobileViewport) {
             _lastWasMobileViewport = nowMobile;
-            renderAll();
+            if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => renderAll());
+            else renderAll();
           } else {
             syncMatrixFloatingHeaderMetrics();
             updateMatrixFloatingHeaderVisibility();

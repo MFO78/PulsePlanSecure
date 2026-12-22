@@ -509,23 +509,33 @@
         : (mobNoteSize === 'sm'
             ? 'mt-1.5 px-2 py-1 text-xs leading-snug'
             : 'mt-2 px-2.5 py-1.5 text-sm leading-relaxed');
-      const renderMobileCommentBlock = (cmtObj, filledTheme) => {
+      const renderMobileCommentBlock = (cmtObj, filledTheme, editCtx = null) => {
         if (!showComments || !cmtObj.hasAny) return '';
         const fmt = (txt, cls) => (typeof ppFormatRoadmapNoteHtml === 'function')
           ? ppFormatRoadmapNoteHtml(txt, cls)
           : `<div class="${cls}">${escapeHtml(txt)}</div>`;
+        const canEdit = Boolean(editCtx && !editCtx.isLocked);
+        const mkNoteAttrs = (pkKey) => canEdit
+          ? `data-pp-note-edit="1" data-pp-note-pk="${escapeHtml(pkKey)}" onclick="event.stopPropagation(); ppOpenInlineNoteInput('${escapeHtml(editCtx.deptId)}', '${escapeHtml(editCtx.projId)}', '${escapeHtml(pkKey)}', event)" onmousedown="event.stopPropagation()" title="Click to edit note inline"`
+          : '';
         const parts = [];
-        if (cmtObj.direct) parts.push(fmt(cmtObj.direct, 'whitespace-pre-line break-words mobile-wrap-anywhere'));
+        if (cmtObj.direct) {
+          parts.push(canEdit
+            ? `<div class="cursor-text hover:underline rounded" ${mkNoteAttrs(editCtx.periodKey)}>${fmt(cmtObj.direct, 'whitespace-pre-line break-words mobile-wrap-anywhere')}</div>`
+            : fmt(cmtObj.direct, 'whitespace-pre-line break-words mobile-wrap-anywhere'));
+        }
         cmtObj.weekEntries.forEach(we => {
           const wkPrefix = filledTheme
             ? `<span class="font-mono font-bold underline">${escapeHtml(we.weekShort)}:</span>`
             : `<span class="font-mono font-bold text-indigo-600">${escapeHtml(we.weekShort)}:</span>`;
-          parts.push(`<div class="space-y-0.5">${wkPrefix} ${fmt(we.text, 'whitespace-pre-line break-words mobile-wrap-anywhere inline')}</div>`);
+          const wkTarget = we.weekKey || editCtx?.periodKey || '';
+          parts.push(`<div class="space-y-0.5${canEdit && wkTarget ? ' cursor-text hover:underline rounded' : ''}" ${canEdit && wkTarget ? mkNoteAttrs(wkTarget) : ''}>${wkPrefix} ${fmt(we.text, 'whitespace-pre-line break-words mobile-wrap-anywhere inline')}</div>`);
         });
+        const directWrapCls = canEdit && (cmtObj.direct || !cmtObj.weekEntries.length) ? ' hover:ring-1 hover:ring-indigo-400/60 transition' : '';
         if (filledTheme) {
-          return `<div class="${mobNoteCls} rounded-lg space-y-0.5 break-words" style="background-color:${filledTheme.commentBg}; border:1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};">${parts.join('')}</div>`;
+          return `<div class="${mobNoteCls} rounded-lg space-y-0.5 break-words${directWrapCls}" style="background-color:${filledTheme.commentBg}; border:1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};" onclick="event.stopPropagation()">${parts.join('')}</div>`;
         }
-        return `<div class="accent-card-comment ${mobNoteCls} rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5 break-words">${parts.join('')}</div>`;
+        return `<div class="accent-card-comment ${mobNoteCls} rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5 break-words${directWrapCls}" onclick="event.stopPropagation()">${parts.join('')}</div>`;
       };
 
       // 3. Semantic <details> Accordion Cards (Departments or Projects)
@@ -558,7 +568,7 @@
             const tentCls = p.tentative ? (useColorFill ? 'tentative-card-filled' : 'tentative-card') : '';
             const isAdminProj = isNonFteProject(p);
             if (isAdminProj && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
-              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null);
+              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: ui.presentMode });
               const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
               return `
                 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0 ${spotCls}"
@@ -584,7 +594,7 @@
             const { fillHex, tier3, showIdentityDot } = resolvedStyle;
             const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
             const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme);
+            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: ui.presentMode });
             const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminProj ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
             const tierBadge = tier3
@@ -626,7 +636,11 @@
                         <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
-                      ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
+                      ` : (!isAdminProj && !ui.presentMode
+                        ? `<span onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums cursor-text hover:underline" style="background-color:${filledTheme.chipBg};">${formatValue(0)}</span>
+                           <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
+                             class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`
+                        : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`)}
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
@@ -656,7 +670,11 @@
                       <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
-                    ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
+                    ` : (!isAdminProj && !ui.presentMode
+                      ? `<span onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-center text-xs font-extrabold tabular-nums cursor-text hover:underline">${formatValue(0)}</span>
+                         <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
+                           class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`
+                      : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`)}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
@@ -736,7 +754,7 @@
             if (searchQ && !(`${d.name} ${d.code} ${row.name} ${row.code} ${cmtObj.direct || ''} ${taskHay}`).toLowerCase().includes(searchQ)) return '';
 
             if (isAdminRow && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
-              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null);
+              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: ui.presentMode });
               const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
               return `
                 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0"
@@ -760,7 +778,7 @@
             const { fillHex, tier3, showIdentityDot } = resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
             const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
             const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme);
+            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: ui.presentMode });
             const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminRow ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
             const noteOnlyLabel = isAdminRow ? 'Admin &middot; Non-FTE' : (cellTasks.length && !cmtObj.hasAny ? 'Tasks &middot; 0 FTE' : 'Note Only');
@@ -788,7 +806,11 @@
                         <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
-                      ` : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`}
+                      ` : (!isAdminRow && !ui.presentMode
+                        ? `<span onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums cursor-text hover:underline" style="background-color:${filledTheme.chipBg};">${formatValue(0)}</span>
+                           <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
+                             class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`
+                        : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`)}
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
@@ -814,7 +836,11 @@
                       <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
-                    ` : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`}
+                    ` : (!isAdminRow && !ui.presentMode
+                      ? `<span onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-center text-xs font-extrabold tabular-nums cursor-text hover:underline">${formatValue(0)}</span>
+                         <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
+                           class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`
+                      : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`)}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
@@ -1596,27 +1622,37 @@
         footSub: isOverview ? 'text-[9px]' : 'text-[10px]',
       };
 
-      const renderInlineCommentHtml = (cmtObj, filledTheme = null) => {
+      const renderInlineCommentHtml = (cmtObj, filledTheme = null, editCtx = null) => {
         if (!showComments || !cmtObj.hasAny) return '';
         const fmt = (txt, cls) => (typeof ppFormatRoadmapNoteHtml === 'function')
           ? ppFormatRoadmapNoteHtml(txt, cls)
           : `<div class="${cls}">${escapeHtml(txt)}</div>`;
+        const canEdit = Boolean(editCtx && !editCtx.isLocked);
+        const mkNoteAttrs = (pkKey) => canEdit
+          ? `data-pp-note-edit="1" data-pp-note-pk="${escapeHtml(pkKey)}" onclick="event.stopPropagation(); ppOpenInlineNoteInput('${escapeHtml(editCtx.deptId)}', '${escapeHtml(editCtx.projId)}', '${escapeHtml(pkKey)}', event)" onmousedown="event.stopPropagation()" title="Click to edit note inline"`
+          : '';
         const parts = [];
-        if (cmtObj.direct) parts.push(fmt(cmtObj.direct, 'whitespace-pre-line'));
+        if (cmtObj.direct) {
+          parts.push(canEdit
+            ? `<div class="cursor-text hover:underline rounded" ${mkNoteAttrs(editCtx.periodKey)}>${fmt(cmtObj.direct, 'whitespace-pre-line')}</div>`
+            : fmt(cmtObj.direct, 'whitespace-pre-line'));
+        }
         cmtObj.weekEntries.forEach(we => {
           const wkPrefix = filledTheme
             ? `<span class="font-mono font-bold underline">${escapeHtml(we.weekShort)}:</span>`
             : `<span class="font-mono font-bold text-indigo-600">${escapeHtml(we.weekShort)}:</span>`;
-          parts.push(`<div class="space-y-0.5">${wkPrefix} ${fmt(we.text, 'whitespace-pre-line inline')}</div>`);
+          const wkTarget = we.weekKey || editCtx?.periodKey || '';
+          parts.push(`<div class="space-y-0.5${canEdit && wkTarget ? ' cursor-text hover:underline rounded' : ''}" ${canEdit && wkTarget ? mkNoteAttrs(wkTarget) : ''}>${wkPrefix} ${fmt(we.text, 'whitespace-pre-line inline')}</div>`);
         });
+        const editHoverCls = canEdit ? ' hover:ring-1 hover:ring-indigo-400/60 transition' : '';
         if (filledTheme) {
           return `
-            <div class="${s.commentBox} rounded-lg space-y-0.5" style="background-color:${filledTheme.commentBg}; border: 1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};">
+            <div class="${s.commentBox} rounded-lg space-y-0.5${editHoverCls}" style="background-color:${filledTheme.commentBg}; border: 1px solid ${filledTheme.commentBorder}; color:${filledTheme.commentText};" onclick="event.stopPropagation()">
               ${parts.join('')}
             </div>`;
         }
         return `
-          <div class="accent-card-comment ${s.commentBox} rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5">
+          <div class="accent-card-comment ${s.commentBox} rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5${editHoverCls}" onclick="event.stopPropagation()">
             ${parts.join('')}
           </div>`;
       };
@@ -1951,7 +1987,7 @@
                 : resolveCardStyle(a.hasData ? a.avgFte : 0, capFte, p.color);
               const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
               const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme);
+              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isPresent });
               const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
                 ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, filledTheme, isPresent, false)
                 : '';
@@ -1991,7 +2027,7 @@
                 const noteKindLbl = isAdminProj ? 'Admin' : (isTasksOnly ? '0 FTE' : 'Note');
                 const noteTipKind = isAdminProj ? 'Admin (Non-FTE) — Issues & Meetings' : (isTasksOnly ? 'Carried-over / Weekly Tasks (0 FTE allocated)' : 'Comment Only');
                 if (isAdminProj) {
-                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null);
+                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isPresent });
                   const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
                     ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, null, isPresent, false)
                     : '';
@@ -2028,9 +2064,10 @@
                           <span class="font-mono font-bold px-1.5 py-0.5 rounded ${s.pillCode} shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${escapeHtml(p.code)}</span>
                           <span class="truncate font-bold">${escapeHtml(p.name)}</span>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0">
+                        <div class="flex items-center gap-0.5 shrink-0">
                           ${spotlightBtn}
-                          <span ${!isPresent && !isAdminProj && isTasksOnly ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${!isPresent && !isAdminProj && isTasksOnly ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                          <span ${!isPresent && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isPresent && !isAdminProj ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
+                          ${!isPresent && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                           ${delProjBtn}
                         </div>
                       </div>
@@ -2047,9 +2084,10 @@
                         <span class="font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 ${s.pillCode} shrink-0">${escapeHtml(p.code)}</span>
                         <span class="truncate font-semibold text-slate-700">${escapeHtml(p.name)}</span>
                       </div>
-                      <div class="flex items-center gap-1 shrink-0">
+                      <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
-                        <span ${!isPresent && !isAdminProj && isTasksOnly ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0 ${!isPresent && !isAdminProj && isTasksOnly ? 'cursor-text hover:underline' : ''}">${noteKindLbl}</span>
+                        <span ${!isPresent && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isPresent && !isAdminProj ? 'cursor-text hover:underline' : ''}">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
+                        ${!isPresent && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                         ${delProjBtn}
                       </div>
                     </div>
@@ -2615,7 +2653,7 @@
                 : resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
               const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
               const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme);
+              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isPresent });
               const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
                 ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isPresent, false)
                 : '';
@@ -2639,7 +2677,7 @@
                 const noteClickFn = (isAdminProjRow || isTasksOnly) ? `openAllocationModal('${d.id}', '${row.id}', '${pk}')` : `openCellDetailModal('${row.id}', '${pk}')`;
                 const noteKindLbl = isAdminProjRow ? 'Admin' : (isTasksOnly ? '0 FTE' : 'Note');
                 if (isAdminProjRow) {
-                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null);
+                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isPresent });
                   const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
                     ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, null, isPresent, false)
                     : '';
@@ -2668,8 +2706,9 @@
                           ${showIdentityDot ? `<span class="w-2 h-2 rounded-full ring-1 ring-white/70 shrink-0" style="background:${d.color}"></span>` : ''}
                           <span class="truncate font-bold">${escapeHtml(d.name)}</span>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                          <span ${!isPresent && !isAdminProjRow && isTasksOnly ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${!isPresent && !isAdminProjRow && isTasksOnly ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${noteKindLbl}</span>
+                        <div class="flex items-center gap-0.5 shrink-0">
+                          <span ${!isPresent && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isPresent && !isAdminProjRow ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
+                          ${!isPresent && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                           ${delProjAxisBtn}
                         </div>
                       </div>
@@ -2682,8 +2721,9 @@
                     style="--accent-color:${d.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${d.color};">
                     <div class="flex items-center justify-between gap-1.5">
                       <span class="truncate font-semibold text-slate-700">${escapeHtml(d.name)}</span>
-                      <div class="flex items-center gap-1 shrink-0">
-                        <span ${!isPresent && !isAdminProjRow && isTasksOnly ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : (isTasksOnly ? 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800' : 'text-indigo-600')} shrink-0 ${!isPresent && !isAdminProjRow && isTasksOnly ? 'cursor-text hover:underline' : ''}">${noteKindLbl}</span>
+                      <div class="flex items-center gap-0.5 shrink-0">
+                        <span ${!isPresent && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isPresent && !isAdminProjRow ? 'cursor-text hover:underline' : ''}">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
+                        ${!isPresent && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                         ${delProjAxisBtn}
                       </div>
                     </div>
@@ -3359,10 +3399,15 @@
       input.className = 'inline-val-input tabular-nums';
       input.setAttribute('aria-label', `Inline edit ${unitShortLabel()} value`);
 
+      const parentCard = span.closest ? span.closest('.matrix-card[draggable="true"]') : null;
+      const restoreDraggable = () => { if (parentCard) parentCard.setAttribute('draggable', 'true'); };
+      if (parentCard) parentCard.setAttribute('draggable', 'false');
+
       let finished = false;
       const finish = (commit) => {
         if (finished) return;
         finished = true;
+        restoreDraggable();
         if (!commit) {
           renderMatrix();
           return;
@@ -3403,6 +3448,7 @@
       };
 
       input.onclick = (e) => e.stopPropagation();
+      input.onmousedown = (e) => e.stopPropagation();
       input.onkeydown = (e) => {
         e.stopPropagation();
         if (e.key === 'Enter') { e.preventDefault(); finish(true); }

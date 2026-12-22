@@ -961,12 +961,12 @@ ${combinedJs.trimEnd()}
     const swSrc = fs.readFileSync(swPath, 'utf8');
     const nextSw = swSrc.replace(
       /const CACHE_NAME = 'pulseplan-v10\.\d+\.0-secure-icons(?:-[a-f0-9]{8})?';/,
-      `const CACHE_NAME = 'pulseplan-v10.2.0-secure-icons-${swHash}';`
+      `const CACHE_NAME = 'pulseplan-v10.3.0-secure-icons-${swHash}';`
     );
     if (nextSw !== swSrc) {
       fs.writeFileSync(swPath, nextSw, 'utf8');
       swStamped = true;
-    } else if (swSrc.includes(`pulseplan-v10.2.0-secure-icons-${swHash}`)) {
+    } else if (swSrc.includes(`pulseplan-v10.3.0-secure-icons-${swHash}`)) {
       swStamped = true;
     }
   }

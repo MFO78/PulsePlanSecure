@@ -285,9 +285,11 @@
     return { added, ignored, updated, removed, unchanged, totalParsed: parsedList.length };
   }
 
-  function persistAppChanges() {
+  function persistAppChanges(opts = {}) {
     if (typeof touchDBAndSave === 'function') touchDBAndSave();
-    if (typeof renderAll === 'function') renderAll();
+    const doRender = () => { if (typeof renderAll === 'function') renderAll(); };
+    if (opts && opts.deferWhileEditing && typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(doRender);
+    else doRender();
   }
 
   function applyMspDiff(projectId, diff, opts = {}) {
@@ -359,7 +361,7 @@
     saveMeta();
 
     if (addedCount + updatedCount + removedCount > 0) {
-      persistAppChanges();
+      persistAppChanges({ deferWhileEditing: Boolean(opts.deferWhileEditing) });
     }
     return { addedCount, updatedCount, removedCount };
   }
@@ -375,7 +377,7 @@
     const hasActionable = diff.added.length > 0 || diff.updated.length > 0 || diff.removed.length > 0;
 
     if (isBackgroundCheck && meta.autoApply && (diff.added.length > 0 || diff.updated.length > 0)) {
-      const res = applyMspDiff(projectId, diff, { removeIds: [] });
+      const res = applyMspDiff(projectId, diff, { removeIds: [], deferWhileEditing: true });
       meta.fileName = file.name || meta.fileName;
       meta.lastModified = file.lastModified || Date.now();
       meta.lastSyncedAt = new Date().toISOString();
