@@ -222,6 +222,13 @@
         });
         if (partialMatches.length === 1) return partialMatches[0];
       }
+      if (Array.isArray(db && db.peopleDirectory)) {
+        const dirHit = db.peopleDirectory.find(p => p && p.deptId && String(p.name || '').trim().toLowerCase() === uName);
+        if (dirHit) {
+          const dirDept = depts.find(d => d.id === dirHit.deptId);
+          if (dirDept) return dirDept;
+        }
+      }
     }
 
     const uRole = String(user.roleTitle || '').trim().toLowerCase();
@@ -868,11 +875,15 @@
 
     const db = getDb();
     ensureExternalCosts(db);
-    const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
+    const healthUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.timeUnit || 'week');
+    const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+    const curPeriodKey = healthUnit === 'month'
+      ? (typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : '')
+      : (typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '');
     const data = computeBurnBudgetAnalysis(
       db,
       periods,
-      ui.timeUnit || 'month',
+      healthUnit,
       ui.filterProj || 'all',
       ui.filterDept || 'all',
       Boolean(ui.includeTentative)
@@ -945,9 +956,13 @@
           const cumBudgetRef = useEffortBudgetFallback ? r.cumDays : cum;
           const barW = Math.min(100, Math.round((val / maxPeriodVal) * 100));
           const cumPct = hasBudget ? `${Math.round((cumBudgetRef / budgetPrimary) * 100)}%` : '-';
+          const isCur = Boolean(curPeriodKey && r.pk === curPeriodKey);
+          const accentSoft = (isCur && typeof getWorkspaceAccentPalette === 'function')
+            ? getWorkspaceAccentPalette().softBg
+            : 'rgba(79, 70, 229, 0.12)';
           return `
-            <tr class="border-b border-slate-100 hover:bg-slate-50/70">
-              <th scope="row" class="px-3 py-2 text-left font-semibold text-slate-800 whitespace-nowrap">${esc(r.label)}</th>
+            <tr class="border-b border-slate-100 hover:bg-slate-50/70"${isCur ? ` style="background:${accentSoft}"` : ''}>
+              <th scope="row" class="px-3 py-2 text-left font-semibold text-slate-800 whitespace-nowrap">${esc(r.label)}${isCur ? '<span class="pp-hc-now-pill">Now</span>' : ''}</th>
               <td class="px-3 py-2 text-right tabular-nums text-slate-700">${fmtDays(r.days)}</td>
               ${useCost ? `<td class="px-3 py-2 text-right tabular-nums font-bold text-slate-900">${fmtMoney(r.cost, db)}</td>` : ''}
               <td class="px-3 py-2 text-right tabular-nums text-slate-600">${fmtPrimary(cum)}</td>
@@ -1120,7 +1135,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="ppBurnBudgetHeading" class="text-sm md:text-base font-extrabold text-slate-900">Burn &amp; Budget Analysis</h2>
-          <p class="text-[11px] text-slate-500 mt-0.5">Scope: <strong class="text-slate-700">${esc(scopeLabel)}</strong> &middot; ${periods.length} ${ui.timeUnit || 'month'}${periods.length === 1 ? '' : 's'}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Scope: <strong class="text-slate-700">${esc(scopeLabel)}</strong> &middot; ${periods.length} ${healthUnit}${periods.length === 1 ? '' : 's'}</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <label class="md:hidden inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
@@ -1151,7 +1166,7 @@
           <div class="text-[11px] text-slate-500 mt-0.5">Total plan: ${fmtPrimary(totalPrimary)}${(useCost && (data.pbsMaterialCost > 0 || data.externalTotalCost > 0)) ? ` (incl. PBS &amp; Ext.)` : ''}</div>
         </div>
         <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Burn / ${ui.timeUnit === 'week' ? 'Week' : 'Month'}</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Burn / ${healthUnit === 'week' ? 'Week' : 'Month'}</div>
           <div class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">${fmtPrimary(avgPrimary)}</div>
           <div class="text-[11px] text-slate-500 mt-0.5">${allowFinance ? `PBS: ${fmtMoney(data.pbsMaterialCost, db)} &middot; Ext: ${fmtMoney(data.externalTotalCost, db)}` : `${fmtDays(data.effectiveTotalDays)} total planned`}</div>
         </div>

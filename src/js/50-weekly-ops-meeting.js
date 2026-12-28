@@ -430,7 +430,11 @@
     };
     if (deptObj && deptObj.manager) push(deptObj.manager);
     if (deptObj && deptObj.lead) push(deptObj.lead);
-    (db?.peopleDirectory || []).forEach(p => push(p && p.name));
+    const dirList = Array.isArray(db?.peopleDirectory) ? db.peopleDirectory : [];
+    if (deptObj && deptObj.id) {
+      dirList.forEach(p => { if (p && p.deptId === deptObj.id) push(p.name); });
+    }
+    dirList.forEach(p => push(p && p.name));
     if (selected) push(selected);
     return `<option value="">Owner (opt.)</option>` + names.map(n => {
       const code = codeByKey.get(n.toLowerCase()) || '';

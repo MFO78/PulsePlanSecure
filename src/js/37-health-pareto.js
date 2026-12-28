@@ -348,7 +348,13 @@
         ? getEffectiveDeptDayRate(d, db)
         : ((Number(d.dayRate) || 0) || (Number(db?.settings?.defaultDayRate) || 0)),
     ]));
-    const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'month';
+    const firstPk = Array.isArray(periods) && periods.length ? String(periods[0] || '') : '';
+    const timeUnit = MONTH_RE.test(firstPk)
+      ? 'month'
+      : (WEEK_RE.test(firstPk) ? 'week' : (typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : ((typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'week')));
+    const curPeriodKey = timeUnit === 'month'
+      ? (typeof getCurrentMonthKey === 'function' ? getCurrentMonthKey() : '')
+      : (typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '');
     const visibleProjIds = new Set(visibleProjs.map((p) => p.id));
     const projById = new Map(visibleProjs.map((p) => [p.id, p]));
     const extCosts = useCost
@@ -476,10 +482,11 @@
           id: pk,
           code: hdr.shortTitle || hdr.title || pk,
           name: hdr.title || pk,
-          color: '#6366f1',
+          color: pk === curPeriodKey && typeof getWorkspaceAccentPalette === 'function' ? getWorkspaceAccentPalette().primary : '#64748b',
           internalVal,
           externalVal,
           val,
+          isCurrentPeriod: Boolean(curPeriodKey && pk === curPeriodKey),
         });
       });
     }
@@ -489,7 +496,7 @@
     let running = 0;
     let vitalCount = 0;
     let vitalPct = 0;
-    const rows = raw.map((r, idx) => {
+    let rows = raw.map((r, idx) => {
       const share = total > 0 ? (r.val / total) * 100 : 0;
       const prevCum = total > 0 ? (running / total) * 100 : 0;
       running += r.val;
@@ -502,7 +509,19 @@
       return { ...r, rank: idx + 1, share, cum, isVital };
     });
 
-    return { rows, total, vitalCount, vitalPct, useCost };
+    // In Periods grouping, order chronologically left-to-right so current week sits in the middle
+    if (activeGroup === 'periods') {
+      const orderIdx = new Map(periods.map((pk, i) => [pk, i]));
+      rows = rows.slice().sort((a, b) => (orderIdx.get(a.id) ?? 0) - (orderIdx.get(b.id) ?? 0));
+      let chronoRun = 0;
+      rows = rows.map((r) => {
+        chronoRun += r.val;
+        const chronoCum = total > 0 ? (chronoRun / total) * 100 : 0;
+        return { ...r, cum: chronoCum };
+      });
+    }
+
+    return { rows, total, vitalCount, vitalPct, useCost, groupBy: activeGroup, timeUnit };
   }
 
   function formatMetric(val, useCost, db) {
@@ -529,9 +548,13 @@
 
   function buildParetoChartHtml(rows, total, useCost, db) {
     if (!rows.length || !(total > 0)) return '';
-    const displayRows = rows.slice(0, 12);
+    const isPeriods = state.groupBy === 'periods';
+    const displayRows = isPeriods ? rows : rows.slice(0, 12);
     const dark = Boolean(typeof ui !== 'undefined' && ui && ui.darkMode);
-    const maxVal = Math.max(1, displayRows[0].val) * 1.15;
+    const accent = typeof getWorkspaceAccentPalette === 'function'
+      ? getWorkspaceAccentPalette()
+      : { primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] };
+    const maxVal = Math.max(1, ...displayRows.map((r) => Number(r.val) || 0)) * 1.15;
     const pctOfMax = (v) => Math.max(0, Math.min(100, (v / maxVal) * 100));
     const lineCol = '#f59e0b';
     const extCol = '#0ea5e9'; // sky-500 matching Spending Split by Period
@@ -563,12 +586,16 @@
       const intVal = Math.max(0, r.val - extVal);
       const intH = r.val > 0 ? (intVal / r.val) * totalH : 0;
       const extH = r.val > 0 ? (extVal / r.val) * totalH : 0;
-      const intFill = r.isVital ? '#6366f1' : (dark ? '#475569' : '#cbd5e1');
+      const isCur = Boolean(isPeriods && r.isCurrentPeriod);
+      const intFill = isPeriods
+        ? (isCur ? accent.primary : (r.isVital ? (dark ? '#64748b' : '#94a3b8') : (dark ? '#475569' : '#cbd5e1')))
+        : (r.isVital ? accent.primary : (dark ? '#475569' : '#cbd5e1'));
       const axisLblRaw = String(r.code || r.name || '');
+      const curTag = isCur ? ' (Current)' : '';
       const splitTip = extVal > 0.005
         ? ` [Internal ${formatMetric(intVal, true, db)}, Consultants ${formatMetric(extVal, true, db)}]`
         : '';
-      const tip = `[${axisLblRaw}] ${r.name}: ${formatMetric(r.val, useCost, db)}${splitTip} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
+      const tip = `[${axisLblRaw}] ${r.name}${curTag}: ${formatMetric(r.val, useCost, db)}${splitTip} (${Math.round(r.share)}% share, ${Math.round(r.cum)}% cumulative)`;
       const cxPct = ((idx + 0.5) / displayRows.length) * 100;
       const cumPct = Math.max(0, Math.min(100, Number(r.cum) || 0));
       pts.push(`${(cxPct * 10).toFixed(1)},${(100 - cumPct).toFixed(2)}`);
@@ -578,10 +605,10 @@
         ? `<div class="pp-hc-bar-seg" style="height:${extH.toFixed(2)}%;background:${extCol};border-radius:4px 4px 0 0;opacity:.94;"></div>`
         : '';
       const intSeg = intH > 0.1
-        ? `<div class="pp-hc-bar-seg" style="height:${intH.toFixed(2)}%;background:${intFill};border-radius:${extH > 0.3 ? '0' : '4px 4px 0 0'};opacity:.92;"></div>`
+        ? `<div class="pp-hc-bar-seg" style="height:${intH.toFixed(2)}%;background:${intFill};border-radius:${extH > 0.3 ? '0' : '4px 4px 0 0'};opacity:${isCur ? '.98' : '.90'};"></div>`
         : '';
       return `
-        <div class="pp-hc-col" title="${esc(tip)}">
+        <div class="pp-hc-col${isCur ? ' is-current-period' : ''}" title="${esc(tip)}">
           <span class="pp-hc-bar-stack">${extSeg}${intSeg}</span>
         </div>`;
     }).join('');
@@ -590,7 +617,10 @@
     const xAxisHtml = displayRows.map((r) => {
       const axisLblRaw = String(r.code || r.name || '');
       const axisLbl = axisLblRaw.length > 14 ? `${axisLblRaw.slice(0, 13)}\u2026` : axisLblRaw;
-      return `<span class="pp-hc-xlbl" title="${esc(r.name || axisLblRaw)}">${esc(axisLbl)}</span>`;
+      const isCur = Boolean(isPeriods && r.isCurrentPeriod);
+      return isCur
+        ? `<span class="pp-hc-xlbl is-current-period" title="${esc(r.name || axisLblRaw)} (Current)">${esc(axisLbl)}<span class="pp-hc-now-pill">Now</span></span>`
+        : `<span class="pp-hc-xlbl" title="${esc(r.name || axisLblRaw)}">${esc(axisLbl)}</span>`;
     }).join('');
 
     const wideCls = useCost ? ' is-wide' : '';
@@ -664,13 +694,16 @@
     const ext = JSON.stringify(getExternalCostsList(db).map((c) => [c && c.id, c && c.projectId, c && c.label, c && c.period, c && c.amount]));
     const projs = (db.projects || []).map((p) => `${p && p.id}:${p && p.tentative ? 1 : 0}:${p && p.archived ? 1 : 0}:${p && p.nonFte ? 1 : 0}`).join(',');
     const rates = (db.departments || []).map((d) => `${d && d.id}:${(d && d.dayRate) || 0}`).join(',');
-    const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods().join(',') : '';
-    return [ext, projs, rates, allocN, allocSum.toFixed(4), periods, u.filterProj, u.filterDept, u.timeUnit, u.includeTentative, state.groupBy, state.metric].join('|');
+    const periods = typeof getHealthVisiblePeriods === 'function'
+      ? getHealthVisiblePeriods().join(',')
+      : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods().join(',') : '');
+    const hUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : u.timeUnit;
+    return [ext, projs, rates, allocN, allocSum.toFixed(4), periods, u.filterProj, u.filterDept, hUnit, u.includeTentative, u.accentTheme || 'teal', state.groupBy, state.metric].join('|');
   }
 
   function renderHealthPareto() {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
-    if (typeof getActiveDB !== 'function' || typeof getVisiblePeriods !== 'function') return;
+    if (typeof getActiveDB !== 'function' || (typeof getHealthVisiblePeriods !== 'function' && typeof getVisiblePeriods !== 'function')) return;
     const mountHost = document.getElementById('healthMountPareto');
     const anchor = document.getElementById('healthCapacityHeatmap');
     const anchorCard = anchor ? (anchor.closest('div.bg-white, section') || anchor.parentElement) : null;
@@ -692,7 +725,7 @@
     }
 
     const db = getActiveDB();
-    const periods = getVisiblePeriods();
+    const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : getVisiblePeriods();
     const visibleDepts = getScopedDepartments(db);
     const visibleProjs = getScopedProjects(db);
 
@@ -721,17 +754,23 @@
          </span>`
       : '';
 
+    const accent = typeof getWorkspaceAccentPalette === 'function'
+      ? getWorkspaceAccentPalette()
+      : { softBg: 'rgba(79, 70, 229, 0.12)' };
     const tableRowsHtml = rows.map((r) => {
       const sortAttr = state.groupBy === 'periods' ? ` data-sort-value="${esc(r.id)}"` : '';
       const pill = r.code
         ? `<span class="pp-hp-code-pill" style="${codePillStyle(r.color)}">${esc(r.code)}</span>`
         : '';
+      const isCurRow = Boolean(state.groupBy === 'periods' && r.isCurrentPeriod);
+      const nowBadge = isCurRow ? `<span class="pp-hc-now-pill">Now</span>` : '';
       const extBadge = useCost && r.externalVal > 0.005 && !r.isExternal
         ? `<div class="text-[10px] font-semibold text-sky-600 tabular-nums">incl. ${esc(formatMetric(r.externalVal, true, db))} ext.</div>`
         : '';
+      const rowStyle = isCurRow ? ` style="background:${accent.softBg}"` : '';
       return `
-        <tr class="border-b border-slate-100 hover:bg-slate-50/70">
-          <td class="px-2.5 py-1.5 text-slate-800 font-medium"${sortAttr}>${pill}<span>${esc(r.name)}</span></td>
+        <tr class="border-b border-slate-100 hover:bg-slate-50/70"${rowStyle}>
+          <td class="px-2.5 py-1.5 text-slate-800 font-medium"${sortAttr}>${pill}<span>${esc(r.name)}</span>${nowBadge}</td>
           <td class="px-2.5 py-1.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap" data-sort-value="${r.val}">
             <div>${esc(formatMetric(r.val, useCost, db))}</div>${extBadge}
           </td>
@@ -743,12 +782,16 @@
         </tr>`;
     }).join('');
 
+    const subtitleTxt = state.groupBy === 'periods'
+      ? 'Chronological view with the current period highlighted and running cumulative percentage.'
+      : 'Top contributors ranked largest to smallest with cumulative percentage curve.';
+
     card.innerHTML = `
       <div data-pp-pareto-chart-frame class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-3 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-slate-900">Pareto Analysis (80/20 Drivers)</h3>
-            <p class="text-[11px] text-slate-500">Top contributors ranked largest to smallest with cumulative percentage curve.</p>
+            <p class="text-[11px] text-slate-500">${subtitleTxt}</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${legendHtml}
@@ -840,7 +883,7 @@
     const safeDb = db || (typeof getActiveDB === 'function' ? getActiveDB() : null);
     const safePeriods = Array.isArray(periods) && periods.length
       ? periods
-      : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+      : (typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []));
     if (!safeDb || !safePeriods.length) return null;
     const visibleDepts = getScopedDepartments(safeDb);
     const visibleProjs = getScopedProjects(safeDb);

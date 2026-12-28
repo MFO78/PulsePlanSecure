@@ -1360,9 +1360,20 @@
       return /^pbs_/i.test(n)
         || /^gantt_/i.test(n)
         || /^snap_/i.test(n)
+        || /^period_/i.test(n)
+        || /^archive_/i.test(n)
         || /^pulseplan-audit-log/i.test(n)
         || /finance.*vault/i.test(n)
         || /^pulseplan-finance/i.test(n);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.ppGetWorkspaceDirHandleForPeriodSplit = () =>
+        linkedWorkspaceDirHandle
+        || globalThis.__ppGantt?.core?.state?.dirHandle
+        || globalThis.__ppPbsV2?.core?.state?.dirHandle
+        || null;
+      window.ppGetWorkspaceDirHandleForArchive = window.ppGetWorkspaceDirHandleForPeriodSplit;
     }
 
     async function pickDirectoryWithStartIn(id) {
@@ -1516,9 +1527,52 @@
       return true;
     }
 
+    async function ppTryAutoAdoptWorkspaceFolderAfterUnlock({ allowPrompt = false } = {}) {
+      try {
+        const candidateDirs = [];
+        const pushCand = (h) => { if (h && !candidateDirs.includes(h)) candidateDirs.push(h); };
+        pushCand(linkedWorkspaceDirHandle);
+        if (typeof loadRememberedWorkspaceDirHandle === 'function') {
+          pushCand(await loadRememberedWorkspaceDirHandle());
+        }
+        pushCand(globalThis.__ppGantt?.core?.state?.dirHandle);
+        pushCand(globalThis.__ppGantt?.core?.state?.rememberedDirHandle);
+        pushCand(globalThis.__ppPbsV2?.core?.state?.dirHandle);
+        pushCand(globalThis.__ppPbsV2?.core?.state?.rememberedDirHandle);
+        pushCand(typeof window !== 'undefined' ? window.ppAuditLogSidecar?.state?.dirHandle : null);
+        pushCand(typeof window !== 'undefined' ? window.ppAuditLogSidecar?.state?.rememberedDirHandle : null);
+        if (typeof window !== 'undefined' && typeof window.ppGetFinanceVaultDirHandle === 'function') {
+          pushCand(await window.ppGetFinanceVaultDirHandle());
+        }
+        const checkCand = async (cand, prompt) => {
+          if (!cand) return false;
+          if (!(await ensureWorkspaceDirPermission(cand, prompt))) return false;
+          if (linkedFileHandle) {
+            return await ppVerifyDirContainsFile(cand, linkedFileHandle);
+          }
+          return true;
+        };
+        let matchedDir = null;
+        for (const cand of candidateDirs) {
+          if (await checkCand(cand, false)) { matchedDir = cand; break; }
+        }
+        if (!matchedDir && allowPrompt) {
+          for (const cand of candidateDirs) {
+            if (await checkCand(cand, true)) { matchedDir = cand; break; }
+          }
+        }
+        if (matchedDir) {
+          await ppPropagateWorkspaceFolder(matchedDir, { onlyIfUnlinked: true, silent: true, persist: true });
+          return true;
+        }
+      } catch (_e) {}
+      return false;
+    }
+
     if (typeof window !== 'undefined') {
       window.ppGetDefaultDatabaseFolderStartIn = ppGetDefaultDatabaseFolderStartIn;
       window.ppPropagateWorkspaceFolder = ppPropagateWorkspaceFolder;
+      window.ppTryAutoAdoptWorkspaceFolderAfterUnlock = ppTryAutoAdoptWorkspaceFolderAfterUnlock;
       window.ppMaybeAdoptSiblingFoldersForDb = ppMaybeAdoptSiblingFoldersForDb;
       window.ppLinkDatabaseFolderForAllModules = ppLinkDatabaseFolderForAllModules;
       window.openWorkspaceFolder = openWorkspaceFolder;
@@ -2179,6 +2233,9 @@
             if (typeof window !== 'undefined' && typeof window.ppClearAuditSnapshotsMemoryAndStopSync === 'function') {
               window.ppClearAuditSnapshotsMemoryAndStopSync();
             }
+            if (typeof window !== 'undefined' && typeof window.ppClearPeriodSplitMemory === 'function') {
+              window.ppClearPeriodSplitMemory();
+            }
             if (typeof window !== 'undefined' && typeof window.ppResetPeopleDirectoryMemory === 'function') {
               window.ppResetPeopleDirectoryMemory();
             }
@@ -2231,6 +2288,9 @@
           // On silent external reload, immediately re-apply/re-poll unlocked Finance Vault BEFORE rendering so costs never flash 0 or get wiped!
           if (isSilentAutoReload && typeof window !== 'undefined' && typeof window.ppOnMainDbReloadedForFinance === 'function') {
             await window.ppOnMainDbReloadedForFinance(liveDB).catch(() => {});
+          }
+          if (isSilentAutoReload && typeof window !== 'undefined' && typeof window.ppReapplyLoadedPeriodShardsAfterMainReload === 'function') {
+            window.ppReapplyLoadedPeriodShardsAfterMainReload(liveDB);
           }
 
           try {
@@ -2448,6 +2508,9 @@
           if (typeof window !== 'undefined' && typeof window.ppClearAuditSnapshotsMemoryAndStopSync === 'function') {
             window.ppClearAuditSnapshotsMemoryAndStopSync();
           }
+          if (typeof window !== 'undefined' && typeof window.ppClearPeriodSplitMemory === 'function') {
+            window.ppClearPeriodSplitMemory();
+          }
           document.getElementById('externalUpdateBanner')?.classList.add('hidden');
           setSyncWarning('unlinked', '');
 
@@ -2523,6 +2586,9 @@
           (snap.projects || []).forEach(p => { if (p) p.budgetCost = 0; });
           snap.externalCosts = [];
           if (snap.settings && 'externalCosts' in snap.settings) delete snap.settings.externalCosts;
+        }
+        if (typeof window !== 'undefined' && typeof window.ppStripLoadedShardsForMainSync === 'function') {
+          return window.ppStripLoadedShardsForMainSync(snap);
         }
         return snap;
       } catch (e) {
@@ -2934,6 +3000,9 @@
                   if (typeof window !== 'undefined' && typeof window.ppReapplyFinanceOverlayAfterMainReload === 'function') {
                     window.ppReapplyFinanceOverlayAfterMainReload(liveDB);
                   }
+                  if (typeof window !== 'undefined' && typeof window.ppReapplyLoadedPeriodShardsAfterMainReload === 'function') {
+                    window.ppReapplyLoadedPeriodShardsAfterMainReload(liveDB);
+                  }
                   ppPersistLiveDBCacheSafe(liveDB);
                   lastKnownFileModified = diskFile.lastModified;
                   autoMergedFrom = {
@@ -2968,10 +3037,17 @@
         liveDB.meta.lastWriteId = writeId;
         liveDB.meta.lastClientId = SESSION_CLIENT_ID;
 
+        let shardFlush = null;
+        if (typeof window !== 'undefined' && typeof window.ppFlushDirtyPeriodShards === 'function') {
+          shardFlush = await window.ppFlushDirtyPeriodShards(liveDB);
+        }
         const writtenSnapshot = cloneSyncSnapshot(liveDB);
         let dbToWrite = (typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
           ? window.ppGetStrippedCloneForMainSync(liveDB)
           : JSON.parse(JSON.stringify(liveDB));
+        if (typeof window !== 'undefined' && typeof window.ppStripLoadedShardsForMainSync === 'function') {
+          dbToWrite = window.ppStripLoadedShardsForMainSync(dbToWrite, shardFlush?.failedShardIds || null);
+        }
         if (typeof window !== 'undefined' && window.ppAuditLogSidecar && typeof window.ppAuditLogSidecar.getTrimmedCloneForMainDb === 'function') {
           dbToWrite = window.ppAuditLogSidecar.getTrimmedCloneForMainDb(dbToWrite);
         }
@@ -2995,6 +3071,15 @@
           else runAutoMergeRender();
         } else if (ui.activeTab === 'sync') {
           renderSyncTab();
+        }
+        if (
+          !allowWhileSigningOut
+          && !ui.demoMode
+          && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())
+          && typeof window !== 'undefined'
+          && typeof window.ppMaybeAutoSplitMainDb === 'function'
+        ) {
+          window.ppMaybeAutoSplitMainDb().catch(() => {});
         }
         return { ok: true };
       } catch (e) {
@@ -3149,6 +3234,9 @@
                 }
                 if (typeof window !== 'undefined' && typeof window.ppReapplyFinanceOverlayAfterMainReload === 'function') {
                   window.ppReapplyFinanceOverlayAfterMainReload(liveDB);
+                }
+                if (typeof window !== 'undefined' && typeof window.ppReapplyLoadedPeriodShardsAfterMainReload === 'function') {
+                  window.ppReapplyLoadedPeriodShardsAfterMainReload(liveDB);
                 }
                 ppPersistLiveDBCacheSafe(liveDB);
                 lastKnownFileModified = file.lastModified;
@@ -3469,6 +3557,10 @@
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Core Roadmap Data</dt>
             <dd class="text-sm font-extrabold text-slate-900 tabular-nums">${formatBytes(metrics.coreBytes)}</dd>
             <div class="text-[11px] text-slate-500">${db.departments.length} depts &bull; ${db.projects.length} projs &bull; ${Object.keys(db.allocations || {}).length} wk allocs</div>
+            <div class="text-[10px] text-slate-500 tabular-nums">
+              Tasks: <strong class="text-slate-700">${formatBytes(metrics.tasksBytes || 0)}</strong> (${metrics.coreBytes > 0 ? Math.round(((metrics.tasksBytes || 0) / metrics.coreBytes) * 100) : 0}%)
+              &bull; Comments: <strong class="text-slate-700">${formatBytes(metrics.commentsBytes || 0)}</strong> (${metrics.coreBytes > 0 ? Math.round(((metrics.commentsBytes || 0) / metrics.coreBytes) * 100) : 0}%)
+            </div>
           </div>
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between">
@@ -3550,6 +3642,9 @@
 
       renderSyncDebugPanel();
       if (typeof ppRefreshSyncHubUI === 'function') ppRefreshSyncHubUI();
+      if (typeof window !== 'undefined' && typeof window.ppRenderPeriodSplitCard === 'function') {
+        window.ppRenderPeriodSplitCard();
+      }
     }
 
     function renderSyncDebugPanel() {

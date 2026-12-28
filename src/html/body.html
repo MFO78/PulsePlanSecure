@@ -433,14 +433,7 @@
               <label for="horizonSelect" class="sr-only">Number of periods</label>
               <select id="horizonSelect" onchange="setHorizon(this.value)"
                 class="px-2 py-1.5 border-x border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none">
-                <option value="1">1 Mo</option>
-                <option value="2">2 Mos</option>
-                <option value="3">3 Mos</option>
-                <option value="4" selected>4 Mos</option>
-                <option value="6">6 Mos</option>
-                <option value="12">12 Mos (Overview)</option>
-                <option value="18">18 Mos (Overview)</option>
-                <option value="24">24 Mos (Overview)</option>
+                <option value="1">1 Mo</option><option value="2">2 Mos</option><option value="3">3 Mos</option><option value="4" selected>4 Mos</option><option value="5">5 Mos</option><option value="6">6 Mos</option><option value="7">7 Mos (Overview)</option><option value="8">8 Mos (Overview)</option><option value="9">9 Mos (Overview)</option><option value="10">10 Mos (Overview)</option><option value="11">11 Mos (Overview)</option><option value="12">12 Mos (Overview)</option><option value="13">13 Mos (Overview)</option><option value="14">14 Mos (Overview)</option><option value="15">15 Mos (Overview)</option><option value="16">16 Mos (Overview)</option><option value="17">17 Mos (Overview)</option><option value="18">18 Mos (Overview)</option><option value="19">19 Mos (Overview)</option><option value="20">20 Mos (Overview)</option><option value="21">21 Mos (Overview)</option><option value="22">22 Mos (Overview)</option><option value="23">23 Mos (Overview)</option><option value="24">24 Mos (Overview)</option>
               </select>
               <button type="button" onclick="stepHorizon(1)" title="Show more periods" aria-label="Show more periods" class="px-2 py-1.5 hover:bg-slate-100 text-slate-600 font-bold transition">+</button>
             </div>
@@ -843,13 +836,34 @@
 
     <!-- ==================== TAB 3: HEALTH & AUDIT ==================== -->
     <section id="tab-health" role="tabpanel" aria-labelledby="nav-health" class="hidden space-y-4 md:space-y-5">
-      <!-- Health Sub-tabs Bar (4 Role-Clean Views) -->
+      <!-- Health Sub-tabs Bar (4 Role-Clean Views) + Independent Timeframe Controls -->
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Health and Audit sections" class="pp-health-subtabs flex flex-wrap sm:inline-flex items-stretch gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
           <button id="healthSubnav-capacity" type="button" role="tab" aria-controls="healthKpis" aria-selected="true" tabindex="0" onclick="switchHealthSubTab('capacity')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-bold bg-indigo-600 text-white transition text-center">Capacity &amp; Tasks</button>
           <button id="healthSubnav-delivery" type="button" role="tab" aria-controls="healthMountDelivery" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('delivery')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Delivery &amp; Schedule</button>
           <button id="healthSubnav-budget" type="button" role="tab" aria-controls="healthMountBudget" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('budget')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Budget &amp; Drivers</button>
           <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="snapshotsManagerCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Baselines &amp; Audit</button>
+        </div>
+        <div id="healthTimeframeControls" class="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Health and Audit timeframe">
+          <div role="group" aria-label="Health time unit" class="inline-flex items-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-xs">
+            <button id="health-time-week" type="button" aria-pressed="true" onclick="setHealthTimeUnit('week')" class="pp-health-tf-btn is-active px-2 py-1 rounded-md text-[11px] font-bold transition">Weeks</button>
+            <button id="health-time-month" type="button" aria-pressed="false" onclick="setHealthTimeUnit('month')" class="pp-health-tf-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Months</button>
+          </div>
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+            <button type="button" onclick="shiftHealthStartByInterval(-1)" title="Jump back one full Health window" aria-label="Jump back one full Health window" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">&laquo;</button>
+            <button type="button" onclick="shiftHealthStartPeriod(-1)" title="Previous period" aria-label="Previous Health period" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold border-l border-slate-200 transition">&lsaquo;</button>
+            <button type="button" onclick="centerHealthPeriodOnToday()" title="Center current week/month in the middle" class="px-2.5 py-1 hover:bg-slate-100 text-slate-700 font-bold border-x border-slate-200 transition">Now</button>
+            <button type="button" onclick="shiftHealthStartPeriod(1)" title="Next period" aria-label="Next Health period" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold border-r border-slate-200 transition">&rsaquo;</button>
+            <button type="button" onclick="shiftHealthStartByInterval(1)" title="Jump forward one full Health window" aria-label="Jump forward one full Health window" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">&raquo;</button>
+          </div>
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden" title="Independent Health & Audit period count (1–24)">
+            <button type="button" onclick="stepHealthHorizon(-1)" title="Show fewer periods" aria-label="Show fewer Health periods" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">&minus;</button>
+            <label for="healthHorizonSelect" class="sr-only">Health period count</label>
+            <select id="healthHorizonSelect" onchange="setHealthHorizon(this.value)" class="px-2 py-1 border-x border-slate-200 bg-white text-[11px] font-semibold text-slate-800 focus:outline-none">
+              <option value="1">1 Wk</option><option value="2">2 Wks</option><option value="3">3 Wks</option><option value="4">4 Wks</option><option value="5">5 Wks</option><option value="6">6 Wks</option><option value="7">7 Wks</option><option value="8">8 Wks</option><option value="9" selected>9 Wks</option><option value="10">10 Wks</option><option value="11">11 Wks</option><option value="12">12 Wks</option><option value="13">13 Wks</option><option value="14">14 Wks</option><option value="15">15 Wks</option><option value="16">16 Wks</option><option value="17">17 Wks</option><option value="18">18 Wks</option><option value="19">19 Wks</option><option value="20">20 Wks</option><option value="21">21 Wks</option><option value="22">22 Wks</option><option value="23">23 Wks</option><option value="24">24 Wks</option>
+            </select>
+            <button type="button" onclick="stepHealthHorizon(1)" title="Show more periods" aria-label="Show more Health periods" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">+</button>
+          </div>
         </div>
       </div>
 
@@ -869,7 +883,8 @@
               <p class="text-xs text-slate-500">Tap any bar to inspect exact period load &amp; capacity</p>
             </div>
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-semibold text-slate-500">
-              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true"></span>Committed</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600" aria-hidden="true"></span>Current</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-500" aria-hidden="true"></span>Committed</span>
               <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-400 border border-dashed border-violet-600" aria-hidden="true"></span>Pipeline</span>
               <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over</span>
               <span class="inline-flex items-center gap-1"><span class="w-3.5 border-t-2 border-dashed border-slate-800 dark:border-slate-200" aria-hidden="true"></span>Cap</span>
@@ -1582,6 +1597,7 @@
             </div>
             <div id="dumpHistoryTable" class="overflow-x-auto max-h-56 overflow-y-auto"></div>
           </div>
+          <div id="ppPeriodSplitMount" class="pt-3 border-t border-slate-200/80"></div>
         </div>
 
         <!-- Sync & File Open Diagnostics (Collapsible Debug Log) -->
@@ -1713,14 +1729,7 @@
           <label for="mHorizonSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Visible Horizon</label>
           <select id="mHorizonSelect" onchange="setHorizon(this.value)"
             class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800">
-            <option value="1">1 Mo</option>
-            <option value="2">2 Mos</option>
-            <option value="3">3 Mos</option>
-            <option value="4">4 Mos</option>
-            <option value="6">6 Mos</option>
-            <option value="12">12 Mos (Overview)</option>
-            <option value="18">18 Mos (Overview)</option>
-            <option value="24">24 Mos (Overview)</option>
+            <option value="1">1 Mo</option><option value="2">2 Mos</option><option value="3">3 Mos</option><option value="4">4 Mos</option><option value="5">5 Mos</option><option value="6">6 Mos</option><option value="7">7 Mos (Overview)</option><option value="8">8 Mos (Overview)</option><option value="9">9 Mos (Overview)</option><option value="10">10 Mos (Overview)</option><option value="11">11 Mos (Overview)</option><option value="12">12 Mos (Overview)</option><option value="13">13 Mos (Overview)</option><option value="14">14 Mos (Overview)</option><option value="15">15 Mos (Overview)</option><option value="16">16 Mos (Overview)</option><option value="17">17 Mos (Overview)</option><option value="18">18 Mos (Overview)</option><option value="19">19 Mos (Overview)</option><option value="20">20 Mos (Overview)</option><option value="21">21 Mos (Overview)</option><option value="22">22 Mos (Overview)</option><option value="23">23 Mos (Overview)</option><option value="24">24 Mos (Overview)</option>
           </select>
         </div>
       </div>

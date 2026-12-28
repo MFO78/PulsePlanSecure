@@ -181,13 +181,31 @@
     }
   }
 
+  let ganttDialogEl = null;
+  let isTransferringWindow = false;
+  let ganttDetachBinders = null;
+  const isGanttDetached = () => Boolean(typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.isDetached === 'function' && globalThis.ppWindowDetach.isDetached('gantt'));
+  function getDialog() {
+    if (ganttDialogEl && ganttDialogEl.isConnected) return ganttDialogEl;
+    const found = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    if (found) ganttDialogEl = found;
+    return found || (isGanttDetached() ? ganttDialogEl : null);
+  }
+  function ganttWindowTitle() {
+    const S = C.state;
+    if (typeof C.isMasterActive === 'function' && C.isMasterActive()) return 'Master Gantt — PulsePlanSecure';
+    const p = S && S.activeProjectId ? C.getProject(S.activeProjectId) : null;
+    return p ? `Gantt — [${p.code}] ${p.name}` : 'Gantt — PulsePlanSecure';
+  }
+
   function showDialogFeedback(msg, tone) {
     if (typeof showToast === 'function') showToast(msg, tone || 'info');
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const dlg = getDialog();
     if (!dlg || !isDialogOpen()) return;
+    const ownerDoc = dlg.ownerDocument || document;
     let el = dlg.querySelector('#ppGtDialogToast');
     if (!el) {
-      el = document.createElement('div');
+      el = ownerDoc.createElement('div');
       el.id = 'ppGtDialogToast';
       dlg.appendChild(el);
     }
@@ -205,24 +223,28 @@
   function ensureDialog() {
     if (typeof document === 'undefined' || !document.body) return null;
     V.injectStyles();
-    let dlg = document.getElementById('ppGanttDialog');
-    if (dlg) return dlg;
+    let dlg = getDialog();
+    if (dlg) {
+      ganttDialogEl = dlg;
+      return dlg;
+    }
     dlg = document.createElement('dialog');
     dlg.id = 'ppGanttDialog';
     dlg.tabIndex = -1;
     dlg.setAttribute('aria-labelledby', 'ppGanttTitle');
     document.body.appendChild(dlg);
+    ganttDialogEl = dlg;
     wireDialogEvents(dlg);
     return dlg;
   }
 
   function isDialogOpen() {
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const dlg = getDialog();
     if (!dlg) return false;
     const attrOpen = typeof dlg.hasAttribute === 'function'
       ? dlg.hasAttribute('open')
       : (typeof dlg.getAttribute === 'function' && dlg.getAttribute('open') !== null);
-    return Boolean(dlg.open || attrOpen);
+    return Boolean(dlg.open || attrOpen || isGanttDetached());
   }
 
   function cleanupDragVisual(ds, restoreOrig) {
@@ -290,13 +312,21 @@
     cancelActivePointerSessions();
     hoveredTaskId = '';
     if (typeof C.flushPendingTimerNow === 'function') C.flushPendingTimerNow();
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    if (isGanttDetached() && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.close === 'function') {
+      isTransferringWindow = true;
+      try { globalThis.ppWindowDetach.close('gantt'); } finally { isTransferringWindow = false; }
+      uiState.overlay = null;
+      refreshProjectsTableBadges();
+      return;
+    }
+    const dlg = getDialog();
     if (!dlg) return;
     uiState.overlay = null;
     try {
       if (dlg.open && typeof dlg.close === 'function') dlg.close();
       else if (typeof dlg.removeAttribute === 'function') dlg.removeAttribute('open');
     } catch (_e) {}
+    refreshProjectsTableBadges();
   }
 
   function isActiveGanttReadOnly() {
@@ -308,7 +338,7 @@
   }
 
   function refreshEncryptionBadge() {
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const dlg = getDialog();
     if (!dlg || typeof dlg.querySelector !== 'function') return;
     const btn = dlg.querySelector('button[data-gt-act="passphrase"]');
     if (!btn) return;
@@ -453,6 +483,7 @@
       isMaster,
       xmlLinkInfo,
       isReadOnly,
+      isDetached: isGanttDetached(),
       isWhatIfMode: typeof C.isWhatIfMode === 'function' ? C.isWhatIfMode() : false,
       canDirSync: syncInfo.supported,
       dirConnected: syncInfo.connected,
@@ -713,16 +744,17 @@
     const st = S.activeScheduled.byId.get(taskId);
     if (!task || !st || st.isSummary) return;
 
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const dlg = getDialog();
     const tlPane = dlg && typeof dlg.querySelector === 'function' ? dlg.querySelector('#ppGtTlPane') : null;
     const visRows = V.getVisibleRows(S.activeScheduled, uiState);
     const scale = V.resolveTimelineScale(S.activeScheduled, visRows, uiState, tlPane ? tlPane.clientWidth : 720);
 
     const groupEl = (handleEl.closest ? handleEl.closest('g.pp-gt-bar-group') : null) || handleEl;
     const svgEl = groupEl.closest ? groupEl.closest('svg') : null;
-    const tipEl = document.createElement('div');
+    const ownerDoc = (dlg && dlg.ownerDocument) ? dlg.ownerDocument : document;
+    const tipEl = ownerDoc.createElement('div');
     tipEl.className = 'pp-gt-drag-tip';
-    if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(tipEl);
+    if (ownerDoc.body && typeof ownerDoc.body.appendChild === 'function') ownerDoc.body.appendChild(tipEl);
 
     const qInGroup = (sel) => (groupEl && typeof groupEl.querySelector === 'function' ? groupEl.querySelector(sel) : null);
     const numAttr = (el, attr) => {
@@ -990,7 +1022,7 @@
 
   function startSplitter(ev, splitterEl) {
     if (ev.button !== undefined && ev.button !== 0) return;
-    const dlg = document.getElementById('ppGanttDialog');
+    const dlg = getDialog();
     const splitEl = dlg && dlg.querySelector('.pp-gt-split');
     if (!splitEl) return;
     splitterEl.classList.add('is-dragging');
@@ -1018,7 +1050,7 @@
     if (uiState.zoom === 'fit' || uiState.fitAll) {
       render();
     } else if (typeof document !== 'undefined') {
-      const dlg = document.getElementById('ppGanttDialog');
+      const dlg = getDialog();
       if (dlg) syncPaneScrollbarBottom(dlg.querySelector('#ppGtGridPane'), dlg.querySelector('#ppGtTlPane'));
     }
   }
@@ -1026,7 +1058,7 @@
   function stepTimelineZoom(dir) {
     const S = C.state;
     if (!S.activeScheduled) return;
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const dlg = getDialog();
     const tlPane = dlg && dlg.querySelector('#ppGtTlPane');
     const visRows = V.getVisibleRows(S.activeScheduled, uiState);
     const curW = (tlPane && tlPane.clientWidth > 0) ? tlPane.clientWidth : 720;
@@ -1050,7 +1082,7 @@
 
   function stepRowHeight(dir) {
     const S = C.state;
-    const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+    const dlg = getDialog();
     const tlPane = dlg && dlg.querySelector('#ppGtTlPane');
     const visRows = S.activeScheduled ? V.getVisibleRows(S.activeScheduled, uiState) : [];
     const curH = V.resolveRowHeight(visRows, uiState, (tlPane && tlPane.clientHeight) || 520);
@@ -1082,7 +1114,7 @@
     uiState.customPxPerDay = 0;
     render();
     const resetScroll = () => {
-      const dlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+      const dlg = getDialog();
       if (!dlg) return;
       const gp = dlg.querySelector('#ppGtGridPane');
       const tp = dlg.querySelector('#ppGtTlPane');
@@ -1170,7 +1202,7 @@
   }
 
   function scrollTimelineToToday() {
-    const dlg = document.getElementById('ppGanttDialog');
+    const dlg = getDialog();
     const S = C.state;
     if (!dlg || !S.activeScheduled) return;
     const tlPane = dlg.querySelector('#ppGtTlPane');
@@ -1501,50 +1533,55 @@
       }
     });
 
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pointermove', (ev) => {
-        if (fcPanSession) {
-          const dx = ev.clientX - fcPanSession.startX;
-          const dy = ev.clientY - fcPanSession.startY;
-          if (!fcPanSession.moved && Math.hypot(dx, dy) > 4) {
-            fcPanSession.moved = true;
-            if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.add('is-panning');
-          }
-          if (fcPanSession.moved) {
-            fcView.panX = fcPanSession.origPanX + dx;
-            fcView.panY = fcPanSession.origPanY + dy;
-            applyFlowchartTransform(dlg);
-          }
+    const onWinPointerMove = (ev) => {
+      if (fcPanSession) {
+        const dx = ev.clientX - fcPanSession.startX;
+        const dy = ev.clientY - fcPanSession.startY;
+        if (!fcPanSession.moved && Math.hypot(dx, dy) > 4) {
+          fcPanSession.moved = true;
+          if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.add('is-panning');
         }
-        else if (splitterSession) updateSplitter(ev);
-        else if (linkSession) updateLinkDrag(ev);
-        else if (dragSession) updateDragVisual(ev);
-      });
-      window.addEventListener('pointerup', (ev) => {
-        if (fcPanSession) {
-          fcJustPanned = fcPanSession.moved;
-          if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.remove('is-panning');
-          fcPanSession = null;
+        if (fcPanSession.moved) {
+          fcView.panX = fcPanSession.origPanX + dx;
+          fcView.panY = fcPanSession.origPanY + dy;
+          applyFlowchartTransform(dlg);
         }
-        else if (splitterSession) finishSplitter();
-        else if (linkSession) finishLinkDrag(ev);
-        else if (dragSession) finishDrag();
-      });
-      window.addEventListener('pointercancel', () => {
-        cancelActivePointerSessions();
-      });
-      let fitResizeTimer = 0;
-      window.addEventListener('resize', () => {
-        if (!isDialogOpen() || (!uiState.fitAll && uiState.zoom !== 'fit')) return;
-        const curDlg = document.getElementById('ppGanttDialog');
-        if (typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing(curDlg)) return;
-        if (fitResizeTimer) clearTimeout(fitResizeTimer);
-        fitResizeTimer = setTimeout(() => {
-          const dNow = document.getElementById('ppGanttDialog');
-          if (typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing(dNow)) return;
-          if (isDialogOpen() && (uiState.fitAll || uiState.zoom === 'fit')) render();
-        }, 80);
-      });
+      }
+      else if (splitterSession) updateSplitter(ev);
+      else if (linkSession) updateLinkDrag(ev);
+      else if (dragSession) updateDragVisual(ev);
+    };
+    const onWinPointerUp = (ev) => {
+      if (fcPanSession) {
+        fcJustPanned = fcPanSession.moved;
+        if (fcPanSession.vpEl && fcPanSession.vpEl.classList) fcPanSession.vpEl.classList.remove('is-panning');
+        fcPanSession = null;
+      }
+      else if (splitterSession) finishSplitter();
+      else if (linkSession) finishLinkDrag(ev);
+      else if (dragSession) finishDrag();
+    };
+    const onWinPointerCancel = () => {
+      cancelActivePointerSessions();
+    };
+    let fitResizeTimer = 0;
+    const onWinResize = () => {
+      if (!isDialogOpen() || (!uiState.fitAll && uiState.zoom !== 'fit')) return;
+      const curDlg = getDialog();
+      if (typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing(curDlg)) return;
+      if (fitResizeTimer) clearTimeout(fitResizeTimer);
+      fitResizeTimer = setTimeout(() => {
+        const dNow = getDialog();
+        if (typeof ppIsUserActivelyEditing === 'function' && ppIsUserActivelyEditing(dNow)) return;
+        if (isDialogOpen() && (uiState.fitAll || uiState.zoom === 'fit')) render();
+      }, 80);
+    };
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pointermove', onWinPointerMove);
+      window.addEventListener('pointerup', onWinPointerUp);
+      window.addEventListener('pointercancel', onWinPointerCancel);
+      window.addEventListener('resize', onWinResize);
     }
 
     const isTextEditable = (el) => Boolean(el && (
@@ -1589,18 +1626,49 @@
         render();
       }
     });
+    dlg.addEventListener('close', () => {
+      if (isTransferringWindow) return;
+      cancelActivePointerSessions();
+      uiState.overlay = null;
+      refreshProjectsTableBadges();
+    });
+    const onDocKeydown = (ev) => {
+      const curDlg = getDialog();
+      if (!curDlg || !isDialogOpen()) return;
+      const docRef = ev && ev.currentTarget && typeof ev.currentTarget.querySelector === 'function' ? ev.currentTarget : document;
+      if (ev.target && curDlg.contains(ev.target)) return;
+      const modalOv = typeof docRef.getElementById === 'function' ? docRef.getElementById('modalOverlay') : null;
+      if (modalOv && !modalOv.classList.contains('hidden')) return;
+      if (typeof docRef.querySelector === 'function' && docRef.querySelector('dialog[open]:not(#ppGanttDialog)')) return;
+      handleGanttKeydown(ev);
+    };
     if (!docKeyBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       docKeyBound = true;
-      document.addEventListener('keydown', (ev) => {
-        const curDlg = document.getElementById('ppGanttDialog');
-        if (!curDlg || !isDialogOpen()) return;
-        if (ev.target && curDlg.contains(ev.target)) return;
-        const modalOv = document.getElementById('modalOverlay');
-        if (modalOv && !modalOv.classList.contains('hidden')) return;
-        if (document.querySelector('dialog[open]:not(#ppGanttDialog)')) return;
-        handleGanttKeydown(ev);
-      });
+      document.addEventListener('keydown', onDocKeydown);
     }
+
+    ganttDetachBinders = (popWin, popDoc) => {
+      if (popWin && typeof popWin.addEventListener === 'function') {
+        popWin.addEventListener('pointermove', onWinPointerMove);
+        popWin.addEventListener('pointerup', onWinPointerUp);
+        popWin.addEventListener('pointercancel', onWinPointerCancel);
+        popWin.addEventListener('resize', onWinResize);
+      }
+      if (popDoc && typeof popDoc.addEventListener === 'function') {
+        popDoc.addEventListener('keydown', onDocKeydown);
+      }
+      return () => {
+        if (popWin && typeof popWin.removeEventListener === 'function') {
+          popWin.removeEventListener('pointermove', onWinPointerMove);
+          popWin.removeEventListener('pointerup', onWinPointerUp);
+          popWin.removeEventListener('pointercancel', onWinPointerCancel);
+          popWin.removeEventListener('resize', onWinResize);
+        }
+        if (popDoc && typeof popDoc.removeEventListener === 'function') {
+          popDoc.removeEventListener('keydown', onDocKeydown);
+        }
+      };
+    };
 
     dlg.addEventListener('click', async (ev) => {
       const fcNodeEl = ev.target && ev.target.closest ? ev.target.closest('.pp-fc-node[data-task-id]') : null;
@@ -1722,6 +1790,7 @@
           requestAnimationFrame(() => render());
         }
       }
+      else if (act === 'toggle-detach') toggleDetachWindow();
       else if (act === 'zoom-in') stepTimelineZoom(1);
       else if (act === 'zoom-out') stepTimelineZoom(-1);
       else if (act === 'row-grow') stepRowHeight(1);
@@ -2634,6 +2703,69 @@
     return { exported: true, taskCount: tasks.length, opts: allOpts };
   }
 
+  function toggleDetachWindow() {
+    const mgr = typeof globalThis !== 'undefined' ? globalThis.ppWindowDetach : null;
+    if (!mgr) {
+      C.toast('Window detachment is unavailable in this environment.', 'warning');
+      return false;
+    }
+    const dlg = ensureDialog();
+    if (!dlg) return false;
+    if (isGanttDetached()) {
+      isTransferringWindow = true;
+      try {
+        mgr.dock('gantt', { reopenModal: true });
+      } finally {
+        isTransferringWindow = false;
+      }
+      return true;
+    }
+    cancelActivePointerSessions();
+    isTransferringWindow = true;
+    try {
+      if (dlg.open && typeof dlg.close === 'function') dlg.close();
+      const res = mgr.detach({
+        key: 'gantt',
+        title: ganttWindowTitle(),
+        width: 1320,
+        height: 840,
+        dialogEl: dlg,
+        bindEvents: ganttDetachBinders,
+        onDock: ({ reopenModal }) => {
+          if (reopenModal && dlg && C.state.activeProjectId) {
+            if (typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+            else if (typeof dlg.setAttribute === 'function') dlg.setAttribute('open', 'open');
+            render();
+            if ((uiState.zoom === 'fit' || uiState.fitAll) && typeof requestAnimationFrame === 'function') {
+              requestAnimationFrame(() => render());
+            }
+          }
+        },
+        onExternalClose: () => {
+          cancelActivePointerSessions();
+          uiState.overlay = null;
+          refreshProjectsTableBadges();
+        },
+      });
+      if (!res || !res.ok) {
+        if (typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        else if (typeof dlg.setAttribute === 'function') dlg.setAttribute('open', 'open');
+        C.toast(res && res.reason === 'popup-blocked'
+          ? 'Popup blocked by browser — allow popups for this page to detach Gantt.'
+          : 'Could not detach Gantt window.', 'warning');
+        return false;
+      }
+      mgr.syncTheme();
+      render();
+      if ((uiState.zoom === 'fit' || uiState.fitAll) && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => render());
+      }
+      return true;
+    } finally {
+      isTransferringWindow = false;
+    }
+  }
+
   async function openProjectGanttModal(projectId, opts = {}) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof ppCanAccessTab === 'function' && !(ppCanAccessTab('projects') || ppCanAccessTab('data'))) {
@@ -2677,7 +2809,10 @@
     const dlg = ensureDialog();
     if (!dlg) return;
     render();
-    if (typeof dlg.showModal === 'function') {
+    if (isGanttDetached() && globalThis.ppWindowDetach) {
+      globalThis.ppWindowDetach.setTitle('gantt', ganttWindowTitle());
+      globalThis.ppWindowDetach.focus('gantt');
+    } else if (typeof dlg.showModal === 'function') {
       if (!dlg.open) dlg.showModal();
     } else {
       dlg.setAttribute('open', 'open');
@@ -2720,7 +2855,10 @@
     const dlg = ensureDialog();
     if (!dlg) return;
     render();
-    if (typeof dlg.showModal === 'function') {
+    if (isGanttDetached() && globalThis.ppWindowDetach) {
+      globalThis.ppWindowDetach.setTitle('gantt', ganttWindowTitle());
+      globalThis.ppWindowDetach.focus('gantt');
+    } else if (typeof dlg.showModal === 'function') {
       if (!dlg.open) dlg.showModal();
     } else {
       dlg.setAttribute('open', 'open');
@@ -2729,7 +2867,7 @@
       requestAnimationFrame(() => {
         if (isDialogOpen() && uiState.fitAll) {
           render();
-          const curDlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+          const curDlg = getDialog();
           if (curDlg) {
             const gp = curDlg.querySelector('#ppGtGridPane');
             const tp = curDlg.querySelector('#ppGtTlPane');
@@ -2773,8 +2911,7 @@
     }
     if (!mountTarget || typeof mountTarget.insertBefore !== 'function' || typeof C.getFolderSyncSummary !== 'function') return;
     const info = C.getFolderSyncSummary();
-    const cache = C.getCache ? C.getCache() : {};
-    const availCount = ((C.getDb() && C.getDb().projects) || []).filter(p => p && !p.archived && cache[p.id] && Array.isArray(cache[p.id].tasks) && cache[p.id].tasks.length > 0).length;
+    const availCount = ((C.getDb() && C.getDb().projects) || []).filter(p => p && !p.archived && C.getTaskCount(p.id) > 0).length;
     if (bannerHost) {
       const countLbl = availCount > 0 ? ` (${availCount} project schedule${availCount === 1 ? '' : 's'})` : '';
       bannerHost.innerHTML = `<button type="button" id="ppMasterGanttBannerBtn" data-gantt-bar-act="open-master" title="Open Automatic Master Gantt built from all available project Gantts" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"><svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h10M7 12h12M5 18h8" /></svg><span>Open Automatic Master Gantt${countLbl}</span></button>`;
@@ -3092,7 +3229,7 @@
     };
   }
 
-  G.ui = { open: openProjectGanttModal, openMaster: openMasterGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle, exportFullPdfDirect };
+  G.ui = { open: openProjectGanttModal, openMaster: openMasterGanttModal, close, render, refreshStatus, refreshProjectsTableBadges, renderSettingsModuleToggle, exportFullPdfDirect, getDialog, isDetached: isGanttDetached, toggleDetach: toggleDetachWindow };
   G.activated = true;
 
   if (!globalThis.__PP_TEST_MODE__) {

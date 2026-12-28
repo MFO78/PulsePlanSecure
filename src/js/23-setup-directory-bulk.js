@@ -44,6 +44,27 @@
     if (typeof renderAll === 'function') renderAll();
   }
 
+  function getDeptsList() {
+    const db = getDb();
+    if (typeof getSortedDepartments === 'function') return getSortedDepartments(db) || [];
+    return Array.isArray(db && db.departments) ? db.departments.slice() : [];
+  }
+
+  function normalizeDeptId(rawDeptId, depts) {
+    const clean = String(rawDeptId || '').trim();
+    if (!clean) return '';
+    const list = Array.isArray(depts) ? depts : getDeptsList();
+    return list.some(d => d && d.id === clean) ? clean : '';
+  }
+
+  function formatDeptLabel(deptId, depts) {
+    if (!deptId) return '—';
+    const list = Array.isArray(depts) ? depts : getDeptsList();
+    const d = list.find(x => x && x.id === deptId);
+    if (!d) return '—';
+    return d.code ? `[${d.code}] ${d.name}` : d.name;
+  }
+
   function loadPeople() {
     if (typeof ppShouldSuppressPlaintextStorage === 'function' && ppShouldSuppressPlaintextStorage()) {
       return [];
@@ -57,6 +78,7 @@
             code: normalizeCode(p.code),
             name: String(p.name).trim(),
             role: ROLES.includes(p.role) ? p.role : 'Both',
+            deptId: String(p.deptId || '').trim(),
           }))
         : [];
     } catch (_e) {
@@ -110,6 +132,7 @@
   function seedPeopleFromProjects() {
     const db = getDb();
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
+    const depts = getDeptsList();
     let nextList = [];
     if (db && Array.isArray(db.peopleDirectory) && db.peopleDirectory.length > 0) {
       nextList = db.peopleDirectory
@@ -119,6 +142,7 @@
           code: normalizeCode(dp.code),
           name: String(dp.name).trim(),
           role: ROLES.includes(dp.role) ? dp.role : 'Both',
+          deptId: depts.length ? normalizeDeptId(dp.deptId, depts) : String(dp.deptId || '').trim(),
         }));
     } else if (!isNonLiveMode()) {
       nextList = loadPeople();
@@ -128,18 +152,25 @@
     const existingNames = new Map(peopleList.map(p => [p.name.trim().toLowerCase(), p]));
     const suppressed = new Set(((db && db.settings && db.settings.peopleDirectoryRemoved) || []).map(s => String(s || '').trim().toLowerCase()));
     let addedFromProjs = false;
-    const ensurePerson = (rawName, defaultRole) => {
+    const ensurePerson = (rawName, defaultRole, defaultDeptId = '') => {
       const clean = String(rawName || '').trim();
       if (!clean) return;
       const key = clean.toLowerCase();
       if (!existingNames.has(key) && !suppressed.has(key)) {
-        const rec = { id: makeId('ppl'), code: '', name: clean, role: defaultRole };
+        const rec = { id: makeId('ppl'), code: '', name: clean, role: defaultRole, deptId: defaultDeptId ? normalizeDeptId(defaultDeptId, depts) : '' };
         peopleList.push(rec);
         existingNames.set(key, rec);
         addedFromProjs = true;
-      } else if (existingNames.has(key) && defaultRole && existingNames.get(key).role !== 'Both' && existingNames.get(key).role !== defaultRole) {
-        existingNames.get(key).role = 'Both';
-        addedFromProjs = true;
+      } else if (existingNames.has(key)) {
+        const rec = existingNames.get(key);
+        if (defaultRole && rec.role !== 'Both' && rec.role !== defaultRole) {
+          rec.role = 'Both';
+          addedFromProjs = true;
+        }
+        if (defaultDeptId && !rec.deptId) {
+          rec.deptId = normalizeDeptId(defaultDeptId, depts);
+          if (rec.deptId) addedFromProjs = true;
+        }
       }
     };
     (db.projects || []).forEach(p => {
@@ -156,10 +187,10 @@
       const mgr = String(d.manager || '').trim();
       const dLead = String(d.lead || '').trim();
       if (mgr && dLead && mgr.toLowerCase() === dLead.toLowerCase()) {
-        ensurePerson(mgr, 'Both');
+        ensurePerson(mgr, 'Both', d.id);
       } else {
-        if (mgr) ensurePerson(mgr, 'Project Owner');
-        if (dLead) ensurePerson(dLead, 'Technical Lead');
+        if (mgr) ensurePerson(mgr, 'Project Owner', d.id);
+        if (dLead) ensurePerson(dLead, 'Technical Lead', d.id);
       }
     });
     if (addedFromProjs || JSON.stringify(peopleList) !== prevSerialized) savePeople(false);
@@ -189,9 +220,11 @@
   function updatePersonEntry(id, patch = {}) {
     const target = peopleList.find(p => p.id === id);
     if (!target) return { ok: false, reason: 'not-found' };
+    const depts = getDeptsList();
     const nextName = patch.name !== undefined ? String(patch.name || '').trim() : target.name;
     const nextCode = patch.code !== undefined ? normalizeCode(patch.code) : normalizeCode(target.code);
     const nextRole = patch.role !== undefined && ROLES.includes(patch.role) ? patch.role : target.role;
+    const nextDeptId = patch.deptId !== undefined ? normalizeDeptId(patch.deptId, depts) : normalizeDeptId(target.deptId, depts);
     if (!nextName) {
       toast('Person name is required.', 'warning');
       return { ok: false, reason: 'empty-name' };
@@ -208,15 +241,18 @@
     const oldName = target.name;
     const oldCode = normalizeCode(target.code);
     const oldRole = target.role;
+    const oldDeptId = String(target.deptId || '').trim();
     const details = [];
     if (oldName !== nextName) details.push({ field: 'Name', before: oldName, after: nextName });
     if (oldCode !== nextCode) details.push({ field: 'Code', before: oldCode || '—', after: nextCode || '—' });
     if (oldRole !== nextRole) details.push({ field: 'Role', before: oldRole, after: nextRole });
+    if (oldDeptId !== nextDeptId) details.push({ field: 'Department', before: formatDeptLabel(oldDeptId, depts), after: formatDeptLabel(nextDeptId, depts) });
     if (!details.length) return { ok: true, changed: false, refsUpdated: 0 };
 
     target.name = nextName;
     target.code = nextCode;
     target.role = nextRole;
+    target.deptId = nextDeptId;
     unmarkPersonRemoved(nextName);
 
     const db = getDb();
@@ -321,11 +357,20 @@
       mountHost.appendChild(card);
     }
 
+    const depts = getDeptsList();
+    const buildDeptOptionsHtml = (selectedId = '') => `<option value="">— No dept —</option>` + depts.map(d => {
+      const lbl = d.code ? `[${d.code}] ${d.name}` : d.name;
+      return `<option value="${esc(d.id)}" ${selectedId === d.id ? 'selected' : ''}>${esc(lbl)}</option>`;
+    }).join('');
+    const deptById = new Map(depts.map(d => [d.id, d]));
+
     const searchQ = (typeof ui !== 'undefined' && ui ? String(ui.peopleSearch || '') : '').trim().toLowerCase();
     const roleFilter = (typeof ui !== 'undefined' && ui && ui.peopleRoleFilter) ? String(ui.peopleRoleFilter) : 'all';
     const filteredPeople = peopleList.filter(p => {
       if (roleFilter !== 'all' && p.role !== roleFilter) return false;
-      if (searchQ && !`${p.code || ''} ${p.name || ''} ${p.role || ''}`.toLowerCase().includes(searchQ)) return false;
+      const dObj = p.deptId ? deptById.get(p.deptId) : null;
+      const dText = dObj ? `${dObj.code || ''} ${dObj.name || ''}` : '';
+      if (searchQ && !`${p.code || ''} ${p.name || ''} ${p.role || ''} ${dText}`.toLowerCase().includes(searchQ)) return false;
       return true;
     });
 
@@ -343,6 +388,11 @@
               ${ROLES.map(r => `<option value="${esc(r)}" ${p.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
             </select>
           </td>
+          <td>
+            <select class="pp-people-select" data-pp-dept-person="${esc(p.id)}" aria-label="Department for ${esc(p.name)}">
+              ${buildDeptOptionsHtml(p.deptId || '')}
+            </select>
+          </td>
           <td style="text-align:right;white-space:nowrap">
             <button type="button" class="pp-people-btn" data-pp-save-person="${esc(p.id)}">Save</button>
             <button type="button" class="pp-bulk-btn" data-pp-cancel-person="${esc(p.id)}">Cancel</button>
@@ -358,17 +408,28 @@
               ${ROLES.map(r => `<option value="${esc(r)}" ${p.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
             </select>
           </td>
+          <td>
+            <select class="pp-people-select" data-pp-dept-person="${esc(p.id)}" aria-label="Department for ${esc(p.name)}">
+              ${buildDeptOptionsHtml(p.deptId || '')}
+            </select>
+          </td>
           <td style="text-align:right;white-space:nowrap">
             <button type="button" class="pp-bulk-btn" data-pp-edit-person="${esc(p.id)}">Edit</button>
             <button type="button" class="pp-bulk-btn pp-bulk-btn-danger" data-pp-del-person="${esc(p.id)}">Delete</button>
           </td>
         </tr>`;
         }).join('')
-      : `<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#64748b);padding:1rem">${peopleList.length ? 'No matching people in directory.' : 'No Project Owners or Technical Leads added yet.'}</td></tr>`;
+      : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted,#64748b);padding:1rem">${peopleList.length ? 'No matching people in directory.' : 'No Project Owners or Technical Leads added yet.'}</td></tr>`;
 
     const existingBody = card.querySelector('#ppPeopleDirectoryBody');
     if (existingBody && card.querySelector('#peopleFilterBar')) {
       existingBody.innerHTML = rowsHtml;
+      const addDeptSel = card.querySelector('#ppPersonDeptSelect');
+      if (addDeptSel) {
+        const prevVal = addDeptSel.value || '';
+        addDeptSel.innerHTML = buildDeptOptionsHtml(prevVal);
+        if (prevVal && depts.some(d => d.id === prevVal)) addDeptSel.value = prevVal;
+      }
       const countEl = card.querySelector('#peopleFilteredCount');
       if (countEl) {
         countEl.textContent = (searchQ || roleFilter !== 'all')
@@ -396,6 +457,9 @@
           <input type="text" id="ppPersonNameInput" class="pp-people-input" placeholder="Full name..." required />
           <select id="ppPersonRoleSelect" class="pp-people-select" aria-label="Role">
             ${ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}
+          </select>
+          <select id="ppPersonDeptSelect" class="pp-people-select" aria-label="Department">
+            ${buildDeptOptionsHtml('')}
           </select>
           <button type="submit" class="pp-people-btn">+ Add Person</button>
         </form>
@@ -433,6 +497,7 @@
               <th>Code</th>
               <th>Name</th>
               <th>Role</th>
+              <th>Department</th>
               <th style="text-align:right">Actions</th>
             </tr>
           </thead>
@@ -469,9 +534,12 @@
         const codeInput = card.querySelector('#ppPersonCodeInput');
         const nameInput = card.querySelector('#ppPersonNameInput');
         const roleSelect = card.querySelector('#ppPersonRoleSelect');
+        const deptSelect = card.querySelector('#ppPersonDeptSelect');
         const code = normalizeCode(codeInput?.value || '');
         const name = (nameInput?.value || '').trim();
         const role = ROLES.includes(roleSelect?.value) ? roleSelect.value : 'Both';
+        const curDepts = getDeptsList();
+        const deptId = normalizeDeptId(deptSelect?.value || '', curDepts);
         if (!name) return;
         if (peopleList.some(p => p.name.toLowerCase() === name.toLowerCase())) {
           toast(`${name} is already in the directory.`, 'info');
@@ -481,16 +549,18 @@
           toast(`Code "${code}" is already assigned to another person.`, 'warning');
           return;
         }
-        peopleList.push({ id: makeId('ppl'), code, name, role });
+        peopleList.push({ id: makeId('ppl'), code, name, role, deptId });
         unmarkPersonRemoved(name);
         savePeople(false);
+        const deptLbl = formatDeptLabel(deptId, curDepts);
         if (typeof recordChange === 'function') {
-          recordChange('People', `Added person "${name}"${code ? ` [${code}]` : ''} (${role})`, {
+          recordChange('People', `Added person "${name}"${code ? ` [${code}]` : ''} (${role}${deptId ? ` · ${deptLbl}` : ''})`, {
             entity: name,
             details: [
               ...(code ? [{ field: 'Code', before: '—', after: code }] : []),
               { field: 'Name', before: '—', after: name },
               { field: 'Role', before: '—', after: role },
+              ...(deptId ? [{ field: 'Department', before: '—', after: deptLbl }] : []),
             ],
           });
         } else {
@@ -498,6 +568,7 @@
         }
         if (codeInput) codeInput.value = '';
         if (nameInput) nameInput.value = '';
+        if (deptSelect) deptSelect.value = '';
         renderPeopleDirectorySection();
         toast(`Added ${name}${code ? ` [${code}]` : ''} (${role}).`, 'success');
       });
@@ -522,9 +593,11 @@
     const commitInlineEdit = (id) => {
       const codeInp = card.querySelector(`[data-pp-edit-code="${id}"]`);
       const nameInp = card.querySelector(`[data-pp-edit-name="${id}"]`);
+      const deptSel = card.querySelector(`[data-pp-dept-person="${id}"]`);
       const res = updatePersonEntry(id, {
         code: codeInp ? codeInp.value : undefined,
         name: nameInp ? nameInp.value : undefined,
+        deptId: deptSel ? deptSel.value : undefined,
       });
       if (res.ok) {
         editingPersonId = '';
@@ -553,6 +626,16 @@
         const res = updatePersonEntry(id, { role: sel.value });
         if (res.ok && res.changed) {
           toast(`Updated ${res.person.name} to ${res.person.role}.`, 'info');
+        }
+      });
+    });
+
+    card.querySelectorAll('[data-pp-dept-person]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const id = sel.getAttribute('data-pp-dept-person');
+        const res = updatePersonEntry(id, { deptId: sel.value });
+        if (res.ok && res.changed) {
+          toast(`Updated ${res.person.name} department to ${formatDeptLabel(res.person.deptId)}.`, 'info');
         }
       });
     });
@@ -1024,7 +1107,7 @@
   if (typeof globalThis !== 'undefined') {
     globalThis.__ppSetupDirTestApi = {
       getPeople: () => peopleList.slice(),
-      addPerson(name, role, code = '') { peopleList.push({ id: makeId('ppl'), code: normalizeCode(code), name, role: role || 'Both' }); savePeople(false); },
+      addPerson(name, role, code = '', deptId = '') { peopleList.push({ id: makeId('ppl'), code: normalizeCode(code), name, role: role || 'Both', deptId: normalizeDeptId(deptId) }); savePeople(false); },
       updatePerson: updatePersonEntry,
       enhanceProjectModalFields,
       bulkUpdateMilestoneStatus,

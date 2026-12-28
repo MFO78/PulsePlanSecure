@@ -2777,6 +2777,9 @@
         if (db.accessControl && Array.isArray(db.accessControl.users)) {
           db.accessControl.users.forEach(u => { if (u && u.defaultDeptId === id) u.defaultDeptId = ''; });
         }
+        if (Array.isArray(db.peopleDirectory)) {
+          db.peopleDirectory.forEach(p => { if (p && p.deptId === id) p.deptId = ''; });
+        }
         if (ui.filterDept === id) ui.filterDept = 'all';
         recordChange('Department', `Deleted department [${d.code}] ${d.name}`);
         renderAll();

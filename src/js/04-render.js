@@ -333,9 +333,6 @@
       setToggleBtn('axis-timeline', ui.axis === 'timeline');
       setToggleBtn('time-month', ui.timeUnit === 'month');
       setToggleBtn('time-week', ui.timeUnit === 'week');
-      const curWkKey = typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '';
-      const prevWkKey = typeof addWeeksToWeekKey === 'function' && curWkKey ? addWeeksToWeekKey(curWkKey, -1) : '';
-      const isMondayWeeklyActive = ui.axis === 'department' && ui.timeUnit === 'week' && getActiveHorizon() === 2 && prevWkKey && ui.startWeek === prevWkKey;
       const allowFac = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
       if (!allowFac && ui.weeklyFacilitatorMode) {
         ui.weeklyFacilitatorMode = false;
@@ -348,9 +345,9 @@
       }
       const weeklyOpsBtn = document.getElementById('btnPresetWeeklyOps');
       if (weeklyOpsBtn) {
-        weeklyOpsBtn.textContent = (isMondayWeeklyActive || ui.weeklyOpsFocusMode) ? 'Weekly Ops ×' : 'Weekly Ops';
+        weeklyOpsBtn.textContent = isWeeklyOpsFocus ? 'Weekly Ops ×' : 'Weekly Ops';
       }
-      setToggleBtn('btnPresetWeeklyOps', (isMondayWeeklyActive || Boolean(ui.weeklyOpsFocusMode)) && !ui.weeklyFacilitatorMode);
+      setToggleBtn('btnPresetWeeklyOps', isWeeklyOpsFocus);
       setToggleBtn('btnWeeklyFacilitator', isFacFocus);
       const facBtn = document.getElementById('btnWeeklyFacilitator');
       if (facBtn) {
@@ -392,6 +389,33 @@
           .map(n => `<option value="${n}" ${n === activeHorizon ? 'selected' : ''}>${n} ${n === 1 ? uS : uP}${n > 6 ? ' (Overview)' : ''}</option>`)
           .join('');
         horSel.value = String(activeHorizon);
+      }
+      const hUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
+      const hHor = typeof getHealthHorizon === 'function' ? getHealthHorizon() : Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+      const hWkBtn = document.getElementById('health-time-week');
+      const hMoBtn = document.getElementById('health-time-month');
+      if (hWkBtn) {
+        const active = hUnit === 'week';
+        hWkBtn.setAttribute('aria-pressed', String(active));
+        hWkBtn.className = active
+          ? 'pp-health-tf-btn is-active px-2 py-1 rounded-md text-[11px] font-bold transition'
+          : 'pp-health-tf-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+      if (hMoBtn) {
+        const active = hUnit === 'month';
+        hMoBtn.setAttribute('aria-pressed', String(active));
+        hMoBtn.className = active
+          ? 'pp-health-tf-btn is-active px-2 py-1 rounded-md text-[11px] font-bold transition'
+          : 'pp-health-tf-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+      const hHorSel = document.getElementById('healthHorizonSelect');
+      if (hHorSel) {
+        const huS = hUnit === 'month' ? 'Mo' : 'Wk';
+        const huP = hUnit === 'month' ? 'Mos' : 'Wks';
+        hHorSel.innerHTML = VALID_HORIZONS
+          .map(n => `<option value="${n}" ${n === hHor ? 'selected' : ''}>${n} ${n === 1 ? huS : huP}</option>`)
+          .join('');
+        hHorSel.value = String(hHor);
       }
       const stepBackBtn = document.getElementById('btnStepIntervalBack');
       const stepFwdBtn = document.getElementById('btnStepIntervalFwd');

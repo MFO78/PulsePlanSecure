@@ -736,6 +736,9 @@
       if ((typeof ui === 'undefined' || !ui?.demoMode) && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function') {
         payload = window.ppGetStrippedCloneForMainSync(payload);
       }
+      if ((typeof ui === 'undefined' || !ui?.demoMode) && typeof window !== 'undefined' && typeof window.ppStripLoadedShardsForMainSync === 'function') {
+        payload = window.ppStripLoadedShardsForMainSync(payload);
+      }
       resetPassphraseAutoLock();
       const envelope = await encryptPulsePlanData(payload, ppSyncPassphrase);
       const jsonText = JSON.stringify(envelope, null, 2);
@@ -888,6 +891,8 @@
                   parsed.format !== PP_ENC_FORMAT &&
                   parsed.type !== 'pulseplan-finance-vault' &&
                   parsed.type !== 'pulseplan-pbs' &&
+                  parsed.type !== 'pulseplan-period-shard' &&
+                  parsed.type !== 'pulseplan-history-archive' &&
                   (parsed.departments || parsed.projects)
                 );
               } catch (_parseErr) {

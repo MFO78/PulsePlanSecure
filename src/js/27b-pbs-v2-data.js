@@ -369,6 +369,6 @@
     PBS_SCHEMA, CACHE_KEY, HERITAGE_OPTIONS, YESNO_OPTIONS, PROC_STATUS_PRESETS, OPTIONAL_GROUPS, OPTIONAL_FIELD_KEYS, FIELD_LABELS,
     normalizeIsoDate, normalizeHeritage, normalizeYesNo, parseOptionalNumber, parseOptionalQty, formatNum, isFieldFilled, countOptionalFields,
     makeId, sanitizeFilenamePart, getPbsFilename, createEmptyPbs, normalizePbsDoc,
-    loadCache, saveCache, encodePbsForDisk, decodePbsFromText, itemSignature, diffItemFields, computeConflictDiff, mergeConflictDocs,
+    loadCache, saveCache, shouldSuppressPbsStorage, encodePbsForDisk, decodePbsFromText, itemSignature, diffItemFields, computeConflictDiff, mergeConflictDocs,
   };
 })();

@@ -99,7 +99,12 @@
 
     function renderHealthDashboard() {
       const db = getActiveDB();
-      const periods = getVisiblePeriods();
+      const healthUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
+      const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : getVisiblePeriods();
+      const curPeriodKey = healthUnit === 'month' ? getCurrentMonthKey() : getCurrentWeekKey();
+      const accent = typeof getWorkspaceAccentPalette === 'function'
+        ? getWorkspaceAccentPalette()
+        : { primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] };
       const warnT = db.settings.warnThreshold || 85;
       const overT = db.settings.overThreshold || 100;
       const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
@@ -108,8 +113,8 @@
       const stats = periods.map(pk => {
         let a = 0, comm = 0, tent = 0, c = 0;
         visibleDepts.forEach(d => {
-          const split = getDeptCommittedVsTentativeFte(d.id, pk, ui.timeUnit, db);
-          const dc = getDeptCapacityForPeriod(d.id, pk, ui.timeUnit, db).avgFte;
+          const split = getDeptCommittedVsTentativeFte(d.id, pk, healthUnit, db);
+          const dc = getDeptCapacityForPeriod(d.id, pk, healthUnit, db).avgFte;
           comm += split.committed;
           tent += split.tentative;
           a += split.total;
@@ -122,11 +127,12 @@
         const pct = c > 0 ? Math.round((a / c) * 100) : (a > 0 ? 999 : 0);
         return {
           pk,
-          label: formatPeriodHeader(pk, ui.timeUnit).title,
-          allocDisp: fteToDisplayValue(a, pk, ui.timeUnit),
-          committedDisp: fteToDisplayValue(comm, pk, ui.timeUnit),
-          tentativeDisp: fteToDisplayValue(tent, pk, ui.timeUnit),
-          capDisp: fteToDisplayValue(c, pk, ui.timeUnit),
+          isCurrent: pk === curPeriodKey,
+          label: formatPeriodHeader(pk, healthUnit).title,
+          allocDisp: fteToDisplayValue(a, pk, healthUnit),
+          committedDisp: fteToDisplayValue(comm, pk, healthUnit),
+          tentativeDisp: fteToDisplayValue(tent, pk, healthUnit),
+          capDisp: fteToDisplayValue(c, pk, healthUnit),
           pct,
         };
       });
@@ -195,11 +201,14 @@
       }
 
       const healthKpisEl = document.getElementById('healthKpis');
+      if (typeof globalThis.ppEnsurePeriodShardsForPeriods === 'function' && !ui.demoMode && !ui.whatIfMode) {
+        globalThis.ppEnsurePeriodShardsForPeriods(periods, healthUnit);
+      }
       if (healthKpisEl) healthKpisEl.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4 shadow-xs min-w-0 break-words">
           <div class="text-[10px] md:text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-tight">Avg Org Utilisation</div>
           <div class="text-xl md:text-2xl font-extrabold mt-1 ${avgPct > overT ? 'text-rose-600' : avgPct >= warnT ? 'text-amber-600' : 'text-emerald-600'}">${avgPct}%</div>
-          <div class="text-[11px] text-slate-500 mt-1 leading-snug">Across ${periods.length} ${ui.timeUnit}${periods.length === 1 ? '' : 's'}${!ui.includeTentative ? ' (Comm. only)' : ''}</div>
+          <div class="text-[11px] text-slate-500 mt-1 leading-snug">Across ${periods.length} ${healthUnit}${periods.length === 1 ? '' : 's'}${!ui.includeTentative ? ' (Comm. only)' : ''}</div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4 shadow-xs min-w-0 break-words">
           <div class="text-[10px] md:text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-tight">Bottleneck Slots</div>
@@ -226,6 +235,7 @@
         const maxVal = Math.max(1, ...stats.map(s => Math.max(s.allocDisp, s.capDisp))) * 1.15;
         const pctOfMax = v => Math.max(0, Math.min(100, (v / maxVal) * 100));
         const capStroke = ui.darkMode ? '#f8fafc' : '#0f172a';
+        const nonCurCommFill = ui.darkMode ? '#94a3b8' : '#64748b';
         const minWStyle = stats.length > 6 ? ` style="min-width:${stats.length * 56}px"` : '';
         const gridColsStyle = `grid-template-columns:repeat(${stats.length},minmax(0,1fr));`;
 
@@ -243,11 +253,14 @@
         const colsHtml = stats.map((s, idx) => {
           const isOver = s.pct > overT;
           const commOver = s.capDisp > 0 && (s.committedDisp / s.capDisp) * 100 > overT;
+          const isCur = Boolean(s.isCurrent);
           const hCommPct = pctOfMax(s.committedDisp);
           const hAllocPct = pctOfMax(s.allocDisp);
           const hTentPct = Math.max(0, hAllocPct - hCommPct);
           const hCapPct = pctOfMax(s.capDisp);
-          const fillComm = commOver ? '#f43f5e' : (isOver && hTentPct < 0.3 ? '#f43f5e' : '#6366f1');
+          const commIsRed = commOver || (isOver && hTentPct < 0.3);
+          const fillComm = commIsRed ? '#f43f5e' : (isCur ? accent.primary : nonCurCommFill);
+          const commRing = (isCur && commIsRed) ? `box-shadow:0 0 0 2px ${accent.primary};` : '';
           const fillTent = isOver ? '#fb7185' : '#a78bfa';
           const tentBorder = isOver ? '#e11d48' : '#7c3aed';
           const isSel = Number(ui.selectedChartPeriodIdx) === idx;
@@ -256,9 +269,10 @@
           capPts.push(`${(cxPct * 10).toFixed(1)},${(100 - hCapPct).toFixed(2)}`);
           capDotsHtml.push(`<span class="pp-hc-dot" style="left:${cxPct.toFixed(2)}%;bottom:${hCapPct.toFixed(2)}%;border-color:${capStroke};"></span>`);
 
+          const curTag = isCur ? ' (Current)' : '';
           const titleTxt = s.tentativeDisp > 0.005
-            ? `${escapeHtml(s.label)}: Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)} = ${formatValue(s.allocDisp)} / Cap ${formatValue(s.capDisp)} (${s.pct}%)`
-            : `${escapeHtml(s.label)}: Allocated ${formatValue(s.allocDisp)} / Capacity ${formatValue(s.capDisp)} (${s.pct}%)`;
+            ? `${escapeHtml(s.label)}${curTag}: Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)} = ${formatValue(s.allocDisp)} / Cap ${formatValue(s.capDisp)} (${s.pct}%)`
+            : `${escapeHtml(s.label)}${curTag}: Allocated ${formatValue(s.allocDisp)} / Capacity ${formatValue(s.capDisp)} (${s.pct}%)`;
 
           const lblBottomPct = Math.min(98, Math.max(hAllocPct, hCapPct));
           const lblColorCls = isOver ? 'text-rose-500 dark:text-rose-400' : '';
@@ -266,21 +280,23 @@
             ? `<div class="pp-hc-bar-seg" style="height:${hTentPct.toFixed(2)}%;background:${fillTent};border:1px dashed ${tentBorder};border-bottom:0;border-radius:4px 4px 0 0;opacity:.9;"></div>`
             : '';
           const commSeg = hCommPct > 0.1
-            ? `<div class="pp-hc-bar-seg" style="height:${hCommPct.toFixed(2)}%;background:${fillComm};border-radius:${hTentPct > 0.3 ? '0' : '4px 4px 0 0'};opacity:.92;"></div>`
+            ? `<div class="pp-hc-bar-seg" style="height:${hCommPct.toFixed(2)}%;background:${fillComm};${commRing}border-radius:${hTentPct > 0.3 ? '0' : '4px 4px 0 0'};opacity:${isCur ? '.98' : '.86'};"></div>`
             : '';
 
           return `
             <button type="button" data-hc-bar-idx="${idx}" aria-pressed="${isSel ? 'true' : 'false'}"
-              aria-label="${escapeHtml(s.label)}: ${formatValue(s.allocDisp)} of ${formatValue(s.capDisp)} (${s.pct}%)"
+              aria-label="${escapeHtml(s.label)}${curTag}: ${formatValue(s.allocDisp)} of ${formatValue(s.capDisp)} (${s.pct}%)"
               title="${titleTxt}" onclick="selectHealthChartBar(${idx})"
-              class="pp-hc-col is-clickable${isSel ? ' is-selected' : ''}">
+              class="pp-hc-col is-clickable${isCur ? ' is-current-period' : ''}${isSel ? ' is-selected' : ''}">
               <span class="pp-hc-bar-pct ${lblColorCls}" style="bottom:calc(${lblBottomPct.toFixed(2)}% + 5px);">${s.pct}%</span>
               <span class="pp-hc-bar-stack">${tentSeg}${commSeg}</span>
             </button>`;
         }).join('');
 
         const capLineSvg = `<svg class="pp-hc-line-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${capStroke}" stroke-width="2" stroke-dasharray="6,4" vector-effect="non-scaling-stroke" points="${capPts.join(' ')}" /></svg>`;
-        const xAxisHtml = stats.map(s => `<span class="pp-hc-xlbl" title="${escapeHtml(s.label)}">${escapeHtml(s.label)}</span>`).join('');
+        const xAxisHtml = stats.map(s => s.isCurrent
+          ? `<span class="pp-hc-xlbl is-current-period" title="${escapeHtml(s.label)} (Current)">${escapeHtml(s.label)}<span class="pp-hc-now-pill">Now</span></span>`
+          : `<span class="pp-hc-xlbl" title="${escapeHtml(s.label)}">${escapeHtml(s.label)}</span>`).join('');
 
         chartBox.innerHTML = `
           <div class="pp-hc-surface" role="region" aria-label="Organisation load versus variable capacity chart">
@@ -316,8 +332,8 @@
         deptList.innerHTML = visibleDepts.map(d => {
           let sumA = 0, sumC = 0, peakPct = 0;
           periods.forEach(pk => {
-            const a = getDeptTotalAllocatedFte(d.id, pk, ui.timeUnit, db);
-            const c = getDeptCapacityForPeriod(d.id, pk, ui.timeUnit, db).avgFte;
+            const a = getDeptTotalAllocatedFte(d.id, pk, healthUnit, db);
+            const c = getDeptCapacityForPeriod(d.id, pk, healthUnit, db).avgFte;
             sumA += a; sumC += c;
             const p = c > 0 ? Math.round((a / c) * 100) : (a > 0 ? 999 : 0);
             if (p > peakPct) peakPct = p;
@@ -348,25 +364,27 @@
           heatmapEl.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">No departments or periods to display.</p>';
         } else {
           const thCells = periods.map(pk => {
-            const h = formatPeriodHeader(pk, ui.timeUnit);
-            return `<th scope="col" class="px-2 py-2 text-center font-bold text-[11px] text-slate-600 border-b border-slate-200 whitespace-nowrap">${escapeHtml(h.shortTitle)}</th>`;
+            const h = formatPeriodHeader(pk, healthUnit);
+            const isCur = pk === curPeriodKey;
+            return `<th scope="col" class="px-2 py-2 text-center font-bold text-[11px] ${isCur ? 'heatmap-now-th' : 'text-slate-600'} border-b border-slate-200 whitespace-nowrap">${escapeHtml(h.shortTitle)}${isCur ? '<span class="pp-hc-now-pill">Now</span>' : ''}</th>`;
           }).join('');
           const heatRows = visibleDepts.map(d => {
             const tds = periods.map(pk => {
-              const a = getDeptTotalAllocatedFte(d.id, pk, ui.timeUnit, db);
-              const cObj = getDeptCapacityForPeriod(d.id, pk, ui.timeUnit, db);
+              const isCur = pk === curPeriodKey;
+              const a = getDeptTotalAllocatedFte(d.id, pk, healthUnit, db);
+              const cObj = getDeptCapacityForPeriod(d.id, pk, healthUnit, db);
               const c = cObj.avgFte;
               const pct = c > 0 ? Math.round((a / c) * 100) : (a > 0 ? 999 : 0);
-              const aStr = formatValue(fteToDisplayValue(a, pk, ui.timeUnit));
-              const cStr = formatValue(fteToDisplayValue(c, pk, ui.timeUnit));
+              const aStr = formatValue(fteToDisplayValue(a, pk, healthUnit));
+              const cStr = formatValue(fteToDisplayValue(c, pk, healthUnit));
               let cellCls = 'heatmap-empty';
               if (pct > overT) cellCls = 'heatmap-over font-extrabold';
               else if (pct >= warnT) cellCls = 'heatmap-warn font-bold';
               else if (pct > 0) cellCls = 'heatmap-ok font-bold';
               return `
-                <td class="p-1 text-center border-b border-slate-100">
+                <td class="p-1 text-center border-b border-slate-100${isCur ? ' heatmap-now-col' : ''}">
                   <button type="button" onclick="jumpToMatrixCell('${d.id}', '${pk}')"
-                    title="${escapeHtml(d.name)} — ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}: ${aStr} / ${cStr} (${pct > 990 ? '>100%' : pct + '%'}) • Click to open in Roadmap"
+                    title="${escapeHtml(d.name)} — ${escapeHtml(formatPeriodHeader(pk, healthUnit).title)}${isCur ? ' (Current)' : ''}: ${aStr} / ${cStr} (${pct > 990 ? '>100%' : pct + '%'}) • Click to open in Roadmap"
                     class="heatmap-cell w-full min-w-[56px] px-2 py-1.5 rounded-lg border text-[11px] tabular-nums cursor-pointer ${cellCls}">
                     ${pct > 990 ? '&infin;' : pct + '%'}
                   </button>
@@ -821,8 +839,9 @@
       }
 
       if (exportBtn) exportBtn.disabled = false;
-      const periods = getVisiblePeriods();
-      const diff = computeSnapshotDiff(db, stateA, stateB, periods, ui.timeUnit, ui.manpowerUnit);
+      const healthUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : ui.timeUnit;
+      const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : getVisiblePeriods();
+      const diff = computeSnapshotDiff(db, stateA, stateB, periods, healthUnit, ui.manpowerUnit);
       const k = diff.kpis;
       const aggLabel = diff.isRateUnit ? `Avg ${unitShortLabel()}` : `Total ${unitShortLabel()}`;
       const changedOnly = Boolean(ui.compareChangedOnly);
@@ -903,7 +922,7 @@
       if (sub === 'deptPeriod') {
         const rows = changedOnly ? diff.byDeptPeriod.filter(r => r.hasAnyChange) : diff.byDeptPeriod;
         if (rows.length === 0) {
-          contentBox.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">No department workload or capacity differences across the visible ${periods.length} ${ui.timeUnit}s.</p>`;
+          contentBox.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">No department workload or capacity differences across the visible ${periods.length} ${healthUnit}s.</p>`;
           return;
         }
         contentBox.innerHTML = `
@@ -913,7 +932,7 @@
               <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
                 <tr>
                   <th scope="col" class="px-3 py-2 font-bold">Department</th>
-                  ${periods.map(pk => `<th scope="col" class="px-2.5 py-2 font-bold text-center whitespace-nowrap">${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).shortTitle)}</th>`).join('')}
+                  ${periods.map(pk => `<th scope="col" class="px-2.5 py-2 font-bold text-center whitespace-nowrap">${escapeHtml(formatPeriodHeader(pk, healthUnit).shortTitle)}</th>`).join('')}
                   <th scope="col" class="px-3 py-2 font-bold text-right whitespace-nowrap">${aggLabel} &Delta;</th>
                 </tr>
               </thead>
@@ -1220,8 +1239,9 @@
         showToast('Select two distinct states to export a diff CSV.', 'warning');
         return;
       }
-      const periods = getVisiblePeriods();
-      const diff = computeSnapshotDiff(db, stateA, stateB, periods, ui.timeUnit, ui.manpowerUnit);
+      const healthUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : ui.timeUnit;
+      const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : getVisiblePeriods();
+      const diff = computeSnapshotDiff(db, stateA, stateB, periods, healthUnit, ui.manpowerUnit);
       const uLbl = unitShortLabel();
       const rows = [
         ['Section', 'Status/Type', 'Period', 'Department', 'Project/Milestone', `Baseline (${stateA.label})`, `Target (${stateB.label})`, `Delta (${uLbl}/Days)`]

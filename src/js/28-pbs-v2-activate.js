@@ -127,7 +127,7 @@
   };
 
   function wireDialogExtras() {
-    const dlg = document.getElementById('ppPbsDialog');
+    const dlg = (P.ui && typeof P.ui.getDialog === 'function') ? P.ui.getDialog() : document.getElementById('ppPbsDialog');
     if (!dlg || dlg.__ppPbsV2Extras) return;
     dlg.__ppPbsV2Extras = true;
     dlg.addEventListener('click', (e) => {

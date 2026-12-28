@@ -1318,6 +1318,16 @@
     function jumpToMatrixCell(deptId, pk) {
       ui.activeTab = 'matrix';
       ui.axis = 'department';
+      const sPk = String(pk || '');
+      if (/^\d{4}-\d{2}$/.test(sPk)) {
+        ui.timeUnit = 'month';
+        const vis = getVisiblePeriods();
+        if (!vis.includes(sPk)) ui.startMonth = sPk;
+      } else if (/^\d{4}-W\d{2}$/i.test(sPk)) {
+        ui.timeUnit = 'week';
+        const vis = getVisiblePeriods();
+        if (!vis.includes(sPk)) ui.startWeek = sPk;
+      }
       if (shouldRenderMobileCards()) {
         ui.mobileSelectedPeriod = pk;
       }

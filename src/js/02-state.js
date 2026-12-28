@@ -27,6 +27,10 @@
       horizon: 4,
       startMonth: getCurrentMonthKey(),
       startWeek: getCurrentWeekKey(),
+      healthTimeUnit: 'week',
+      healthHorizon: 9,
+      healthStartWeek: '',
+      healthStartMonth: '',
       filterDept: 'all',
       filterProj: 'all',
       hideEmptyRows: false,
@@ -93,7 +97,7 @@
       expandedOverrideGroups: [],     // In-memory expanded company-wide override group IDs in Setup & Data
     };
 
-    const VALID_HORIZONS = [1, 2, 3, 4, 6, 12, 18, 24];
+    const VALID_HORIZONS = Array.from({ length: 24 }, (_, i) => i + 1);
 
     let liveDB = null;
     let demoDB = null;
@@ -119,13 +123,55 @@
     let syncWarningState = { type: null, fileName: '', dismissed: false };
 
     function getActiveHorizon() {
-      const n = Math.max(1, Math.min(24, parseInt(ui.horizon, 10) || 4));
-      if (VALID_HORIZONS.includes(n)) return n;
-      if (n <= 6) return n === 5 ? 6 : n;
-      if (n <= 15) return 12;
-      if (n <= 21) return 18;
-      return 24;
+      return Math.max(1, Math.min(24, Math.round(Number(ui.horizon) || 6)));
     }
+
+    function getHealthTimeUnit() {
+      return ui.healthTimeUnit === 'month' ? 'month' : 'week';
+    }
+
+    function getHealthHorizon() {
+      return Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+    }
+
+    function getCenteredStartPeriod(unit, count) {
+      const n = Math.max(1, Math.min(24, Math.round(Number(count) || 9)));
+      const half = Math.floor((n - 1) / 2);
+      if (unit === 'month') return addMonthsToMonthKey(getCurrentMonthKey(), -half);
+      return addWeeksToWeekKey(getCurrentWeekKey(), -half);
+    }
+
+    function getWorkspaceAccentPalette() {
+      const isTeal = (typeof ui !== 'undefined' && ui && ui.accentTheme === 'teal')
+        || (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('pp-accent-teal'));
+      if (isTeal) {
+        return {
+          name: 'teal',
+          primary: '#0d9488',
+          primaryDark: '#0f766e',
+          primaryLight: '#14b8a6',
+          rgb: [13, 148, 136],
+          softBg: 'rgba(13, 148, 136, 0.14)',
+          border: '#14b8a6',
+          text: '#0f766e',
+        };
+      }
+      return {
+        name: 'indigo',
+        primary: '#4f46e5',
+        primaryDark: '#4338ca',
+        primaryLight: '#6366f1',
+        rgb: [79, 70, 229],
+        softBg: 'rgba(79, 70, 229, 0.12)',
+        border: '#6366f1',
+        text: '#4338ca',
+      };
+    }
+
+    globalThis.getHealthTimeUnit = getHealthTimeUnit;
+    globalThis.getHealthHorizon = getHealthHorizon;
+    globalThis.getCenteredStartPeriod = getCenteredStartPeriod;
+    globalThis.getWorkspaceAccentPalette = getWorkspaceAccentPalette;
 
     function isOverviewHorizon(count = getActiveHorizon()) {
       return Number(count) > 6;
@@ -172,6 +218,14 @@
       return chosen;
     }
 
+    const DEFAULT_PERIOD_SPLIT = {
+      enabled: true,
+      granularity: 'year', // 'year' | 'half' | 'quarter'
+      maxDbSizeKb: 1024,
+      keepRecentWeeks: 12,
+      shards: [],
+    };
+
     function createEmptyDB() {
       return {
         meta: {
@@ -189,6 +243,7 @@
           overThreshold: 100,
           currency: '€',
           retention: { ...DEFAULT_RETENTION },
+          periodSplit: { ...DEFAULT_PERIOD_SPLIT, shards: [] },
           fte3Scheme: { ...DEFAULT_FTE3_SCHEME },
           financeVault: { enabled: false, fileName: '', filePath: '', linkedAt: '' },
           pbsEnabled: true,
@@ -207,7 +262,7 @@
         snapshots: [],         // [{ id, name, notes, createdAt, createdBy, pinned, data }]
         changeLog: [],
         dumpHistory: [],       // [{ id, timestamp, user, format, filename, revision, sizeBytes, summary }]
-        peopleDirectory: [],   // [{ id, code, name, role }]
+        peopleDirectory: [],   // [{ id, code, name, role, deptId }]
         externalCosts: [],     // [{ id, projectId, label, amount, period }]
         allocationTasks: [],   // [{ id, deptId, projectId, originWeek, currentWeek, text, done, doneAt, doneWeek, rollCount, dropped }]
         accessControl: {       // Multi-user RBAC & wrapped-key login metadata
@@ -229,14 +284,14 @@
       const m5 = addMonthsToMonthKey(baseMonth, 5);
 
       db.peopleDirectory = [
-        { id: 'ppl_demo_1', code: 'ER', name: 'Elena Rostova', role: 'Both' },
-        { id: 'ppl_demo_2', code: 'SC', name: 'S. Chen', role: 'Project Owner' },
-        { id: 'ppl_demo_3', code: 'MB', name: 'Marco Bellini', role: 'Project Owner' },
-        { id: 'ppl_demo_4', code: 'MR', name: 'M. Rossi', role: 'Project Owner' },
-        { id: 'ppl_demo_5', code: 'AN', name: 'A. Novak', role: 'Technical Lead' },
-        { id: 'ppl_demo_6', code: 'PN', name: 'Priya Nair', role: 'Both' },
-        { id: 'ppl_demo_7', code: 'DP', name: 'D. Park', role: 'Technical Lead' },
-        { id: 'ppl_demo_8', code: 'LV', name: 'Liam Vance', role: 'Both' },
+        { id: 'ppl_demo_1', code: 'ER', name: 'Elena Rostova', role: 'Both', deptId: 'd_eng' },
+        { id: 'ppl_demo_2', code: 'SC', name: 'S. Chen', role: 'Project Owner', deptId: 'd_eng' },
+        { id: 'ppl_demo_3', code: 'MB', name: 'Marco Bellini', role: 'Project Owner', deptId: 'd_des' },
+        { id: 'ppl_demo_4', code: 'MR', name: 'M. Rossi', role: 'Project Owner', deptId: 'd_des' },
+        { id: 'ppl_demo_5', code: 'AN', name: 'A. Novak', role: 'Technical Lead', deptId: 'd_eng' },
+        { id: 'ppl_demo_6', code: 'PN', name: 'Priya Nair', role: 'Both', deptId: 'd_dat' },
+        { id: 'ppl_demo_7', code: 'DP', name: 'D. Park', role: 'Technical Lead', deptId: 'd_dat' },
+        { id: 'ppl_demo_8', code: 'LV', name: 'Liam Vance', role: 'Both', deptId: 'd_ops' },
       ];
 
       const nudgeToWeekday = (iso) => {
@@ -624,6 +679,45 @@
           folderPath: String(rawSet.auditSnapshotsFolder?.folderPath || '').trim(),
           linkedAt: String(rawSet.auditSnapshotsFolder?.linkedAt || ''),
         },
+        periodSplit: (() => {
+          const rawPs = rawSet.periodSplit && typeof rawSet.periodSplit === 'object' ? rawSet.periodSplit : {};
+          const rawShards = Array.isArray(rawPs.shards) ? rawPs.shards : [];
+          const allowedGran = new Set(['year', 'half', 'quarter']);
+          const idRe = /^(\d{4})(?:-(H[12]|Q[1-4]))?$/;
+          const byId = new Map();
+          rawShards.forEach(s => {
+            if (!s || typeof s !== 'object') return;
+            const id = String(s.id || '').trim();
+            const m = id.match(idRe);
+            if (!m) return;
+            const year = parseInt(m[1], 10);
+            if (!Number.isFinite(year) || year < 2000 || year > 2100) return;
+            const infGran = m[2] ? (m[2].startsWith('H') ? 'half' : 'quarter') : 'year';
+            const granularity = allowedGran.has(s.granularity) ? s.granularity : infGran;
+            const filename = String(s.filename || `period_${id}.json`).trim() || `period_${id}.json`;
+            byId.set(id, {
+              id,
+              filename,
+              granularity,
+              minWeek: String(s.minWeek || ''),
+              maxWeek: String(s.maxWeek || ''),
+              taskCount: Math.max(0, parseInt(s.taskCount, 10) || 0),
+              commentCount: Math.max(0, parseInt(s.commentCount, 10) || 0),
+              sizeBytes: Math.max(0, parseInt(s.sizeBytes, 10) || 0),
+              updatedAt: String(s.updatedAt || ''),
+              encrypted: Boolean(s.encrypted),
+            });
+          });
+          return {
+            enabled: rawPs.enabled !== false,
+            granularity: allowedGran.has(rawPs.granularity) ? rawPs.granularity : 'year',
+            maxDbSizeKb: Math.max(64, Math.min(51200, parseInt(rawPs.maxDbSizeKb ?? DEFAULT_PERIOD_SPLIT.maxDbSizeKb, 10) || DEFAULT_PERIOD_SPLIT.maxDbSizeKb)),
+            keepRecentWeeks: Math.max(9, Math.min(260, parseInt(rawPs.keepRecentWeeks ?? DEFAULT_PERIOD_SPLIT.keepRecentWeeks, 10) || DEFAULT_PERIOD_SPLIT.keepRecentWeeks)),
+            shards: [...byId.values()].sort((a, b) =>
+              String(a.minWeek || a.id).localeCompare(String(b.minWeek || b.id)) || a.id.localeCompare(b.id)
+            ),
+          };
+        })(),
         companyHolidays: Array.isArray(rawSet.companyHolidays)
           ? [...new Set(rawSet.companyHolidays.map(s => String(s || '').trim()).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)))].sort()
           : [],
@@ -951,15 +1045,20 @@
         summary: String(d.summary || ''),
       }));
 
+      const validDeptIdsForPeople = new Set((db.departments || []).map(d => d && d.id).filter(Boolean));
       const rawPeople = Array.isArray(src.peopleDirectory) ? src.peopleDirectory : [];
       db.peopleDirectory = rawPeople
         .filter(p => p && String(p.name || '').trim())
-        .map(p => ({
-          id: String(p.id || uid('ppl')),
-          code: String(p.code || '').trim().toUpperCase().slice(0, 12),
-          name: String(p.name).trim(),
-          role: ['Both', 'Project Owner', 'Technical Lead'].includes(p.role) ? p.role : 'Both',
-        }));
+        .map(p => {
+          const rawDeptId = String(p.deptId || '').trim();
+          return {
+            id: String(p.id || uid('ppl')),
+            code: String(p.code || '').trim().toUpperCase().slice(0, 12),
+            name: String(p.name).trim(),
+            role: ['Both', 'Project Owner', 'Technical Lead'].includes(p.role) ? p.role : 'Both',
+            deptId: (rawDeptId && validDeptIdsForPeople.has(rawDeptId)) ? rawDeptId : '',
+          };
+        });
 
       const normalizeKeySlot = (raw) => {
         if (!raw || typeof raw !== 'object' || !raw.salt || !raw.iv || !raw.wrapped) return null;
@@ -1175,12 +1274,23 @@
       const snapsBytes = JSON.stringify(db.snapshots || []).length;
       const logBytes = JSON.stringify(db.changeLog || []).length;
       const dumpBytes = JSON.stringify(db.dumpHistory || []).length;
+      const tasksArr = Array.isArray(db.allocationTasks) ? db.allocationTasks : [];
+      const commentsObj = (db.comments && typeof db.comments === 'object') ? db.comments : {};
+      const allocsObj = (db.allocations && typeof db.allocations === 'object') ? db.allocations : {};
+      const tasksBytes = JSON.stringify(tasksArr).length;
+      const commentsBytes = JSON.stringify(commentsObj).length;
+      const allocsBytes = JSON.stringify(allocsObj).length;
       const totalBytes = JSON.stringify(db || {}).length;
       const coreBytes = Math.max(0, totalBytes - snapsBytes - logBytes - dumpBytes);
+      const otherCoreBytes = Math.max(0, coreBytes - tasksBytes - commentsBytes - allocsBytes);
       const pinnedSnapCount = (db.snapshots || []).filter(s => s.pinned).length;
       const unpinnedSnapCount = (db.snapshots || []).length - pinnedSnapCount;
       return {
         totalBytes, coreBytes, snapsBytes, logBytes, dumpBytes,
+        tasksBytes, commentsBytes, allocsBytes, otherCoreBytes,
+        taskCount: tasksArr.length,
+        commentCount: Object.keys(commentsObj).length,
+        allocCount: Object.keys(allocsObj).length,
         pinnedSnapCount, unpinnedSnapCount,
         logCount: (db.changeLog || []).length,
         dumpCount: (db.dumpHistory || []).length,
@@ -1670,6 +1780,9 @@
       let toStore = db;
       if (db.settings?.financeVault?.enabled && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function') {
         toStore = window.ppGetStrippedCloneForMainSync(db);
+      }
+      if (typeof window !== 'undefined' && typeof window.ppStripLoadedShardsForMainSync === 'function') {
+        toStore = window.ppStripLoadedShardsForMainSync(toStore);
       }
       safeSetStorage(STORAGE_KEYS.LIVE_DB, JSON.stringify(toStore));
     }

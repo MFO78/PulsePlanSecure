@@ -20,9 +20,12 @@
       }
       const includeSnaps = document.getElementById('chkExportIncludeSnapshots')?.checked ?? true;
       const exportPayload = includeSnaps ? db : { ...db, snapshots: [] };
-      const strippedPayload = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
+      let strippedPayload = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
         ? window.ppGetStrippedCloneForMainSync(exportPayload)
         : exportPayload;
+      if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppStripLoadedShardsForMainSync === 'function') {
+        strippedPayload = window.ppStripLoadedShardsForMainSync(strippedPayload);
+      }
 
       const hasEncKey = !ui.demoMode && typeof ppSyncPassphrase === 'string' && ppSyncPassphrase.length >= 8 && typeof encryptPulsePlanData === 'function';
       let jsonStr = '';

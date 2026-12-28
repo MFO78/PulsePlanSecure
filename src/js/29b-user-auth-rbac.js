@@ -592,6 +592,7 @@
       window.ppClearPbsMemoryAndStopSync?.();
       window.ppClearGanttMemoryAndStopSync?.();
       window.ppClearAuditSnapshotsMemoryAndStopSync?.();
+      window.ppClearPeriodSplitMemory?.();
       window.ppResetPeopleDirectoryMemory?.();
       window.ppClearMspMemoryAndStopSync?.();
     }
@@ -704,6 +705,7 @@
         try { window.ppClearPbsMemoryAndStopSync?.(); } catch (_e) {}
         try { window.ppClearGanttMemoryAndStopSync?.(); } catch (_e) {}
         try { window.ppClearAuditSnapshotsMemoryAndStopSync?.(); } catch (_e) {}
+        try { window.ppClearPeriodSplitMemory?.(); } catch (_e) {}
         try { window.ppResetPeopleDirectoryMemory?.(); } catch (_e) {}
         try { window.ppClearMspMemoryAndStopSync?.(); } catch (_e) {}
       }
@@ -870,6 +872,9 @@
     // Auto-open the linked Finance Vault and PBS folder if remembered on this device
     if (typeof window !== 'undefined') {
       (async () => {
+        if (typeof window.ppTryAutoAdoptWorkspaceFolderAfterUnlock === 'function') {
+          try { await window.ppTryAutoAdoptWorkspaceFolderAfterUnlock({ allowPrompt: true }); } catch (_e) {}
+        }
         if (typeof window.ppTryAutoOpenFinanceVault === 'function') {
           try { await window.ppTryAutoOpenFinanceVault({ allowPermissionPrompt: true, silent: false }); } catch (_e) {}
         }
@@ -1224,6 +1229,13 @@
       } catch (_e) {}
     }
 
+    // Re-encrypt encrypted Period Split shard files
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllPeriodShardFilesInFolder === 'function') {
+      try {
+        await window.ppReencryptAllPeriodShardFilesInFolder(oldMainEncKey, newMainEncKey);
+      } catch (_e) {}
+    }
+
     ppApplyAuthenticatedSession('admin', null, ac.adminName);
     if (typeof updateSyncEncryptionBadges === 'function') updateSyncEncryptionBadges();
     if (typeof renderAll === 'function') renderAll();
@@ -1303,6 +1315,12 @@
     if (typeof window !== 'undefined' && typeof window.ppReencryptAllAuditSnapshotFilesInFolder === 'function') {
       try {
         await window.ppReencryptAllAuditSnapshotFilesInFolder(oldKey, init.mainDek, oldKey, init.financeDek);
+      } catch (_e) {}
+    }
+
+    if (typeof window !== 'undefined' && typeof window.ppReencryptAllPeriodShardFilesInFolder === 'function') {
+      try {
+        await window.ppReencryptAllPeriodShardFilesInFolder(oldKey, init.mainDek);
       } catch (_e) {}
     }
 

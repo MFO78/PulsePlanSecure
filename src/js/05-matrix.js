@@ -1530,6 +1530,13 @@
               <button type="button" onclick="clearMatrixFilters()" class="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition">Reset Filters</button>
             </span>`);
         }
+        if (typeof globalThis.ppEnsurePeriodShardsForPeriods === 'function' && !ui.demoMode && !ui.whatIfMode) {
+          globalThis.ppEnsurePeriodShardsForPeriods(periods, ui.timeUnit);
+        }
+        if (typeof globalThis.ppGetMatrixPeriodSplitBannerHtml === 'function') {
+          const splitBanner = globalThis.ppGetMatrixPeriodSplitBannerHtml(periods, ui.timeUnit);
+          if (splitBanner) statusParts.push(splitBanner);
+        }
         if (statusParts.length > 0) {
           statusStrip.innerHTML = statusParts.join('<span class="text-indigo-300 hidden sm:inline">|</span>');
           statusStrip.classList.remove('hidden');
@@ -1897,6 +1904,36 @@
           const avgBarColor = avgPct > overT ? 'bg-rose-500' : avgPct >= warnT ? 'bg-amber-500' : 'bg-emerald-500';
           const peakTextCls = peakPct > overT ? 'text-rose-600 font-bold' : peakPct >= warnT ? 'text-amber-700 font-bold' : 'text-slate-600 font-semibold';
 
+          const isWeeklyPairAlign = Boolean(isWeeklyFocusLocked && periods.length === 2 && !isOverview);
+          const pairLwPk = isWeeklyPairAlign ? periods[0] : null;
+          const pairTwPk = isWeeklyPairAlign ? periods[1] : null;
+          const pairedCellDataByProj = isWeeklyPairAlign ? new Map() : null;
+          const rowPairedProjs = isWeeklyPairAlign
+            ? visibleProjs.filter(p => {
+                const lwA = getAllocationForPeriod(row.id, p.id, pairLwPk, ui.timeUnit, db.allocations);
+                const twA = getAllocationForPeriod(row.id, p.id, pairTwPk, ui.timeUnit, db.allocations);
+                const lwC = getCellProjectComments(row.id, p.id, pairLwPk, ui.timeUnit, db);
+                const twC = getCellProjectComments(row.id, p.id, pairTwPk, ui.timeUnit, db);
+                const lwTasksRaw = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(row.id, p.id, pairLwPk, ui.timeUnit, db) : [];
+                const twTasksRaw = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(row.id, p.id, pairTwPk, ui.timeUnit, db) : [];
+                const inLw = Boolean(lwA.hasData || lwC.hasAny || lwTasksRaw.length > 0);
+                const inTw = Boolean(twA.hasData || twC.hasAny || twTasksRaw.length > 0);
+                if (!inLw && !inTw) return false;
+                if (typeof ppMatchesTaskFilter === 'function' && !ppMatchesTaskFilter([...lwTasksRaw, ...twTasksRaw])) return false;
+                if (searchQ && !((inLw && matchesSearchForPair(row, p, pairLwPk)) || (inTw && matchesSearchForPair(row, p, pairTwPk)))) return false;
+                const aligned = (typeof ppBuildWeeklyOpsAlignedTasks === 'function' && inLw && inTw)
+                  ? ppBuildWeeklyOpsAlignedTasks(lwTasksRaw, twTasksRaw)
+                  : { lwOrdered: lwTasksRaw, twOrdered: twTasksRaw, matchedCount: 0 };
+                pairedCellDataByProj.set(p.id, {
+                  inLw,
+                  inTw,
+                  [pairLwPk]: { a: lwA, cmtObj: lwC, cellTasks: aligned.lwOrdered },
+                  [pairTwPk]: { a: twA, cmtObj: twC, cellTasks: aligned.twOrdered },
+                });
+                return true;
+              })
+            : visibleProjs;
+
           const cellsHtml = periods.map(pk => {
             const capObj = getDeptCapacityForPeriod(row.id, pk, ui.timeUnit, db);
             const capFte = capObj.avgFte;
@@ -1970,13 +2007,37 @@
                 </td>`;
             }
 
-            const pills = visibleProjs.map(p => {
-              const a = getAllocationForPeriod(row.id, p.id, pk, ui.timeUnit, db.allocations);
-              const cmtObj = getCellProjectComments(row.id, p.id, pk, ui.timeUnit, db);
-              const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(row.id, p.id, pk, ui.timeUnit, db) : [];
-              if (!a.hasData && !cmtObj.hasAny && !cellTasks.length) return '';
-              if (typeof ppMatchesTaskFilter === 'function' && !ppMatchesTaskFilter(cellTasks)) return '';
-              if (searchQ && !matchesSearchForPair(row, p, pk)) return '';
+            const pills = rowPairedProjs.map(p => {
+              const pairInfo = isWeeklyPairAlign ? pairedCellDataByProj.get(p.id) : null;
+              const pairProjKey = isWeeklyPairAlign ? `${row.id}::${p.id}` : '';
+              const pairProjAttr = isWeeklyPairAlign ? ` data-pp-wops-pair-proj="${escapeHtml(pairProjKey)}"` : '';
+              if (isWeeklyPairAlign && pairInfo) {
+                const presentHere = pk === pairLwPk ? pairInfo.inLw : pairInfo.inTw;
+                if (!presentHere) {
+                  if (pk === pairTwPk) {
+                    const addAction = !isPresent
+                      ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')" class="px-1.5 py-0.5 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold transition shrink-0">+ Add</button>`
+                      : '';
+                    return `<div class="pp-wops-pair-placeholder"${pairProjAttr} onclick="event.stopPropagation()">
+                      <span class="min-w-0 truncate">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} &middot; <span class="font-normal">Not scheduled this week</span></span>
+                      ${addAction}
+                    </div>`;
+                  }
+                  return `<div class="pp-wops-pair-placeholder is-prev-empty"${pairProjAttr} onclick="event.stopPropagation()">
+                    <span class="min-w-0 truncate">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} &middot; <span class="font-normal">New this week</span></span>
+                  </div>`;
+                }
+              }
+
+              const pre = pairInfo ? pairInfo[pk] : null;
+              const a = pre ? pre.a : getAllocationForPeriod(row.id, p.id, pk, ui.timeUnit, db.allocations);
+              const cmtObj = pre ? pre.cmtObj : getCellProjectComments(row.id, p.id, pk, ui.timeUnit, db);
+              const cellTasks = pre ? pre.cellTasks : (typeof ppGetCellTasks === 'function' ? ppGetCellTasks(row.id, p.id, pk, ui.timeUnit, db) : []);
+              if (!isWeeklyPairAlign) {
+                if (!a.hasData && !cmtObj.hasAny && !cellTasks.length) return '';
+                if (typeof ppMatchesTaskFilter === 'function' && !ppMatchesTaskFilter(cellTasks)) return '';
+                if (searchQ && !matchesSearchForPair(row, p, pk)) return '';
+              }
 
               const spotlightCls = spotlightId ? (spotlightId === p.id ? 'spotlight-active' : 'spotlight-dimmed') : '';
               const tentClsFilled = p.tentative ? 'tentative-card-filled' : '';
@@ -2034,7 +2095,7 @@
                   const adminSpotBtn = `<button type="button" onclick="event.stopPropagation(); toggleSpotlightProject('${p.id}')" title="${spotlightId === p.id ? 'Clear project spotlight' : 'Spotlight this project across all departments'}" aria-label="Spotlight ${escapeHtml(p.name)}"
                      class="${spotVisCls} ${spotlightId === p.id ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600 hover:bg-indigo-100 hover:text-indigo-700'} ${spotSizeCls} rounded font-bold flex items-center justify-center transition shrink-0">&#9678;</button>`;
                   return `
-                    <div onclick="event.stopPropagation(); ${noteClickFn}"
+                    <div${pairProjAttr} onclick="event.stopPropagation(); ${noteClickFn}"
                       title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)} — ${noteTipKind}${escapeHtml(fullTooltipNote)}"
                       class="matrix-card admin-hashed-card group/pill ${spotlightCls} ${s.pillBox} rounded-lg cursor-pointer shadow-2xs"
                       style="--admin-accent:${p.color}; --accent-w:${s.pillBorderW};">
@@ -2054,7 +2115,7 @@
                 }
                 if (useColorFill) {
                   return `
-                    <div onclick="event.stopPropagation(); ${noteClickFn}"
+                    <div${pairProjAttr} onclick="event.stopPropagation(); ${noteClickFn}"
                       title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)} — ${noteTipKind}${escapeHtml(fullTooltipNote)}"
                       class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${s.pillBox} rounded-xl cursor-pointer shadow-2xs"
                       style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1.5px dashed ${filledTheme.border};">
@@ -2075,7 +2136,7 @@
                     </div>`;
                 }
                 return `
-                  <div onclick="event.stopPropagation(); ${noteClickFn}"
+                  <div${pairProjAttr} onclick="event.stopPropagation(); ${noteClickFn}"
                     title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)} — ${noteTipKind}${escapeHtml(fullTooltipNote)}"
                     class="matrix-card accent-card group/pill ${spotlightCls} ${s.pillBox} rounded-lg bg-white/90 border border-dashed border-slate-300 hover:border-indigo-400 cursor-pointer"
                     style="--accent-color:${p.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${p.color};">
@@ -2105,7 +2166,7 @@
 
               if (useColorFill) {
                 return `
-                  <div draggable="${!isPresent}"
+                  <div${pairProjAttr} draggable="${!isPresent}"
                     data-drag-type="alloc" data-drag-dept="${row.id}" data-drag-proj="${p.id}" data-drag-period="${pk}"
                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                     onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
@@ -2139,7 +2200,7 @@
               }
 
               return `
-                <div draggable="${!isPresent}"
+                <div${pairProjAttr} draggable="${!isPresent}"
                   data-drag-type="alloc" data-drag-dept="${row.id}" data-drag-proj="${p.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                   onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
@@ -3070,7 +3131,13 @@
         </table>`;
 
       wrapper.scrollLeft = keepScroll ? prevScrollLeft : 0;
-      requestAnimationFrame(syncMatrixFloatingHeader);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(syncMatrixFloatingHeader);
+        if (ui.axis === 'department' && isWeeklyFocusLocked && periods.length === 2 && !isOverview && typeof ppSyncWeeklyOpsPairAlignment === 'function') {
+          requestAnimationFrame(ppSyncWeeklyOpsPairAlignment);
+        }
+      }
+      if (typeof ppBindWeeklyOpsPairHover === 'function') ppBindWeeklyOpsPairHover(wrapper);
       if (typeof ppHooks !== 'undefined' && typeof ppHooks.emit === 'function') {
         ppHooks.emit('matrix:rendered', db);
       }
@@ -3726,4 +3793,140 @@
 
     globalThis.ppQuickInlineAllocate = ppQuickInlineAllocate;
     globalThis.ppOpenInlineQuickAlloc = ppOpenInlineQuickAlloc;
+
+    /* ---------- Weekly Ops Last/This Week Horizontal Alignment & Paired Hover ---------- */
+
+    let _ppWopsResizeBound = false;
+
+    function ppSyncWeeklyOpsPairAlignment() {
+      const wrapper = typeof document !== 'undefined' ? document.getElementById('matrixWrapper') : null;
+      if (!wrapper || typeof wrapper.querySelectorAll !== 'function') return;
+      const rows = wrapper.querySelectorAll('tr[data-row-id]');
+      if (!rows || !rows.length) return;
+
+      rows.forEach(tr => {
+        if (!tr || typeof tr.querySelectorAll !== 'function') return;
+        const projNodes = tr.querySelectorAll('[data-pp-wops-pair-proj]');
+        if (!projNodes || !projNodes.length) return;
+
+        // Clear previous inline geometry adjustments before measuring
+        projNodes.forEach(el => {
+          el.style.minHeight = '';
+          const tasksBox = typeof el.querySelector === 'function' ? el.querySelector('.pp-cell-tasks') : null;
+          if (tasksBox) tasksBox.style.marginTop = '';
+          const taskRows = typeof el.querySelectorAll === 'function' ? el.querySelectorAll('[data-pp-task-pair]') : [];
+          taskRows.forEach(r => { r.style.minHeight = ''; });
+        });
+
+        // Group matching project cards / placeholders by key
+        const byProj = new Map();
+        projNodes.forEach(el => {
+          const k = el.getAttribute ? el.getAttribute('data-pp-wops-pair-proj') : (el.dataset && el.dataset.ppWopsPairProj);
+          if (!k) return;
+          if (!byProj.has(k)) byProj.set(k, []);
+          byProj.get(k).push(el);
+        });
+
+        byProj.forEach(pair => {
+          if (pair.length < 2) return;
+          const [lwEl, twEl] = pair;
+          if (typeof lwEl.getBoundingClientRect !== 'function' || typeof twEl.getBoundingClientRect !== 'function') return;
+
+          const lwTasksBox = typeof lwEl.querySelector === 'function' ? lwEl.querySelector('.pp-cell-tasks') : null;
+          const twTasksBox = typeof twEl.querySelector === 'function' ? twEl.querySelector('.pp-cell-tasks') : null;
+          const lwPairedRows = lwTasksBox && typeof lwTasksBox.querySelectorAll === 'function'
+            ? Array.from(lwTasksBox.querySelectorAll('[data-pp-task-pair]'))
+            : [];
+          const twPairedRows = twTasksBox && typeof twTasksBox.querySelectorAll === 'function'
+            ? Array.from(twTasksBox.querySelectorAll('[data-pp-task-pair]'))
+            : [];
+
+          // Align task-list top offsets when both weeks have paired task rows
+          if (lwTasksBox && twTasksBox && lwPairedRows.length > 0 && twPairedRows.length > 0) {
+            const lwOff = lwTasksBox.getBoundingClientRect().top - lwEl.getBoundingClientRect().top;
+            const twOff = twTasksBox.getBoundingClientRect().top - twEl.getBoundingClientRect().top;
+            const delta = Math.round((twOff - lwOff) * 10) / 10;
+            if (delta > 0.5) {
+              lwTasksBox.style.marginTop = `${delta}px`;
+            } else if (delta < -0.5) {
+              twTasksBox.style.marginTop = `${Math.abs(delta)}px`;
+            }
+
+            // Equalize heights of each matching task row pair
+            const twByKey = new Map();
+            twPairedRows.forEach(r => {
+              const pk = r.getAttribute('data-pp-task-pair');
+              if (pk) twByKey.set(pk, r);
+            });
+            lwPairedRows.forEach(lr => {
+              const pk = lr.getAttribute('data-pp-task-pair');
+              const trMatch = pk ? twByKey.get(pk) : null;
+              if (!trMatch) return;
+              const maxH = Math.ceil(Math.max(lr.getBoundingClientRect().height || 0, trMatch.getBoundingClientRect().height || 0));
+              if (maxH > 0) {
+                lr.style.minHeight = `${maxH}px`;
+                trMatch.style.minHeight = `${maxH}px`;
+              }
+            });
+          }
+
+          // Equalize total height of both project cards (or card + placeholder)
+          const lwH = lwEl.getBoundingClientRect().height || 0;
+          const twH = twEl.getBoundingClientRect().height || 0;
+          const maxCardH = Math.ceil(Math.max(lwH, twH));
+          if (maxCardH > 0) {
+            lwEl.style.minHeight = `${maxCardH}px`;
+            twEl.style.minHeight = `${maxCardH}px`;
+          }
+        });
+      });
+
+      if (!_ppWopsResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        _ppWopsResizeBound = true;
+        window.addEventListener('resize', () => {
+          if (typeof ui !== 'undefined' && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(ppSyncWeeklyOpsPairAlignment);
+          }
+        });
+      }
+    }
+
+    function ppBindWeeklyOpsPairHover(wrapper) {
+      if (!wrapper || typeof wrapper.addEventListener !== 'function') return;
+      if (wrapper.dataset && wrapper.dataset.ppWopsHoverBound === '1') return;
+      if (wrapper.dataset) wrapper.dataset.ppWopsHoverBound = '1';
+
+      const clearHover = (scope) => {
+        if (!scope || typeof scope.querySelectorAll !== 'function') return;
+        scope.querySelectorAll('.pp-task-row.is-pair-hover').forEach(el => el.classList.remove('is-pair-hover'));
+      };
+
+      wrapper.addEventListener('pointerover', (e) => {
+        const tgt = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pp-task-pair]') : null;
+        if (!tgt) return;
+        const tr = tgt.closest('tr[data-row-id]');
+        const pk = tgt.getAttribute ? tgt.getAttribute('data-pp-task-pair') : '';
+        if (!tr || !pk) return;
+        clearHover(tr);
+        tr.querySelectorAll('[data-pp-task-pair]').forEach(el => {
+          if (el.getAttribute('data-pp-task-pair') === pk) el.classList.add('is-pair-hover');
+        });
+      });
+
+      wrapper.addEventListener('pointerout', (e) => {
+        const tgt = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pp-task-pair]') : null;
+        if (!tgt) return;
+        const rel = e.relatedTarget && typeof e.relatedTarget.closest === 'function' ? e.relatedTarget.closest('[data-pp-task-pair]') : null;
+        if (rel === tgt) return;
+        const tr = tgt.closest('tr[data-row-id]');
+        if (!tr) return;
+        const relKey = rel && rel.getAttribute ? rel.getAttribute('data-pp-task-pair') : '';
+        const tgtKey = tgt.getAttribute ? tgt.getAttribute('data-pp-task-pair') : '';
+        if (relKey && relKey === tgtKey && rel.closest('tr[data-row-id]') === tr) return;
+        clearHover(tr);
+      });
+    }
+
+    globalThis.ppSyncWeeklyOpsPairAlignment = ppSyncWeeklyOpsPairAlignment;
+    globalThis.ppBindWeeklyOpsPairHover = ppBindWeeklyOpsPairHover;
 

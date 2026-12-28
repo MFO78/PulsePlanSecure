@@ -164,11 +164,15 @@
     const db = getActiveDB();
     const periods = typeof getPdfExportPeriods === 'function'
       ? getPdfExportPeriods(opts)
-      : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+      : (typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []));
     if (!db || !periods.length) return;
 
     const data = globalThis.ppGetHealthParetoData(db, periods, groupBy, metric);
     if (!data || !data.rows || !data.rows.length || !(data.total > 0)) return;
+    const accent = typeof getWorkspaceAccentPalette === 'function'
+      ? getWorkspaceAccentPalette()
+      : { rgb: [79, 70, 229] };
+    const accentRgb = accent.rgb || [79, 70, 229];
 
     doc.addPage();
     const pageW = doc.internal.pageSize.getWidth();
@@ -214,8 +218,9 @@
     const plotW = chartW - padL - padR;
     const plotH = chartH - padT - padB;
 
-    const displayRows = data.rows.slice(0, 12);
-    const maxVal = Math.max(1, displayRows[0].val) * 1.15;
+    const isPeriods = data.groupBy === 'periods';
+    const displayRows = isPeriods ? data.rows : data.rows.slice(0, 12);
+    const maxVal = Math.max(1, ...displayRows.map((r) => Number(r.val) || 0)) * 1.15;
     const slotW = plotW / displayRows.length;
     const barW = Math.min(16, slotW * 0.56);
 
@@ -238,7 +243,7 @@
       doc.rect(lx - 21, chartY + 3.4, 3, 3, 'F');
       lx -= 26;
       doc.text('Internal', lx, chartY + 6, { align: 'right' });
-      doc.setFillColor(99, 102, 241);
+      doc.setFillColor(accentRgb[0], accentRgb[1], accentRgb[2]);
       doc.rect(lx - 15, chartY + 3.4, 3, 3, 'F');
     }
 
@@ -275,8 +280,14 @@
       const extH = r.val > 0 ? (extVal / r.val) * totalH : 0;
 
       if (intH > 0.2) {
-        if (r.isVital) doc.setFillColor(99, 102, 241);
-        else doc.setFillColor(203, 213, 225);
+        if (isPeriods) {
+          if (r.isCurrentPeriod) doc.setFillColor(accentRgb[0], accentRgb[1], accentRgb[2]);
+          else if (r.isVital) doc.setFillColor(148, 163, 184);
+          else doc.setFillColor(203, 213, 225);
+        } else {
+          if (r.isVital) doc.setFillColor(accentRgb[0], accentRgb[1], accentRgb[2]);
+          else doc.setFillColor(203, 213, 225);
+        }
         doc.rect(bx, plotY + plotH - intH, barW, intH, 'F');
       }
       if (extH > 0.2) {
@@ -285,7 +296,8 @@
       }
 
       doc.setFontSize(6.5);
-      doc.setTextColor(71, 85, 105);
+      if (isPeriods && r.isCurrentPeriod) doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
+      else doc.setTextColor(71, 85, 105);
       doc.text(safeTxt(String(r.code || r.name).slice(0, 10)), cx, plotY + plotH + 5, { align: 'center' });
 
       pts.push({ x: cx, y: plotY + plotH - (Math.min(100, r.cum) / 100) * plotH });

@@ -35,10 +35,15 @@
     'ppPbsFQty', 'ppPbsFMass', 'ppPbsFPowerCons', 'ppPbsFPowerDiss', 'ppPbsFMtbf', 'ppPbsFLru', 'ppPbsFSpareAvail', 'ppPbsFSpareDeliv',
   ];
 
-  const isOpen = () => Boolean(ui.dialog && ui.dialog.open);
+  let isTransferringWindow = false;
+  const isPbsDetached = () => Boolean(typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.isDetached === 'function' && globalThis.ppWindowDetach.isDetached('pbs'));
+  const isOpen = () => Boolean(ui.dialog && (ui.dialog.open || (typeof ui.dialog.hasAttribute === 'function' && ui.dialog.hasAttribute('open')) || isPbsDetached()));
   const q = (sel) => (ui.dialog ? ui.dialog.querySelector(sel) : null);
   const attr = (name, val) => `[${name}="${CSS.escape(String(val))}"]`;
   const askConfirm = async ({ title = 'Confirm Action', message = '', confirmLabel = 'Confirm', tone = 'danger' } = {}) => {
+    if (isPbsDetached() && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.confirm === 'function') {
+      return globalThis.ppWindowDetach.confirm('pbs', { title, message, confirmLabel });
+    }
     if (typeof ppConfirmAction === 'function') {
       return ppConfirmAction({ title, message, confirmLabel, tone });
     }
@@ -366,7 +371,7 @@
       summary, rollups, filteredRollups, isFiltered, matchedCount: matchedIds ? matchedIds.size : d.items.length,
       rows, collapsedIds: ui.collapsedIds, selectedIds: ui.selectedIds, colGroups: ui.colGroups,
       filter: ui.filter, edit, pasteOpen: ui.pasteOpen,
-      isExpanded: ui.expanded, isDark: isDarkThemeActive(), pdfExport, pareto,
+      isExpanded: ui.expanded, isDetached: isPbsDetached(), isDark: isDarkThemeActive(), pdfExport, pareto,
       canUndo: Boolean(lastUndo), canRedo: Boolean(lastRedo),
       undoLabel: lastUndo ? `Undo: ${lastUndo.label} (Ctrl+Z)` : 'Nothing to undo',
       redoLabel: lastRedo ? `Redo: ${lastRedo.label} (Ctrl+Y)` : 'Nothing to redo',
@@ -384,7 +389,8 @@
   }
 
   function captureFocus() {
-    const el = document.activeElement;
+    const ownerDoc = (ui.dialog && ui.dialog.ownerDocument) || document;
+    const el = ownerDoc.activeElement;
     if (!el || !ui.dialog.contains(el)) return null;
     let sel = null;
     if (el.id) sel = `#${CSS.escape(el.id)}`;
@@ -1210,6 +1216,7 @@
   /* ---------- Event delegation ---------- */
   const BUTTONS = {
     ppPbsExpandWinBtn: () => toggleExpandWindow(),
+    ppPbsDetachWinBtn: () => toggleDetachWindow(),
     ppPbsCloseBtn: () => closeDialog(),
     ppPbsAddRootBtn: () => openForm(null, null),
     ppPbsUndoBtn: () => undo(),
@@ -1377,8 +1384,13 @@
   }
 
   /* ---------- Lifecycle ---------- */
+  function pbsWindowTitle() {
+    const p = project();
+    return p ? `PBS — [${p.code}] ${p.name}` : 'PBS — PulsePlanSecure';
+  }
+
   function ensureDialog() {
-    if (ui.dialog && document.body.contains(ui.dialog)) return;
+    if (ui.dialog && (ui.dialog.isConnected || (typeof document !== 'undefined' && document.body && document.body.contains(ui.dialog)))) return;
     const el = document.createElement('dialog');
     el.id = 'ppPbsDialog';
     el.setAttribute('aria-labelledby', 'ppPbsDialogTitle');
@@ -1396,7 +1408,64 @@
       else if (ui.paretoOpen) { e.preventDefault(); closeParetoPanel(); }
       else if (ui.pdfPanelOpen) { e.preventDefault(); closePdfPanel(); }
     });
-    el.addEventListener('close', () => { safe(onClosed)(); });
+    el.addEventListener('close', () => {
+      if (isTransferringWindow) return;
+      safe(onClosed)();
+    });
+  }
+
+  function toggleDetachWindow() {
+    const mgr = typeof globalThis !== 'undefined' ? globalThis.ppWindowDetach : null;
+    if (!mgr) {
+      C().toast('Window detachment is unavailable in this environment.', 'warning');
+      return false;
+    }
+    ensureDialog();
+    if (!ui.dialog) return false;
+    if (isPbsDetached()) {
+      isTransferringWindow = true;
+      try {
+        mgr.dock('pbs', { reopenModal: true });
+      } finally {
+        isTransferringWindow = false;
+      }
+      return true;
+    }
+    isTransferringWindow = true;
+    try {
+      if (ui.dialog.open && typeof ui.dialog.close === 'function') ui.dialog.close();
+      const res = mgr.detach({
+        key: 'pbs',
+        title: pbsWindowTitle(),
+        width: 1280,
+        height: 820,
+        dialogEl: ui.dialog,
+        onDock: ({ reopenModal }) => {
+          if (reopenModal && ui.dialog && C().state.activeProjectId) {
+            applyExpandedClass();
+            if (typeof ui.dialog.showModal === 'function' && !ui.dialog.open) ui.dialog.showModal();
+            else if (typeof ui.dialog.setAttribute === 'function') ui.dialog.setAttribute('open', '');
+            render();
+          }
+        },
+        onExternalClose: () => {
+          safe(onClosed)();
+        },
+      });
+      if (!res || !res.ok) {
+        if (typeof ui.dialog.showModal === 'function' && !ui.dialog.open) ui.dialog.showModal();
+        else if (typeof ui.dialog.setAttribute === 'function') ui.dialog.setAttribute('open', '');
+        C().toast(res && res.reason === 'popup-blocked'
+          ? 'Popup blocked by browser — allow popups for this page to detach PBS.'
+          : 'Could not detach PBS window.', 'warning');
+        return false;
+      }
+      mgr.syncTheme();
+      render();
+      return true;
+    } finally {
+      isTransferringWindow = false;
+    }
   }
 
   async function onClosed() {
@@ -1421,7 +1490,15 @@
     if (typeof ui.badgeRefresh === 'function') ui.badgeRefresh();
   }
 
-  function closeDialog() { if (ui.dialog && ui.dialog.open) ui.dialog.close(); }
+  function closeDialog() {
+    if (isPbsDetached() && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.close === 'function') {
+      isTransferringWindow = true;
+      try { globalThis.ppWindowDetach.close('pbs'); } finally { isTransferringWindow = false; }
+      safe(onClosed)();
+      return;
+    }
+    if (ui.dialog && ui.dialog.open) ui.dialog.close();
+  }
 
   async function exportFullPdfDirect(projectId) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return { exported: false, reason: 'locked' };
@@ -1477,7 +1554,12 @@
     hooks.onStatus = updateStatusPill;
     hooks.isDialogOpen = isOpen;
     hooks.onBadges = () => { if (typeof ui.badgeRefresh === 'function') ui.badgeRefresh(); };
-    if (!ui.dialog.open) ui.dialog.showModal();
+    if (isPbsDetached() && globalThis.ppWindowDetach) {
+      globalThis.ppWindowDetach.setTitle('pbs', pbsWindowTitle());
+      globalThis.ppWindowDetach.focus('pbs');
+    } else if (!ui.dialog.open) {
+      ui.dialog.showModal();
+    }
     render();
     await core.initFolder({ allowPrompt: true });
     if (mySeq !== openSeq || !isOpen() || C().state.activeProjectId !== projectId) return;
@@ -1487,6 +1569,9 @@
 
   P.ui = {
     open, close: closeDialog, isOpen, render, bulkDeleteSelected, exportFullPdfDirect,
+    getDialog: () => ui.dialog,
+    isDetached: isPbsDetached,
+    toggleDetach: toggleDetachWindow,
     undo, redo,
     getSelectedIds: () => Array.from(ui.selectedIds),
     toggleSelectId: (id, checked = true) => {

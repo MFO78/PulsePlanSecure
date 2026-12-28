@@ -886,7 +886,8 @@
      */
     function ppIsUserActivelyEditing(rootEl = null) {
       if (typeof document === 'undefined') return false;
-      const active = document.activeElement;
+      const docRef = (rootEl && rootEl.ownerDocument) ? rootEl.ownerDocument : document;
+      const active = docRef.activeElement;
       if (active && (!rootEl || (typeof rootEl.contains === 'function' && rootEl.contains(active)))) {
         const tag = String(active.tagName || '').toUpperCase();
         if (tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) return true;
@@ -895,8 +896,8 @@
           if (!['checkbox', 'radio', 'button', 'submit', 'reset', 'file'].includes(type)) return true;
         }
       }
-      if (!rootEl && typeof document.querySelector === 'function') {
-        if (document.querySelector('.pp-task-quick-wrap, .pp-note-quick-wrap, .inline-val-input, [data-pp-inline-quick-alloc], .pp-task-text-edit-wrap')) {
+      if (!rootEl && typeof docRef.querySelector === 'function') {
+        if (docRef.querySelector('.pp-task-quick-wrap, .pp-note-quick-wrap, .inline-val-input, [data-pp-inline-quick-alloc], .pp-task-text-edit-wrap')) {
           return true;
         }
       }
@@ -909,7 +910,8 @@
      */
     function ppDeferUntilEditingEnds(fn, rootEl = null) {
       if (typeof fn !== 'function') return;
-      if (!ppIsUserActivelyEditing(rootEl) || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+      const docRef = (rootEl && rootEl.ownerDocument) ? rootEl.ownerDocument : (typeof document !== 'undefined' ? document : null);
+      if (!ppIsUserActivelyEditing(rootEl) || !docRef || typeof docRef.addEventListener !== 'function') {
         fn();
         return;
       }
@@ -919,7 +921,7 @@
         if (settled) return;
         if (!ppIsUserActivelyEditing(rootEl)) {
           settled = true;
-          document.removeEventListener('focusout', onFocusOut, true);
+          docRef.removeEventListener('focusout', onFocusOut, true);
           fn();
         }
       };
@@ -927,7 +929,7 @@
         if (timer) clearTimeout(timer);
         timer = setTimeout(checkAndRun, 120);
       };
-      document.addEventListener('focusout', onFocusOut, true);
+      docRef.addEventListener('focusout', onFocusOut, true);
     }
 
     globalThis.ppIsUserActivelyEditing = ppIsUserActivelyEditing;

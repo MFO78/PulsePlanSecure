@@ -19,6 +19,7 @@
     dirHandle: null,
     rememberedDirHandle: null,
     activeProjectId: '',
+    activeMode: '',
     activeDoc: null,
     activeScheduled: null,
     activeFileModified: 0,
@@ -45,6 +46,7 @@
     conflictRemoteDoc: null,
     conflictRemoteModified: 0,
     cache: null,
+    cacheFromStorage: false,
     demoCache: null,
     whatIfCache: null,
     undoStack: [],
@@ -207,6 +209,22 @@
     return { p_nova: novaDoc, p_cloud: cloudDoc, p_atlas: atlasDoc };
   }
 
+  function loadMergedGanttCache() {
+    const disk = D().loadCache() || {};
+    const mem = (S.cache && typeof S.cache === 'object') ? S.cache : {};
+    const merged = { ...disk };
+    Object.keys(mem).forEach(pid => {
+      const mDoc = mem[pid];
+      const dDoc = merged[pid];
+      const mLen = mDoc && Array.isArray(mDoc.tasks) ? mDoc.tasks.length : 0;
+      const dLen = dDoc && Array.isArray(dDoc.tasks) ? dDoc.tasks.length : 0;
+      if (!dDoc || mLen > 0 || dLen === 0) merged[pid] = mDoc;
+    });
+    S.cache = merged;
+    S.cacheFromStorage = true;
+    return S.cache;
+  }
+
   function getCache() {
     if (isDemoMode()) {
       if (!S.demoCache) S.demoCache = buildDemoGanttCache();
@@ -214,12 +232,20 @@
     }
     if (isWhatIfMode()) {
       if (!S.whatIfCache) {
-        if (!S.cache) S.cache = D().loadCache();
-        S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+        if (D().shouldSuppressGanttStorage && D().shouldSuppressGanttStorage()) {
+          S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+        } else {
+          if (!S.cache || !S.cacheFromStorage) loadMergedGanttCache();
+          S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+        }
       }
       return S.whatIfCache;
     }
-    if (!S.cache) S.cache = D().loadCache();
+    if (D().shouldSuppressGanttStorage && D().shouldSuppressGanttStorage()) {
+      if (!S.cache) S.cache = {};
+      return S.cache;
+    }
+    if (!S.cache || !S.cacheFromStorage) return loadMergedGanttCache();
     return S.cache;
   }
 
@@ -610,8 +636,17 @@
 
   function getDocForProject(projectId) {
     if (!projectId) return null;
-    if (S.activeProjectId === projectId && S.activeDoc) return S.activeDoc;
-    return getCache()[projectId] || null;
+    const curMode = isDemoMode() ? 'demo' : (isWhatIfMode() ? 'whatif' : 'live');
+    const cache = getCache();
+    if (
+      S.activeProjectId === projectId
+      && S.activeDoc
+      && (!S.activeMode || S.activeMode === curMode)
+      && (S.hooks.isDialogOpen() || cache[projectId])
+    ) {
+      return S.activeDoc;
+    }
+    return cache[projectId] || null;
   }
 
   function getProjectXmlLinkInfo(projectId) {
@@ -1169,6 +1204,8 @@
   function openMasterSession(collapsedSet) {
     flushPendingTimerNow();
     S.activeProjectId = MASTER_PROJECT_ID;
+    S.activeDoc = null;
+    S.activeMode = isDemoMode() ? 'demo' : (isWhatIfMode() ? 'whatif' : 'live');
     S.activeFileModified = 0;
     S.lastWrittenId = '';
     S.saveQueued = false;
@@ -1193,6 +1230,8 @@
     if (!project) return null;
     flushPendingTimerNow();
     S.activeProjectId = projectId;
+    S.activeDoc = null;
+    S.activeMode = isDemoMode() ? 'demo' : (isWhatIfMode() ? 'whatif' : 'live');
     S.activeFileModified = 0;
     S.lastWrittenId = '';
     S.saveQueued = false;
@@ -1208,9 +1247,15 @@
 
     const recRes = D().reconcileDbMilestonesIntoGantt(S.activeDoc, projectId, getDb());
     recomputeSchedule({ syncMilestones: false });
-    if (recRes && recRes.changed && !isSandboxMode() && !isSessionLocked()) {
-      getCache()[projectId] = S.activeDoc;
-      persistCache();
+    if (!isSandboxMode() && !isSessionLocked()) {
+      const hasTasks = S.activeDoc && Array.isArray(S.activeDoc.tasks) && S.activeDoc.tasks.length > 0;
+      if (recRes && recRes.changed) {
+        getCache()[projectId] = S.activeDoc;
+        persistCache();
+      } else if (hasTasks) {
+        getCache()[projectId] = S.activeDoc;
+      }
+      if (hasTasks || (recRes && recRes.changed)) S.hooks.onBadges();
     }
 
     if (isDemoMode()) {
@@ -1268,6 +1313,8 @@
 
   async function scanFolderForBadges(opts = {}) {
     if (!isGanttModuleEnabled() || isSandboxMode() || !S.dirHandle || isSessionLocked()) return 0;
+    const projects = getDb().projects || [];
+    if (!projects.length) return 0;
     if (S.isBackgroundScanning) {
       S.rescanQueued = true;
       if (opts && opts.force) S.rescanQueuedForce = true;
@@ -1277,22 +1324,56 @@
     S.lastBackgroundPollAt = Date.now();
     const force = Boolean(opts && opts.force);
     const skipActive = Boolean(opts && opts.skipActive);
-    const projects = getDb().projects || [];
     const cache = getCache();
     let updated = 0;
     try {
+      const byLowerName = new Map();
+      const matchedLowerNames = new Set();
+      if (S.dirHandle && typeof S.dirHandle.values === 'function') {
+        try {
+          for await (const entry of S.dirHandle.values()) {
+            if (entry && entry.kind === 'file' && /^gantt_.*\.json$/i.test(String(entry.name || ''))) {
+              byLowerName.set(String(entry.name).toLowerCase(), entry);
+            }
+          }
+        } catch (_enumErr) {}
+      }
+
+      const resolveHandle = async (p) => {
+        const fname = D().getGanttFilename(p, p.id);
+        try {
+          const fh = await withTimeout(S.dirHandle.getFileHandle(fname, { create: false }), IO_TIMEOUT_MS);
+          return { fh, lowerName: String(fh.name || fname).toLowerCase() };
+        } catch (err) {
+          if (!err || err.name !== 'NotFoundError') throw err;
+        }
+        const exactLower = fname.toLowerCase();
+        if (byLowerName.has(exactLower)) {
+          return { fh: byLowerName.get(exactLower), lowerName: exactLower };
+        }
+        const byIdLower = `gantt_${D().sanitizeFilenamePart(p.id)}.json`.toLowerCase();
+        if (byLowerName.has(byIdLower)) {
+          return { fh: byLowerName.get(byIdLower), lowerName: byIdLower };
+        }
+        const notFound = new Error(`Gantt file not found for ${fname}`);
+        notFound.name = 'NotFoundError';
+        throw notFound;
+      };
+
       for (const p of projects) {
         if (!p || !p.id || isSessionLocked() || !S.dirHandle) break;
         if (S.dirtyProjectIds.has(p.id)) continue;
         if (skipActive && p.id === S.activeProjectId) continue;
         if (p.id === S.activeProjectId && S.hooks.isDialogOpen() && (S.isSaving || S.saveTimer || S.saveQueued || S.conflictRemoteText)) continue;
         try {
-          const fname = D().getGanttFilename(p, p.id);
-          const fh = await withTimeout(S.dirHandle.getFileHandle(fname, { create: false }), IO_TIMEOUT_MS);
+          const { fh, lowerName } = await resolveHandle(p);
+          matchedLowerNames.add(lowerName);
           const file = await withTimeout(fh.getFile(), IO_TIMEOUT_MS);
           const fileMod = Number(file.lastModified || 0);
           const knownMod = S.folderFileMtimes.get(p.id);
-          if (!force && cache[p.id] && knownMod && fileMod > 0 && Math.abs(fileMod - knownMod) <= 500) continue;
+          const cachedDoc = cache[p.id];
+          const hasCachedTasks = Boolean(cachedDoc && Array.isArray(cachedDoc.tasks) && cachedDoc.tasks.length > 0);
+          if (!force && hasCachedTasks && knownMod && fileMod > 0 && Math.abs(fileMod - knownMod) <= 500) continue;
           const raw = await readRawFileText(file);
           const { doc } = await D().decodeGanttFromText(raw, p, undefined, getUserName(), { silentPrompt: true });
           if (!isSessionLocked()) {
@@ -1317,8 +1398,44 @@
           }
         }
       }
-      if (updated > 0 && !isSessionLocked()) {
-        persistCache();
+
+      // Fallback: match remaining gantt_*.json files by doc.projectId for projects still missing tasks
+      if (byLowerName.size > 0 && !isSessionLocked() && S.dirHandle) {
+        const missingById = new Map();
+        projects.forEach(p => {
+          if (!p || !p.id || S.dirtyProjectIds.has(p.id)) return;
+          if (skipActive && p.id === S.activeProjectId) return;
+          const cd = cache[p.id];
+          if (!cd || !Array.isArray(cd.tasks) || cd.tasks.length === 0) missingById.set(p.id, p);
+        });
+        if (missingById.size > 0) {
+          for (const [lowerName, fh] of byLowerName.entries()) {
+            if (matchedLowerNames.has(lowerName) || missingById.size === 0 || isSessionLocked() || !S.dirHandle) continue;
+            try {
+              const file = await withTimeout(fh.getFile(), IO_TIMEOUT_MS);
+              const fileMod = Number(file.lastModified || 0);
+              const raw = await readRawFileText(file);
+              const { doc } = await D().decodeGanttFromText(raw, null, undefined, getUserName(), { silentPrompt: true });
+              const proj = doc && doc.projectId ? missingById.get(doc.projectId) : null;
+              if (proj && Array.isArray(doc.tasks) && doc.tasks.length > 0 && !isSessionLocked()) {
+                if (proj.id === S.activeProjectId && S.hooks.isDialogOpen() && (S.isSaving || S.saveTimer || S.saveQueued || S.conflictRemoteText)) continue;
+                cache[proj.id] = doc;
+                S.folderFileMtimes.set(proj.id, fileMod);
+                missingById.delete(proj.id);
+                if (proj.id === S.activeProjectId && !S.hooks.isDialogOpen()) {
+                  S.activeDoc = doc;
+                  S.activeFileModified = fileMod;
+                  recomputeSchedule({ syncMilestones: false });
+                }
+                updated++;
+              }
+            } catch (_fbErr) {}
+          }
+        }
+      }
+
+      if ((updated > 0 || force) && !isSessionLocked()) {
+        if (updated > 0) persistCache();
         S.hooks.onBadges();
       }
       return updated;
@@ -1715,13 +1832,13 @@
               S.conflictRemoteDoc = (await D().decodeGanttFromText(rawText, getProject(S.activeProjectId), undefined, getUserName(), { silentPrompt: true })).doc;
             } catch (_e) {}
             setSyncStatus('Conflict detected — auto-save paused', 'warn');
-            const gtDlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+            const gtDlg = (G.ui && typeof G.ui.getDialog === 'function') ? G.ui.getDialog() : (typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null);
             if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), gtDlg);
             else S.hooks.rerender();
             return;
           } else if (await syncFromFolder({ silentMissing: true, silentErrors: true })) {
             toast('Gantt schedule updated from shared folder.', 'info');
-            const gtDlg = typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null;
+            const gtDlg = (G.ui && typeof G.ui.getDialog === 'function') ? G.ui.getDialog() : (typeof document !== 'undefined' ? document.getElementById('ppGanttDialog') : null);
             if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), gtDlg);
             else S.hooks.rerender();
           }
@@ -1807,6 +1924,7 @@
     S.isFlushingForLock = false;
     S.dirHandle = null;
     S.activeProjectId = '';
+    S.activeMode = '';
     S.activeDoc = null;
     S.activeScheduled = null;
     S.activeFileModified = 0;
@@ -1814,9 +1932,13 @@
     S.conflictRemoteText = null;
     S.conflictRemoteDoc = null;
     S.conflictRemoteModified = 0;
-    S.cache = {};
+    S.cache = null;
+    S.cacheFromStorage = false;
     S.demoCache = null;
     S.whatIfCache = null;
+    if (typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.close === 'function') {
+      globalThis.ppWindowDetach.close('gantt');
+    }
     clearUndo();
     S.dirtyProjectIds.clear();
     S.editVersions.clear();
@@ -1958,7 +2080,7 @@
   }
 
   function getTaskCount(projectId) {
-    const doc = getCache()[projectId];
+    const doc = getDocForProject(projectId);
     return doc && Array.isArray(doc.tasks) ? doc.tasks.length : 0;
   }
 

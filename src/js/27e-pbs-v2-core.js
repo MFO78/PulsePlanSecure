@@ -17,7 +17,7 @@
     isFlushingForLock: false, dirtyProjectIds: new Set(), editVersions: new Map(),
     folderFileMtimes: new Map(), isBackgroundScanning: false, rescanQueued: false, rescanQueuedForce: false, lastBackgroundPollAt: 0,
     conflictRemoteText: null, conflictRemoteDoc: null, conflictRemoteModified: 0,
-    cache: null, whatIfCache: null, syncStatusText: 'Saved locally in browser', syncStatusTone: 'idle',
+    cache: null, cacheFromStorage: false, whatIfCache: null, syncStatusText: 'Saved locally in browser', syncStatusTone: 'idle',
     hooks: { rerender() {}, onBadges() {}, onStatus() {}, isDialogOpen() { return false; } },
   };
 
@@ -180,16 +180,40 @@
     };
   }
 
+  const loadMergedPbsCache = () => {
+    const disk = D().loadCache() || {};
+    const mem = (S.cache && typeof S.cache === 'object') ? S.cache : {};
+    const merged = { ...disk };
+    Object.keys(mem).forEach(pid => {
+      const mDoc = mem[pid];
+      const dDoc = merged[pid];
+      const mLen = mDoc && Array.isArray(mDoc.items) ? mDoc.items.length : 0;
+      const dLen = dDoc && Array.isArray(dDoc.items) ? dDoc.items.length : 0;
+      if (!dDoc || mLen > 0 || dLen === 0) merged[pid] = mDoc;
+    });
+    S.cache = merged;
+    S.cacheFromStorage = true;
+    return S.cache;
+  };
   const getCache = () => {
     if (isDemoMode()) return (S.demoCache || (S.demoCache = buildDemoPbsCache()));
     if (isWhatIfMode()) {
       if (!S.whatIfCache) {
-        if (!S.cache) S.cache = D().loadCache();
-        S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+        if (D().shouldSuppressPbsStorage && D().shouldSuppressPbsStorage()) {
+          S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+        } else {
+          if (!S.cache || !S.cacheFromStorage) loadMergedPbsCache();
+          S.whatIfCache = JSON.parse(JSON.stringify(S.cache || {}));
+        }
       }
       return S.whatIfCache;
     }
-    return (S.cache || (S.cache = D().loadCache()));
+    if (D().shouldSuppressPbsStorage && D().shouldSuppressPbsStorage()) {
+      if (!S.cache) S.cache = {};
+      return S.cache;
+    }
+    if (!S.cache || !S.cacheFromStorage) return loadMergedPbsCache();
+    return S.cache;
   };
   const persistCache = () => {
     if (isSandboxMode()) return;
@@ -410,6 +434,7 @@
       S.saveTimer = null;
     }
     S.activeProjectId = projectId;
+    S.activeDoc = null;
     S.activeFileModified = 0;
     S.lastWrittenId = '';
     S.saveQueued = false;
@@ -921,13 +946,13 @@
               S.conflictRemoteDoc = (await D().decodePbsFromText(rawText, getProject(S.activeProjectId), undefined, getUserName(), { silentPrompt: true })).doc;
             } catch (_e) {}
             setSyncStatus('Conflict detected \u2014 auto-save paused', 'warn');
-            const pbsDlg = typeof document !== 'undefined' ? document.getElementById('ppPbsDialog') : null;
+            const pbsDlg = (P.ui && typeof P.ui.getDialog === 'function') ? P.ui.getDialog() : (typeof document !== 'undefined' ? document.getElementById('ppPbsDialog') : null);
             if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), pbsDlg);
             else S.hooks.rerender();
             return;
           } else if (await syncFromFolder({ silentMissing: true, silentErrors: true })) {
             toast('PBS updated from shared folder.', 'info');
-            const pbsDlg = typeof document !== 'undefined' ? document.getElementById('ppPbsDialog') : null;
+            const pbsDlg = (P.ui && typeof P.ui.getDialog === 'function') ? P.ui.getDialog() : (typeof document !== 'undefined' ? document.getElementById('ppPbsDialog') : null);
             if (typeof ppDeferUntilEditingEnds === 'function') ppDeferUntilEditingEnds(() => S.hooks.rerender(), pbsDlg);
             else S.hooks.rerender();
           }
@@ -1006,8 +1031,12 @@
     S.conflictRemoteText = null;
     S.conflictRemoteDoc = null;
     S.conflictRemoteModified = 0;
-    S.cache = {};
+    S.cache = null;
+    S.cacheFromStorage = false;
     S.whatIfCache = null;
+    if (typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.close === 'function') {
+      globalThis.ppWindowDetach.close('pbs');
+    }
     S.dirtyProjectIds.clear();
     S.editVersions.clear();
     S.folderFileMtimes.clear();

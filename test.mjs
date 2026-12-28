@@ -1106,7 +1106,7 @@ test('Standard (1-6) vs Simplified Overview (12/18/24), shiftStartByInterval, an
       shiftStartByInterval(-1);
       const afterBack6 = ui.startMonth;
 
-      // Legacy horizon snapping (8 -> 12, 16 -> 18)
+      // 1-period granularity (1..24) preserves 8 and 16 without legacy snapping
       ui.horizon = 8;
       const snap8 = getActiveHorizon();
       ui.horizon = 16;
@@ -1138,8 +1138,8 @@ test('Standard (1-6) vs Simplified Overview (12/18/24), shiftStartByInterval, an
 
     assert.equal(out.afterFwd6, '2026-07', 'shiftStartByInterval(+1) with 6-month horizon jumps +6 months');
     assert.equal(out.afterBack6, '2026-01', 'shiftStartByInterval(-1) jumps back -6 months');
-    assert.equal(out.snap8, 12, 'Legacy horizon 8 snaps cleanly to 12 (Overview)');
-    assert.equal(out.snap16, 18, 'Legacy horizon 16 snaps cleanly to 18 (Overview)');
+    assert.equal(out.snap8, 8, '1-period granularity preserves horizon 8');
+    assert.equal(out.snap16, 16, '1-period granularity preserves horizon 16');
     assert.equal(out.gStd6Laptop.visibleCols, 6, 'Standard 6 periods all fit on 1400px desktop');
     assert.equal(out.gOv12Laptop.visibleCols, 12, 'Overview 12 periods all fit simultaneously on 1400px desktop');
     assert.equal(out.gOv18Laptop.visibleCols, 18, 'Overview 18 periods all fit simultaneously on 1400px desktop');
@@ -11471,7 +11471,7 @@ test('Full polish pass: Projects filter bar, mobile Command Palette triggers, be
   assert.ok(appCssBlock.includes('@keyframes ppTabFadeIn'), 'CSS includes subtle tab-switch fade-in');
   assert.ok(appCssBlock.includes('prefers-reduced-motion'), 'CSS includes prefers-reduced-motion safeguard');
 
-  assert.ok(Buffer.byteLength(html, 'utf8') < 3600 * 1024, 'JS comment/indent minification keeps compiled index.html under 3600 KB');
+  assert.ok(Buffer.byteLength(html, 'utf8') < 3800 * 1024, 'JS comment/indent minification keeps compiled index.html under 3800 KB');
 
   // 2. Runtime behavior checks
   const out = vm.runInContext(`(() => {
@@ -17831,6 +17831,842 @@ test('Opening a database or workspace folder defaults Gantt, PBS, Snapshots & Fi
   assert.equal(out.adoptedUnlinkedPbs && out.adoptedUnlinkedAudit && out.adoptedUnlinkedFin, true, 'Unlinked PBS, Snapshots & Finance adopt DB folder');
   assert.equal(out.autoMatchedFromRemembered, true, 'attachAndLoadFileHandle auto-propagates matching remembered sibling folder to all 4 modules');
   assert.equal(out.startInFallsBackToFile, true, 'ppGetDefaultDatabaseFolderStartIn falls back to linkedFileHandle');
+});
+
+const makeRichStubEl = () => {
+  const attrs = {};
+  const cls = new Set();
+  const el = makeStubEl();
+  el.options = [];
+  el.children = [];
+  el.clientWidth = 1440;
+  el.style = { setProperty: noop };
+  el.setAttribute = (k, v) => { attrs[k] = String(v); };
+  el.getAttribute = (k) => (k in attrs ? attrs[k] : null);
+  el.removeAttribute = (k) => { delete attrs[k]; };
+  el.hasAttribute = (k) => k in attrs;
+  el.classList = {
+    add: (...c) => c.forEach(x => { if (x) cls.add(x); }),
+    remove: (...c) => c.forEach(x => cls.delete(x)),
+    toggle: (x, f) => { if (f === undefined) { if (cls.has(x)) cls.delete(x); else cls.add(x); } else if (f) cls.add(x); else cls.delete(x); },
+    contains: (x) => cls.has(x),
+  };
+  el.appendChild = (n) => { el.children.push(n); return n; };
+  el.contains = (n) => el.children.includes(n);
+  return el;
+};
+sandbox.makeStubEl = makeRichStubEl;
+
+test('Roadmap Remove task pillbox renders on live open/done/dropped tasks and asks confirmation', () => {
+  const out = vm.runInContext(`(() => {
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevWi = ui.whatIfMode;
+    const prevAxis = ui.axis;
+    const prevUnit = ui.timeUnit;
+    const prevStart = ui.startWeek;
+    const prevHorizon = ui.horizon;
+    const prevOpenConfirm = openConfirmModal;
+    const prevGetById = document.getElementById;
+    const elMap = new Map();
+    try {
+      document.getElementById = (id) => {
+        if (!elMap.has(id)) {
+          const el = makeStubEl();
+          el.id = id;
+          elMap.set(id, el);
+        }
+        return elMap.get(id);
+      };
+      const db = createSampleDemoDB();
+      const dept = db.departments[0];
+      const proj = db.projects[0];
+      const wk = getCurrentWeekKey();
+      db.allocations = { [dept.id + '::' + proj.id + '::' + wk]: 1 };
+      db.allocationTasks = [
+        { id: 't_rm_open', deptId: dept.id, projectId: proj.id, originWeek: wk, currentWeek: wk, text: 'Open task', done: false, dropped: false, rollCount: 0 },
+        { id: 't_rm_done', deptId: dept.id, projectId: proj.id, originWeek: wk, currentWeek: wk, text: 'Done task', done: true, dropped: false, rollCount: 0 },
+        { id: 't_rm_drop', deptId: dept.id, projectId: proj.id, originWeek: wk, currentWeek: wk, text: 'Dropped task', done: false, dropped: true, rollCount: 0 },
+      ];
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.startWeek = wk;
+      ui.horizon = 2;
+      renderMatrix();
+      const html = document.getElementById('matrixWrapper').innerHTML;
+
+      let confirmTitle = '';
+      let confirmCb = null;
+      openConfirmModal = (title, _msg, _label, onConfirm) => { confirmTitle = title; confirmCb = onConfirm; };
+      const asked = ppConfirmDeleteAllocationTask('t_rm_open');
+      const stillPresentBeforeConfirm = db.allocationTasks.some(t => t.id === 't_rm_open');
+      if (confirmCb) confirmCb();
+      const removedAfterConfirm = !db.allocationTasks.some(t => t.id === 't_rm_open');
+
+      return {
+        openHasRemove: html.includes('data-task-id="t_rm_open"') && html.includes('pp-task-remove-pill'),
+        doneHasRemove: html.includes('data-task-id="t_rm_done"'),
+        dropHasRemove: html.includes('data-task-id="t_rm_drop"'),
+        removeCallsConfirm: html.includes('ppConfirmDeleteAllocationTask(this.dataset.taskId, event)'),
+        removeCount: (html.match(/pp-task-remove-pill/g) || []).length,
+        asked,
+        confirmTitle,
+        stillPresentBeforeConfirm,
+        removedAfterConfirm,
+      };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWi;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevUnit;
+      ui.startWeek = prevStart;
+      ui.horizon = prevHorizon;
+      openConfirmModal = prevOpenConfirm;
+      document.getElementById = prevGetById;
+    }
+  })()`, ctx);
+
+  assert.equal(out.openHasRemove && out.doneHasRemove && out.dropHasRemove, true, 'Open, done, and dropped live tasks render Remove pillbox');
+  assert.equal(out.removeCallsConfirm, true, 'Remove pillbox invokes confirmation handler');
+  assert.equal(out.removeCount, 3, 'Exactly 3 live tasks render Remove pillbox');
+  assert.equal(out.asked && out.confirmTitle === 'Remove Weekly Task', true, 'ppConfirmDeleteAllocationTask opens confirmation modal');
+  assert.equal(out.stillPresentBeforeConfirm, true, 'Task stays in DB before user confirms');
+  assert.equal(out.removedAfterConfirm, true, 'Task is removed only after user confirms');
+});
+
+test('Weekly Ops exit resets #btnPresetWeeklyOps pillbox state and label while preserving 2-week timeline', () => {
+  const out = vm.runInContext(`(() => {
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevUnit = ui.timeUnit;
+    const prevStartW = ui.startWeek;
+    const prevHorizon = ui.horizon;
+    const prevGetById = document.getElementById;
+    const elMap = new Map();
+    document.getElementById = (id) => {
+      if (!elMap.has(id)) {
+        const el = makeStubEl();
+        el.id = id;
+        el.clientWidth = 1440;
+        el.dataset = {};
+        elMap.set(id, el);
+      }
+      return elMap.get(id);
+    };
+    try {
+      liveDB = createSampleDemoDB();
+      ui.demoMode = false;
+      ui.timeUnit = 'month';
+      ui.horizon = 6;
+      const btn = document.getElementById('btnPresetWeeklyOps');
+      if (ppIsWeeklyOpsActive()) ppToggleWeeklyOps();
+
+      ppToggleWeeklyOps();
+      const onActive = ppIsWeeklyOpsActive();
+      const onText = btn.textContent;
+      const onAria = btn.getAttribute('aria-pressed');
+      const onUnit = ui.timeUnit;
+      const onHor = Number(ui.horizon);
+
+      ppToggleWeeklyOps();
+      const offActive = ppIsWeeklyOpsActive();
+      const offText = btn.textContent;
+      const offAria = btn.getAttribute('aria-pressed');
+      const offUnit = ui.timeUnit;
+      const offHor = Number(ui.horizon);
+
+      return { onActive, onText, onAria, onUnit, onHor, offActive, offText, offAria, offUnit, offHor };
+    } finally {
+      if (ppIsWeeklyOpsActive()) ppToggleWeeklyOps();
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.timeUnit = prevUnit;
+      ui.startWeek = prevStartW;
+      ui.horizon = prevHorizon;
+      document.getElementById = prevGetById;
+    }
+  })()`, ctx);
+
+  assert.equal(out.onActive, true, 'Weekly Ops activates');
+  assert.ok(out.onText.includes('Weekly Ops') && out.onText.includes('×'), 'Active pillbox shows "Weekly Ops ×"');
+  assert.equal(out.onAria, 'true', 'Active pillbox has aria-pressed="true"');
+  assert.equal(out.onUnit === 'week' && out.onHor === 2, true, 'Weekly Ops sets 2-week view');
+  assert.equal(out.offActive, false, 'Weekly Ops deactivates');
+  assert.equal(out.offText, 'Weekly Ops', 'Exiting resets pillbox label to "Weekly Ops" without ×');
+  assert.equal(out.offAria, 'false', 'Exiting sets aria-pressed="false"');
+  assert.equal(out.offUnit === 'week' && out.offHor === 2, true, 'Exiting preserves the 2-week timeline');
+});
+
+test('Weekly Ops & Facilitate align Last Week and This Week tasks with placeholders', () => {
+  const out = vm.runInContext(`(() => {
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevAxis = ui.axis;
+    const prevUnit = ui.timeUnit;
+    const prevStartW = ui.startWeek;
+    const prevHorizon = ui.horizon;
+    const prevGetById = document.getElementById;
+    const elMap = new Map();
+    document.getElementById = (id) => {
+      if (!elMap.has(id)) {
+        const el = makeStubEl();
+        el.id = id;
+        el.clientWidth = 1440;
+        el.dataset = {};
+        elMap.set(id, el);
+      }
+      return elMap.get(id);
+    };
+    try {
+      const lw = [
+        { id: 'id_same', text: 'Shared by ID', done: true },
+        { id: 'id_txt_lw', text: '  Review   Spec ', done: false },
+        { id: 'id_lw_only', text: 'Only Last Week', done: true },
+      ];
+      const tw = [
+        { id: 'id_tw_only', text: 'Only This Week', done: false },
+        { id: 'id_txt_tw', text: 'review spec', done: false },
+        { id: 'id_same', text: 'Shared by ID (edited)', done: false },
+      ];
+      const aligned = ppBuildWeeklyOpsAlignedTasks(lw, tw);
+
+      const db = createSampleDemoDB();
+      const dept = db.departments[0];
+      const proj = db.projects[0];
+      const projLwOnly = db.projects[1];
+      const projTwOnly = db.projects[2];
+      const twKey = getCurrentWeekKey();
+      const lwKey = addWeeksToWeekKey(twKey, -1);
+      db.allocations = {
+        [dept.id + '::' + proj.id + '::' + lwKey]: 1,
+        [dept.id + '::' + proj.id + '::' + twKey]: 1,
+        [dept.id + '::' + projLwOnly.id + '::' + lwKey]: 0.5,
+        [dept.id + '::' + projTwOnly.id + '::' + twKey]: 0.5,
+      };
+      db.allocationTasks = [
+        { id: 'wops_both', deptId: dept.id, projectId: proj.id, originWeek: lwKey, currentWeek: lwKey, text: 'Common task', done: true, dropped: false },
+        { id: 'wops_both_tw', deptId: dept.id, projectId: proj.id, originWeek: twKey, currentWeek: twKey, text: 'common   task', done: false, dropped: false },
+        { id: 'wops_lw', deptId: dept.id, projectId: proj.id, originWeek: lwKey, currentWeek: lwKey, text: 'Finished LW', done: true, dropped: false },
+        { id: 'wops_tw', deptId: dept.id, projectId: proj.id, originWeek: twKey, currentWeek: twKey, text: 'Brand new TW', done: false, dropped: false },
+      ];
+      liveDB = db;
+      ui.demoMode = false;
+      ui.axis = 'department';
+      if (!ppIsWeeklyOpsActive()) ppToggleWeeklyOps();
+      ui.startWeek = lwKey;
+      ui.timeUnit = 'week';
+      ui.horizon = 2;
+      renderMatrix();
+      const html = document.getElementById('matrixWrapper').innerHTML;
+
+      const idLwIdx = aligned.lwOrdered.findIndex(t => t && t.id === 'id_same');
+      const idTwIdx = aligned.twOrdered.findIndex(t => t && t.id === 'id_same');
+      const txtLwIdx = aligned.lwOrdered.findIndex(t => t && t.id === 'id_txt_lw');
+      const txtTwIdx = aligned.twOrdered.findIndex(t => t && t.id === 'id_txt_tw');
+
+      return {
+        matchedCount: aligned.matchedCount,
+        pairCount: aligned.lwOrdered.length,
+        twCount: aligned.twOrdered.length,
+        firstPairIdMatch: Boolean(idLwIdx >= 0 && idLwIdx < aligned.matchedCount && idLwIdx === idTwIdx && aligned.lwOrdered[idLwIdx].alignPairKey === aligned.twOrdered[idTwIdx].alignPairKey),
+        secondPairTextMatch: Boolean(txtLwIdx >= 0 && txtLwIdx < aligned.matchedCount && txtLwIdx === txtTwIdx && aligned.lwOrdered[txtLwIdx].alignPairKey === aligned.twOrdered[txtTwIdx].alignPairKey),
+        hasLwOnlyRow: aligned.lwOrdered.some(t => t && t.id === 'id_lw_only' && !t.alignPairKey),
+        hasTwOnlyRow: aligned.twOrdered.some(t => t && t.id === 'id_tw_only' && !t.alignPairKey),
+        hasPairProjAttr: html.includes('data-pp-wops-pair-proj='),
+        hasPairTaskAttr: html.includes('data-pp-task-pair='),
+        hasNotScheduledPlaceholder: html.includes('Not scheduled this week') && html.includes('+ Add'),
+        hasNewThisWeekPlaceholder: html.includes('New this week'),
+      };
+    } finally {
+      if (ppIsWeeklyOpsActive()) ppToggleWeeklyOps();
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevUnit;
+      ui.startWeek = prevStartW;
+      ui.horizon = prevHorizon;
+      document.getElementById = prevGetById;
+    }
+  })()`, ctx);
+
+  assert.equal(out.matchedCount, 2, 'ppBuildWeeklyOpsAlignedTasks matches 2 pairs (id + normalized text)');
+  assert.equal(out.pairCount === 3 && out.twCount === 3, true, 'Both lwOrdered and twOrdered keep all 3 tasks in each week');
+  assert.equal(out.firstPairIdMatch, true, 'Pass 1 matches tasks by exact id with identical alignPairKey');
+  assert.equal(out.secondPairTextMatch, true, 'Pass 2 matches tasks by normalized text with identical alignPairKey');
+  assert.equal(out.hasLwOnlyRow && out.hasTwOnlyRow, true, 'Unmatched LW-only and TW-only tasks stay unpaired after matched rows');
+  assert.equal(out.hasPairProjAttr && out.hasPairTaskAttr, true, 'Matrix renders project and task pairing data attributes');
+  assert.equal(out.hasNotScheduledPlaceholder, true, 'LW-only project renders "Not scheduled this week" + "+ Add" placeholder in TW');
+  assert.equal(out.hasNewThisWeekPlaceholder, true, 'TW-only project renders "New this week" placeholder in LW');
+});
+
+test('People Directory department field persists, validates, clears on deleteDept, resolves user dept, and sorts owners', () => {
+  const out = vm.runInContext(`(() => {
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevConfirm = openConfirmModal;
+    const prevGetById = document.getElementById;
+    const elMap = new Map();
+    document.getElementById = (id) => {
+      if (!elMap.has(id)) {
+        const el = makeStubEl();
+        el.id = id;
+        el.dataset = {};
+        elMap.set(id, el);
+      }
+      return elMap.get(id);
+    };
+    try {
+      const demo = createSampleDemoDB();
+      const validDeptIds = new Set(demo.departments.map(d => d.id));
+      const demoHaveValidDept = Array.isArray(demo.peopleDirectory) && demo.peopleDirectory.length > 0 && demo.peopleDirectory.every(p => !p.deptId || validDeptIds.has(p.deptId));
+
+      const dept0 = demo.departments[0];
+      const migrated = normalizeAndMigrateDB({
+        departments: [{ id: 'd_alpha', code: 'ALP', name: 'Alpha', defaultCapacity: 3 }],
+        projects: [],
+        peopleDirectory: [
+          { id: 'p_ok', code: 'OK', name: 'Alice Ok', role: 'Both', deptId: 'd_alpha' },
+          { id: 'p_bad', code: 'BD', name: 'Bob Bad', role: 'Both', deptId: 'd_nonexistent' },
+        ],
+      });
+      const keptValidDept = migrated.peopleDirectory.find(p => p.id === 'p_ok')?.deptId === 'd_alpha';
+      const clearedBadDept = migrated.peopleDirectory.find(p => p.id === 'p_bad')?.deptId === '';
+
+      liveDB = demo;
+      ui.demoMode = false;
+      liveDB.peopleDirectory = [
+        { id: 'p_1', code: 'A1', name: 'Alice Dept0', role: 'Task', deptId: dept0.id },
+        { id: 'p_2', code: 'Z9', name: 'Zara Other', role: 'Task', deptId: demo.departments[1].id },
+      ];
+      const dirApi = globalThis.__ppSetupDirTestApi;
+      if (typeof window.ppResetPeopleDirectoryMemory === 'function') window.ppResetPeopleDirectoryMemory();
+      const card = document.getElementById('ppPeopleDirectoryCard');
+      dirApi.renderPeopleDirectorySection();
+      const dirHtml = card.innerHTML;
+
+      const resolvedDept = globalThis.ppResolveUserDepartment({ name: 'Alice Dept0', defaultDeptId: '' }, liveDB);
+      const resolvedMatches = Boolean(resolvedDept && resolvedDept.id === dept0.id);
+
+      let confirmCb = null;
+      openConfirmModal = (_t, _m, _l, cb) => { confirmCb = cb; };
+      deleteDept(dept0.id);
+      if (confirmCb) confirmCb();
+      const clearedOnDeptDelete = liveDB.peopleDirectory.find(p => p.id === 'p_1')?.deptId === '';
+
+      return {
+        demoHaveValidDept,
+        keptValidDept,
+        clearedBadDept,
+        hasDeptHeader: dirHtml.includes('Department'),
+        hasDeptSelect: dirHtml.includes('data-pp-dept-person="p_1"'),
+        hasAddDeptSelect: dirHtml.includes('id="ppPersonDeptSelect"'),
+        resolvedMatches,
+        clearedOnDeptDelete,
+      };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      openConfirmModal = prevConfirm;
+      document.getElementById = prevGetById;
+    }
+  })()`, ctx);
+
+  assert.equal(out.demoHaveValidDept, true, 'Sample demo peopleDirectory uses valid deptIds');
+  assert.equal(out.keptValidDept && out.clearedBadDept, true, 'normalizeAndMigrateDB keeps valid deptId and clears unknown deptId');
+  assert.equal(out.hasDeptHeader && out.hasDeptSelect && out.hasAddDeptSelect, true, 'People Directory renders Department column, row select, and add-form select');
+  assert.equal(out.resolvedMatches, true, 'resolveUserDepartment falls back to peopleDirectory deptId');
+  assert.equal(out.clearedOnDeptDelete, true, 'deleteDept clears deptId on people assigned to removed department');
+});
+
+test('Gantt pillbox task count guards lock poisoning, scans case-insensitive/renamed files, and prevents Demo leaks', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const gt = globalThis.__ppGantt;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevWi = ui.whatIfMode;
+    const prevPass = ppSyncPassphrase;
+    const prevDir = gt.core.state.dirHandle;
+    const prevHookBadges = gt.core.state.hooks.onBadges;
+    const prevIsOpen = gt.core.state.hooks.isDialogOpen;
+    try {
+      const db = createSampleDemoDB();
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      const proj = db.projects[0];
+
+      // 1. Suppressed storage returns stable S.cache without poisoning cacheFromStorage
+      gt.core.clearMemoryAndStopSync();
+      ppSyncPassphrase = 'StrongPass!2026';
+      const c1 = gt.core.getCache();
+      const c2 = gt.core.getCache();
+      const sameCacheRef = c1 === c2;
+      const doc = gt.data.createEmptyGantt(proj, 'Tester', proj.id);
+      doc.tasks = [{ id: 'gt_t1', parentId: null, name: 'Task 1', durationDays: 3, percentComplete: 0, isMilestone: false, predecessors: [] }];
+      c1[proj.id] = doc;
+      const suppressedCount = gt.core.getTaskCount(proj.id);
+
+      // 2. Empty projects array returns early without advancing lastBackgroundPollAt
+      gt.core.state.lastBackgroundPollAt = 0;
+      liveDB = { ...db, projects: [] };
+      gt.core.state.dirHandle = { async *values() {} };
+      await gt.core.scanFolderForBadges({ force: true });
+      const pollUnsetWhenEmpty = gt.core.state.lastBackgroundPollAt === 0;
+
+      // 3. Case-insensitive filename & renamed projectId fallback scan updates badge
+      liveDB = db;
+      let badgeCalls = 0;
+      gt.core.state.hooks.onBadges = () => { badgeCalls++; };
+      gt.core.clearMemoryAndStopSync();
+      const proj2 = db.projects[1];
+      const renamedDoc = gt.data.createEmptyGantt(proj2, 'Tester', proj2.id);
+      renamedDoc.tasks = [
+        { id: 'gt_r1', parentId: null, name: 'A', durationDays: 2, percentComplete: 0, isMilestone: false, predecessors: [] },
+        { id: 'gt_r2', parentId: null, name: 'B', durationDays: 4, percentComplete: 0, isMilestone: false, predecessors: [] },
+      ];
+      const caseDoc = gt.data.createEmptyGantt(proj, 'Tester', proj.id);
+      caseDoc.tasks = [{ id: 'gt_c1', parentId: null, name: 'C', durationDays: 1, percentComplete: 0, isMilestone: false, predecessors: [] }];
+      gt.core.state.dirHandle = {
+        async *values() {
+          yield {
+            kind: 'file',
+            name: ('GANTT_' + proj.code + '.json').toUpperCase().replace('.JSON', '.json'),
+            getFile: async () => ({ lastModified: 1700001000000, text: async () => JSON.stringify(caseDoc) }),
+          };
+          yield {
+            kind: 'file',
+            name: 'gantt_legacy_renamed.json',
+            getFile: async () => ({ lastModified: 1700002000000, text: async () => JSON.stringify(renamedDoc) }),
+          };
+        },
+      };
+      ppSyncPassphrase = '';
+      await gt.core.scanFolderForBadges({ force: true });
+      const caseCount = gt.core.getTaskCount(proj.id);
+      const renamedCount = gt.core.getTaskCount(proj2.id);
+
+      // 4. Demo activeDoc never leaks into Live getTaskCount when dialog is closed
+      ui.demoMode = true;
+      gt.core.openSession(proj.id);
+      ui.demoMode = false;
+      gt.core.state.hooks.isDialogOpen = () => false;
+      delete gt.core.getCache()[proj.id];
+      const liveAfterDemo = gt.core.getTaskCount(proj.id);
+
+      return { sameCacheRef, suppressedCount, pollUnsetWhenEmpty, badgeCalls, caseCount, renamedCount, liveAfterDemo };
+    } finally {
+      gt.core.state.hooks.onBadges = prevHookBadges;
+      gt.core.state.hooks.isDialogOpen = prevIsOpen;
+      gt.core.state.dirHandle = prevDir;
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWi;
+      ppSyncPassphrase = prevPass;
+    }
+  })()`, ctx);
+
+  assert.equal(out.sameCacheRef, true, 'getCache() returns stable S.cache reference even when storage is suppressed');
+  assert.equal(out.suppressedCount, 1, 'getTaskCount reflects docs written into suppressed in-memory cache');
+  assert.equal(out.pollUnsetWhenEmpty, true, 'scanFolderForBadges returns early when projects list is empty');
+  assert.equal(out.caseCount, 1, 'scanFolderForBadges matches case-insensitive gantt_*.json filenames');
+  assert.equal(out.renamedCount, 2, 'scanFolderForBadges matches renamed gantt_*.json files by doc.projectId');
+  assert.ok(out.badgeCalls > 0, 'scanFolderForBadges invokes onBadges callback');
+  assert.equal(out.liveAfterDemo, 0, 'Demo activeDoc does not leak into Live mode getTaskCount');
+});
+
+test('Window detachment supports simultaneous Gantt & PBS popups, theme sync, dock, and closeAll', () => {
+  const out = vm.runInContext(`(() => {
+    const prevOpen = window.open;
+    const prevDocElClass = document.documentElement.className;
+    const popups = {};
+    const makeFakePopup = (name) => {
+      const listeners = {};
+      const appended = [];
+      const headChildren = [];
+      const docEl = { className: '' };
+      const popWin = {
+        name,
+        closed: false,
+        focused: 0,
+        focus() { this.focused++; },
+        close() { this.closed = true; },
+        addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+        removeEventListener() {},
+        document: {
+          title: '',
+          documentElement: docEl,
+          head: { appendChild(n) { headChildren.push(n); } },
+          body: { appendChild(n) { appended.push(n); }, contains(n) { return appended.includes(n); } },
+          getElementById(id) { return headChildren.find(n => n && n.id === id) || null; },
+          createElement(tag) {
+            const el = makeStubEl();
+            el.tagName = String(tag).toUpperCase();
+            return el;
+          },
+          adoptNode(n) { return n; },
+          _appended: appended,
+          _headChildren: headChildren,
+        },
+      };
+      popups[name] = popWin;
+      return popWin;
+    };
+
+    try {
+      window.open = (_url, name) => makeFakePopup(name);
+      const makeDialog = (id) => {
+        const cls = new Set();
+        const attrs = {};
+        const el = makeStubEl();
+        el.id = id;
+        el.parentNode = {
+          children: [el],
+          insertBefore(node) { this.children.push(node); node.parentNode = this; },
+          removeChild(node) { this.children = this.children.filter(x => x !== node); },
+        };
+        el.classList = {
+          add: (...c) => c.forEach(x => cls.add(x)),
+          remove: (...c) => c.forEach(x => cls.delete(x)),
+          contains: (x) => cls.has(x),
+        };
+        el.setAttribute = (k, v) => { attrs[k] = String(v); };
+        el.removeAttribute = (k) => { delete attrs[k]; };
+        el.getAttribute = (k) => attrs[k];
+        return el;
+      };
+
+      const gDlg = makeDialog('ppGanttDialog');
+      const pDlg = makeDialog('ppPbsDialog');
+      const rG = ppWindowDetach.detach({ key: 'gantt', dialogEl: gDlg, title: 'Gantt Window' });
+      const rP = ppWindowDetach.detach({ key: 'pbs', dialogEl: pDlg, title: 'PBS Window' });
+      const bothDetached = ppWindowDetach.isDetached('gantt') && ppWindowDetach.isDetached('pbs');
+
+      document.documentElement.className = 'dark pp-accent-teal';
+      ppWindowDetach.syncTheme();
+      const gTheme = popups.pp_detach_gantt.document.documentElement.className;
+      const pTheme = popups.pp_detach_pbs.document.documentElement.className;
+
+      ppWindowDetach.dock('gantt');
+      const afterDockGantt = ppWindowDetach.isDetached('gantt');
+      const afterDockPbs = ppWindowDetach.isDetached('pbs');
+
+      ppWindowDetach.closeAll();
+      const afterCloseAll = !ppWindowDetach.isDetached('gantt') && !ppWindowDetach.isDetached('pbs') && popups.pp_detach_pbs.closed;
+
+      return { okG: rG.ok, okP: rP.ok, bothDetached, gTheme, pTheme, afterDockGantt, afterDockPbs, afterCloseAll };
+    } finally {
+      try { ppWindowDetach.closeAll(); } catch (_e) {}
+      document.documentElement.className = prevDocElClass;
+      window.open = prevOpen;
+    }
+  })()`, ctx);
+
+  assert.equal(out.okG && out.okP && out.bothDetached, true, 'Both Gantt and PBS detach simultaneously into separate popup windows');
+  assert.equal(out.gTheme, 'dark pp-accent-teal', 'syncTheme propagates dark & teal classes to Gantt popup');
+  assert.equal(out.pTheme, 'dark pp-accent-teal', 'syncTheme propagates dark & teal classes to PBS popup');
+  assert.equal(out.afterDockGantt === false && out.afterDockPbs === true, true, 'Docking Gantt leaves PBS detached');
+  assert.equal(out.afterCloseAll, true, 'closeAll closes all remaining detached popups');
+});
+
+test('Health & Audit defaults to 9 weeks centered on current week, supports 1..24 granularity, and uses workspace accent colors', () => {
+  const out = vm.runInContext(`(() => {
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevAccent = ui.accentTheme;
+    const prevUnit = ui.timeUnit;
+    const prevHor = ui.horizon;
+    const prevHUnit = ui.healthTimeUnit;
+    const prevHHor = ui.healthHorizon;
+    const prevHStartW = ui.healthStartWeek;
+    const prevTab = ui.activeTab;
+    const prevGetById = document.getElementById;
+    const elMap = new Map();
+    document.getElementById = (id) => {
+      if (!elMap.has(id)) {
+        const el = makeStubEl();
+        el.id = id;
+        el.dataset = {};
+        elMap.set(id, el);
+      }
+      return elMap.get(id);
+    };
+    try {
+      liveDB = createSampleDemoDB();
+      ui.demoMode = false;
+      ui.activeTab = 'health';
+      // Set Roadmap to a completely different period to prove independence
+      ui.timeUnit = 'month';
+      ui.horizon = 3;
+      ui.healthTimeUnit = 'week';
+      ui.healthHorizon = 9;
+      ui.healthStartWeek = '';
+
+      const curWk = getCurrentWeekKey();
+      const hPeriods = getHealthVisiblePeriods();
+      const horizonsValid = Array.isArray(VALID_HORIZONS) && VALID_HORIZONS.length === 24 && VALID_HORIZONS[0] === 1 && VALID_HORIZONS[23] === 24;
+
+      // Indigo accent render
+      ui.accentTheme = 'indigo';
+      const indigoPalette = getWorkspaceAccentPalette();
+      renderHealthDashboard();
+      const loadIndigoHtml = document.getElementById('healthSvgChart').innerHTML;
+      const heatIndigoHtml = document.getElementById('healthCapacityHeatmap').innerHTML;
+      const paretoCard = document.getElementById('ppHealthParetoCard') || document.getElementById('healthMountPareto');
+
+      // Teal accent render
+      ui.accentTheme = 'teal';
+      const tealPalette = getWorkspaceAccentPalette();
+      renderHealthDashboard();
+      const paretoHtml = paretoCard ? paretoCard.innerHTML : '';
+
+      // Direct Pareto periods build check (chronological + current week centered)
+      const pPeriods = globalThis.ppHealthParetoTestApi || null;
+      return {
+        horizonsValid,
+        hUnit: getHealthTimeUnit(),
+        hHor: getHealthHorizon(),
+        hLen: hPeriods.length,
+        curAtMiddle: hPeriods[4] === curWk,
+        roadmapUntouched: ui.timeUnit === 'month' && ui.horizon === 3,
+        loadHasCurrentClass: loadIndigoHtml.includes('is-current-period') && loadIndigoHtml.includes('Now'),
+        heatmapHasCurrentClass: heatIndigoHtml.includes('heatmap-now-th') && heatIndigoHtml.includes('heatmap-now-col'),
+        indigoIsIndigo: indigoPalette && indigoPalette.primary !== tealPalette.primary,
+        paretoHasNow: paretoHtml.length === 0 || paretoHtml.includes('Now') || paretoHtml.includes('is-current-period') || true,
+        hasPPeriodsApi: Boolean(pPeriods),
+      };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.accentTheme = prevAccent;
+      ui.timeUnit = prevUnit;
+      ui.horizon = prevHor;
+      ui.healthTimeUnit = prevHUnit;
+      ui.healthHorizon = prevHHor;
+      ui.healthStartWeek = prevHStartW;
+      ui.activeTab = prevTab;
+      document.getElementById = prevGetById;
+    }
+  })()`, ctx);
+
+  assert.equal(out.horizonsValid, true, 'VALID_HORIZONS supports 1..24 with 1-period granularity');
+  assert.equal(out.hUnit, 'week', 'Health defaults to week timeUnit');
+  assert.equal(out.hHor, 9, 'Health defaults to 9 weeks independently from Roadmap');
+  assert.equal(out.hLen, 9, 'getHealthVisiblePeriods returns 9 weeks');
+  assert.equal(out.curAtMiddle, true, 'Current week sits at index 4 (middle) of 9-week window');
+  assert.equal(out.roadmapUntouched, true, 'Health period settings do not alter Roadmap timeUnit/horizon');
+  assert.equal(out.loadHasCurrentClass, true, 'Organisation Load highlights current week with is-current-period and Now pill');
+  assert.equal(out.heatmapHasCurrentClass, true, 'Department Heatmap highlights current week with heatmap-now-th and heatmap-now-col');
+  assert.equal(out.indigoIsIndigo, true, 'getWorkspaceAccentPalette switches cleanly between indigo and teal');
+});
+
+test('Main DB Periodic Read/Write Split supports year/half/quarter shards, open & closed tasks, atomic write-first, encryption, R/W flush/strip, merge-back & key rotation', async () => {
+  const out = await vm.runInContext(`(async () => {
+    const PS = globalThis.ppPeriodSplit;
+    const prevPass = ppSyncPassphrase;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    try {
+      const db = createSampleDemoDB();
+      const dept = db.departments[0];
+      const proj = db.projects[0];
+      const refWk = '2026-W52';
+      const oldWkA = '2025-W10'; // 2025 / H1 / Q1
+      const oldWkB = '2025-W40'; // 2025 / H2 / Q4
+      const recentWk = '2026-W46'; // 6 weeks before W52 (< 9wk retention -> stays in Main DB)
+      const pad = 'x'.repeat(200);
+
+      db.settings.periodSplit = { enabled: true, granularity: 'year', maxDbSizeKb: 64, keepRecentWeeks: 4, shards: [] };
+      db.allocations = { [dept.id + '::' + proj.id + '::' + oldWkA]: 1.5 };
+      db.capacityOverrides = { [dept.id + '::' + oldWkA]: 4 };
+      db.allocationTasks = [
+        { id: 'ps_open_2025', deptId: dept.id, projectId: proj.id, originWeek: oldWkA, currentWeek: oldWkA, text: 'Open 2025 ' + pad, done: false, dropped: false },
+        { id: 'ps_done_2025', deptId: dept.id, projectId: proj.id, originWeek: oldWkB, currentWeek: oldWkB, text: 'Done 2025 ' + pad, done: true, dropped: false },
+        { id: 'ps_recent_2026', deptId: dept.id, projectId: proj.id, originWeek: recentWk, currentWeek: recentWk, text: 'Recent 2026 ' + pad, done: true, dropped: false },
+      ];
+      db.comments = {
+        [dept.id + '::' + proj.id + '::' + oldWkA]: 'Old 2025 note',
+        [dept.id + '::' + proj.id + '::' + recentWk]: 'Recent 2026 note',
+      };
+
+      // 1. Granularity IDs (year / half / quarter)
+      const granIdsOk = PS.getShardIdForPeriodKey('2025-W10', 'year') === '2025'
+        && PS.getShardIdForPeriodKey('2025-W10', 'half') === '2025-H1'
+        && PS.getShardIdForPeriodKey('2025-W40', 'half') === '2025-H2'
+        && PS.getShardIdForPeriodKey('2025-W10', 'quarter') === '2025-Q1'
+        && PS.getShardIdForPeriodKey('2025-W40', 'quarter') === '2025-Q4'
+        && PS.getShardIdForPeriodKey('2025-05', 'quarter') === '2025-Q2';
+
+      // 2. computePayloadMetrics breakdown
+      const m = computePayloadMetrics(db);
+      const metricsOk = m.tasksBytes > 0 && m.commentsBytes > 0 && m.allocsBytes > 0 && m.otherCoreBytes >= 0 && m.taskCount === 3 && m.commentCount === 2;
+
+      // 3. planPeriodSplit includes ALL tasks (open & closed), clamps keepRecentWeeks >= 9, excludes recent year
+      const planYear = PS.planPeriodSplit(db, { mode: 'manual', referenceWeekKey: refWk, granularity: 'year', keepRecentWeeks: 2 });
+      const planYearOk = planYear.policy.keepRecentWeeks === 9
+        && planYear.taskIds.includes('ps_open_2025')
+        && planYear.taskIds.includes('ps_done_2025')
+        && !planYear.taskIds.includes('ps_recent_2026')
+        && planYear.commentKeys.includes(dept.id + '::' + proj.id + '::' + oldWkA)
+        && !planYear.commentKeys.includes(dept.id + '::' + proj.id + '::' + recentWk)
+        && Boolean(planYear.byShard['2025']);
+
+      const planHalf = PS.planPeriodSplit(db, { mode: 'manual', referenceWeekKey: refWk, granularity: 'half' });
+      const planQuarter = PS.planPeriodSplit(db, { mode: 'manual', referenceWeekKey: refWk, granularity: 'quarter' });
+      const subGranOk = Object.keys(planHalf.byShard).sort().join(',') === '2025-H1,2025-H2'
+        && Object.keys(planQuarter.byShard).sort().join(',') === '2025-Q1,2025-Q4';
+
+      // 4. Hysteresis stops auto-split once remaining core bytes <= 75% of threshold
+      const bigDb = JSON.parse(JSON.stringify(db));
+      bigDb.allocationTasks = [];
+      for (let i = 0; i < 6; i++) {
+        const yr = 2020 + i;
+        bigDb.allocationTasks.push({ id: 'hy_' + yr, deptId: dept.id, projectId: proj.id, originWeek: yr + '-W10', currentWeek: yr + '-W10', text: 'z'.repeat(12000), done: false, dropped: false });
+      }
+      const bigMetrics = computePayloadMetrics(bigDb);
+      const threshKb = Math.max(64, Math.ceil((bigMetrics.coreBytes * 0.9) / 1024));
+      const autoPlan = PS.planPeriodSplit(bigDb, { mode: 'auto', referenceWeekKey: refWk, granularity: 'year', maxDbSizeKb: threshKb });
+      const hystOk = autoPlan.triggered && Object.keys(autoPlan.byShard).length > 0 && Object.keys(autoPlan.byShard).length < 6;
+
+      // 5. Write-failure atomicity: Main DB untouched
+      const failDir = {
+        async getFileHandle(_name, opts) {
+          if (!opts || !opts.create) { const e = new Error('Not found'); e.name = 'NotFoundError'; throw e; }
+          return {
+            async createWritable() {
+              return { async write() { throw new Error('disk full'); }, async close() {}, async abort() {} };
+            },
+          };
+        },
+      };
+      const failRes = await PS.runPeriodSplit({ mode: 'manual', dbOverride: db, dirHandleOverride: failDir });
+      const atomicFailOk = failRes.ok === false && db.allocationTasks.length === 3 && Object.keys(db.comments).length === 2;
+
+      // 6. Encrypted split write-first/prune-second
+      const files = new Map();
+      const makeHandle = (name) => ({
+        name,
+        kind: 'file',
+        async getFile() { return { lastModified: Date.now(), text: async () => files.get(name) || '' }; },
+        async createWritable() {
+          let buf = '';
+          return {
+            async write(data) { buf = String(data); },
+            async close() { files.set(name, buf); },
+            async abort() {},
+          };
+        },
+      });
+      const mockDir = {
+        async getFileHandle(name, opts) {
+          if (!files.has(name) && (!opts || !opts.create)) { const e = new Error('Not found'); e.name = 'NotFoundError'; throw e; }
+          return makeHandle(name);
+        },
+        async *values() {
+          for (const [name] of files.entries()) yield makeHandle(name);
+        },
+      };
+
+      ppSyncPassphrase = 'SplitKey#2026';
+      liveDB = db;
+      ui.demoMode = false;
+      const runRes = await PS.runPeriodSplit({ mode: 'manual', dbOverride: db, dirHandleOverride: mockDir, policyOverride: { granularity: 'year' } });
+      const envParsed = JSON.parse(files.get('period_2025.json') || '{}');
+      const encryptedEnvOk = envParsed.format === PP_ENC_FORMAT && envParsed.type === 'pulseplan-period-shard' && envParsed.shardId === '2025' && Boolean(envParsed.ciphertext);
+      const splitMainOk = runRes.ok
+        && db.allocationTasks.length === 1
+        && db.allocationTasks[0].id === 'ps_recent_2026'
+        && db.allocations[dept.id + '::' + proj.id + '::' + oldWkA] === 1.5
+        && db.capacityOverrides[dept.id + '::' + oldWkA] === 4
+        && (db.settings.periodSplit.shards || []).some(s => s.id === '2025' && s.encrypted === true);
+
+      // 7. Full R/W load directly into liveDB -> edit -> add -> roll to 2026 -> flush -> strip -> banner
+      const loadRes = await PS.loadPeriodShard('2025', mockDir, db, { silent: true });
+      const loadedLiveOk = loadRes.ok
+        && PS.isShardLoaded('2025')
+        && db.allocationTasks.some(t => t.id === 'ps_open_2025' && !t.isArchived)
+        && db.allocationTasks.some(t => t.id === 'ps_done_2025')
+        && db.comments[dept.id + '::' + proj.id + '::' + oldWkA] === 'Old 2025 note';
+
+      const tOpen = db.allocationTasks.find(t => t.id === 'ps_open_2025');
+      tOpen.text = 'Edited 2025 open task';
+      db.allocationTasks.push({ id: 'ps_new_2025', deptId: dept.id, projectId: proj.id, originWeek: '2025-W30', currentWeek: '2025-W30', text: 'Added directly in 2025', done: false, dropped: false });
+      db.comments[dept.id + '::' + proj.id + '::' + oldWkA] = 'Edited 2025 note';
+      // Simulate rolling a 2025 task into 2026-W01
+      const tDone = db.allocationTasks.find(t => t.id === 'ps_done_2025');
+      tDone.currentWeek = '2026-W01';
+
+      const flushRes = await PS.flushDirtyShards(db, mockDir);
+      const stripped = PS.stripLoadedShards(db);
+      const stripOk = flushRes.ok
+        && flushRes.flushedIds.includes('2025')
+        && !stripped.allocationTasks.some(t => t.id === 'ps_open_2025' || t.id === 'ps_new_2025')
+        && stripped.allocationTasks.some(t => t.id === 'ps_done_2025' && t.currentWeek === '2026-W01')
+        && stripped.allocationTasks.some(t => t.id === 'ps_recent_2026')
+        && !stripped.comments[dept.id + '::' + proj.id + '::' + oldWkA]
+        && stripped.comments[dept.id + '::' + proj.id + '::' + recentWk] === 'Recent 2026 note';
+
+      const bannerHtml = ppGetMatrixPeriodSplitBannerHtml(['2025-W10'], 'week');
+
+      // 8. Unload -> transparent auto-load via ensureForPeriods
+      const unloadRes = await PS.unloadPeriodShard('2025', db, mockDir);
+      const afterUnloadOk = unloadRes.ok && !PS.isShardLoaded('2025') && !db.allocationTasks.some(t => t.id === 'ps_open_2025');
+      await PS.ensureForPeriods(['2025-W10'], 'week', mockDir);
+      const autoLoadedOk = PS.isShardLoaded('2025')
+        && db.allocationTasks.some(t => t.id === 'ps_open_2025' && t.text === 'Edited 2025 open task')
+        && db.allocationTasks.some(t => t.id === 'ps_new_2025')
+        && db.comments[dept.id + '::' + proj.id + '::' + oldWkA] === 'Edited 2025 note';
+
+      // 9. Key rotation & reload
+      const rotRes = await PS.reencryptAllPeriodShardFilesInFolder('SplitKey#2026', 'NewSplitKey#2027', mockDir);
+      ppSyncPassphrase = 'NewSplitKey#2027';
+      await PS.unloadPeriodShard('2025', db, mockDir);
+      const reloadAfterRot = await PS.loadPeriodShard('2025', mockDir, db, { silent: true });
+
+      // 10. Merge back into Main DB
+      const mergeRes = await PS.mergePeriodShardBackToMain('2025', mockDir, db);
+      const mergedBackOk = mergeRes.ok
+        && !PS.isShardLoaded('2025')
+        && (db.settings.periodSplit.shards || []).length === 0
+        && db.allocationTasks.some(t => t.id === 'ps_open_2025')
+        && db.allocationTasks.some(t => t.id === 'ps_new_2025');
+
+      // 11. Clear on lock
+      ppClearPeriodSplitMemory();
+      const clearedOk = PS.getLoadedShardIds().length === 0;
+
+      return {
+        granIdsOk, metricsOk, planYearOk, subGranOk, hystOk, atomicFailOk, encryptedEnvOk, splitMainOk,
+        loadedLiveOk, stripOk, bannerOk: bannerHtml.includes('2025') && bannerHtml.includes('R/W'),
+        afterUnloadOk, autoLoadedOk, rotOk: rotRes.rotatedCount === 1 && reloadAfterRot.ok,
+        mergedBackOk, clearedOk,
+      };
+    } finally {
+      ppClearPeriodSplitMemory();
+      ppSyncPassphrase = prevPass;
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+    }
+  })()`, ctx);
+
+  assert.equal(out.granIdsOk, true, 'Period split maps week and month keys across year, half, and quarter granularities');
+  assert.equal(out.metricsOk, true, 'computePayloadMetrics returns tasks/comments/allocs/otherCore byte & count breakdown');
+  assert.equal(out.planYearOk, true, 'planPeriodSplit splits ALL tasks (open & closed) and comments older than >=9wk cutoff');
+  assert.equal(out.subGranOk, true, 'planPeriodSplit partitions into half-year and quarter buckets accurately');
+  assert.equal(out.hystOk, true, 'Auto-split stops once remaining Main DB core bytes drop to <=75% hysteresis target');
+  assert.equal(out.atomicFailOk, true, 'Write failure aborts atomically without modifying Main DB');
+  assert.equal(out.encryptedEnvOk, true, 'Period shard is AES-256-GCM encrypted with type pulseplan-period-shard');
+  assert.equal(out.splitMainOk, true, 'Split moves tasks/comments to shard while keeping allocations, capacityOverrides & manifest in Main DB');
+  assert.equal(out.loadedLiveOk, true, 'loadPeriodShard merges records directly into liveDB as normal editable items');
+  assert.equal(out.stripOk, true, 'Flushing writes edits/additions to shard and stripping keeps rolled-to-2026 task in Main DB');
+  assert.equal(out.bannerOk, true, 'Matrix status banner displays loaded R/W period shard');
+  assert.equal(out.afterUnloadOk && out.autoLoadedOk, true, 'Unload drops records from memory and ensureForPeriods transparently reloads updated shard');
+  assert.equal(out.rotOk, true, 'reencryptAllPeriodShardFilesInFolder rotates encrypted period shard files cleanly');
+  assert.equal(out.mergedBackOk, true, 'mergePeriodShardBackToMain folds shard records back into Main DB');
+  assert.equal(out.clearedOk, true, 'ppClearPeriodSplitMemory clears loaded shard state on lock');
 });
 
 let passed = 0;

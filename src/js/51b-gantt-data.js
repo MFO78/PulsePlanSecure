@@ -620,6 +620,7 @@
     normalizeGanttDoc,
     loadCache,
     saveCache,
+    shouldSuppressGanttStorage,
     encodeGanttForDisk,
     decodeGanttFromText,
     taskSignature,

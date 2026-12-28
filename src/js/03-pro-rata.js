@@ -57,6 +57,27 @@
       return periods;
     }
 
+    function getHealthVisiblePeriods() {
+      const unit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
+      const count = typeof getHealthHorizon === 'function'
+        ? getHealthHorizon()
+        : Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+      let start = unit === 'month' ? ui.healthStartMonth : ui.healthStartWeek;
+      if (!start) {
+        start = typeof getCenteredStartPeriod === 'function'
+          ? getCenteredStartPeriod(unit, count)
+          : (unit === 'month'
+              ? addMonthsToMonthKey(getCurrentMonthKey(), -Math.floor((count - 1) / 2))
+              : addWeeksToWeekKey(getCurrentWeekKey(), -Math.floor((count - 1) / 2)));
+      }
+      const periods = [];
+      for (let i = 0; i < count; i++) {
+        if (unit === 'month') periods.push(addMonthsToMonthKey(start, i));
+        else periods.push(addWeeksToWeekKey(start, i));
+      }
+      return periods;
+    }
+
     function getAllocationForPeriod(deptId, projId, periodKey, timeUnit, allocMap = getActiveDB().allocations) {
       const weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
       let sum = 0;
@@ -167,18 +188,19 @@
 
     function getCellProjectComments(deptId, projId, periodKey, timeUnit, db = getActiveDB()) {
       const commentsMap = db.comments || {};
-      const direct = (commentsMap[getCommentKey(deptId, projId, periodKey)] || '').trim();
+      const pick = (pk) => (commentsMap[getCommentKey(deptId, projId, pk)] || '').trim();
+      const direct = pick(periodKey);
       const weekEntries = [];
       let monthNote = '';
 
       if (timeUnit === 'month') {
         getWeeksInMonth(periodKey).forEach(wk => {
-          const txt = (commentsMap[getCommentKey(deptId, projId, wk)] || '').trim();
+          const txt = pick(wk);
           if (txt) weekEntries.push({ weekKey: wk, weekShort: wk.split('-')[1], text: txt });
         });
       } else {
         const owningMonth = getWeekOwningMonth(periodKey);
-        monthNote = (commentsMap[getCommentKey(deptId, projId, owningMonth)] || '').trim();
+        monthNote = pick(owningMonth);
       }
 
       return { direct, weekEntries, monthNote, hasAny: Boolean(direct || weekEntries.length > 0) };

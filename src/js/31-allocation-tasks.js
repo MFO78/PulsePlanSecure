@@ -95,6 +95,8 @@
       .pp-task-pill-btn:hover { filter: brightness(.95); }
       .pp-task-action-pill { display: inline-flex; align-items: center; gap: .12rem; padding: 0 .32rem; border-radius: 9999px; font-size: 9.5px; font-weight: 700; line-height: 1.35; flex-shrink: 0; white-space: nowrap; background: rgba(248, 250, 252, .92); color: #475569; border: 1px solid #cbd5e1; cursor: pointer; transition: opacity .12s, background .12s, color .12s, border-color .12s; }
       .pp-task-action-pill:hover { background: #eef2ff; color: #3730a3; border-color: #a5b4fc; }
+      .pp-task-remove-pill:hover { background: #fff1f2; color: #be123c; border-color: #fda4af; }
+      .pp-task-row.is-pair-hover { background: rgba(99, 102, 241, .10); border-radius: .35rem; outline: 1px dashed rgba(99, 102, 241, .45); }
       .pp-task-pill-subtle { opacity: .68; }
       .pp-task-row:hover .pp-task-pill-subtle, .pp-task-pill-subtle:hover, .pp-task-pill-subtle:focus-visible { opacity: 1; }
       .pp-task-inline-select { font-size: 10px; font-weight: 700; padding: 0 .25rem; border-radius: .35rem; border: 1px solid #6366f1; background: #ffffff; color: #0f172a; max-width: 150px; outline: none; }
@@ -123,6 +125,10 @@
       html.dark .pp-task-owner-pill, body.dark .pp-task-owner-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
       html.dark .pp-task-action-pill, body.dark .pp-task-action-pill { background: #1e293b; color: #cbd5e1; border-color: #475569; }
       html.dark .pp-task-action-pill:hover, body.dark .pp-task-action-pill:hover { background: #334155; color: #ffffff; border-color: #818cf8; }
+      html.dark .pp-task-remove-pill:hover, body.dark .pp-task-remove-pill:hover { background: rgba(225, 29, 72, .28); color: #fda4af; border-color: #e11d48; }
+      html.dark .pp-task-row.is-pair-hover, body.dark .pp-task-row.is-pair-hover { background: rgba(129, 140, 248, .18); outline-color: rgba(129, 140, 248, .55); }
+      html.pp-accent-teal .pp-task-row.is-pair-hover { background: rgba(13, 148, 136, .10); outline-color: rgba(13, 148, 136, .48); }
+      html.dark.pp-accent-teal .pp-task-row.is-pair-hover { background: rgba(45, 212, 191, .16); outline-color: rgba(45, 212, 191, .52); }
       html.dark .pp-task-inline-select, body.dark .pp-task-inline-select { background: #0f172a; color: #f8fafc; border-color: #818cf8; }
       html.dark .pp-task-blocker-line, body.dark .pp-task-blocker-line { color: #fda4af; }
       html.dark .pp-task-blocked-pill, body.dark .pp-task-blocked-pill { background: rgba(225, 29, 72, .28); color: #fda4af; border-color: #e11d48; }
@@ -218,7 +224,11 @@
     const deptObj = taskDeptId ? (db?.departments || []).find(d => d && d.id === taskDeptId) : null;
     if (deptObj && deptObj.manager) pushName(deptObj.manager);
     if (deptObj && deptObj.lead) pushName(deptObj.lead);
-    (db?.peopleDirectory || []).forEach(p => pushName(p && p.name));
+    const people = Array.isArray(db?.peopleDirectory) ? db.peopleDirectory : [];
+    if (taskDeptId) {
+      people.forEach(p => { if (p && p.deptId === taskDeptId) pushName(p.name); });
+    }
+    people.forEach(p => pushName(p && p.name));
     if (extraOwner) pushName(extraOwner);
     return out;
   }
@@ -449,6 +459,76 @@
     });
 
     return list;
+  }
+
+  /* Pairs and orders Last Week vs This Week tasks so tasks present in both weeks appear first in identical row order. */
+  function ppBuildWeeklyOpsAlignedTasks(lwTasks, twTasks) {
+    const lwArr = Array.isArray(lwTasks) ? lwTasks : [];
+    const twArr = Array.isArray(twTasks) ? twTasks : [];
+    const normTxt = (t) => String((t && t.text) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const rankTw = (t) => (t.isMissedTrace ? 4 : (t.dropped ? 3 : (t.done ? 2 : 0)));
+
+    const lwUsed = new Set();
+    const twUsed = new Set();
+    const pairs = [];
+
+    // Pass 1: exact task.id match (pairs rolled-over missed traces in LW with live rolled/done/dropped in TW)
+    const lwById = new Map();
+    lwArr.forEach((t, i) => {
+      if (t && t.id && !lwById.has(t.id)) lwById.set(t.id, { t, i });
+    });
+    twArr.forEach((tw, ti) => {
+      if (!tw || !tw.id) return;
+      const hit = lwById.get(tw.id);
+      if (hit && !lwUsed.has(hit.i)) {
+        lwUsed.add(hit.i);
+        twUsed.add(ti);
+        pairs.push({ lw: hit.t, tw, pairKey: `id:${tw.id}` });
+      }
+    });
+
+    // Pass 2: normalized text match among remaining unmatched tasks (recurring tasks with identical text)
+    const lwByText = new Map();
+    lwArr.forEach((t, i) => {
+      if (lwUsed.has(i) || !t) return;
+      const k = normTxt(t);
+      if (!k) return;
+      if (!lwByText.has(k)) lwByText.set(k, []);
+      lwByText.get(k).push(i);
+    });
+    let txtPairSeq = 0;
+    twArr.forEach((tw, ti) => {
+      if (twUsed.has(ti) || !tw) return;
+      const k = normTxt(tw);
+      const q = k ? lwByText.get(k) : null;
+      if (q && q.length > 0) {
+        const li = q.shift();
+        lwUsed.add(li);
+        twUsed.add(ti);
+        txtPairSeq++;
+        pairs.push({ lw: lwArr[li], tw, pairKey: `txt:${txtPairSeq}:${tw.id || k.slice(0, 24)}` });
+      }
+    });
+
+    // Sort matched pairs consistently by TW priority so both columns share identical top ordering
+    pairs.sort((a, b) => {
+      const rDiff = rankTw(a.tw) - rankTw(b.tw);
+      if (rDiff !== 0) return rDiff;
+      const rollDiff = (Number(b.tw.rollCount) || 0) - (Number(a.tw.rollCount) || 0);
+      if (rollDiff !== 0) return rollDiff;
+      return String(a.tw.originWeek || '').localeCompare(String(b.tw.originWeek || ''))
+        || String(a.tw.text || '').localeCompare(String(b.tw.text || ''));
+    });
+
+    const lwOrdered = [
+      ...pairs.map(p => ({ ...p.lw, alignPairKey: p.pairKey })),
+      ...lwArr.filter((_, i) => !lwUsed.has(i)),
+    ];
+    const twOrdered = [
+      ...pairs.map(p => ({ ...p.tw, alignPairKey: p.pairKey })),
+      ...twArr.filter((_, i) => !twUsed.has(i)),
+    ];
+    return { lwOrdered, twOrdered, matchedCount: pairs.length };
   }
 
   /* Checks if a task list satisfies the active Roadmap meeting task filter (ui.taskFilter). */
@@ -807,12 +887,14 @@
     const isLocked = Boolean(isPresent) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
 
     const rowsHtml = list.map(t => {
+      const pairAttr = t.alignPairKey ? ` data-pp-task-pair="${escapeHtml(t.alignPairKey)}"` : '';
+      const pairCls = t.alignPairKey ? ' pp-task-paired' : '';
       if (t.isMissedTrace) {
         const destShort = String(t.rolledToWeek || t.currentWeek || '').split('-')[1] || t.currentWeek || '';
         const statusLabel = t.done
           ? `Not performed in ${t.missedInWeek || periodKey} — rolled to ${t.currentWeek} (completed there)`
           : `Not performed in ${t.missedInWeek || periodKey} — rolled over to ${t.currentWeek} (↻${t.rollCount || 1})`;
-        return `<div class="pp-task-row is-missed-trace" title="${escapeHtml(statusLabel)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+        return `<div class="pp-task-row is-missed-trace${pairCls}"${pairAttr} title="${escapeHtml(statusLabel)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
           <span class="pp-task-missed-icon" aria-hidden="true">&#8618;</span>
           <span class="pp-task-body">
             <span class="pp-task-txt is-missed">${escapeHtml(t.text)}</span>
@@ -856,10 +938,14 @@
         ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Drop/cancel task so it stops rolling over">Drop</button>`
         : '';
 
+      const removeActionPill = !isLocked
+        ? `<button type="button" class="pp-task-action-pill pp-task-remove-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppConfirmDeleteAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Remove task permanently">Remove</button>`
+        : '';
+
       const rollBadge = renderRollBadgeHtml(t);
       const metaBadges = `${blockedMetaBadge}${ownerBadge}${restoreMetaPill}${rollBadge}`;
       const metaHtml = metaBadges ? `<span class="pp-task-meta">${metaBadges}</span>` : '';
-      const actionPills = `${blockActionPill}${addOwnerAction}${dropActionPill}`;
+      const actionPills = `${blockActionPill}${addOwnerAction}${dropActionPill}${removeActionPill}`;
       const actionsHtml = actionPills ? `<span class="pp-task-actions">${actionPills}</span>` : '';
       const blockerLineHtml = (t.blocked && !t.done && !t.dropped)
         ? (!isLocked
@@ -873,14 +959,14 @@
         : '';
       const hasMobTaskEdit = Boolean(actionPills || (t.blocked && !t.blockerNote && !t.done && !t.dropped && !isLocked) || (!t.done && !t.dropped && !t.carryReason && (Number(t.rollCount) || 0) > 0 && !isLocked));
       const mobTaskMoreBtnHtml = hasMobTaskEdit
-        ? `<button type="button" class="pp-task-mob-more-btn" aria-expanded="false" aria-label="Task actions" title="Owner, Block, Drop or notes" onclick="ppToggleMobileTaskActions(this, event)" onmousedown="event.stopPropagation()">&#8943;</button>`
+        ? `<button type="button" class="pp-task-mob-more-btn" aria-expanded="false" aria-label="Task actions" title="Owner, Block, Drop, Remove or notes" onclick="ppToggleMobileTaskActions(this, event)" onmousedown="event.stopPropagation()">&#8943;</button>`
         : '';
       const statusTip = t.dropped
         ? 'Dropped task (will not roll over)'
         : (t.done
             ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}`
             : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Rolled note: ' + t.carryReason : ''}`);
-      return `<div class="pp-task-row" title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+      return `<div class="pp-task-row${pairCls}"${pairAttr} title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
         <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped ? 'disabled' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
         <span class="pp-task-body">
@@ -1427,6 +1513,34 @@
     if (typeof renderAll === 'function') renderAll();
     refreshOpenCellDetailModalIfAny();
     return true;
+  }
+
+  function ppConfirmDeleteAllocationTask(taskId, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db || !Array.isArray(db.allocationTasks)) return false;
+    const task = db.allocationTasks.find(t => t && t.id === taskId);
+    if (!task) return false;
+    const msg = `Permanently remove "${task.text}"?\n\nThis removes the task from this allocation and Say-Do history (Undo is available).`;
+    if (typeof openConfirmModal === 'function') {
+      openConfirmModal('Remove Weekly Task', msg, 'Remove Task', () => ppDeleteAllocationTask(taskId), { tone: 'danger' });
+      return true;
+    }
+    if (typeof ppConfirmAction === 'function') {
+      Promise.resolve(ppConfirmAction({
+        title: 'Remove Weekly Task',
+        message: msg,
+        confirmLabel: 'Remove Task',
+        tone: 'danger',
+      })).then(ok => { if (ok) ppDeleteAllocationTask(taskId); });
+      return true;
+    }
+    if (typeof globalThis.confirm === 'function' ? globalThis.confirm(msg) : false) {
+      return ppDeleteAllocationTask(taskId);
+    }
+    return false;
   }
 
   /* Inline quick-add input directly inside the Roadmap cell card or Cell Detail Modal */
@@ -2203,7 +2317,7 @@
     const filteredProjs = (db.projects || []).filter(p => p && !p.archived && (!projSet || projSet.has(p.id)));
     const periods = Array.isArray(ctx.periods) && ctx.periods.length
       ? ctx.periods
-      : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []);
+      : (typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : (typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : []));
     return { periods, filteredDepts, filteredProjs };
   }
 
@@ -2982,6 +3096,8 @@
   globalThis.ppUpdateAllocationTaskMeta = ppUpdateAllocationTaskMeta;
   globalThis.ppDeferAllocationTask = ppDeferAllocationTask;
   globalThis.ppDeleteAllocationTask = ppDeleteAllocationTask;
+  globalThis.ppConfirmDeleteAllocationTask = ppConfirmDeleteAllocationTask;
+  globalThis.ppBuildWeeklyOpsAlignedTasks = ppBuildWeeklyOpsAlignedTasks;
   globalThis.ppOpenInlineTaskInput = ppOpenInlineTaskInput;
   globalThis.ppRenderAllocModalTasks = ppRenderAllocModalTasks;
   globalThis.ppModalAddTask = ppModalAddTask;

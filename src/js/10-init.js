@@ -153,11 +153,17 @@
         moon.classList.toggle('hidden', isDark);
         sun.classList.toggle('hidden', !isDark);
       }
+      if (typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.syncTheme === 'function') {
+        globalThis.ppWindowDetach.syncTheme();
+      }
     }
 
     function applyAccentTheme() {
       const useTeal = ui.accentTheme !== 'indigo';
       document.documentElement.classList.toggle('pp-accent-teal', useTeal);
+      if (typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.syncTheme === 'function') {
+        globalThis.ppWindowDetach.syncTheme();
+      }
     }
 
     function setAccentTheme(theme) {
@@ -165,6 +171,10 @@
       persistUIPrefs();
       applyAccentTheme();
       renderAll();
+      if (ui.activeTab === 'health') {
+        if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+        if (typeof globalThis.ppRenderHealthPareto === 'function') globalThis.ppRenderHealthPareto();
+      }
       showToast(`Accent theme: ${ui.accentTheme === 'teal' ? 'Teal (PulsePlanSecure)' : 'Indigo'}`, 'info');
     }
 
@@ -397,22 +407,82 @@
     }
     function setManpowerUnit(unit) { ui.manpowerUnit = unit; persistUIPrefs(); renderAll(); }
     function setHorizon(val) {
-      const raw = Math.max(1, Math.min(24, parseInt(val, 10) || 4));
-      ui.horizon = VALID_HORIZONS.includes(raw) ? raw : (raw <= 6 ? 6 : raw <= 15 ? 12 : raw <= 21 ? 18 : 24);
+      ui.horizon = Math.max(1, Math.min(24, Math.round(Number(val) || 6)));
       persistUIPrefs();
       renderAll();
     }
     function stepHorizon(delta) {
-      const options = VALID_HORIZONS;
       const cur = getActiveHorizon();
-      let idx = options.indexOf(cur);
-      if (idx === -1) {
-        idx = options.findIndex(v => v >= cur);
-        if (idx === -1) idx = options.length - 1;
-      }
-      const nextIdx = Math.max(0, Math.min(options.length - 1, idx + delta));
-      if (options[nextIdx] !== cur) setHorizon(options[nextIdx]);
+      const next = Math.max(1, Math.min(24, cur + (Number(delta) || 0)));
+      if (next !== cur) setHorizon(next);
     }
+    function _refreshHealthView() {
+      if (typeof renderControls === 'function') renderControls();
+      if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+      if (typeof globalThis.ppRenderHealthPareto === 'function') globalThis.ppRenderHealthPareto();
+      if (typeof globalThis.ppRenderHealthBurnBudgetFrame === 'function') globalThis.ppRenderHealthBurnBudgetFrame();
+      if (typeof globalThis.ppRenderHealthTasksCard === 'function') globalThis.ppRenderHealthTasksCard();
+    }
+    function setHealthTimeUnit(unit) {
+      const next = unit === 'month' ? 'month' : 'week';
+      ui.healthTimeUnit = next;
+      const count = getHealthHorizon();
+      if (next === 'month') ui.healthStartMonth = getCenteredStartPeriod('month', count);
+      else ui.healthStartWeek = getCenteredStartPeriod('week', count);
+      ui.selectedChartPeriodIdx = -1;
+      persistUIPrefs();
+      _refreshHealthView();
+    }
+    function setHealthHorizon(val) {
+      const next = Math.max(1, Math.min(24, Math.round(Number(val) || 9)));
+      ui.healthHorizon = next;
+      const unit = getHealthTimeUnit();
+      if (unit === 'month') ui.healthStartMonth = getCenteredStartPeriod('month', next);
+      else ui.healthStartWeek = getCenteredStartPeriod('week', next);
+      ui.selectedChartPeriodIdx = -1;
+      persistUIPrefs();
+      _refreshHealthView();
+    }
+    function stepHealthHorizon(delta) {
+      const cur = getHealthHorizon();
+      const next = Math.max(1, Math.min(24, cur + (Number(delta) || 0)));
+      if (next !== cur) setHealthHorizon(next);
+    }
+    function shiftHealthStartPeriod(delta) {
+      const unit = getHealthTimeUnit();
+      const count = getHealthHorizon();
+      if (unit === 'month') {
+        const curStart = ui.healthStartMonth || getCenteredStartPeriod('month', count);
+        ui.healthStartMonth = addMonthsToMonthKey(curStart, delta);
+      } else {
+        const curStart = ui.healthStartWeek || getCenteredStartPeriod('week', count);
+        ui.healthStartWeek = addWeeksToWeekKey(curStart, delta);
+      }
+      ui.selectedChartPeriodIdx = -1;
+      persistUIPrefs();
+      _refreshHealthView();
+    }
+    function shiftHealthStartByInterval(direction) {
+      const step = (Number(direction) >= 0 ? 1 : -1) * getHealthHorizon();
+      triggerHaptic(8);
+      shiftHealthStartPeriod(step);
+    }
+    function centerHealthPeriodOnToday() {
+      const unit = getHealthTimeUnit();
+      const count = getHealthHorizon();
+      if (unit === 'month') ui.healthStartMonth = getCenteredStartPeriod('month', count);
+      else ui.healthStartWeek = getCenteredStartPeriod('week', count);
+      ui.selectedChartPeriodIdx = -1;
+      persistUIPrefs();
+      triggerHaptic(6);
+      _refreshHealthView();
+    }
+    globalThis.setHealthTimeUnit = setHealthTimeUnit;
+    globalThis.setHealthHorizon = setHealthHorizon;
+    globalThis.stepHealthHorizon = stepHealthHorizon;
+    globalThis.shiftHealthStartPeriod = shiftHealthStartPeriod;
+    globalThis.shiftHealthStartByInterval = shiftHealthStartByInterval;
+    globalThis.centerHealthPeriodOnToday = centerHealthPeriodOnToday;
     function shiftStartPeriod(delta) {
       if (ui.timeUnit === 'month') ui.startMonth = addMonthsToMonthKey(ui.startMonth, delta);
       else ui.startWeek = addWeeksToWeekKey(ui.startWeek, delta);
