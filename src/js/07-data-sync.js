@@ -588,6 +588,14 @@
       document.getElementById('setHoursPerDay').value = db.settings.hoursPerDay || 8;
       document.getElementById('setWarnThreshold').value = db.settings.warnThreshold || 85;
       document.getElementById('setOverThreshold').value = db.settings.overThreshold || 100;
+      const ecT = db.settings.execCommandTargets || { sayDoTargetPct: 75, maxDriftDays: 10, maxPeakLoadPct: db.settings.overThreshold || 100 };
+      const isEcAdmin = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+      [['setEcSayDoTarget', ecT.sayDoTargetPct ?? 75], ['setEcMaxDriftDays', ecT.maxDriftDays ?? 10], ['setEcMaxPeakLoad', ecT.maxPeakLoadPct ?? (db.settings.overThreshold || 100)]].forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) { el.value = val; el.disabled = !isEcAdmin; }
+      });
+      const ecBadge = document.getElementById('ppEcTargetsAdminBadge');
+      if (ecBadge) ecBadge.textContent = isEcAdmin ? 'Admin' : 'Read-only (Admin)';
       document.getElementById('setUserName').value = ui.userName || 'Project Mgr';
       const curSel = document.getElementById('setCurrency');
       if (curSel) curSel.value = getCurrencySymbol(db);
@@ -629,6 +637,18 @@
       db.settings.overThreshold = Math.max(80, Math.min(200, parseInt(document.getElementById('setOverThreshold').value, 10) || 100));
       if (db.settings.overThreshold < db.settings.warnThreshold) {
         db.settings.overThreshold = Math.min(200, db.settings.warnThreshold + 5);
+      }
+      const ecSdEl = document.getElementById('setEcSayDoTarget');
+      const ecDrEl = document.getElementById('setEcMaxDriftDays');
+      const ecPkEl = document.getElementById('setEcMaxPeakLoad');
+      if ((ecSdEl || ecDrEl || ecPkEl) && (typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess())) {
+        const curEc = db.settings.execCommandTargets || { sayDoTargetPct: 75, maxDriftDays: 10, maxPeakLoadPct: db.settings.overThreshold || 100 };
+        const clpT = (el, lo, hi, fb) => { if (!el || el.value === '') return fb; const n = parseInt(el.value, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fb; };
+        db.settings.execCommandTargets = {
+          sayDoTargetPct: clpT(ecSdEl, 30, 100, curEc.sayDoTargetPct ?? 75),
+          maxDriftDays: clpT(ecDrEl, 0, 180, curEc.maxDriftDays ?? 10),
+          maxPeakLoadPct: clpT(ecPkEl, 60, 200, curEc.maxPeakLoadPct ?? (db.settings.overThreshold || 100)),
+        };
       }
       const curSel = document.getElementById('setCurrency');
       if (curSel && curSel.value) db.settings.currency = curSel.value;

@@ -1185,6 +1185,28 @@
           </div>
         </fieldset>
 
+        <fieldset id="ppEcTargetsFieldset" class="pt-5 border-t border-slate-100 space-y-3 text-xs">
+          <legend class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            Executive Command KPI Targets
+            <span id="ppEcTargetsAdminBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-50 border border-indigo-200 text-indigo-700">Admin</span>
+          </legend>
+          <p class="text-[11px] text-slate-500">Custom OKR thresholds used by the Executive Command Center Pulse Score, pillar tones, sparkline target guides, and radar alerts.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="setEcSayDoTarget" class="block font-semibold text-slate-700 mb-1">Say-Do Target (%)</label>
+              <input id="setEcSayDoTarget" type="number" inputmode="numeric" step="5" min="30" max="100" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-center" />
+            </div>
+            <div>
+              <label for="setEcMaxDriftDays" class="block font-semibold text-slate-700 mb-1">Max Acceptable Drift (days)</label>
+              <input id="setEcMaxDriftDays" type="number" inputmode="numeric" step="1" min="0" max="180" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-center" />
+            </div>
+            <div>
+              <label for="setEcMaxPeakLoad" class="block font-semibold text-slate-700 mb-1">Max Peak Load (%)</label>
+              <input id="setEcMaxPeakLoad" type="number" inputmode="numeric" step="5" min="60" max="200" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-center" />
+            </div>
+          </div>
+        </fieldset>
+
         <!-- Mod 4 Fieldset: Appearance & 3-Level FTE Demand Colour Scheme -->
         <fieldset class="pt-5 border-t border-slate-100 space-y-3 text-xs">
           <legend class="text-sm font-bold text-slate-900">Appearance &amp; 3-Level Demand Colour Scheme</legend>

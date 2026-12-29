@@ -56,9 +56,27 @@ function minifyJsSafe(src) {
   // Stack tracking whether each open '(' belongs to if/while/for/with
   const ctrlParenStack = [];
 
-  const emit = (tok) => {
+  const WORD_LIKE = new Set(['ident', 'num']);
+  const needsSpace = (pType, pVal, nType, nTok) => {
+    if (!pType || !nTok) return false;
+    if (pType === 'banner' || nType === 'banner') return true;
+    if (WORD_LIKE.has(pType) && WORD_LIKE.has(nType)) return true;
+    if (pType === 'num' && nTok === '.') return true;
+    if (pType === 'ident' && nType === 'regex') return true;
+    if (pType === 'regex' && (WORD_LIKE.has(nType) || nTok[0] === '/')) return true;
+    const pLast = pVal[pVal.length - 1];
+    const nFirst = nTok[0];
+    if ((pLast === '+' && nFirst === '+') || (pLast === '-' && nFirst === '-')) return true;
+    if (pLast === '/' && (nFirst === '/' || nFirst === '*')) return true;
+    if (pLast === '*' && nFirst === '/') return true;
+    if (pLast === '!' && nFirst === '!') return false;
+    if (pVal === 'return' && nFirst === '/') return true;
+    return false;
+  };
+
+  const emit = (tok, tokType = 'punct') => {
     if (!tok) return;
-    if (pendingSpace && !atLineStart) parts.push(' ');
+    if (pendingSpace && !atLineStart && needsSpace(prevType, prevVal, tokType, tok)) parts.push(' ');
     parts.push(tok);
     pendingSpace = false;
     atLineStart = false;
@@ -151,7 +169,9 @@ function minifyJsSafe(src) {
       const endIdx = src.indexOf('*/', i + 2);
       if (endIdx < 0) { i = n; break; }
       if (isBanner) {
-        emit(src.slice(i, endIdx + 2));
+        emit(src.slice(i, endIdx + 2), 'banner');
+        prevType = 'banner';
+        prevVal = '*/';
       } else if (!atLineStart) {
         // Preserve token separation if comment sat between identifiers
         pendingSpace = true;
@@ -162,7 +182,7 @@ function minifyJsSafe(src) {
 
     // Strings
     if (ch === '\'' || ch === '"') {
-      emit(readString(ch));
+      emit(readString(ch), 'str');
       prevType = 'str';
       prevVal = ch;
       continue;
@@ -171,7 +191,7 @@ function minifyJsSafe(src) {
     // Template literal
     if (ch === '`') {
       const chunk = readTemplateChunk(false);
-      emit(chunk.text);
+      emit(chunk.text, 'str');
       if (chunk.openedExpr) {
         tplBraceStack.push(1);
         prevType = 'punct';
@@ -186,7 +206,7 @@ function minifyJsSafe(src) {
     // Parens (track if/while/for/with for regex vs division after ')')
     if (ch === '(') {
       ctrlParenStack.push(prevType === 'ident' && CTRL_PAREN_KEYWORDS.has(prevVal));
-      emit(ch);
+      emit(ch, 'punct');
       prevType = 'punct';
       prevVal = '(';
       i++;
@@ -194,7 +214,7 @@ function minifyJsSafe(src) {
     }
     if (ch === ')') {
       const isCtrl = ctrlParenStack.length > 0 ? ctrlParenStack.pop() : false;
-      emit(ch);
+      emit(ch, 'punct');
       prevType = isCtrl ? 'ctrl_rparen' : 'punct';
       prevVal = ')';
       i++;
@@ -204,7 +224,7 @@ function minifyJsSafe(src) {
     // Braces (track template `${...}` nesting)
     if (ch === '{') {
       if (tplBraceStack.length > 0) tplBraceStack[tplBraceStack.length - 1]++;
-      emit(ch);
+      emit(ch, 'punct');
       prevType = 'punct';
       prevVal = '{';
       i++;
@@ -216,7 +236,7 @@ function minifyJsSafe(src) {
         if (tplBraceStack[tplBraceStack.length - 1] === 0) {
           tplBraceStack.pop();
           i++; // skip '}'
-          emit('}');
+          emit('}', 'punct');
           const chunk = readTemplateChunk(true);
           if (chunk.text) {
             parts.push(chunk.text);
@@ -233,7 +253,7 @@ function minifyJsSafe(src) {
           continue;
         }
       }
-      emit(ch);
+      emit(ch, 'punct');
       prevType = 'punct';
       prevVal = '}';
       i++;
@@ -242,7 +262,7 @@ function minifyJsSafe(src) {
 
     // Regex literal vs division operator
     if (ch === '/' && canStartRegex(prevType, prevVal)) {
-      emit(readRegex());
+      emit(readRegex(), 'regex');
       prevType = 'regex';
       prevVal = '/';
       continue;
@@ -254,7 +274,7 @@ function minifyJsSafe(src) {
       i++;
       while (i < n && isIdentChar(src[i])) i++;
       const word = src.slice(start, i);
-      emit(word);
+      emit(word, 'ident');
       prevType = 'ident';
       prevVal = word;
       continue;
@@ -269,7 +289,7 @@ function minifyJsSafe(src) {
         else i++;
       }
       const num = src.slice(start, i);
-      emit(num);
+      emit(num, 'num');
       prevType = 'num';
       prevVal = num;
       continue;
@@ -278,14 +298,14 @@ function minifyJsSafe(src) {
     // Multi-char ++ / -- matter for regex vs division
     if ((ch === '+' && src[i + 1] === '+') || (ch === '-' && src[i + 1] === '-')) {
       const op = ch + ch;
-      emit(op);
+      emit(op, 'punct');
       prevType = 'punct';
       prevVal = op;
       i += 2;
       continue;
     }
 
-    emit(ch);
+    emit(ch, 'punct');
     prevType = 'punct';
     prevVal = ch;
     i++;

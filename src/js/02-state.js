@@ -276,6 +276,7 @@
           warnThreshold: 85,
           overThreshold: 100,
           currency: '€',
+          execCommandTargets: { sayDoTargetPct: 75, maxDriftDays: 10, maxPeakLoadPct: 100 },
           retention: { ...DEFAULT_RETENTION },
           periodSplit: { ...DEFAULT_PERIOD_SPLIT, shards: [] },
           fte3Scheme: { ...DEFAULT_FTE3_SCHEME },
@@ -673,6 +674,15 @@
         warnThreshold: Number(rawSet.warnThreshold ?? rawSet.warningThreshold ?? rawSet.warnPct) || 85,
         overThreshold: Number(rawSet.overThreshold ?? rawSet.overloadThreshold ?? rawSet.overPct) || 100,
         currency: safeCurrency,
+        execCommandTargets: (() => {
+          const r = rawSet.execCommandTargets && typeof rawSet.execCommandTargets === 'object' ? rawSet.execCommandTargets : {};
+          const clpT = (v, lo, hi, fb) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb; };
+          return {
+            sayDoTargetPct: clpT(r.sayDoTargetPct, 30, 100, 75),
+            maxDriftDays: clpT(r.maxDriftDays, 0, 180, 10),
+            maxPeakLoadPct: clpT(r.maxPeakLoadPct, 60, 200, Math.max(60, Math.min(200, Number(rawSet.overThreshold ?? 100) || 100))),
+          };
+        })(),
         retention: {
           maxChangeLog: Math.max(10, Math.min(500, parseInt(rawRet.maxChangeLog ?? DEFAULT_RETENTION.maxChangeLog, 10) || 100)),
           maxSnapshots: Math.max(1, Math.min(50, parseInt(rawRet.maxSnapshots ?? DEFAULT_RETENTION.maxSnapshots, 10) || 10)),

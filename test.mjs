@@ -6881,7 +6881,7 @@ test('Batch 2: Full removal of + Update Cell, matrix empty-cell/filter guardrail
   assert.ok(!htmlNow.includes('id="desktopAllocateBtnLabel"'), 'Compiled index.html removes #desktopAllocateBtnLabel');
   assert.ok(!/<button[^>]*>\s*\+\s*Update Cell\s*<\/button>/.test(htmlNow), 'Compiled index.html removes + Update Cell button');
   assert.ok(!htmlNow.includes('Allocate / Update Cell'), 'Compiled index.html removes Allocate / Update Cell palette label');
-  assert.ok(htmlNow.includes("id: 'act:alloc'") && htmlNow.includes("label: 'Allocate Manpower'"), 'Command Palette retains Allocate Manpower action');
+  assert.ok(/id:\s*'act:alloc'/.test(htmlNow) && /label:\s*'Allocate Manpower'/.test(htmlNow), 'Command Palette retains Allocate Manpower action');
 
   const out = vm.runInContext(`(() => {
     const auth = globalThis.__ppAuthRbacTestApi;
@@ -9734,7 +9734,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     assert.ok(out.gSumTitleEsc && out.gSvgNarrow.includes(`>${out.gSumTitleEsc}`), 'Gantt chart renders regrouping summary task names beside summary bars');
     assert.ok(out.gSvgNarrow.includes('<clipPath id="ppGtMClip_'), 'Gantt SVG clips month headers per cell to eliminate overlap');
     assert.ok(html.includes('min-width: 630px') && out.gDlgHtml.includes('width:44px;text-align:center') && out.gDlgHtml.includes('min-width:170px'), 'Gantt table prevents cropped column titles on desktop & narrow split widths');
-    assert.ok(html.includes('ui.matrixSettingsOpen = false;'), 'initApp resets Filters & Display drawer closed by default');
+    assert.ok(/ui\.matrixSettingsOpen\s*=\s*false;/.test(html), 'initApp resets Filters & Display drawer closed by default');
     assert.ok(out.appDarkAfterShowcaseDark, 'Exiting showcase in dark mode starts app in dark mode');
     assert.ok(out.appLightAfterShowcaseLight, 'Exiting showcase in light mode starts app in light mode');
     assert.ok(out.landingSeenAfterReset && out.persistedAfterReset && out.chipAfterReset && out.dontShowAfterResetOpen, 'Reset Showcase button sets ui.landingSeen = false, persists preference, and keeps Don\'t show again unchecked');
@@ -10114,7 +10114,7 @@ test('Small mobile screen (<768px) forces read-only full PDF download for PBS & 
     && html.includes('id="ppMobilePdfDisclaimer"')
     && html.includes('ppDismissMobilePdfDisclaimer()')
     && html.includes('@media (max-width: 767px)')
-    && html.includes('URL.revokeObjectURL(url); } catch (_e) {} }, 15000)'),
+    && /URL\.revokeObjectURL\(url\);\s*\}\s*catch\s*\(_e\)\s*\{\s*\}\s*\},\s*15000\)/.test(html),
     'Compiled HTML includes startup splash, workspace small-mobile PDF disclaimers, and safe mobile Blob revoke timing'
   );
 });
@@ -10525,11 +10525,11 @@ test('Full app debug audit fixes: lock scrub, Command Palette RBAC, Health Proje
   assert.ok(html.includes('.list-none{list-style-type:none}') || html.includes('.list-none {'), 'Compiled CSS includes .list-none utility');
   assert.equal(html.includes('py-0.2'), false, 'No broken py-0.2 Tailwind class typo in compiled HTML');
   assert.ok(
-    html.includes("const canOpenPbs = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data');"),
+    /const canOpenPbs\s*=\s*typeof ppCanAccessTab\s*!==\s*'function'\s*\|\|\s*ppCanAccessTab\('projects'\)\s*\|\|\s*ppCanAccessTab\('data'\);/.test(html),
     'Health PBS lead-time drill-down honors Projects tab permission'
   );
   assert.ok(
-    html.includes("const canOpenGantt = typeof ppCanAccessTab !== 'function' || ppCanAccessTab('projects') || ppCanAccessTab('data');"),
+    /const canOpenGantt\s*=\s*typeof ppCanAccessTab\s*!==\s*'function'\s*\|\|\s*ppCanAccessTab\('projects'\)\s*\|\|\s*ppCanAccessTab\('data'\);/.test(html),
     'Health Gantt rollup drill-down honors Projects tab permission'
   );
 
@@ -11633,9 +11633,9 @@ test('Full polish pass: Projects filter bar, mobile Command Palette triggers, be
 test('Gantt supports defining both a Start Date (SNET) and Predecessors inline, by drag, and in Task Details while respecting CPM', () => {
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
   const scriptSrc = scriptMatch ? scriptMatch[1] : html;
-  assert.equal(scriptSrc.includes("field === 'start'"), true, 'Gantt UI handles inline data-gt-field="start" edits');
-  assert.equal(scriptSrc.includes("hasPreds ? 'SNET' : 'MSO'"), true, 'Gantt bar drag uses predecessor-safe SNET when task has predecessors');
-  assert.equal(scriptSrc.includes("el.id === 'gtEdCDate'"), true, 'Task Details modal auto-promotes ASAP to SNET when Start Date changes');
+  assert.equal(/field\s*===\s*'start'/.test(scriptSrc), true, 'Gantt UI handles inline data-gt-field="start" edits');
+  assert.equal(/hasPreds\s*\?\s*'SNET'\s*:\s*'MSO'/.test(scriptSrc), true, 'Gantt bar drag uses predecessor-safe SNET when task has predecessors');
+  assert.equal(/el\.id\s*===\s*'gtEdCDate'/.test(scriptSrc), true, 'Task Details modal auto-promotes ASAP to SNET when Start Date changes');
 
   const out = vm.runInContext(`(() => {
     const gt = globalThis.__ppGanttTestApi;
@@ -20258,7 +20258,80 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
         && beforeFilterHtml.html.includes('How risk is estimated:');
       const hasBaseStrip = beforeFilterHtml.html.includes('data-pp-ec-base-strip="1"')
         && beforeFilterHtml.html.includes('Pre-Q4 Baseline');
+      const baseStart = beforeFilterHtml.html.indexOf('data-pp-ec-base-strip="1"');
+      const baseEnd = baseStart >= 0 ? beforeFilterHtml.html.indexOf('</div><div class="pp-ec-grp shrink-0">', baseStart) : -1;
+      const baseSlice = baseStart >= 0 && baseEnd > baseStart ? beforeFilterHtml.html.slice(baseStart, baseEnd) : '';
+      const baseSelectCount = beforeFilterHtml.html.split('ppExecCommandSetBaseline').length - 1;
+      const baseSelectOnSameLine = baseSlice.includes('ppExecCommandSetBaseline') && baseSelectCount === 1;
       const hasExplanations = beforeFilterHtml.html.includes('pp-ec-exp');
+
+      // Deterministic de-overlapping for superimposed quadrant bubbles & labels
+      const xO = v => 60 + v / 100 * 508, yO = v => 245 - v / 100 * 195;
+      const dupItems = [
+        { id: 'a', code: 'ALPHA', name: 'Alpha', x: 50, y: 50, prevX: 50, prevY: 50, size: 12, color: '#ef4444' },
+        { id: 'b', code: 'BETA', name: 'Beta', x: 50, y: 50, prevX: 50, prevY: 50, size: 12, color: '#3b82f6' },
+        { id: 'c', code: 'GAMMA', name: 'Gamma', x: 50, y: 50, prevX: 50, prevY: 50, size: 12, color: '#10b981' },
+      ];
+      const laid = globalThis.__ppExecCommandTestApi.layoutQuad(dupItems, xO, yO, 44, 22, 540, 239, it => it.size, 10.5, 2);
+      let minBubDist = 1e9, anyLblOverlap = false;
+      for (let i = 0; i < laid.length; i++) {
+        for (let j = i + 1; j < laid.length; j++) {
+          minBubDist = Math.min(minBubDist, Math.hypot(laid[i].cx - laid[j].cx, laid[i].cy - laid[j].cy));
+          const a = laid[i], b = laid[j];
+          const ax0 = a.lx - a.lw / 2, ax1 = a.lx + a.lw / 2, ay0 = a.ly - 9, ay1 = a.ly + 1;
+          const bx0 = b.lx - b.lw / 2, bx1 = b.lx + b.lw / 2, by0 = b.ly - 9, by1 = b.ly + 1;
+          if (Math.min(ax1, bx1) > Math.max(ax0, bx0) && Math.min(ay1, by1) > Math.max(ay0, by0)) anyLblOverlap = true;
+        }
+      }
+      const quadDeoverlapOk = laid.length === 3 && minBubDist >= 20 && !anyLblOverlap && laid.filter(n => n.sh).length >= 2;
+      const ovGroups = globalThis.__ppExecCommandTestApi.findOverlapGroups(dupItems);
+      const ovGroupsOk = ovGroups.length === 1 && ovGroups[0].length === 3;
+
+      // Baseline overlay in Trajectory SVG, mini-sparklines, Copy Summary Finance RBAC, custom targets & toggles
+      const hasSparklines = beforeFilterHtml.html.includes('pp-ec-spark') && beforeFilterHtml.html.includes('pp-ec-spark-row');
+      const hasCopyBtn = beforeFilterHtml.html.includes('ppCopyExecutiveCommandSummary()') && beforeFilterHtml.html.includes('Copy Summary');
+      const hasQuadToggles = beforeFilterHtml.html.includes('data-pp-ec-qarr="project"') && beforeFilterHtml.html.includes('data-pp-ec-qmov="project"');
+      const hasBaseLoadOverlay = beforeFilterHtml.m.governance.baselineAvgLoadPct !== null
+        && beforeFilterHtml.html.includes('Base load ');
+      const finSummary = globalThis.__ppExecCommandTestApi.ppBuildExecutiveSummaryText(beforeFilterHtml.m);
+      const noFinM = ppComputeExecutiveCommandModel(liveDB, { forceFinance: false, skipExternalModules: true, skipShardLoad: true });
+      const noFinSummary = globalThis.__ppExecCommandTestApi.ppBuildExecutiveSummaryText(noFinM);
+      const summaryRbacOk = finSummary.includes('Pulse Score:')
+        && finSummary.includes('Financial Trajectory')
+        && !noFinSummary.includes('Financial Trajectory')
+        && !noFinSummary.includes('€');
+
+      // Arrows / Moving toggles
+      ppExecCommandToggleQuadArrows('project');
+      const arrowsOffHtml = mocks.healthMountCommand.innerHTML;
+      const qArrIdx = arrowsOffHtml.indexOf('data-pp-ec-qarr="project"');
+      const qArrTag = qArrIdx >= 0 ? arrowsOffHtml.slice(qArrIdx, arrowsOffHtml.indexOf('>', qArrIdx) + 1) : '';
+      const arrowsOffOk = qArrTag.includes('aria-pressed="false"');
+      ppExecCommandToggleQuadArrows('project'); // restore true
+
+      // Custom Admin KPI alert targets normalized & reflected in model
+      const prevTargets = liveDB.settings.execCommandTargets;
+      const normT = normalizeAndMigrateDB({
+        ...liveDB,
+        settings: { ...liveDB.settings, execCommandTargets: { sayDoTargetPct: 90, maxDriftDays: 4, maxPeakLoadPct: 115 } },
+      });
+      const normTargetsOk = normT.settings.execCommandTargets.sayDoTargetPct === 90
+        && normT.settings.execCommandTargets.maxDriftDays === 4
+        && normT.settings.execCommandTargets.maxPeakLoadPct === 115;
+      liveDB.settings.execCommandTargets = { sayDoTargetPct: 90, maxDriftDays: 4, maxPeakLoadPct: 115 };
+      const tgtM = ppComputeExecutiveCommandModel(liveDB, { skipExternalModules: true, skipShardLoad: true });
+      const targetsAppliedOk = tgtM.targets.sayDoTargetPct === 90
+        && tgtM.targets.maxDriftDays === 4
+        && tgtM.targets.maxPeakLoadPct === 115
+        && tgtM.pillars.execution.targetPct === 90;
+      liveDB.settings.execCommandTargets = prevTargets;
+
+      // Per-user preference persistence round-trip
+      const origWin = ui.execCommandWindow;
+      ppExecCommandSetWindow(12);
+      ui.execCommandWindow = 4;
+      const loadedOk = globalThis.__ppExecCommandTestApi.loadUserEcPrefs(true) && ui.execCommandWindow === 12;
+      ppExecCommandSetWindow(origWin || 8);
 
       // Mutating global ui.filterProj / ui.filterDept must NOT change Command Center
       ui.filterProj = 'p_alpha';
@@ -20281,7 +20354,9 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
         winLengthsOk, execMathOk, capMathOk, delMathOk, finMathOk,
         trajOk, quadOk, actionsOk, scoreOk,
         noFinOk, cmdUserLanded, noHealthBlocked, normPreserved, injectedCmdCb, lockCleared,
-        hasDualQuads, hasBaseStrip, hasExplanations, filterInvariant,
+        hasDualQuads, hasBaseStrip, baseSelectOnSameLine, quadDeoverlapOk, ovGroupsOk,
+        hasSparklines, hasCopyBtn, hasQuadToggles, hasBaseLoadOverlay, summaryRbacOk,
+        arrowsOffOk, normTargetsOk, targetsAppliedOk, loadedOk, hasExplanations, filterInvariant,
       };
     } finally {
       liveDB = prevLive;
@@ -20321,6 +20396,18 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
   assert.equal(out.lockCleared, true, 'Locked session clears #healthMountCommand');
   assert.equal(out.hasDualQuads, true, 'Command Center renders both Project and Department risk quadrants with explicit estimation formulas');
   assert.equal(out.hasBaseStrip, true, 'Baseline Comparison Strip displays active snapshot deltas');
+  assert.equal(out.baseSelectOnSameLine, true, 'Baseline dropdown sits on the same line inside the comparison strip with no duplicate in top bar');
+  assert.equal(out.quadDeoverlapOk, true, 'layoutQuad separates identical superimposed bubbles and prevents overlapping labels');
+  assert.equal(out.ovGroupsOk, true, 'findOverlapGroups groups identical/stacked coordinates cleanly');
+  assert.equal(out.hasSparklines, true, 'Pillar cards render inline mini-sparklines');
+  assert.equal(out.hasCopyBtn, true, 'Command bar renders Copy Summary action button');
+  assert.equal(out.hasQuadToggles, true, 'Quadrant headers render Arrows and Moving toggle chips');
+  assert.equal(out.hasBaseLoadOverlay, true, 'Trajectory SVG overlays selected baseline average load reference line');
+  assert.equal(out.summaryRbacOk, true, 'Copy Summary text includes Financial pillar for Finance users and strips cost/currency for non-Finance');
+  assert.equal(out.arrowsOffOk, true, 'Arrows toggle updates aria-pressed state and re-renders');
+  assert.equal(out.normTargetsOk, true, 'normalizeAndMigrateDB preserves and clamps execCommandTargets');
+  assert.equal(out.targetsAppliedOk, true, 'Custom Admin KPI targets apply to Executive Command Center model & pillars');
+  assert.equal(out.loadedOk, true, 'Per-user Command Center preferences persist and reload cleanly');
   assert.equal(out.hasExplanations, true, 'All Command Center frames include explanatory captions');
   assert.equal(out.filterInvariant, true, 'Global ui.filterProj/ui.filterDept mutations do not alter Command Center quadrants or drift');
 });
