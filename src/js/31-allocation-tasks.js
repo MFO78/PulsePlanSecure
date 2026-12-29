@@ -899,6 +899,7 @@
     const containerKey = `${deptId}::${projId}::${periodKey}`;
     const isLocked = Boolean(isPresent) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
     const isAdminUser = ppIsAdminForTaskRules();
+    const isPastPeriodLocked = !isAdminUser && ppIsPastPeriodForTasks(periodKey, isMonth ? 'month' : 'week');
 
     const rowsHtml = list.map(t => {
       const pairAttr = t.alignPairKey ? ` data-pp-task-pair="${escapeHtml(t.alignPairKey)}"` : '';
@@ -927,6 +928,7 @@
       const safeId = escapeHtml(t.id);
       const cbDomId = `ppTaskCb_${safeId}`;
       const pastCheckLocked = !isAdminUser && ppIsPastTaskWeek(t.currentWeek);
+      const isRowReadOnly = isLocked || pastCheckLocked;
       const wkTag = isMonth && t.currentWeek ? `<span class="pp-task-wk-tag">${escapeHtml(t.currentWeek.split('-')[1] || t.currentWeek)}</span>` : '';
       const txtCls = t.dropped ? 'is-dropped' : (t.done ? 'is-done' : '');
       const ownerEntry = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
@@ -934,34 +936,34 @@
       const ownerText = `${ownerCode ? `[${ownerCode}] ` : ''}@${t.owner}`;
 
       const ownerBadge = t.owner
-        ? (!isLocked && !t.dropped
+        ? (!isRowReadOnly && !t.dropped
             ? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)} (click to change)">${escapeHtml(ownerText)}</button>`
             : `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)}">${escapeHtml(ownerText)}</span>`)
         : '';
 
-      const addOwnerAction = (!t.owner && !t.done && !t.dropped && !isLocked)
+      const addOwnerAction = (!t.owner && !t.done && !t.dropped && !isRowReadOnly)
         ? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Assign owner from directory">+ Owner</button>`
         : '';
 
       const blockedMetaBadge = (t.blocked && !t.done && !t.dropped)
-        ? (!isLocked
+        ? (!isRowReadOnly
             ? `<button type="button" class="pp-task-blocked-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="true" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote + ' (click to unblock)' : 'Blocked — click to unblock')}">Blocked</button>`
             : `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`)
         : '';
 
-      const blockActionPill = (!t.blocked && !t.done && !t.dropped && !isLocked)
+      const blockActionPill = (!t.blocked && !t.done && !t.dropped && !isRowReadOnly)
         ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="false" title="Flag task as blocked">Block</button>`
         : '';
 
-      const restoreMetaPill = (t.dropped && !t.done && !isLocked)
+      const restoreMetaPill = (t.dropped && !t.done && !isRowReadOnly)
         ? `<button type="button" class="pp-task-action-pill" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Restore dropped task so it tracks again">Restore</button>`
         : '';
 
-      const dropActionPill = (!t.dropped && !t.done && !isLocked)
+      const dropActionPill = (!t.dropped && !t.done && !isRowReadOnly)
         ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Drop/cancel task so it stops rolling over">Drop</button>`
         : '';
 
-      const removeActionPill = !isLocked
+      const removeActionPill = !isRowReadOnly
         ? `<button type="button" class="pp-task-action-pill pp-task-remove-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppConfirmDeleteAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Remove task permanently">Remove</button>`
         : '';
 
@@ -971,30 +973,30 @@
       const actionPills = `${blockActionPill}${addOwnerAction}${dropActionPill}${removeActionPill}`;
       const actionsHtml = actionPills ? `<span class="pp-task-actions">${actionPills}</span>` : '';
       const blockerLineHtml = (t.blocked && !t.done && !t.dropped)
-        ? (!isLocked
+        ? (!isRowReadOnly
             ? `<button type="button" class="pp-task-blocker-line${t.blockerNote ? '' : ' pp-task-empty-prompt'}" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`
             : (t.blockerNote ? `<span class="pp-task-blocker-line">&#9888; ${escapeHtml(t.blockerNote)}</span>` : ''))
         : '';
       const rollNoteLineHtml = (!t.done && !t.dropped && ((Number(t.rollCount) || 0) > 0 || Boolean(t.carryReason)))
-        ? (!isLocked
+        ? (!isRowReadOnly
             ? `<button type="button" class="pp-task-reason-line${t.carryReason ? '' : ' pp-task-empty-prompt'}" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`
             : (t.carryReason ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''))
         : '';
-      const hasMobTaskEdit = Boolean(actionPills || (t.blocked && !t.blockerNote && !t.done && !t.dropped && !isLocked) || (!t.done && !t.dropped && !t.carryReason && (Number(t.rollCount) || 0) > 0 && !isLocked));
+      const hasMobTaskEdit = Boolean(actionPills || (t.blocked && !t.blockerNote && !t.done && !t.dropped && !isRowReadOnly) || (!t.done && !t.dropped && !t.carryReason && (Number(t.rollCount) || 0) > 0 && !isRowReadOnly));
       const mobTaskMoreBtnHtml = hasMobTaskEdit
         ? `<button type="button" class="pp-task-mob-more-btn" aria-expanded="false" aria-label="Task actions" title="Owner, Block, Drop, Remove or notes" onclick="ppToggleMobileTaskActions(this, event)" onmousedown="event.stopPropagation()">&#8943;</button>`
         : '';
       const statusTip = t.dropped
-        ? 'Dropped task (will not roll over)'
+        ? `Dropped task (will not roll over)${pastCheckLocked ? ' (past week — read-only)' : ''}`
         : (t.done
-            ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}${pastCheckLocked ? ' (past week — Admin only to reopen)' : ''}`
+            ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}${pastCheckLocked ? ' (past week — read-only)' : ''}`
             : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Rolled note: ' + t.carryReason : ''}`);
       return `<div class="pp-task-row${pairCls}"${pairAttr} title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-        <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped || pastCheckLocked ? 'disabled' : ''}
-          ${pastCheckLocked ? 'title="Past week — only Administrators can check or reopen this task"' : ''}
+        <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isRowReadOnly || t.dropped ? 'disabled' : ''}
+          ${pastCheckLocked ? 'title="Past week — read-only for non-administrators"' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
         <span class="pp-task-body">
-          <span class="pp-task-txt ${txtCls} ${isLocked ? '' : 'cursor-text hover:underline'}" ${isLocked ? '' : `data-task-id="${safeId}" role="button" tabindex="0" onclick="ppOpenInlineTaskTextEdit(this.dataset.taskId, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ppOpenInlineTaskTextEdit(this.dataset.taskId, event);}" onmousedown="event.stopPropagation()" title="Click to edit task text"`}>${wkTag}${escapeHtml(t.text)}</span>
+          <span class="pp-task-txt ${txtCls} ${isRowReadOnly ? '' : 'cursor-text hover:underline'}" ${isRowReadOnly ? '' : `data-task-id="${safeId}" role="button" tabindex="0" onclick="ppOpenInlineTaskTextEdit(this.dataset.taskId, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ppOpenInlineTaskTextEdit(this.dataset.taskId, event);}" onmousedown="event.stopPropagation()" title="Click to edit task text"`}>${wkTag}${escapeHtml(t.text)}</span>
           ${blockerLineHtml}
           ${rollNoteLineHtml}
           ${metaHtml}
@@ -1012,14 +1014,15 @@
       ? String(liveDb.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
       : '';
 
-    const canAddTaskHere = !isLocked && (isAdminUser || !ppIsPastPeriodForTasks(periodKey, isMonth ? 'month' : 'week'));
+    const canAddTaskHere = !isLocked && !isPastPeriodLocked;
     const quickAddBtn = canAddTaskHere
       ? `<button type="button" class="pp-task-add-btn" style="${addBtnStyle}"
            onclick="ppOpenInlineTaskInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
            title="Add a weekly checkable task directly to this allocation">+ Task</button>`
       : '';
 
-    const quickNoteBtn = !isLocked
+    const canEditNoteHere = !isLocked && !isPastPeriodLocked;
+    const quickNoteBtn = canEditNoteHere
       ? `<button type="button" class="pp-note-add-btn" style="${addBtnStyle}"
            onclick="ppOpenInlineNoteInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
            title="${existingDirectNote ? 'Edit cell note inline' : 'Add a cell note inline'}">${existingDirectNote ? '&#9998; Note' : '+ Note'}</button>`
@@ -1039,7 +1042,7 @@
       : '';
 
     if (!list.length) {
-      if (isLocked) return '';
+      if (isLocked || isPastPeriodLocked) return '';
       return `<div class="mt-1 space-y-1" data-pp-task-slot="${escapeHtml(containerKey)}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
         <div class="flex items-center gap-1 desktop-hover-reveal opacity-0 group-hover/pill:opacity-100">${quickAddBtn}${quickNoteBtn}</div>
       </div>`;
@@ -1425,6 +1428,12 @@
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks)) return null;
 
+    const rawTask = db.allocationTasks.find(t => t && t.id === taskId);
+    if (rawTask && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(rawTask.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can drop or restore past tasks.', 'warning');
+      return null;
+    }
+
     ppAutoRolloverAllocationTasks(db);
     const task = db.allocationTasks.find(t => t && t.id === taskId);
     if (!task) return null;
@@ -1462,6 +1471,10 @@
     if (!db || !Array.isArray(db.allocationTasks) || !patch || typeof patch !== 'object') return null;
     const task = db.allocationTasks.find(t => t && t.id === taskId);
     if (!task) return null;
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+      return null;
+    }
 
     let changed = false;
     const metaDetails = [];
@@ -1556,7 +1569,12 @@
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks) || !clean) return null;
     const task = db.allocationTasks.find(t => t && t.id === taskId);
-    if (!task || task.text === clean) return task;
+    if (!task) return null;
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+      return null;
+    }
+    if (task.text === clean) return task;
     if (typeof pushUndoState === 'function') pushUndoState('Edit Task');
     const prevText = task.text;
     task.text = clean;
@@ -1583,6 +1601,10 @@
     const idx = db.allocationTasks.findIndex(t => t && t.id === taskId);
     if (idx < 0) return false;
     const removed = db.allocationTasks[idx];
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(removed.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can delete past tasks.', 'warning');
+      return false;
+    }
     if (typeof pushUndoState === 'function') pushUndoState('Delete Task');
     db.allocationTasks.splice(idx, 1);
     const d = (db.departments || []).find(x => x.id === removed.deptId);
@@ -1607,6 +1629,10 @@
     if (!db || !Array.isArray(db.allocationTasks)) return false;
     const task = db.allocationTasks.find(t => t && t.id === taskId);
     if (!task) return false;
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can delete past tasks.', 'warning');
+      return false;
+    }
     const msg = `Permanently remove "${task.text}"?\n\nThis removes the task from this allocation and Say-Do history (Undo is available).`;
     if (typeof openConfirmModal === 'function') {
       openConfirmModal('Remove Weekly Task', msg, 'Remove Task', () => ppDeleteAllocationTask(taskId), { tone: 'danger' });
@@ -1689,6 +1715,10 @@
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
     if (!task) return null;
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+      return null;
+    }
     return ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
   }
 
@@ -1698,6 +1728,10 @@
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (task && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+      return false;
+    }
     const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
     if (!task || !triggerEl || !triggerEl.parentElement) return false;
 
@@ -1741,6 +1775,10 @@
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (task && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+      return false;
+    }
     const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
     const containerEl = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('.pp-task-body, td')) || null;
     if (!task || !containerEl) return false;
@@ -1816,6 +1854,11 @@
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !deptId || !projId || !periodKey) return false;
+    const noteUnit = /^\d{4}-\d{2}$/.test(String(periodKey)) ? 'month' : 'week';
+    if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, noteUnit)) {
+      if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past notes');
+      return false;
+    }
     if (typeof getCommentKey !== 'function' || typeof setCellProjectComment !== 'function') return false;
 
     const cKey = getCommentKey(deptId, projId, periodKey);
@@ -1824,7 +1867,7 @@
     if (prev === next) return false;
 
     if (typeof pushUndoState === 'function') pushUndoState('Update Cell Note');
-    setCellProjectComment(deptId, projId, periodKey, next, db);
+    if (setCellProjectComment(deptId, projId, periodKey, next, db) === false) return false;
     const d = (db.departments || []).find(x => x && x.id === deptId);
     const p = (db.projects || []).find(x => x && x.id === projId);
     const dCode = d ? d.code : deptId;
@@ -1853,6 +1896,10 @@
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+    if (task && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+      return false;
+    }
     const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
     if (!task || !triggerEl || !triggerEl.parentElement) return false;
 
@@ -1931,6 +1978,11 @@
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+    const noteUnit = /^\d{4}-\d{2}$/.test(String(periodKey || '')) ? 'month' : 'week';
+    if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, noteUnit)) {
+      if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past notes');
+      return false;
+    }
 
     const slotKey = `${deptId}::${projId}::${periodKey}`;
     const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
@@ -2114,54 +2166,60 @@
                     : 'border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700'));
           return `<div class="p-2 rounded-xl border space-y-1.5 ${cardToneCls}">
             <div class="flex items-center gap-2">
-              ${modalTaskSelectMode ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
+              ${modalTaskSelectMode && !pastCheckLocked ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
               <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped || pastCheckLocked ? 'disabled' : ''}
-                ${pastCheckLocked ? 'title="Past week — only Administrators can check or reopen this task"' : ''}
+                ${pastCheckLocked ? 'title="Past week — read-only for non-administrators"' : ''}
                 onchange="ppModalToggleTask('${safeId}')" aria-label="Toggle task completion" />
               <div class="flex-1 min-w-0">
-                <input type="text" value="${escapeHtml(t.text)}" onchange="ppModalUpdateTaskText('${safeId}', this.value)"
-                  class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:underline ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
+                <input type="text" value="${escapeHtml(t.text)}" ${pastCheckLocked ? 'disabled readonly' : `onchange="ppModalUpdateTaskText('${safeId}', this.value)"`}
+                  class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none ${pastCheckLocked ? 'cursor-not-allowed' : 'focus:underline'} ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
                 <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                   <span>${escapeHtml(originNote)}</span>
                   ${t.dropped ? '<span class="px-1 rounded bg-slate-100 text-slate-600 font-bold">Dropped</span>' : ''}
+                  ${pastCheckLocked ? '<span class="px-1 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">Read-only</span>' : ''}
                 </div>
               </div>
               ${renderRollBadgeHtml(t)}
-              ${!t.done && !t.dropped ? `<button type="button" onclick="ppModalDeferTask('${safeId}')" title="Defer task to Next Week"
+              ${!pastCheckLocked && !t.done && !t.dropped ? `<button type="button" onclick="ppModalDeferTask('${safeId}')" title="Defer task to Next Week"
                 class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:text-indigo-300 shrink-0">Next Wk &rarr;</button>` : ''}
-              <button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
-                class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>
-              <button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
-                class="w-6 h-6 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-center shrink-0">&times;</button>
+              ${!pastCheckLocked ? `<button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
+                class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>` : ''}
+              ${!pastCheckLocked ? `<button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
+                class="w-6 h-6 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-center shrink-0">&times;</button>` : ''}
             </div>
             ${showMetaRow ? `<div class="flex flex-wrap items-center gap-1.5 pl-5 text-[10px]">
-              <select aria-label="Task owner" onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"
-                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[165px]">
+              <select aria-label="Task owner" ${pastCheckLocked ? 'disabled' : `onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"`}
+                class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[165px] ${pastCheckLocked ? 'opacity-75 cursor-not-allowed' : ''}">
                 ${buildOwnerOptionsHtml(db, t.owner || '', t.deptId)}
               </select>
-              ${!t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
+              ${!pastCheckLocked && !t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
                 class="px-1.5 py-0.5 rounded-lg border font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-700'}">
                 ${t.blocked ? '&#9888; Blocked' : 'Flag Blocked'}
-              </button>` : ''}
-              ${t.blocked && !t.done ? `<input type="text" value="${escapeHtml(t.blockerNote || '')}" maxlength="200" placeholder="Blocker dependency / owner..."
-                onchange="ppModalUpdateTaskMeta('${safeId}', { blockerNote: this.value })"
-                class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900 placeholder:text-rose-400" />` : ''}
-              ${showRollReason ? `<input type="text" value="${escapeHtml(t.carryReason || '')}" maxlength="200" placeholder="Carry-over reason (rolled ${t.rollCount}×)..."
-                onchange="ppModalUpdateTaskMeta('${safeId}', { carryReason: this.value })"
-                class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950 placeholder:text-amber-600/70" />` : ''}
+              </button>` : (t.blocked && !t.done ? `<span class="px-1.5 py-0.5 rounded-lg border border-rose-300 bg-rose-100 text-rose-800 font-bold">&#9888; Blocked</span>` : '')}
+              ${t.blocked && !t.done ? (pastCheckLocked
+                ? (t.blockerNote ? `<span class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900">${escapeHtml(t.blockerNote)}</span>` : '')
+                : `<input type="text" value="${escapeHtml(t.blockerNote || '')}" maxlength="200" placeholder="Blocker dependency / owner..."
+                    onchange="ppModalUpdateTaskMeta('${safeId}', { blockerNote: this.value })"
+                    class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900 placeholder:text-rose-400" />`) : ''}
+              ${showRollReason ? (pastCheckLocked
+                ? (t.carryReason ? `<span class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950">${escapeHtml(t.carryReason)}</span>` : '')
+                : `<input type="text" value="${escapeHtml(t.carryReason || '')}" maxlength="200" placeholder="Carry-over reason (rolled ${t.rollCount}×)..."
+                    onchange="ppModalUpdateTaskMeta('${safeId}', { carryReason: this.value })"
+                    class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950 placeholder:text-amber-600/70" />`) : ''}
             </div>` : ''}
           </div>`;
         }).join('')
       : `<div class="text-[11px] text-slate-400 italic py-1">No weekly tasks yet. Unchecked tasks automatically roll to the next week and increment their &#8635; counter.</div>`;
 
-    const selectToggleBtn = liveTasks.length >= 2
+    const editableLiveCount = liveTasks.filter(t => isAdminUserModal || !ppIsPastTaskWeek(t.currentWeek)).length;
+    const selectToggleBtn = editableLiveCount >= 2
       ? `<button type="button" onclick="ppModalToggleTaskSelectMode()" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition ${modalTaskSelectMode ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}">${modalTaskSelectMode ? 'Done' : 'Select'}</button>`
       : '';
-    const bulkTaskBar = modalTaskSelectMode ? `
+    const bulkTaskBar = modalTaskSelectMode && editableLiveCount >= 1 ? `
       <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-rose-50/70 border border-rose-200 text-[11px]">
         <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
           <input type="checkbox" ${allLiveSelected ? 'checked' : ''} onchange="ppModalSelectAllTasks(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" style="accent-color:#e11d48" />
-          <span>Select all (${liveTasks.length})</span>
+          <span>Select all (${editableLiveCount})</span>
         </label>
         <div class="flex items-center gap-1.5">
           ${modalSelectedTaskIds.size > 0 ? `<button type="button" onclick="ppModalBulkDeleteTasks()" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px]">Delete Selected (${modalSelectedTaskIds.size})</button>` : '<span class="text-slate-400">Pick tasks to delete</span>'}
@@ -2185,8 +2243,9 @@
                const safeOId = escapeHtml(ot.id);
                const op = projMap.get(ot.projectId);
                const opCode = op ? op.code : ot.projectId;
+               const otPastLocked = !isAdminUserModal && ppIsPastTaskWeek(ot.currentWeek);
                return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-200/80 text-[11px]">
-                 <input type="checkbox" class="pp-task-cb" onchange="ppModalToggleTask('${safeOId}')" aria-label="Mark task done" />
+                 <input type="checkbox" class="pp-task-cb" ${otPastLocked ? 'disabled title="Past week — read-only"' : `onchange="ppModalToggleTask('${safeOId}')"`} aria-label="Mark task done" />
                  <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-bold text-[10px] shrink-0">${escapeHtml(opCode)}</span>
                  ${renderRollBadgeHtml(ot)}
                  ${ot.blocked ? '<span class="pp-task-blocked-pill shrink-0">Blocked</span>' : ''}
@@ -2207,7 +2266,7 @@
             class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700 text-xs" />
           <button type="button" onclick="ppModalAddTask()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">+ Add</button>
         </div>`
-      : `<div class="text-[11px] italic text-slate-500 pt-1">Past week &mdash; only Administrators can allocate tasks.</div>`;
+      : `<div class="text-[11px] italic text-slate-500 pt-1">Past week &mdash; read-only for non-administrators.</div>`;
 
     wrap.innerHTML = `
       <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 dark:bg-slate-800/60 dark:border-slate-700 space-y-2">
@@ -2329,7 +2388,8 @@
     const pk = document.getElementById('mAllocPeriod')?.value;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!deptId || !projId || !pk || !db) return;
-    const live = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db).filter(t => !t.isMissedTrace);
+    const isAdminNow = ppIsAdminForTaskRules();
+    const live = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db).filter(t => !t.isMissedTrace && (isAdminNow || !ppIsPastTaskWeek(t.currentWeek)));
     modalSelectedTaskIds.clear();
     if (checked) live.forEach(t => modalSelectedTaskIds.add(t.id));
     ppRenderAllocModalTasks();
@@ -2339,10 +2399,15 @@
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks) || !modalSelectedTaskIds.size) return;
     const idSet = new Set(modalSelectedTaskIds);
-    const matching = db.allocationTasks.filter(t => t && idSet.has(t.id));
-    if (!matching.length) return;
+    const isAdminNow = ppIsAdminForTaskRules();
+    const matching = db.allocationTasks.filter(t => t && idSet.has(t.id) && (isAdminNow || !ppIsPastTaskWeek(t.currentWeek)));
+    if (!matching.length) {
+      if (!isAdminNow && typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can delete past tasks.', 'warning');
+      return;
+    }
+    const delSet = new Set(matching.map(t => t.id));
     if (typeof pushUndoState === 'function') pushUndoState(`Delete ${matching.length} weekly task${matching.length === 1 ? '' : 's'}`);
-    db.allocationTasks = db.allocationTasks.filter(t => !t || !idSet.has(t.id));
+    db.allocationTasks = db.allocationTasks.filter(t => !t || !delSet.has(t.id));
     const logged = logTaskChange(
       `Bulk deleted ${matching.length} weekly task(s)`,
       'Tasks',
@@ -2360,6 +2425,11 @@
   /* ---------- Drag/Move/Copy & Project Shift Helpers ---------- */
   function ppMoveOrCopyCellTasks(srcDept, srcProj, srcPeriod, dstDept, dstProj, dstPeriod, timeUnit, isCopy, db = (typeof getActiveDB === 'function' ? getActiveDB() : null)) {
     if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return;
+    if (!ppIsAdminForTaskRules()) {
+      const dstPast = typeof ppIsPastPeriod === 'function' ? ppIsPastPeriod(dstPeriod, timeUnit) : ppIsPastPeriodForTasks(dstPeriod, timeUnit);
+      const srcPast = typeof ppIsPastPeriod === 'function' ? ppIsPastPeriod(srcPeriod, timeUnit) : ppIsPastPeriodForTasks(srcPeriod, timeUnit);
+      if (dstPast || (!isCopy && srcPast)) return;
+    }
     const srcWeeks = (timeUnit === 'month' || /^\d{4}-\d{2}$/.test(String(srcPeriod)))
       ? new Set(typeof getWeeksInMonth === 'function' ? getWeeksInMonth(srcPeriod) : [])
       : new Set([String(srcPeriod)]);

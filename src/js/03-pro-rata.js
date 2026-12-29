@@ -94,14 +94,56 @@
       return { avgFte, hasData, isUneven, weeks };
     }
 
+    function ppIsAdminForPastLock() {
+      return typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+    }
+
+    function ppIsPastWeekKey(weekKey, todayWeek) {
+      const wk = String(weekKey || '').trim();
+      if (!/^\d{4}-W\d{2}$/.test(wk)) return false;
+      const nowWk = String(todayWeek || (typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '') || '').trim();
+      return Boolean(nowWk && /^\d{4}-W\d{2}$/.test(nowWk) && wk < nowWk);
+    }
+
+    function ppIsPastPeriod(periodKey, timeUnit = 'week', todayWeek) {
+      const pk = String(periodKey || '').trim();
+      if (!pk) return false;
+      if (timeUnit === 'month' || /^\d{4}-\d{2}$/.test(pk)) {
+        const wks = typeof getWeeksInMonth === 'function' ? getWeeksInMonth(pk) : [];
+        return wks.length > 0 && wks.every(w => ppIsPastWeekKey(w, todayWeek));
+      }
+      return ppIsPastWeekKey(pk, todayWeek);
+    }
+
+    function ppIsPastPeriodReadOnly(periodKey, timeUnit = 'week', todayWeek) {
+      return !ppIsAdminForPastLock() && ppIsPastPeriod(periodKey, timeUnit, todayWeek);
+    }
+
+    function ppNotifyPastPeriodReadOnly(actionLabel = 'edit past weeks') {
+      if (typeof showToast === 'function') {
+        showToast(`Past weeks are read-only — only Administrators can ${actionLabel}.`, 'warning');
+      }
+    }
+
+    globalThis.ppIsAdminForPastLock = ppIsAdminForPastLock;
+    globalThis.ppIsPastWeekKey = ppIsPastWeekKey;
+    globalThis.ppIsPastPeriod = ppIsPastPeriod;
+    globalThis.ppIsPastPeriodReadOnly = ppIsPastPeriodReadOnly;
+    globalThis.ppNotifyPastPeriodReadOnly = ppNotifyPastPeriodReadOnly;
+
     function setAllocationForPeriod(deptId, projId, periodKey, timeUnit, fteVal, db = getActiveDB()) {
-      const weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
+      let weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
+      if (!ppIsAdminForPastLock()) {
+        weeks = weeks.filter(wk => !ppIsPastWeekKey(wk));
+        if (weeks.length === 0) return false;
+      }
       const cleanFte = Math.max(0, Math.round(fteVal * 1000) / 1000);
       weeks.forEach(wk => {
         const key = `${deptId}::${projId}::${wk}`;
         if (cleanFte <= 0.0001) delete db.allocations[key];
         else db.allocations[key] = cleanFte;
       });
+      return true;
     }
 
     function getDeptCapacityForPeriod(deptId, periodKey, timeUnit, db = getActiveDB(), overrideMap = null) {
@@ -207,6 +249,8 @@
     }
 
     function setCellProjectComment(deptId, projId, periodKey, text, db = getActiveDB()) {
+      const unit = /^\d{4}-\d{2}$/.test(String(periodKey || '')) ? 'month' : 'week';
+      if (ppIsPastPeriodReadOnly(periodKey, unit)) return false;
       if (!db.comments) db.comments = {};
       const key = getCommentKey(deptId, projId, periodKey);
       const trimmed = String(text || '').trim();
@@ -215,6 +259,7 @@
         db.comments[key] = trimmed;
         if (deptId && typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
       }
+      return true;
     }
 
     function getCellTotalCommentCount(rowId, periodKey, axis, timeUnit, db = getActiveDB()) {

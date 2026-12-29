@@ -538,6 +538,8 @@
         return `<div class="accent-card-comment ${mobNoteCls} rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5 break-words${directWrapCls}" onclick="event.stopPropagation()">${parts.join('')}</div>`;
       };
 
+      const isMobPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(selectedPk, ui.timeUnit);
+      const isMobCellRO = ui.presentMode || isMobPastLocked;
       // 3. Semantic <details> Accordion Cards (Departments or Projects)
       const accordionCardsHtml = rows.map((row, rowIdx) => {
         const isOpen = !collapsedSet.has(row.id);
@@ -568,8 +570,8 @@
             const tentCls = p.tentative ? (useColorFill ? 'tentative-card-filled' : 'tentative-card') : '';
             const isAdminProj = isNonFteProject(p);
             if (isAdminProj && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
-              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: ui.presentMode });
-              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
+              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: isMobCellRO });
+              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, isMobCellRO, false) : '';
               return `
                 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0 ${spotCls}"
                   style="--admin-accent:${p.color}; --accent-w:5px;">
@@ -583,8 +585,10 @@
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                        class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                      ${isMobPastLocked
+                        ? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+                        : `<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
                     </div>
                   </div>
                   ${adminCmtHtml}${adminTasksHtml}
@@ -594,8 +598,8 @@
             const { fillHex, tier3, showIdentityDot } = resolvedStyle;
             const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
             const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: ui.presentMode });
-            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
+            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: isMobCellRO });
+            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, isMobCellRO, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminProj ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
             const tierBadge = tier3
               ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" aria-label="${escapeHtml(tier3.ariaLabel)}">${tier3.symbol}</span>`
@@ -630,21 +634,24 @@
                   </button>
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5" style="border-top: 1px solid ${filledTheme.commentBorder};">
                     <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                      ${a.hasData ? `
-                        <button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
+                      ${a.hasData ? (isMobCellRO
+                        ? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${valStr}</span>`
+                        : `<button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
                         <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
-                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
-                      ` : (!isAdminProj && !ui.presentMode
+                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`)
+                      : (!isAdminProj && !isMobCellRO
                         ? `<span onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums cursor-text hover:underline" style="background-color:${filledTheme.chipBg};">${formatValue(0)}</span>
                            <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
                              class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`
                         : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`)}
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                        class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                      ${isMobPastLocked
+                        ? `<span class="px-2 py-1 rounded-lg text-[10px] font-bold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&#128274; Past</span>`
+                        : `<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>`}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -664,28 +671,31 @@
                 </button>
                 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
                   <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                    ${a.hasData ? `
-                      <button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
+                    ${a.hasData ? (isMobCellRO
+                      ? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-slate-100 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>`
+                      : `<button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
                       <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
-                        class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
-                    ` : (!isAdminProj && !ui.presentMode
+                        class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`)
+                    : (!isAdminProj && !isMobCellRO
                       ? `<span onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-center text-xs font-extrabold tabular-nums cursor-text hover:underline">${formatValue(0)}</span>
                          <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
                            class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`
                       : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`)}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    ${isMobPastLocked
+                      ? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+                      : `<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
                   </div>
                 </div>
                 ${cmtHtml}${tasksHtml}
               </div>`;
           }).join('');
 
-          const mobileFixBtn = pct > overT
+          const mobileFixBtn = (!isMobCellRO && pct > overT)
             ? `<button type="button" onclick="openBottleneckResolverModal('${row.id}', '${selectedPk}')"
                  class="w-full min-h-[38px] rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold flex items-center justify-center gap-1.5">&#9888; Resolve Overallocation (${pct}%)</button>`
             : '';
@@ -719,16 +729,21 @@
               <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${mobileFixBtn}
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No allocations in this period.</p>'}
-                <div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
-                  <div class="grid grid-cols-3 gap-1.5">
-                    <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${selectedPk}', event)"
-                      class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
-                    <button type="button" onclick="openCapacityModal('${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold truncate">Capacity</button>
-                    <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
-                  </div>
-                </div>
+                ${isMobPastLocked
+                  ? `<div class="pt-1">
+                      <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+                        class="w-full min-h-[40px] px-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold truncate">&#128274; View Notes &amp; Tasks (Read-Only)</button>
+                    </div>`
+                  : `<div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+                      <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${selectedPk}', event)"
+                          class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
+                        <button type="button" onclick="openCapacityModal('${row.id}', '${selectedPk}')"
+                          class="min-h-[40px] px-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold truncate">Capacity</button>
+                        <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+                          class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+                      </div>
+                    </div>`}
               </div>
             </details>`;
         } else {
@@ -753,9 +768,9 @@
             const taskHay = cellTasks.map(t => t.text).join(' ');
             if (searchQ && !(`${d.name} ${d.code} ${row.name} ${row.code} ${cmtObj.direct || ''} ${taskHay}`).toLowerCase().includes(searchQ)) return '';
 
-            if (isAdminRow && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
-              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: ui.presentMode });
-              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
+                if (isAdminRow && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
+              const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: isMobCellRO });
+              const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, isMobCellRO, false) : '';
               return `
                 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0"
                   style="--admin-accent:${d.color}; --accent-w:5px;">
@@ -766,8 +781,10 @@
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                     <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                        class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                      ${isMobPastLocked
+                        ? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+                        : `<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
                     </div>
                   </div>
                   ${adminCmtHtml}${adminTasksHtml}
@@ -778,8 +795,8 @@
             const { fillHex, tier3, showIdentityDot } = resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
             const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
             const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: ui.presentMode });
-            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
+            const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: isMobCellRO });
+            const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, isMobCellRO, false) : '';
             const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminRow ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
             const noteOnlyLabel = isAdminRow ? 'Admin &middot; Non-FTE' : (cellTasks.length && !cmtObj.hasAny ? 'Tasks &middot; 0 FTE' : 'Note Only');
             const tierBadge = tier3
@@ -800,21 +817,24 @@
                   </button>
                   <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5" style="border-top: 1px solid ${filledTheme.commentBorder};">
                     <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                      ${a.hasData ? `
-                        <button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
+                      ${a.hasData ? (isMobCellRO
+                        ? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${valStr}</span>`
+                        : `<button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
                           class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
                         <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
                         <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
-                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
-                      ` : (!isAdminRow && !ui.presentMode
+                          class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`)
+                      : (!isAdminRow && !isMobCellRO
                         ? `<span onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums cursor-text hover:underline" style="background-color:${filledTheme.chipBg};">${formatValue(0)}</span>
                            <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
                              class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`
                         : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`)}
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                        class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                      ${isMobPastLocked
+                        ? `<span class="px-2 py-1 rounded-lg text-[10px] font-bold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&#128274; Past</span>`
+                        : `<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+                        class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>`}
                     </div>
                   </div>
                   ${cmtHtml}${tasksHtml}
@@ -830,21 +850,24 @@
                 </button>
                 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
                   <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                    ${a.hasData ? `
-                      <button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
+                    ${a.hasData ? (isMobCellRO
+                      ? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-slate-100 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>`
+                      : `<button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
                         class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
                       <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
                       <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
-                        class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
-                    ` : (!isAdminRow && !ui.presentMode
+                        class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`)
+                    : (!isAdminRow && !isMobCellRO
                       ? `<span onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-center text-xs font-extrabold tabular-nums cursor-text hover:underline">${formatValue(0)}</span>
                          <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
                            class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`
                       : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`)}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    ${isMobPastLocked
+                      ? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+                      : `<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+                      class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
                   </div>
                 </div>
                 ${cmtHtml}${tasksHtml}
@@ -865,7 +888,7 @@
             : '';
           const mobileProjSwatchHtml = isAdminRow
             ? `<span class="w-2.5 h-9 rounded-full shrink-0 admin-hashed-swatch" style="--admin-accent:${row.color}" aria-hidden="true"></span>`
-            : `<span class="w-2 h-9 rounded-full shrink-0" style="background:${row.color}" aria-hidden="true"></span>`;
+            : `<span class="w-2.5 h-9 rounded-full shrink-0" style="background:${row.color}" aria-hidden="true"></span>`;
 
           return `
             ${mobileAdminDividerHtml}
@@ -896,14 +919,19 @@
               <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No departments assigned in this period.</p>'}
                 ${msHtml}
-                <div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
-                  <div class="grid grid-cols-2 gap-1.5">
-                    <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${selectedPk}', event)"
-                      class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
-                    <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
-                      class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
-                  </div>
-                </div>
+                ${isMobPastLocked
+                  ? `<div class="pt-1">
+                      <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+                        class="w-full min-h-[40px] px-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold truncate">&#128274; View Notes &amp; Tasks (Read-Only)</button>
+                    </div>`
+                  : `<div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${selectedPk}', event)"
+                          class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
+                        <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+                          class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
+                      </div>
+                    </div>`}
               </div>
             </details>`;
         }
@@ -1018,10 +1046,13 @@
       const alloc = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
       const valStr = alloc.hasData ? formatValue(fteToDisplayValue(alloc.avgFte, periodKey, ui.timeUnit)) : 'Note Only';
       const hdr = formatPeriodHeader(periodKey, ui.timeUnit);
+      const isSrcPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit);
       const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
       const nextHdr = formatPeriodHeader(nextPk, ui.timeUnit);
-      const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12);
-      const deleteEntireBtnHtml = !ui.presentMode
+      const isNextPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextPk, ui.timeUnit);
+      const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12)
+        .filter(o => !(typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(o.key, ui.timeUnit)));
+      const deleteEntireBtnHtml = (!ui.presentMode && !isSrcPastRO)
         ? `<button type="button" data-pp-mob-del-proj-alloc="1" onclick="document.getElementById('mobileCardActionSheet').close(); ppDeleteWholeProjectAllocation('${deptId}', '${projId}', '${periodKey}');"
             class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
             Delete Entire Allocation (FTE, notes &amp; tasks)
@@ -1039,20 +1070,21 @@
         </div>
 
         <div class="space-y-2">
+          ${isSrcPastRO ? '<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>' : ''}
           <button type="button" onclick="document.getElementById('mobileCardActionSheet').close(); openAllocationModal('${deptId}', '${projId}', '${periodKey}');"
             class="w-full min-h-[46px] px-4 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-between">
-            <span>Edit Allocation &amp; Comment</span>
-            <span>&#9998;</span>
+            <span>${isSrcPastRO ? 'View Details (Read-Only)' : 'Edit Allocation &amp; Comment'}</span>
+            <span>${isSrcPastRO ? '&#128065;' : '&#9998;'}</span>
           </button>
 
-          ${alloc.hasData ? `
-            <button type="button" onclick="mobileCopyAllocationToNext('${deptId}', '${projId}', '${periodKey}')"
+          ${(!isSrcPastRO && alloc.hasData) ? `
+            ${!isNextPastRO ? `<button type="button" onclick="mobileCopyAllocationToNext('${deptId}', '${projId}', '${periodKey}')"
               class="w-full min-h-[46px] px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold text-sm flex items-center justify-between">
               <span>Extend to ${escapeHtml(nextHdr.title)}</span>
               <span>&rarr;</span>
-            </button>
+            </button>` : ''}
 
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            ${targetOpts.length ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
               <label for="mMoveTargetPeriod" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Move or Copy to Another Period</label>
               <select id="mMoveTargetPeriod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800">
                 ${targetOpts.map(o => `<option value="${o.key}" ${o.key === nextPk ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
@@ -1063,7 +1095,7 @@
                 <button type="button" onclick="mobileMoveOrCopyAllocation('${deptId}', '${projId}', '${periodKey}', true)"
                   class="min-h-[42px] rounded-xl bg-white border border-slate-300 text-slate-800 font-bold text-xs">Copy Here</button>
               </div>
-            </div>
+            </div>` : ''}
           ` : ''}
           ${deleteEntireBtnHtml}
         </div>`;
@@ -1081,6 +1113,12 @@
       const targetPk = document.getElementById('mMoveTargetPeriod')?.value;
       document.getElementById('mobileCardActionSheet')?.close();
       if (!targetPk || targetPk === srcPeriodKey) return;
+      if (typeof ppIsPastPeriodReadOnly === 'function') {
+        if (ppIsPastPeriodReadOnly(targetPk, ui.timeUnit) || (!isCopy && ppIsPastPeriodReadOnly(srcPeriodKey, ui.timeUnit))) {
+          if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly(isCopy ? 'copy allocations into past weeks' : 'move allocations to or from past weeks');
+          return;
+        }
+      }
 
       const db = getActiveDB();
       const srcData = getAllocationForPeriod(deptId, projId, srcPeriodKey, ui.timeUnit, db.allocations);
@@ -1115,6 +1153,10 @@
 
     function mobileRemoveAllocation(deptId, projId, periodKey) {
       document.getElementById('mobileCardActionSheet')?.close();
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('remove past allocations');
+        return;
+      }
       const db = getActiveDB();
       const dCode = db.departments.find(d => d.id === deptId)?.code || deptId;
       const pCode = db.projects.find(p => p.id === projId)?.code || projId;
@@ -1665,6 +1707,9 @@
       const colHeaders = periods.map((pk, idx) => {
         const h = formatPeriodHeader(pk, ui.timeUnit);
         const isCurrent = pk === curPeriodKey;
+        const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+        const nextColPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(pk, 1) : addWeeksToWeekKey(pk, 1);
+        const isNextPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextColPk, ui.timeUnit);
         if (isOverview) {
           const prevJump = !isWeeklyFocusLocked && idx === 0
             ? `<button type="button" onclick="shiftStartByInterval(-1)" title="Jump back ${periods.length} ${unitNoun}s (Shift + Left)" aria-label="Jump back ${periods.length} ${unitNoun}s"
@@ -1677,13 +1722,13 @@
           const ovTitle = ui.timeUnit === 'month' ? h.shortTitle : h.title.split(' ')[0];
           const ovSub = ui.timeUnit === 'month' ? h.sub : h.sub;
           return `
-            <th scope="col" title="${escapeHtml(h.title)} (${escapeHtml(h.dateRange)})"
-              class="matrix-snap-col group/col ${s.thCol} text-center border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : 'bg-slate-50'}">
+            <th scope="col" title="${escapeHtml(h.title)} (${escapeHtml(h.dateRange)})${isPastLocked ? ' — Read-only past week' : ''}"
+              class="matrix-snap-col group/col ${s.thCol} text-center border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : (isPastLocked ? 'bg-slate-100/90' : 'bg-slate-50')}">
               <div class="flex items-center justify-between gap-0.5">
                 ${prevJump || '<span></span>'}
                 <div class="min-w-0 flex-1">
                   <div class="${s.thTitle} ${isCurrent ? 'text-indigo-700' : 'text-slate-800'} truncate leading-tight">${escapeHtml(ovTitle)}</div>
-                  <div class="${s.thSub} text-slate-400 font-medium truncate leading-tight">${isCurrent ? '<span class="text-indigo-600 font-bold">Now</span>' : escapeHtml(ovSub)}</div>
+                  <div class="${s.thSub} text-slate-400 font-medium truncate leading-tight">${isCurrent ? '<span class="text-indigo-600 font-bold">Now</span>' : (isPastLocked ? '<span class="text-amber-700 font-bold">&#128274; Past</span>' : escapeHtml(ovSub))}</div>
                 </div>
                 ${nextJump || '<span></span>'}
               </div>
@@ -1709,18 +1754,23 @@
                  class="meeting-nav-arrow w-6 h-7 rounded-lg font-extrabold text-xs leading-none flex items-center justify-center shadow-2xs transition shrink-0 cursor-pointer">&raquo;</button>
              </div>`
           : '';
-        const copyPeriodBtnHtml = !isPresent && !isCompactGrid
-          ? `<div class="opacity-0 group-hover/col:opacity-100 inline-flex items-center gap-0.5 transition shrink-0">
-               <button type="button" onclick="copyPeriodToNext('${pk}')" title="Copy all visible allocations from ${escapeHtml(h.title)} into the next ${unitNoun}"
-                 class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Copy&rarr;</button>
-               <button type="button" onclick="openPeriodCapacityModal('${pk}')" title="Set variable capacity or company holiday / shutdown for ${escapeHtml(h.title)}"
-                 class="px-1 py-0.5 rounded-md bg-white border border-slate-200 hover:border-sky-300 hover:text-sky-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Cap</button>
-               <button type="button" onclick="clearPeriodAllocations('${pk}')" title="Clear all visible allocations in ${escapeHtml(h.title)}"
-                 class="px-1 py-0.5 rounded-md bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-500 text-[10px] font-semibold transition cursor-pointer">&times;</button>
-             </div>`
+        const copyBtn = !isNextPastLocked
+          ? `<button type="button" onclick="copyPeriodToNext('${pk}')" title="Copy all visible allocations from ${escapeHtml(h.title)} into the next ${unitNoun}"
+               class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Copy&rarr;</button>`
+          : '';
+        const capBtn = !isPastLocked
+          ? `<button type="button" onclick="openPeriodCapacityModal('${pk}')" title="Set variable capacity or company holiday / shutdown for ${escapeHtml(h.title)}"
+               class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-sky-300 hover:text-sky-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Cap</button>`
+          : '';
+        const clearBtn = !isPastLocked
+          ? `<button type="button" onclick="clearPeriodAllocations('${pk}')" title="Clear all visible allocations in ${escapeHtml(h.title)}"
+               class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-500 text-[10px] font-semibold transition cursor-pointer">&times;</button>`
+          : '';
+        const copyPeriodBtnHtml = (!isPresent && !isCompactGrid && (copyBtn || capBtn || clearBtn))
+          ? `<div class="opacity-0 group-hover/col:opacity-100 inline-flex items-center gap-0.5 transition shrink-0">${copyBtn}${capBtn}${clearBtn}</div>`
           : '';
         return `
-          <th scope="col" class="matrix-snap-col group/col relative z-20 ${s.thCol} text-left border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : 'bg-slate-50'}">
+          <th scope="col" class="matrix-snap-col group/col relative z-20 ${s.thCol} text-left border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : (isPastLocked ? 'bg-slate-100/90' : 'bg-slate-50')}">
             <div class="flex items-center justify-between gap-1.5">
               <div class="flex items-center gap-1.5 min-w-0">
                 ${prevArrowHtml}
@@ -1732,6 +1782,7 @@
               <div class="flex items-center gap-1 shrink-0">
                 ${copyPeriodBtnHtml}
                 ${isCurrent ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-600 text-white">Now</span>' : ''}
+                ${isPastLocked ? '<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800" title="Past week — read-only for non-administrators">&#128274; Past</span>' : ''}
                 ${todayPillHtml}
                 ${nextArrowHtml}
               </div>
@@ -1929,6 +1980,8 @@
             : visibleProjs;
 
           const cellsHtml = periods.map(pk => {
+            const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+            const isCellRO = isPresent || isPastLocked;
             const capObj = getDeptCapacityForPeriod(row.id, pk, ui.timeUnit, db);
             const capFte = capObj.avgFte;
             const allocFte = getDeptTotalAllocatedFte(row.id, pk, ui.timeUnit, db);
@@ -1998,7 +2051,7 @@
                     <div class="h-full ${barColor} rounded-full" style="width: ${Math.min(100, pct)}%"></div>
                   </div>
                   <div class="space-y-0.5">${ovChips}</div>
-                  ${!isPresent ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+                  ${!isCellRO ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
                     <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
                       title="Quick-allocate a project inline without opening the Allocate modal"
                       class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
@@ -2014,7 +2067,7 @@
                 const presentHere = pk === pairLwPk ? pairInfo.inLw : pairInfo.inTw;
                 if (!presentHere) {
                   if (pk === pairTwPk) {
-                    const addAction = !isPresent
+                    const addAction = !isCellRO
                       ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')" class="px-1.5 py-0.5 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold transition shrink-0">+ Add</button>`
                       : '';
                     return `<div class="pp-wops-pair-placeholder"${pairProjAttr} onclick="event.stopPropagation()">
@@ -2047,9 +2100,9 @@
                 : resolveCardStyle(a.hasData ? a.avgFte : 0, capFte, p.color);
               const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
               const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isPresent });
+              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isCellRO });
               const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-                ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, filledTheme, isPresent, false)
+                ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, filledTheme, isCellRO, false)
                 : '';
               const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
               const pipeBadgeFilled = p.tentative
@@ -2064,7 +2117,7 @@
                 : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100';
               const spotSizeCls = isWideCols ? 'w-5 h-5 text-xs' : 'w-4 h-4 text-[10px]';
               const trashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-              const canDelProjAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+              const canDelProjAlloc = !isCellRO && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
               const delProjBtn = canDelProjAlloc
                 ? (useColorFill
                     ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
@@ -2088,9 +2141,9 @@
                 const noteKindLbl = isAdminProj ? 'Admin' : (isTasksOnly ? '0 FTE' : 'Note');
                 const noteTipKind = isAdminProj ? 'Admin (Non-FTE) — Issues & Meetings' : (isTasksOnly ? 'Carried-over / Weekly Tasks (0 FTE allocated)' : 'Comment Only');
                 if (isAdminProj) {
-                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isPresent });
+                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isCellRO });
                   const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-                    ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, null, isPresent, false)
+                    ? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, null, isCellRO, false)
                     : '';
                   const adminSpotBtn = `<button type="button" onclick="event.stopPropagation(); toggleSpotlightProject('${p.id}')" title="${spotlightId === p.id ? 'Clear project spotlight' : 'Spotlight this project across all departments'}" aria-label="Spotlight ${escapeHtml(p.name)}"
                      class="${spotVisCls} ${spotlightId === p.id ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600 hover:bg-indigo-100 hover:text-indigo-700'} ${spotSizeCls} rounded font-bold flex items-center justify-center transition shrink-0">&#9678;</button>`;
@@ -2127,8 +2180,8 @@
                         </div>
                         <div class="flex items-center gap-0.5 shrink-0">
                           ${spotlightBtn}
-                          <span ${!isPresent && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isPresent && !isAdminProj ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
-                          ${!isPresent && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+                          <span ${!isCellRO && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isCellRO && !isAdminProj ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
+                          ${!isCellRO && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                           ${delProjBtn}
                         </div>
                       </div>
@@ -2147,8 +2200,8 @@
                       </div>
                       <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
-                        <span ${!isPresent && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isPresent && !isAdminProj ? 'cursor-text hover:underline' : ''}">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
-                        ${!isPresent && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+                        <span ${!isCellRO && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isCellRO && !isAdminProj ? 'cursor-text hover:underline' : ''}">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
+                        ${!isCellRO && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                         ${delProjBtn}
                       </div>
                     </div>
@@ -2166,13 +2219,13 @@
 
               if (useColorFill) {
                 return `
-                  <div${pairProjAttr} draggable="${!isPresent}"
+                  <div${pairProjAttr} draggable="${!isCellRO}"
                     data-drag-type="alloc" data-drag-dept="${row.id}" data-drag-proj="${p.id}" data-drag-period="${pk}"
                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                     onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
                     aria-label="${escapeHtml(p.name)}, ${valStr}, ${capShareTxt}${tierTooltip}"
                     title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)}${p.tentative ? ' (Tentative Pipeline)' : ''} — ${valStr} (${capShareTxt})${tierTooltip} • Click value to inline-edit, card to open modal, drag to move/copy${escapeHtml(fullTooltipNote)}"
-                    class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${tentClsFilled} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
+                    class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${tentClsFilled} ${s.pillBox} rounded-xl shadow-xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
                     style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${p.tentative ? '1.5px dashed' : '1px solid'} ${filledTheme.border};">
                     <div class="flex items-center justify-between gap-1.5">
                       <div class="flex items-center gap-1.5 min-w-0">
@@ -2181,16 +2234,16 @@
                         <span class="font-mono font-bold px-1.5 py-0.5 rounded ${s.pillCode} shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${escapeHtml(p.code)}</span>
                         <span class="truncate font-bold">${escapeHtml(p.name)}</span>
                         ${pipeBadgeFilled}
-                        ${!isPresent && a.isUneven ? `<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${filledTheme.text}; opacity:0.8;"></span>` : ''}
+                        ${!isCellRO && a.isUneven ? `<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${filledTheme.text}; opacity:0.8;"></span>` : ''}
                       </div>
                       <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
-                        <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
+                        <span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
-                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
+                        ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                         ${delProjBtn}
                       </div>
@@ -2200,28 +2253,28 @@
               }
 
               return `
-                <div${pairProjAttr} draggable="${!isPresent}"
+                <div${pairProjAttr} draggable="${!isCellRO}"
                   data-drag-type="alloc" data-drag-dept="${row.id}" data-drag-proj="${p.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                   onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
                   title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)}${p.tentative ? ' (Tentative Pipeline)' : ''} — ${valStr} (${capShareTxt}) • Click value to inline-edit, card to open modal, drag to move/copy${escapeHtml(fullTooltipNote)}"
-                  class="matrix-card accent-card group/pill ${spotlightCls} ${tentClsAccent} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs cursor-grab active:cursor-grabbing"
+                  class="matrix-card accent-card group/pill ${spotlightCls} ${tentClsAccent} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
                   style="--accent-color:${p.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${p.color};">
                   <div class="flex items-center justify-between gap-1">
                     <div class="flex items-center gap-1.5 min-w-0">
                       <span class="font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 ${s.pillCode} shrink-0">${escapeHtml(p.code)}</span>
                       <span class="truncate font-semibold text-slate-800">${escapeHtml(p.name)}</span>
                       ${pipeBadgeAccent}
-                      ${!isPresent && a.isUneven ? '<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>' : ''}
+                      ${!isCellRO && a.isUneven ? '<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>' : ''}
                     </div>
                     <div class="flex items-center gap-0.5 shrink-0">
                       ${spotlightBtn}
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
-                      <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
+                      <span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
-                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
+                      ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                       ${delProjBtn}
                     </div>
@@ -2235,7 +2288,7 @@
             const capTooltip = capObj.hasOverride
               ? `Variable capacity override: ${Math.round(capFte * 100) / 100} FTE vs base ${row.defaultCapacity} FTE (${capDelta >= 0 ? '+' : ''}${capDelta} FTE) — click to edit`
               : `Default capacity (${row.defaultCapacity} FTE) — click to set variable override`;
-            const fixOverBtnHtml = pct > overT
+            const fixOverBtnHtml = !isCellRO && pct > overT
               ? `<button type="button" onclick="event.stopPropagation(); openBottleneckResolverModal('${row.id}', '${pk}')"
                    title="Resolve >${overT}% overallocation with 1-click trim, shift, or capacity buffer"
                    class="px-1.5 py-0.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold transition shrink-0 cursor-pointer">Fix</button>`
@@ -2247,15 +2300,20 @@
                    </span>
                  </div>`
               : `<div class="flex items-center justify-between gap-1 mb-1.5">
-                   <button type="button" onclick="event.stopPropagation(); openCapacityModal('${row.id}', '${pk}')"
-                     title="${escapeHtml(capTooltip)}"
-                     class="${s.capText} text-slate-600 hover:text-indigo-700 flex items-center gap-1 transition">
-                     <span class="tabular-nums">${allocDisp} / ${capDisp}</span>
-                     ${capObj.hasOverride ? `<span class="px-1 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">${varLabel}</span>` : ''}
-                   </button>
+                   ${isPastLocked
+                     ? `<span title="Past week capacity (read-only)" class="${s.capText} text-slate-500 flex items-center gap-1">
+                          <span class="tabular-nums">${allocDisp} / ${capDisp}</span>
+                          ${capObj.hasOverride ? `<span class="px-1 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">${varLabel}</span>` : ''}
+                        </span>`
+                     : `<button type="button" onclick="event.stopPropagation(); openCapacityModal('${row.id}', '${pk}')"
+                          title="${escapeHtml(capTooltip)}"
+                          class="${s.capText} text-slate-600 hover:text-indigo-700 flex items-center gap-1 transition">
+                          <span class="tabular-nums">${allocDisp} / ${capDisp}</span>
+                          ${capObj.hasOverride ? `<span class="px-1 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">${varLabel}</span>` : ''}
+                        </button>`}
                    <div class="flex items-center gap-1">
                      <button type="button" onclick="event.stopPropagation(); openCellDetailModal('${row.id}', '${pk}')"
-                       title="${cmtCount ? cmtCount + ' project comment(s) — click to view/edit' : 'Click to add project comments for this cell'}"
+                       title="${isPastLocked ? 'View cell comments (read-only)' : (cmtCount ? cmtCount + ' project comment(s) — click to view/edit' : 'Click to add project comments for this cell')}"
                        aria-label="Comments for ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
                        class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md transition ${cmtCount > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]' : 'opacity-0 group-hover/cell:opacity-100 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 text-[10px]'}">
                        <svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>
@@ -2272,7 +2330,7 @@
                  </div>`;
 
             const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
-            const addBtnHtml = !isPresent
+            const addBtnHtml = !isCellRO
               ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
                    <div class="flex items-center gap-1 ${addBtnVisCls} transition">
                      <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
@@ -2287,7 +2345,7 @@
 
             return `
               <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 ${cellToneCls} transition cursor-pointer"
-                tabindex="${isPresent ? '-1' : '0'}" ${!isPresent ? `data-kb-cell="1" data-kb-dept="${row.id}" data-kb-period="${pk}"` : ''}
+                tabindex="${isCellRO ? '-1' : '0'}" ${!isCellRO ? `data-kb-cell="1" data-kb-dept="${row.id}" data-kb-period="${pk}"` : ''}
                 ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
                 ondrop="handleCellDrop(event, '${row.id}', '${pk}')"
                 onclick="openCellDetailModal('${row.id}', '${pk}')">
@@ -2624,6 +2682,8 @@
           const rowSpotCls = spotlightId ? (spotlightId === row.id ? 'spotlight-active' : 'spotlight-dimmed') : '';
 
           const cellsHtml = periods.map(pk => {
+            const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+            const isCellRO = isPresent || isPastLocked;
             const totFte = getProjTotalAllocatedFte(row.id, pk, ui.timeUnit, db);
             const totStr = totFte > 0 ? formatValue(fteToDisplayValue(totFte, pk, ui.timeUnit)) : '—';
             const totCompact = totFte > 0 ? formatValue(fteToDisplayValue(totFte, pk, ui.timeUnit), ui.manpowerUnit, false) : '—';
@@ -2694,7 +2754,7 @@
                     </span>
                   </div>
                   <div class="space-y-0.5">${ovDeptChips}</div>
-                  ${!isPresent ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+                  ${!isCellRO ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
                     <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
                       title="${isAdminProjRow ? 'Quick-log a note or task inline' : 'Quick-assign a department inline without opening the Allocate modal'}"
                       class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
@@ -2717,14 +2777,14 @@
                 : resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
               const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
               const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isPresent });
+              const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isCellRO });
               const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-                ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isPresent, false)
+                ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isCellRO, false)
                 : '';
               const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
               const projTrashSize = isWideCols ? 'w-5 h-5' : 'w-4 h-4';
               const projTrashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-              const canDelProjAxisAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+              const canDelProjAxisAlloc = !isCellRO && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
               const delProjAxisBtn = canDelProjAxisAlloc
                 ? (useColorFill
                     ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
@@ -2742,9 +2802,9 @@
                 const noteClickFn = (isAdminProjRow || isTasksOnly) ? `openAllocationModal('${d.id}', '${row.id}', '${pk}')` : `openCellDetailModal('${row.id}', '${pk}')`;
                 const noteKindLbl = isAdminProjRow ? 'Admin' : (isTasksOnly ? '0 FTE' : 'Note');
                 if (isAdminProjRow) {
-                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isPresent });
+                  const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isCellRO });
                   const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-                    ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, null, isPresent, false)
+                    ? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, null, isCellRO, false)
                     : '';
                   return `
                     <div onclick="event.stopPropagation(); ${noteClickFn}"
@@ -2772,8 +2832,8 @@
                           <span class="truncate font-bold">${escapeHtml(d.name)}</span>
                         </div>
                         <div class="flex items-center gap-0.5 shrink-0">
-                          <span ${!isPresent && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isPresent && !isAdminProjRow ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
-                          ${!isPresent && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+                          <span ${!isCellRO && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isCellRO && !isAdminProjRow ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
+                          ${!isCellRO && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                           ${delProjAxisBtn}
                         </div>
                       </div>
@@ -2787,8 +2847,8 @@
                     <div class="flex items-center justify-between gap-1.5">
                       <span class="truncate font-semibold text-slate-700">${escapeHtml(d.name)}</span>
                       <div class="flex items-center gap-0.5 shrink-0">
-                        <span ${!isPresent && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isPresent && !isAdminProjRow ? 'cursor-text hover:underline' : ''}">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
-                        ${!isPresent && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+                        <span ${!isCellRO && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isCellRO && !isAdminProjRow ? 'cursor-text hover:underline' : ''}">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
+                        ${!isCellRO && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                         ${delProjAxisBtn}
                       </div>
                     </div>
@@ -2818,28 +2878,28 @@
 
               if (useColorFill) {
                 return `
-                  <div draggable="${!isPresent}"
+                  <div draggable="${!isCellRO}"
                     data-drag-type="alloc" data-drag-dept="${d.id}" data-drag-proj="${row.id}" data-drag-period="${pk}"
                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                     onclick="event.stopPropagation(); openAllocationModal('${d.id}', '${row.id}', '${pk}')"
                     title="[${escapeHtml(d.code)}] ${escapeHtml(d.name)}: ${valStr} (${capShareTxt} • Dept total: ${deptPct}%)${isDeptOver ? ' — BOTTLENECK: Dept Overallocated' : ''}${tierTooltip}${escapeHtml(fullTooltipNote)}"
-                    class="matrix-card ${fte3Cls} group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
+                    class="matrix-card ${fte3Cls} group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-xl shadow-xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
                     style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1px solid ${filledTheme.border};">
                     <div class="flex items-center justify-between gap-1.5">
                       <div class="flex items-center gap-1.5 min-w-0">
                         ${showIdentityDot ? `<span class="w-2 h-2 rounded-full ring-1 ring-white/75 shrink-0" style="background:${d.color}"></span>` : ''}
                         ${tierBadgeHtml}
-                        ${!isPresent && !showIdentityDot ? `<span class="w-2 h-2 rounded-full ${loadDot} ring-1 ring-white/70 shrink-0"></span>` : ''}
+                        ${!isCellRO && !showIdentityDot ? `<span class="w-2 h-2 rounded-full ${loadDot} ring-1 ring-white/70 shrink-0"></span>` : ''}
                         <span class="truncate font-bold">${escapeHtml(d.name)}</span>
                         ${bottleneckTagFilled}
                       </div>
                       <div class="flex items-center gap-0.5 shrink-0">
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
-                        <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+                        <span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
-                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                        ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
                           class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                         ${delProjAxisBtn}
                       </div>
@@ -2849,26 +2909,26 @@
               }
 
               return `
-                <div draggable="${!isPresent}"
+                <div draggable="${!isCellRO}"
                   data-drag-type="alloc" data-drag-dept="${d.id}" data-drag-proj="${row.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                   onclick="event.stopPropagation(); openAllocationModal('${d.id}', '${row.id}', '${pk}')"
                   title="[${escapeHtml(d.code)}] ${escapeHtml(d.name)}: ${valStr} (${capShareTxt} • Dept total: ${deptPct}%)${isDeptOver ? ' — BOTTLENECK: Dept Overallocated' : ''}${escapeHtml(fullTooltipNote)}"
-                  class="matrix-card accent-card group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs cursor-grab active:cursor-grabbing"
+                  class="matrix-card accent-card group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
                   style="--accent-color:${d.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${d.color};">
                   <div class="flex items-center justify-between gap-1">
                     <div class="flex items-center gap-1.5 min-w-0">
-                      ${!isPresent ? `<span class="w-2 h-2 rounded-full ${loadDot} shrink-0"></span>` : ''}
+                      ${!isCellRO ? `<span class="w-2 h-2 rounded-full ${loadDot} shrink-0"></span>` : ''}
                       <span class="truncate font-semibold text-slate-800">${escapeHtml(d.name)}</span>
                       ${bottleneckTagAccent}
                     </div>
                     <div class="flex items-center gap-0.5 shrink-0">
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
-                      <span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+                      <span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
-                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                      ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
                         class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                       ${delProjAxisBtn}
                     </div>
@@ -2879,7 +2939,7 @@
 
             const msHtml = projMsList
               .map(m => `
-                <div draggable="${!isPresent}"
+                <div draggable="${!isCellRO}"
                   data-drag-type="milestone" data-drag-ms="${m.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                   onclick="event.stopPropagation(); openMilestoneModal('${m.id}')"
@@ -2904,7 +2964,7 @@
                  </div>`;
 
             const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
-            const addBtnHtml = !isPresent
+            const addBtnHtml = !isCellRO
               ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
                    <div class="flex items-center gap-1 ${addBtnVisCls} transition">
                      <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
@@ -2920,7 +2980,7 @@
 
             return `
               <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 matrix-cell-normal transition cursor-pointer"
-                tabindex="${isPresent ? '-1' : '0'}" ${!isPresent ? `data-kb-cell="1" data-kb-proj="${row.id}" data-kb-period="${pk}"` : ''}
+                tabindex="${isCellRO ? '-1' : '0'}" ${!isCellRO ? `data-kb-cell="1" data-kb-proj="${row.id}" data-kb-period="${pk}"` : ''}
                 ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
                 ondrop="handleCellDrop(event, '${row.id}', '${pk}')"
                 onclick="openCellDetailModal('${row.id}', '${pk}')">
@@ -2972,6 +3032,8 @@
       if (ui.axis === 'department' && rows.length > 0) {
         let totalVisibleMs = 0;
         const msCellsHtml = periods.map(pk => {
+          const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+          const isMsRO = isPresent || isPastLocked;
           const pkMs = getVisibleMilestonesForDeptView(pk, db, visibleProjs);
           totalVisibleMs += pkMs.length;
           const chipsHtml = pkMs.map(m => {
@@ -2982,7 +3044,7 @@
             const tip = `${m.title}${p ? ' [' + p.code + ' ' + p.name + ']' : ''}${d ? ' • Dept: ' + d.code : ''} (${m.date}${drift > 0 ? ', +' + drift + 'd slip' : ''})`;
             if (isOverview) {
               return `
-                <div draggable="${!isPresent}"
+                <div draggable="${!isMsRO}"
                   data-drag-type="milestone" data-drag-ms="${m.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                   onclick="event.stopPropagation(); openMilestoneModal('${m.id}')"
@@ -2992,7 +3054,7 @@
                 </div>`;
             }
             return `
-              <div draggable="${!isPresent}"
+              <div draggable="${!isMsRO}"
                 data-drag-type="milestone" data-drag-ms="${m.id}" data-drag-period="${pk}"
                 ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
                 onclick="event.stopPropagation(); openMilestoneModal('${m.id}')"
@@ -3009,7 +3071,7 @@
                 </span>
               </div>`;
           }).join('');
-          const addMsBtn = !isPresent
+          const addMsBtn = !isMsRO
             ? `<button type="button" onclick="event.stopPropagation(); openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(pk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')"
                  title="Add a milestone in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
                  class="${pkMs.length > 0 ? 'mt-1' : ''} w-full py-0.5 rounded-md border border-dashed border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-[10px] font-semibold text-violet-700 opacity-0 group-hover/cell:opacity-100 transition">+ Milestone</button>`
@@ -3018,7 +3080,7 @@
             <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 bg-violet-50/40 transition cursor-pointer"
               ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
               ondrop="handleCellDrop(event, '__MILESTONES__', '${pk}')"
-              onclick="openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(pk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')">
+              onclick="${isMsRO ? '' : `openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(pk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')`}">
               <div class="${s.pillSpace}">
                 ${chipsHtml || (isOverview ? '<div class="text-[9px] text-slate-300 text-center">&mdash;</div>' : '')}
               </div>
@@ -3307,6 +3369,10 @@
           return;
         }
         if (srcDept === dstDept && srcProj === dstProj && srcPeriod === targetPeriodKey) return;
+        if (typeof ppIsPastPeriodReadOnly === 'function' && (ppIsPastPeriodReadOnly(targetPeriodKey, ui.timeUnit) || (!isCopy && ppIsPastPeriodReadOnly(srcPeriod, ui.timeUnit)))) {
+          if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly(isCopy ? 'copy allocations into past weeks' : 'move allocations to or from past weeks');
+          return;
+        }
 
         const srcData = getAllocationForPeriod(srcDept, srcProj, srcPeriod, ui.timeUnit, db.allocations);
         if (!srcData.hasData) return;
@@ -3333,6 +3399,10 @@
         renderAll();
         showToast(`${isCopy ? 'Copied' : 'Moved'} allocation to ${targetPeriodKey}`, 'success', { undoable: true });
       } else if (activeDragPayload.type === 'milestone') {
+        if (typeof ppIsPastPeriodReadOnly === 'function' && (ppIsPastPeriodReadOnly(targetPeriodKey, ui.timeUnit) || ppIsPastPeriodReadOnly(activeDragPayload.periodKey, ui.timeUnit))) {
+          if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('move milestones to or from past weeks');
+          return;
+        }
         const ms = db.milestones.find(m => m.id === activeDragPayload.msId);
         if (!ms) return;
         pushUndoState(`Move milestone "${ms.title}"`);
@@ -3352,6 +3422,10 @@
       const src = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
       if (!src.hasData) return;
       const nextPeriod = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextPeriod, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('extend allocations into past weeks');
+        return;
+      }
       const pCode = db.projects.find(p => p.id === projId)?.code || projId;
       pushUndoState(`Extend [${pCode}] into ${nextPeriod}`);
       setAllocationForPeriod(deptId, projId, nextPeriod, ui.timeUnit, src.avgFte, db);
@@ -3363,6 +3437,10 @@
 
     function quickStepAllocation(event, deptId, projId, periodKey, dir) {
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past allocations');
+        return;
+      }
       const db = getActiveDB();
       const cur = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
       const { step, decimals } = getManpowerStep(ui.manpowerUnit);
@@ -3406,6 +3484,10 @@
       }
       const db = getActiveDB();
       const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextPk, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('copy allocations into past weeks');
+        return;
+      }
       const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
       const visibleProjs = db.projects.filter(p => ui.filterProj === 'all' || p.id === ui.filterProj);
 
@@ -3453,6 +3535,10 @@
 
     function startInlineValueEdit(event, deptId, projId, periodKey) {
       if (event) event.stopPropagation();
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past allocations');
+        return;
+      }
       const span = event?.currentTarget;
       if (!span || span.querySelector('input')) return;
       const db = getActiveDB();
@@ -3539,6 +3625,10 @@
 
     function ppQuickInlineAllocate(deptId, projId, periodKey, displayValue, opts = {}) {
       if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return { ok: false, reason: 'locked' };
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('allocate in past weeks');
+        return { ok: false, reason: 'past_week_readonly' };
+      }
       const db = getActiveDB();
       if (!db || !deptId || !projId || !periodKey) return { ok: false, reason: 'invalid' };
       const d = (db.departments || []).find(x => x && x.id === deptId);
@@ -3595,6 +3685,10 @@
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return false;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('allocate in past weeks');
+        return false;
+      }
 
       const slotKey = `${axis}::${fixedRowId}::${periodKey}`;
       const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;

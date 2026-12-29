@@ -700,6 +700,7 @@
         : db.projects.find(p => p.id === rowId);
       if (!primaryRow) return;
 
+      const isPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit);
       const hdr = formatPeriodHeader(periodKey, ui.timeUnit);
       const secondaryList = isDeptAxis ? getSortedProjects(db) : getSortedDepartments(db);
       const warnT = db.settings.warnThreshold || 85;
@@ -785,25 +786,31 @@
           ? `<div class="mt-1 text-[11px] text-slate-500 italic">Month note (${escapeHtml(getWeekOwningMonth(periodKey))}): ${fmtNote(cmt.monthNote)}</div>`
           : '';
         const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-          ? ppRenderInlineCellTasksHtml(deptId, projId, periodKey, cellTasks || [], null, Boolean(ui.presentMode), false)
+          ? ppRenderInlineCellTasksHtml(deptId, projId, periodKey, cellTasks || [], null, Boolean(ui.presentMode || isPastRO), false)
           : '';
         const rightControlsHtml = isAdminPair
           ? `<div class="flex items-center gap-1.5 shrink-0">
                <span class="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold uppercase">Admin &middot; Non-FTE</span>
                <button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
-                 class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">Edit</button>
+                 class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">${isPastRO ? 'View' : 'Edit'}</button>
              </div>`
-          : `<div class="flex items-center gap-1.5 shrink-0">
-               <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
-                 <button type="button" aria-label="Decrease ${escapeHtml(item.name)} allocation" onclick="stepAllocationInCellModal('${rowId}', '${deptId}', '${projId}', '${periodKey}', -1)" title="Decrease allocation"
-                   class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-bold transition">&minus;</button>
-                 <span class="text-xs font-bold text-slate-800 tabular-nums px-2 border-x border-slate-200">${valStr}</span>
-                 <button type="button" aria-label="Increase ${escapeHtml(item.name)} allocation" onclick="stepAllocationInCellModal('${rowId}', '${deptId}', '${projId}', '${periodKey}', 1)" title="Increase allocation"
-                   class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-bold transition">+</button>
-               </div>
-               <button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
-                 class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">Edit</button>
-             </div>`;
+          : (isPastRO
+            ? `<div class="flex items-center gap-1.5 shrink-0">
+                 <span class="text-xs font-bold text-slate-700 tabular-nums px-2 py-0.5 rounded-lg border border-slate-200 bg-white">${valStr}</span>
+                 <button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
+                   class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">View</button>
+               </div>`
+            : `<div class="flex items-center gap-1.5 shrink-0">
+                 <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+                   <button type="button" aria-label="Decrease ${escapeHtml(item.name)} allocation" onclick="stepAllocationInCellModal('${rowId}', '${deptId}', '${projId}', '${periodKey}', -1)" title="Decrease allocation"
+                     class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-bold transition">&minus;</button>
+                   <span class="text-xs font-bold text-slate-800 tabular-nums px-2 border-x border-slate-200">${valStr}</span>
+                   <button type="button" aria-label="Increase ${escapeHtml(item.name)} allocation" onclick="stepAllocationInCellModal('${rowId}', '${deptId}', '${projId}', '${periodKey}', 1)" title="Increase allocation"
+                     class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-bold transition">+</button>
+                 </div>
+                 <button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
+                   class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">Edit</button>
+               </div>`);
         const placeholderTxt = isAdminPair
           ? `Log expected departmental issues or meetings for ${escapeHtml(hdr.title)}... (start a line with "- " for bullets)`
           : `Add comments for [${escapeHtml(item.code)}] in ${escapeHtml(hdr.title)}... (start a line with "- " for bullets)`;
@@ -821,8 +828,9 @@
               data-bullet-notes="true"
               aria-label="Comments for ${escapeHtml(item.name)} in ${escapeHtml(hdr.title)}"
               data-comment-dept="${deptId}" data-comment-proj="${projId}"
-              placeholder="${placeholderTxt}"
-              class="cell-comment-input w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30">${escapeHtml(cmt ? cmt.direct : '')}</textarea>
+              ${isPastRO ? 'disabled readonly' : ''}
+              placeholder="${isPastRO ? 'No comments recorded (read-only)' : placeholderTxt}"
+              class="cell-comment-input w-full px-3 py-2 rounded-xl border border-slate-200 ${isPastRO ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-800'} text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30">${escapeHtml(cmt ? cmt.direct : '')}</textarea>
             ${weekNotesHtml}
             ${monthNoteRefHtml}
             ${tasksHtml}
@@ -835,7 +843,7 @@
              No projects allocated in this cell yet. Click <strong>+ Allocate</strong> below or pick a ${isDeptAxis ? 'project' : 'department'} to add comments.
            </div>`;
 
-      const addMoreDropdownHtml = unusedItems.length > 0
+      const addMoreDropdownHtml = (!isPastRO && unusedItems.length > 0)
         ? `<div class="flex items-center gap-2 pt-1">
              <label for="cellAddCommentItemSelect" class="sr-only">Choose item to add comment box</label>
              <select id="cellAddCommentItemSelect" class="flex-1 px-3 py-2 sm:py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium">
@@ -865,14 +873,16 @@
             <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0">&times;</button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
-            <button type="button" onclick="openAllocationModal('${isDeptAxis ? rowId : ''}', '${isDeptAxis ? '' : rowId}', '${periodKey}')"
-              class="px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition">${!isDeptAxis && isNonFteProject(primaryRow) ? '+ Add Issue / Meeting Note' : '+ Allocate Manpower'}</button>
-            ${isDeptAxis ? `<button type="button" onclick="openCapacityModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold transition">Variable Capacity</button>` : ''}
-            ${isOverallocatedSlot ? `<button type="button" onclick="openBottleneckResolverModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition">&#9888; Fix Overallocation</button>` : ''}
-            <button type="button" onclick="openMilestoneModal('', '${isDeptAxis ? '' : rowId}', '${getPeriodMidDateISO(periodKey, ui.timeUnit)}', '${isDeptAxis ? rowId : ''}')"
-              class="px-3 py-2 sm:py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-semibold transition">&#9670; Add Milestone</button>
-          </div>
+          ${isPastRO
+            ? `<div id="mCellPastLockBanner" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>`
+            : `<div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
+                 <button type="button" onclick="openAllocationModal('${isDeptAxis ? rowId : ''}', '${isDeptAxis ? '' : rowId}', '${periodKey}')"
+                   class="px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition">${!isDeptAxis && isNonFteProject(primaryRow) ? '+ Add Issue / Meeting Note' : '+ Allocate Manpower'}</button>
+                 ${isDeptAxis ? `<button type="button" onclick="openCapacityModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold transition">Variable Capacity</button>` : ''}
+                 ${isOverallocatedSlot ? `<button type="button" onclick="openBottleneckResolverModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition">&#9888; Fix Overallocation</button>` : ''}
+                 <button type="button" onclick="openMilestoneModal('', '${isDeptAxis ? '' : rowId}', '${getPeriodMidDateISO(periodKey, ui.timeUnit)}', '${isDeptAxis ? rowId : ''}')"
+                   class="px-3 py-2 sm:py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-semibold transition">&#9670; Add Milestone</button>
+               </div>`}
 
           <div class="space-y-2">
             <div class="font-bold text-slate-700">Project Comments for ${escapeHtml(hdr.title)}</div>
@@ -887,12 +897,16 @@
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 sm:py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold transition">Close</button>
-            <button type="button" onclick="saveCellCommentsModal()" class="px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Comments</button>
+            ${isPastRO ? '' : '<button type="button" onclick="saveCellCommentsModal()" class="px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Comments</button>'}
           </div>
         </div>`);
     }
 
     function addProjectCommentRowInModal(rowId, periodKey) {
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('add comments to past weeks');
+        return;
+      }
       const sel = document.getElementById('cellAddCommentItemSelect');
       if (!sel || !sel.value) return;
       const itemId = sel.value;
@@ -940,6 +954,10 @@
       const db = getActiveDB();
       const periodKey = document.getElementById('cellDetailPeriodKey')?.value;
       if (!periodKey) return;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit comments in past weeks');
+        return;
+      }
 
       const textareas = document.querySelectorAll('.cell-comment-input');
       let updatedCount = 0;
@@ -973,6 +991,10 @@
     }
 
     function stepAllocationInCellModal(rowId, deptId, projId, periodKey, dir) {
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past allocations');
+        return;
+      }
       const db = getActiveDB();
       const dCode = db.departments.find(d => d.id === deptId)?.code || deptId;
       const pCode = db.projects.find(p => p.id === projId)?.code || projId;
@@ -1367,6 +1389,7 @@
               </div>
             </div>
 
+            <div id="mAllocPastLockBanner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>
             <div id="mAllocRecentProjStrip"></div>
             <div id="mAllocPrevContext"></div>
 
@@ -1471,6 +1494,7 @@
             </div>
           </div>
 
+          <div id="mAllocPastLockBanner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>
           <div id="mAllocRecentProjStrip"></div>
           <div id="mAllocPrevContext"></div>
 
@@ -1652,7 +1676,25 @@
       if (cmtLbl) cmtLbl.textContent = isAdminProj ? 'Expected Departmental Issues & Requested Meetings (shown inside cell)' : (isSimplified ? 'Comments / Progress Notes' : 'Cell Comments / Notes (optional, shown inside cell)');
       if (cmtEl) cmtEl.placeholder = isAdminProj ? 'List expected departmental issues, risks, or requested meetings for this period...' : 'Add context, blockers, or key deliverables for this period...';
       if (delBtn) delBtn.textContent = (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? 'Delete Allocation' : (isAdminProj ? 'Remove Note' : 'Remove');
-      if (saveBtn) saveBtn.textContent = isAdminProj ? 'Save Admin Note' : (isSimplified ? 'Save Update' : 'Save');
+      const isPastRO = Boolean(pk && typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit));
+      const pastBanner = document.getElementById('mAllocPastLockBanner');
+      if (pastBanner && pastBanner.classList) pastBanner.classList.toggle('hidden', !isPastRO);
+      ['mAllocValue', 'mAllocComment', 'mAllocRepeat', 'mAllocEndPeriod'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = isPastRO;
+      });
+      document.querySelectorAll('[data-pp-alloc-modal] button[onclick*="stepAllocModalValue"], [data-pp-alloc-modal] button[onclick*="mAllocRepeat"]').forEach(btn => {
+        btn.disabled = isPastRO;
+        if (btn.classList) {
+          btn.classList.toggle('opacity-40', isPastRO);
+          btn.classList.toggle('cursor-not-allowed', isPastRO);
+        }
+      });
+      if (delBtn && delBtn.classList) delBtn.classList.toggle('hidden', isPastRO);
+      if (saveBtn) {
+        if (saveBtn.classList) saveBtn.classList.toggle('hidden', isPastRO);
+        saveBtn.textContent = isAdminProj ? 'Save Admin Note' : (isSimplified ? 'Save Update' : 'Save');
+      }
       if (optSummaryBadge) {
         const rawStr = String(document.getElementById('mAllocValue')?.value ?? '').trim();
         optSummaryBadge.textContent = isAdminProj ? 'Non-FTE' : (rawStr !== '' && !isNaN(rawVal) ? `${rawVal} ${unitShortLabel()}` : 'None');
@@ -1704,6 +1746,10 @@
       const commentTxt = document.getElementById('mAllocComment')?.value || '';
       const repeat = Math.max(1, Math.min(24, parseInt(document.getElementById('mAllocRepeat')?.value, 10) || 1));
       const isSimplified = Boolean(document.querySelector('[data-pp-simplified-modal="1"]'));
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(startPk, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past weeks');
+        return;
+      }
 
       const flushedTask = typeof ppFlushPendingModalTask === 'function'
         ? Boolean(ppFlushPendingModalTask(deptId, projId, startPk))
@@ -1812,6 +1858,10 @@
       const deptId = document.getElementById('mAllocDept').value;
       const projId = document.getElementById('mAllocProj').value;
       const pk = document.getElementById('mAllocPeriod').value;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('delete past allocations or notes');
+        return;
+      }
       if ((ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && typeof ppDeleteWholeProjectAllocation === 'function') {
         ppDeleteWholeProjectAllocation(deptId, projId, pk, { closeModal: true });
         return;
@@ -2075,7 +2125,7 @@
             : (isPastWkCol ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-violet-100 text-violet-900 border border-violet-300');
 
           const newTaskRowHtml = (isPastWkCol && !isAdminUserWc)
-            ? `<div class="text-[10.5px] italic text-slate-400 px-1 py-0.5">Past week &mdash; only Administrators can add or check tasks.</div>`
+            ? `<div class="text-[10.5px] italic text-amber-800 px-1 py-0.5">Past week &mdash; read-only for non-administrators.</div>`
             : `<div class="flex items-center gap-1.5">
                 <input type="text" data-wc-new-task="1" value="${escapeHtml(pendingNewVal)}" maxlength="300"
                   placeholder="+ Add weekly task (Enter or +)..."
@@ -2095,12 +2145,12 @@
                 ${isAdm ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[9.5px] font-bold shrink-0">Non-FTE</span>' : `
                   <label class="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-700 shrink-0">
                     <span>${unitShortLabel()}:</span>
-                    <input type="number" step="0.1" min="0" data-wc-fte="1" data-wc-orig="${escapeHtml(origFteStr)}" value="${escapeHtml(String(fteVal))}" placeholder="0"
-                      class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-center shadow-2xs" />
+                    <input type="number" step="0.1" min="0" data-wc-fte="1" data-wc-orig="${escapeHtml(origFteStr)}" value="${escapeHtml(String(fteVal))}" placeholder="0" ${pastCheckLockedWc ? 'disabled readonly' : ''}
+                      class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 ${pastCheckLockedWc ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white'} text-[11px] font-extrabold text-center shadow-2xs" />
                   </label>`}
               </div>
-              <textarea data-wc-comment="1" data-wc-orig="${escapeHtml(origCmt)}" data-bullet-notes="true" rows="2" placeholder="Comments / progress notes for ${escapeHtml(hdr.title)}..."
-                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/90 bg-white/95 text-xs leading-relaxed">${escapeHtml(cmtVal)}</textarea>
+              <textarea data-wc-comment="1" data-wc-orig="${escapeHtml(origCmt)}" data-bullet-notes="true" rows="2" ${pastCheckLockedWc ? 'disabled readonly' : ''} placeholder="${pastCheckLockedWc ? 'Past week — read-only' : 'Comments / progress notes for ' + escapeHtml(hdr.title) + '...'}"
+                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/90 ${pastCheckLockedWc ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white/95'} text-xs leading-relaxed">${escapeHtml(cmtVal)}</textarea>
               ${(tasksHtml || tracesHtml || queuedHtml) ? `<div class="space-y-1 pt-0.5">${tasksHtml}${queuedHtml}${tracesHtml}</div>` : ''}
               ${newTaskRowHtml}
             </div>`;
@@ -2208,6 +2258,7 @@
         const projId = cell.getAttribute('data-wc-proj');
         const wk = cell.getAttribute('data-wc-wk');
         if (!deptId || !projId || !wk) return;
+        if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(wk, 'week')) return;
         const cellKey = `${deptId}::${projId}::${wk}`;
 
         const cmtEl = cell.querySelector('[data-wc-comment]');
@@ -2569,13 +2620,21 @@
 
       const pks = collectPeriodKeysInRange(startPk, endPk, unit);
       if (pks.length === 0) { showToast('Select a valid start and end period.', 'warning'); return; }
+      const isAdminCap = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      const targetWks = [];
+      pks.forEach(pk => {
+        (unit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+          if (isAdminCap || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+        });
+      });
+      if (targetWks.length === 0) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+        return;
+      }
 
       const dept = db.departments.find(d => d.id === deptId);
       pushUndoState(`Update ${dept?.name || deptId} capacity`);
-      pks.forEach(pk => {
-        const wks = unit === 'month' ? getWeeksInMonth(pk) : [pk];
-        wks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
-      });
+      targetWks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
 
       const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
       recordChange('Capacity', `${dept?.name || deptId} capacity set to ${val} FTE (${spanTxt})`, {
@@ -2596,6 +2655,17 @@
       const endPk = document.getElementById('mCapEnd').value || startPk;
       const pks = collectPeriodKeysInRange(startPk, endPk, unit);
       if (pks.length === 0) return;
+      const isAdminCapRst = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      const targetWks = [];
+      pks.forEach(pk => {
+        (unit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+          if (isAdminCapRst || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+        });
+      });
+      if (targetWks.length === 0) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+        return;
+      }
 
       const dept = db.departments.find(d => d.id === deptId);
       const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
@@ -2605,10 +2675,7 @@
         'Reset Range',
         () => {
           pushUndoState(`Reset ${dept?.name || deptId} capacity`);
-          pks.forEach(pk => {
-            const wks = unit === 'month' ? getWeeksInMonth(pk) : [pk];
-            wks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
-          });
+          targetWks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
           recordChange('Capacity', `Reset ${dept?.name || deptId} capacity override (${spanTxt}) back to default`, {
             entity: dept ? `[${dept.code}] ${dept.name}` : deptId,
             details: [{ field: 'Capacity Override', before: spanTxt, after: `Default (${dept?.defaultCapacity ?? ''} FTE)` }],

@@ -2208,6 +2208,10 @@
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db) return;
     const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'week';
+    if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, timeUnit)) {
+      if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('delete past allocations, notes, or tasks');
+      return false;
+    }
     const isMonth = timeUnit === 'month' || /^\d{4}-\d{2}$/.test(String(periodKey));
     const weekKeys = isMonth
       ? (typeof getWeeksInMonth === 'function' ? getWeeksInMonth(periodKey) : [])

@@ -19550,7 +19550,7 @@ test('User Manual & What\'s New document Merge Back rationale and all recent v10
         && sync.includes('Single-file portability / handoff')
         && sync.includes('Eliminating tiny / nearly empty shards')
         && sync.includes('resurrecting'),
-      hasRecentManual: roadmap.includes('Past-week task rules')
+      hasRecentManual: roadmap.includes('Past-week read-only rules')
         && roadmap.includes('viewport-clamped')
         && projects.includes('Side-by-Side')
         && health.includes('Unloaded period data')
@@ -19571,7 +19571,7 @@ test('User Manual & What\'s New document Merge Back rationale and all recent v10
         && wn.includes('Clear remembered')
         && wn.includes('Department badge')
         && wn.includes('viewport-clamped')
-        && wn.includes('Admin-only')
+        && wn.includes('read-only past-week lockdown')
         && wn.includes('smoke-headless-chrome.mjs'),
       singleMentionsOk: count(wn, /Product Breakdown Structure \\(PBS\\)/g) === 1
         && count(wn, /MS Project XML Milestone Import/g) === 1
@@ -19585,6 +19585,247 @@ test('User Manual & What\'s New document Merge Back rationale and all recent v10
   assert.equal(out.hasCoreManual, true, 'User Manual retains core required section phrases');
   assert.equal(out.hasWhatsNewUpdates, true, 'What\'s New documents all recent v10.4 updates');
   assert.equal(out.singleMentionsOk, true, 'What\'s New preserves single-mention guarded strings');
+});
+
+test('Complete past-week read-only lockdown for non-admins (tasks, notes, allocations, capacity, modals, matrix, power tools) with full Admin access', () => {
+  const out = vm.runInContext(`(() => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevAxis = ui.axis;
+    const prevUnit = ui.timeUnit;
+    const prevStart = ui.startWeek;
+    const prevHorizon = ui.horizon;
+    const prevFilterDept = ui.filterDept;
+    const prevFilterProj = ui.filterProj;
+    const prevSearch = ui.searchQuery;
+    const prevWops = ui.weeklyOpsFocusMode;
+    const prevFac = ui.weeklyFacilitatorMode;
+    const prevAtRisk = ui.filterAtRiskOnly;
+    const prevHideEmpty = ui.hideEmptyRows;
+    const prevPresent = ui.presentMode;
+    const prevGetById = document.getElementById;
+    try {
+      ui.demoMode = false;
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.horizon = 4;
+      ui.filterDept = 'all';
+      ui.filterProj = 'all';
+      ui.searchQuery = '';
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = false;
+      ui.filterAtRiskOnly = false;
+      ui.hideEmptyRows = false;
+      ui.presentMode = false;
+      const curWk = getCurrentWeekKey();
+      const pastWk = addWeeksToWeekKey(curWk, -2);
+      const nextWk = addWeeksToWeekKey(curWk, 1);
+      ui.startWeek = pastWk;
+
+      const curMonth = getWeekOwningMonth(curWk);
+      const monthWks = getWeeksInMonth(curMonth);
+      const pastMonthWk = monthWks.find(w => w < curWk) || null;
+
+      const db = createSampleDemoDB();
+      db.departments = [{ id: 'd_ro', code: 'ENG', name: 'Engineering', color: '#0d9488', defaultCapacity: 2 }];
+      db.projects = [{ id: 'p_ro', code: 'PRJ', name: 'Alpha', color: '#6366f1', status: 'Active', tentative: false, archived: false, isAdmin: false }];
+      db.allocations = {
+        [\`d_ro::p_ro::\${pastWk}\`]: 1.25,
+        [\`d_ro::p_ro::\${curWk}\`]: 0.5,
+      };
+      if (pastMonthWk) db.allocations[\`d_ro::p_ro::\${pastMonthWk}\`] = 0.75;
+      db.comments = { [getCommentKey('d_ro', 'p_ro', pastWk)]: 'Locked past note' };
+      db.capacityOverrides = { [\`d_ro::\${pastWk}\`]: 3.5 };
+      db.allocationTasks = [
+        { id: 'ro_t1', deptId: 'd_ro', projectId: 'p_ro', originWeek: pastWk, currentWeek: pastWk, text: 'Immutable task', done: true, doneWeek: pastWk, dropped: false, blocked: false, rollCount: 0, owner: 'AL' },
+        { id: 'ro_t2', deptId: 'd_ro', projectId: 'p_ro', originWeek: pastWk, currentWeek: curWk, text: 'Rolled missed task', done: false, dropped: false, blocked: false, rollCount: 2 },
+      ];
+      liveDB = db;
+
+      const makeMockEl = () => ({
+        innerHTML: '', value: '', className: '', scrollLeft: 0, clientWidth: 1200,
+        style: { setProperty() {} },
+        classList: {
+          _s: new Set(),
+          add(c) { this._s.add(c); },
+          remove(c) { this._s.delete(c); },
+          contains(c) { return this._s.has(c); },
+          toggle(c, f) {
+            if (f === undefined) { if (this._s.has(c)) this._s.delete(c); else this._s.add(c); }
+            else if (f) this._s.add(c); else this._s.delete(c);
+          },
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        focus() {}, setAttribute() {}, getAttribute: () => null,
+        addEventListener() {}, removeEventListener() {},
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 400, bottom: 400 }),
+      });
+      const mockEls = {
+        matrixWrapper: makeMockEl(),
+        modalOverlay: makeMockEl(),
+        modalCard: makeMockEl(),
+      };
+      document.getElementById = (id) => mockEls[id] || prevGetById.call(document, id);
+
+      // Sign in as NON-ADMIN with broad tab permissions
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_ro_std', name: 'NonAdmin', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, projects: true, health: true, data: true, sync: false }, finance: false },
+      });
+
+      // 1. Data layer: setAllocationForPeriod & partial-past month
+      const allocBlocked = setAllocationForPeriod('d_ro', 'p_ro', pastWk, 'week', 2.0, db) === false
+        && db.allocations[\`d_ro::p_ro::\${pastWk}\`] === 1.25;
+      let partialMonthOk = true;
+      if (pastMonthWk) {
+        const resM = setAllocationForPeriod('d_ro', 'p_ro', curMonth, 'month', 1.5, db);
+        partialMonthOk = resM === true
+          && db.allocations[\`d_ro::p_ro::\${pastMonthWk}\`] === 0.75
+          && db.allocations[\`d_ro::p_ro::\${curWk}\`] === 1.5;
+      }
+
+      // 2. Comments & notes
+      const cmtBlocked = setCellProjectComment('d_ro', 'p_ro', pastWk, 'Hacked note', db) === false
+        && db.comments[getCommentKey('d_ro', 'p_ro', pastWk)] === 'Locked past note';
+      if (typeof ppSaveInlineCellNote === 'function') {
+        ppSaveInlineCellNote('d_ro', 'p_ro', pastWk, 'Inline hacked');
+      }
+      const inlineNoteBlocked = db.comments[getCommentKey('d_ro', 'p_ro', pastWk)] === 'Locked past note';
+
+      // 3. Task mutations
+      const tAdd = ppAddAllocationTask('d_ro', 'p_ro', pastWk, 'Nope', 'week');
+      const tTog = ppToggleAllocationTask('ro_t1');
+      const tMissed = ppAdminCheckMissedTask('ro_t2', pastWk);
+      const tTxt = typeof ppUpdateAllocationTaskText === 'function' ? ppUpdateAllocationTaskText('ro_t1', 'Changed') : null;
+      const tMeta = typeof ppUpdateAllocationTaskMeta === 'function' ? ppUpdateAllocationTaskMeta('ro_t1', { blocked: true, owner: 'ZZ' }) : null;
+      const tDrop = typeof ppToggleDropAllocationTask === 'function' ? ppToggleDropAllocationTask('ro_t1') : null;
+      const tDel = typeof ppDeleteAllocationTask === 'function' ? ppDeleteAllocationTask('ro_t1') : null;
+      const tObj = db.allocationTasks.find(t => t.id === 'ro_t1');
+      if (typeof ppMoveOrCopyCellTasks === 'function') {
+        ppMoveOrCopyCellTasks('d_ro', 'p_ro', pastWk, 'd_ro', 'p_ro', curWk, 'week', false, db);
+      }
+      const tMoveBlocked = Boolean(tObj && tObj.currentWeek === pastWk);
+      const tasksAllBlocked = tAdd === null && tTog === null && tMissed === null
+        && (tTxt === null || tTxt === false) && (tMeta === null || tMeta === false)
+        && (tDrop === null || tDrop === false) && (tDel === null || tDel === false)
+        && tMoveBlocked
+        && tObj && tObj.text === 'Immutable task' && tObj.done === true && tObj.currentWeek === pastWk && tObj.dropped === false && tObj.blocked === false && tObj.owner === 'AL';
+
+      // 4. Matrix action handlers
+      const qaRes = ppQuickInlineAllocate('d_ro', 'p_ro', pastWk, 3);
+      quickStepAllocation(null, 'd_ro', 'p_ro', pastWk, 1);
+      const delWholeRes = typeof ppDeleteWholeProjectAllocation === 'function'
+        ? ppDeleteWholeProjectAllocation('d_ro', 'p_ro', pastWk)
+        : false;
+      const matrixActionsBlocked = qaRes && qaRes.ok === false && qaRes.reason === 'past_week_readonly'
+        && delWholeRes === false
+        && db.allocations[\`d_ro::p_ro::\${pastWk}\`] === 1.25
+        && db.comments[getCommentKey('d_ro', 'p_ro', pastWk)] === 'Locked past note'
+        && Boolean(db.allocationTasks.find(t => t.id === 'ro_t1'));
+
+      // 5. Modals & Power tools
+      mockEls.mAllocDept = { value: 'd_ro' };
+      mockEls.mAllocProj = { value: 'p_ro' };
+      mockEls.mAllocPeriod = { value: pastWk };
+      mockEls.mAllocValue = { value: '4' };
+      mockEls.mAllocComment = { value: 'Modal hack' };
+      mockEls.mAllocRepeat = { value: '1' };
+      saveAllocationModal();
+      mockEls.cellDetailPeriodKey = { value: pastWk };
+      saveCellCommentsModal();
+      mockEls.mCapDept = { value: 'd_ro' };
+      mockEls.mCapUnit = { value: 'week' };
+      mockEls.mCapStart = { value: pastWk };
+      mockEls.mCapEnd = { value: pastWk };
+      mockEls.mCapValue = { value: '9' };
+      saveCapacityModal();
+      resetCapacityOverrideSpan('d_ro', pastWk, pastWk);
+      applyHolidayFactor(['d_ro'], pastWk, 1, 'week', 50, db);
+      clearPeriodAllocations(pastWk);
+      applyBottleneckTrim('d_ro', pastWk);
+      const pulledNonAdmin = typeof ppPullGanttTasksIntoWeeklyOps === 'function'
+        ? ppPullGanttTasksIntoWeeklyOps('d_ro', 'p_ro', pastWk)
+        : 0;
+      const powerToolsBlocked = db.allocations[\`d_ro::p_ro::\${pastWk}\`] === 1.25
+        && db.comments[getCommentKey('d_ro', 'p_ro', pastWk)] === 'Locked past note'
+        && db.capacityOverrides[\`d_ro::\${pastWk}\`] === 3.5
+        && pulledNonAdmin === 0;
+
+      // 6. Rendered desktop matrix shows Past badge and strips past-column edit controls
+      renderMatrix();
+      const mHtml = String(mockEls.matrixWrapper.innerHTML || '');
+      const hasPastBadge = mHtml.includes('&#128274; Past') || mHtml.includes('Past</span>');
+      const noPastQuickAlloc = !mHtml.includes(\`data-pp-quick-alloc-slot="department::d_ro::\${pastWk}"\`);
+      const noPastDelBtn = !mHtml.includes(\`ppDeleteWholeProjectAllocation('d_ro', 'p_ro', '\${pastWk}')\`);
+      const noPastDrag = !mHtml.includes(\`draggable="true"\\n                    data-drag-type="alloc" data-drag-dept="d_ro" data-drag-proj="p_ro" data-drag-period="\${pastWk}"\`);
+      const hasCurrentQuickAlloc = mHtml.includes(\`data-pp-quick-alloc-slot="department::d_ro::\${curWk}"\`);
+
+      // 7. Rendered read-only cell detail & allocation modals
+      openCellDetailModal('d_ro', pastWk);
+      const cellModalHtml = String(mockEls.modalCard.innerHTML || '');
+      const cellModalRO = cellModalHtml.includes('id="mCellPastLockBanner"')
+        && cellModalHtml.includes('disabled readonly')
+        && !cellModalHtml.includes('onclick="saveCellCommentsModal()"');
+
+      // 8. Admin retains full edit access on past weeks
+      auth.ppApplyAuthenticatedSession('open');
+      const adminAllocOk = setAllocationForPeriod('d_ro', 'p_ro', pastWk, 'week', 2.0, db) === true
+        && db.allocations[\`d_ro::p_ro::\${pastWk}\`] === 2.0;
+      const adminCmtOk = setCellProjectComment('d_ro', 'p_ro', pastWk, 'Admin updated note', db) === true
+        && db.comments[getCommentKey('d_ro', 'p_ro', pastWk)] === 'Admin updated note';
+      const adminCapOk = (() => {
+        saveCapacityModal();
+        return db.capacityOverrides[\`d_ro::\${pastWk}\`] === 9;
+      })();
+      const adminTaskOk = Boolean(ppAddAllocationTask('d_ro', 'p_ro', pastWk, 'Admin task', 'week'))
+        && Boolean(ppAdminCheckMissedTask('ro_t2', pastWk))
+        && db.allocationTasks.find(t => t.id === 'ro_t2').done === true;
+
+      return {
+        allocBlocked, partialMonthOk, cmtBlocked, inlineNoteBlocked, tasksAllBlocked,
+        matrixActionsBlocked, powerToolsBlocked, hasPastBadge, noPastQuickAlloc,
+        noPastDelBtn, noPastDrag, hasCurrentQuickAlloc, cellModalRO,
+        adminAllocOk, adminCmtOk, adminCapOk, adminTaskOk,
+      };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevUnit;
+      ui.startWeek = prevStart;
+      ui.horizon = prevHorizon;
+      ui.filterDept = prevFilterDept;
+      ui.filterProj = prevFilterProj;
+      ui.searchQuery = prevSearch;
+      ui.weeklyOpsFocusMode = prevWops;
+      ui.weeklyFacilitatorMode = prevFac;
+      ui.filterAtRiskOnly = prevAtRisk;
+      ui.hideEmptyRows = prevHideEmpty;
+      ui.presentMode = prevPresent;
+      document.getElementById = prevGetById;
+      if (auth) auth.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(out.allocBlocked, true, 'Non-admin cannot edit past week allocation via setAllocationForPeriod');
+  assert.equal(out.partialMonthOk, true, 'Partial-past current month preserves past weeks while allowing current/future edits');
+  assert.equal(out.cmtBlocked, true, 'Non-admin cannot edit past week comment via setCellProjectComment');
+  assert.equal(out.inlineNoteBlocked, true, 'Non-admin cannot edit past week inline note');
+  assert.equal(out.tasksAllBlocked, true, 'Non-admin cannot add/toggle/edit/meta/drop/delete/move past week tasks');
+  assert.equal(out.matrixActionsBlocked, true, 'Non-admin blocked from quick alloc, quick step, and delete whole allocation on past week');
+  assert.equal(out.powerToolsBlocked, true, 'Non-admin blocked from modals, capacity overrides, holiday factor, clear, trim, and Gantt pull on past week');
+  assert.equal(out.hasPastBadge, true, 'Desktop matrix shows Past lock badge on past column');
+  assert.equal(out.noPastQuickAlloc, true, 'Desktop matrix hides + Quick Alloc in past column for non-admin');
+  assert.equal(out.noPastDelBtn, true, 'Desktop matrix hides delete pillbox in past column for non-admin');
+  assert.equal(out.noPastDrag, true, 'Desktop matrix disables draggable on past cards for non-admin');
+  assert.equal(out.hasCurrentQuickAlloc, true, 'Desktop matrix still allows + Quick Alloc in current week for non-admin');
+  assert.equal(out.cellModalRO, true, 'Cell detail modal opens read-only with banner and no Save button on past week');
+  assert.equal(out.adminAllocOk, true, 'Admin can edit past week allocations');
+  assert.equal(out.adminCmtOk, true, 'Admin can edit past week comments');
+  assert.equal(out.adminCapOk, true, 'Admin can edit past week capacity overrides');
+  assert.equal(out.adminTaskOk, true, 'Admin can add past tasks and check missed task traces');
 });
 
 let passed = 0;

@@ -185,9 +185,15 @@
     }
     const fteVal = Math.max(0.05, Math.min(20, Number(defaultFte) || 0.5));
     const db = getDb();
-    const { uncovered } = ppAnalyzeGanttRoadmapGaps(db, projectIdOpt);
+    const { uncovered: allUncovered } = ppAnalyzeGanttRoadmapGaps(db, projectIdOpt);
+    const isAdminSeed = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+    const uncovered = isAdminSeed ? allUncovered : allUncovered.filter(slot => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(slot.weekKey)));
     if (uncovered.length === 0) {
-      toast('All scheduled Gantt department-weeks already have Roadmap FTE allocated.', 'info');
+      if (allUncovered.length > 0 && typeof ppNotifyPastPeriodReadOnly === 'function') {
+        ppNotifyPastPeriodReadOnly('seed allocations in past weeks');
+      } else {
+        toast('All scheduled Gantt department-weeks already have Roadmap FTE allocated.', 'info');
+      }
       return 0;
     }
     if (typeof pushUndoState === 'function') pushUndoState(`Seed ${uncovered.length} week(s) from Gantt`);
@@ -330,6 +336,10 @@
     const targetWk = typeof ppResolveTaskWeekForPeriod === 'function'
       ? ppResolveTaskWeekForPeriod(periodKey, typeof ui !== 'undefined' ? ui.timeUnit : 'week')
       : String(periodKey || '');
+    if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(targetWk, 'week')) {
+      if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('pull tasks into past weeks');
+      return 0;
+    }
     const matches = ppFindActiveGanttTasksForCell(deptId, projectId, targetWk, db);
     if (matches.length === 0) {
       toast('No additional active Gantt tasks overlap this week.', 'info');

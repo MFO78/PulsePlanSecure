@@ -727,8 +727,13 @@
       }
       const db = getActiveDB();
       const dept = db.departments.find(d => d.id === deptId);
-      const wks = enumerateIsoWeekSpan(startWk, endWk).filter(wk => Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, `${deptId}::${wk}`));
-      if (wks.length === 0) return;
+      const isAdminRst = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      const wksAll = enumerateIsoWeekSpan(startWk, endWk).filter(wk => Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, `${deptId}::${wk}`));
+      const wks = isAdminRst ? wksAll : wksAll.filter(wk => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk)));
+      if (wks.length === 0) {
+        if (wksAll.length > 0 && typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+        return;
+      }
       const baseFte = Number(dept?.defaultCapacity) || 0;
       const spanTxt = `${startWk}${endWk !== startWk ? ' → ' + endWk : ''}`;
       pushUndoState(`Reset ${dept?.code || deptId} capacity override (${startWk})`);
@@ -769,8 +774,13 @@
         return;
       }
       const db = getActiveDB();
-      const wks = enumerateIsoWeekSpan(startWk, endWk);
-      if (wks.length === 0) return;
+      const isAdminGrp = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      const wksAll = enumerateIsoWeekSpan(startWk, endWk);
+      const wks = isAdminGrp ? wksAll : wksAll.filter(wk => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk)));
+      if (wks.length === 0) {
+        if (wksAll.length > 0 && typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+        return;
+      }
       const targetIdSet = deptIdsCsv ? new Set(String(deptIdsCsv).split(',').filter(Boolean)) : null;
       const targetDepts = targetIdSet
         ? (db.departments || []).filter(d => targetIdSet.has(d.id))

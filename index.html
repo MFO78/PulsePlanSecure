@@ -96,6 +96,7 @@ img, video { max-width: 100%; height: auto; }
 .bg-sky-600 { background-color: #0284c7; }
 .bg-slate-100 { background-color: #f1f5f9; }
 .bg-slate-100\/70 { background-color: rgba(241, 245, 249, 0.7); }
+.bg-slate-100\/90 { background-color: rgba(241, 245, 249, 0.9); }
 .bg-slate-200 { background-color: #e2e8f0; }
 .bg-slate-200\/60 { background-color: rgba(226, 232, 240, 0.6); }
 .bg-slate-200\/70 { background-color: rgba(226, 232, 240, 0.7); }
@@ -314,6 +315,7 @@ img, video { max-width: 100%; height: auto; }
 .min-w-\[90px\] { min-width: 90px; }
 .opacity-0 { opacity: 0; }
 .opacity-100 { opacity: 1; }
+.opacity-40 { opacity: 0.4; }
 .opacity-50 { opacity: 0.5; }
 .opacity-60 { opacity: 0.6; }
 .opacity-65 { opacity: 0.65; }
@@ -10323,14 +10325,50 @@ const avgFte = weeks.length ? sum / weeks.length : 0;
 const isUneven = timeUnit === 'month' && vals.some(v => Math.abs(v - vals[0]) > 0.001);
 return { avgFte, hasData, isUneven, weeks };
 }
+function ppIsAdminForPastLock() {
+return typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+}
+function ppIsPastWeekKey(weekKey, todayWeek) {
+const wk = String(weekKey || '').trim();
+if (!/^\d{4}-W\d{2}$/.test(wk)) return false;
+const nowWk = String(todayWeek || (typeof getCurrentWeekKey === 'function' ? getCurrentWeekKey() : '') || '').trim();
+return Boolean(nowWk && /^\d{4}-W\d{2}$/.test(nowWk) && wk < nowWk);
+}
+function ppIsPastPeriod(periodKey, timeUnit = 'week', todayWeek) {
+const pk = String(periodKey || '').trim();
+if (!pk) return false;
+if (timeUnit === 'month' || /^\d{4}-\d{2}$/.test(pk)) {
+const wks = typeof getWeeksInMonth === 'function' ? getWeeksInMonth(pk) : [];
+return wks.length > 0 && wks.every(w => ppIsPastWeekKey(w, todayWeek));
+}
+return ppIsPastWeekKey(pk, todayWeek);
+}
+function ppIsPastPeriodReadOnly(periodKey, timeUnit = 'week', todayWeek) {
+return !ppIsAdminForPastLock() && ppIsPastPeriod(periodKey, timeUnit, todayWeek);
+}
+function ppNotifyPastPeriodReadOnly(actionLabel = 'edit past weeks') {
+if (typeof showToast === 'function') {
+showToast(`Past weeks are read-only — only Administrators can ${actionLabel}.`, 'warning');
+}
+}
+globalThis.ppIsAdminForPastLock = ppIsAdminForPastLock;
+globalThis.ppIsPastWeekKey = ppIsPastWeekKey;
+globalThis.ppIsPastPeriod = ppIsPastPeriod;
+globalThis.ppIsPastPeriodReadOnly = ppIsPastPeriodReadOnly;
+globalThis.ppNotifyPastPeriodReadOnly = ppNotifyPastPeriodReadOnly;
 function setAllocationForPeriod(deptId, projId, periodKey, timeUnit, fteVal, db = getActiveDB()) {
-const weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
+let weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
+if (!ppIsAdminForPastLock()) {
+weeks = weeks.filter(wk => !ppIsPastWeekKey(wk));
+if (weeks.length === 0) return false;
+}
 const cleanFte = Math.max(0, Math.round(fteVal * 1000) / 1000);
 weeks.forEach(wk => {
 const key = `${deptId}::${projId}::${wk}`;
 if (cleanFte <= 0.0001) delete db.allocations[key];
 else db.allocations[key] = cleanFte;
 });
+return true;
 }
 function getDeptCapacityForPeriod(deptId, periodKey, timeUnit, db = getActiveDB(), overrideMap = null) {
 const dept = db.departments.find(d => d.id === deptId);
@@ -10425,6 +10463,8 @@ monthNote = pick(owningMonth);
 return { direct, weekEntries, monthNote, hasAny: Boolean(direct || weekEntries.length > 0) };
 }
 function setCellProjectComment(deptId, projId, periodKey, text, db = getActiveDB()) {
+const unit = /^\d{4}-\d{2}$/.test(String(periodKey || '')) ? 'month' : 'week';
+if (ppIsPastPeriodReadOnly(periodKey, unit)) return false;
 if (!db.comments) db.comments = {};
 const key = getCommentKey(deptId, projId, periodKey);
 const trimmed = String(text || '').trim();
@@ -10433,6 +10473,7 @@ else {
 db.comments[key] = trimmed;
 if (deptId && typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
 }
+return true;
 }
 function getCellTotalCommentCount(rowId, periodKey, axis, timeUnit, db = getActiveDB()) {
 let count = 0;
@@ -11491,6 +11532,8 @@ return `<div class="${mobNoteCls} rounded-lg space-y-0.5 break-words${directWrap
 }
 return `<div class="accent-card-comment ${mobNoteCls} rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 space-y-0.5 break-words${directWrapCls}" onclick="event.stopPropagation()">${parts.join('')}</div>`;
 };
+const isMobPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(selectedPk, ui.timeUnit);
+const isMobCellRO = ui.presentMode || isMobPastLocked;
 const accordionCardsHtml = rows.map((row, rowIdx) => {
 const isOpen = !collapsedSet.has(row.id);
 if (ui.axis === 'department') {
@@ -11517,8 +11560,8 @@ const spotCls = spotlightId ? (spotlightId === p.id ? 'spotlight-active' : 'spot
 const tentCls = p.tentative ? (useColorFill ? 'tentative-card-filled' : 'tentative-card') : '';
 const isAdminProj = isNonFteProject(p);
 if (isAdminProj && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
-const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: ui.presentMode });
-const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
+const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: isMobCellRO });
+const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, null, isMobCellRO, false) : '';
 return `
 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0 ${spotCls}"
 style="--admin-accent:${p.color}; --accent-w:5px;">
@@ -11532,8 +11575,10 @@ style="--admin-accent:${p.color}; --accent-w:5px;">
 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
 <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
 <div class="flex items-center gap-1.5 shrink-0">
-<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                      ${isMobPastLocked
+? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+: `<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
 </div>
 </div>
                   ${adminCmtHtml}${adminTasksHtml}
@@ -11543,8 +11588,8 @@ const resolvedStyle = resolveCardStyle(a.hasData ? a.avgFte : 0, capFte, p.color
 const { fillHex, tier3, showIdentityDot } = resolvedStyle;
 const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
 const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: ui.presentMode });
-const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
+const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: selectedPk, isLocked: isMobCellRO });
+const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(row.id, p.id, selectedPk, cellTasks, filledTheme, isMobCellRO, false) : '';
 const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminProj ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
 const tierBadge = tier3
 ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};" aria-label="${escapeHtml(tier3.ariaLabel)}">${tier3.symbol}</span>`
@@ -11578,21 +11623,24 @@ style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${
 </button>
 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5" style="border-top: 1px solid ${filledTheme.commentBorder};">
 <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                      ${a.hasData ? `
-<button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
+                      ${a.hasData ? (isMobCellRO
+? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${valStr}</span>`
+: `<button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
 class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
 <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
 <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
-class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
-                      ` : (!isAdminProj && !ui.presentMode
+class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`)
+: (!isAdminProj && !isMobCellRO
 ? `<span onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums cursor-text hover:underline" style="background-color:${filledTheme.chipBg};">${formatValue(0)}</span>
 <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
 class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`
 : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`)}
 </div>
 <div class="flex items-center gap-1.5 shrink-0">
-<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                      ${isMobPastLocked
+? `<span class="px-2 py-1 rounded-lg text-[10px] font-bold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&#128274; Past</span>`
+: `<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>`}
 </div>
 </div>
                   ${cmtHtml}${tasksHtml}
@@ -11611,27 +11659,30 @@ style="--accent-color:${p.color}; --accent-w:5px; border-left: 5px solid ${p.col
 </button>
 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
 <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                    ${a.hasData ? `
-<button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
+                    ${a.hasData ? (isMobCellRO
+? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-slate-100 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>`
+: `<button type="button" aria-label="Decrease ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', -1)"
 class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
 <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
 <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
-class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
-                    ` : (!isAdminProj && !ui.presentMode
+class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`)
+: (!isAdminProj && !isMobCellRO
 ? `<span onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-center text-xs font-extrabold tabular-nums cursor-text hover:underline">${formatValue(0)}</span>
 <button type="button" aria-label="Increase ${escapeHtml(p.name)}" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${selectedPk}', 1)"
 class="w-9 h-8 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`
 : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`)}
 </div>
 <div class="flex items-center gap-1.5 shrink-0">
-<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
-class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    ${isMobPastLocked
+? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+: `<button type="button" aria-label="More actions for ${escapeHtml(p.name)}" onclick="openMobileCardActionSheet('${row.id}', '${p.id}', '${selectedPk}')"
+class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
 </div>
 </div>
                 ${cmtHtml}${tasksHtml}
 </div>`;
 }).join('');
-const mobileFixBtn = pct > overT
+const mobileFixBtn = (!isMobCellRO && pct > overT)
 ? `<button type="button" onclick="openBottleneckResolverModal('${row.id}', '${selectedPk}')"
 class="w-full min-h-[38px] rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold flex items-center justify-center gap-1.5">&#9888; Resolve Overallocation (${pct}%)</button>`
 : '';
@@ -11664,7 +11715,12 @@ class="bg-white rounded-2xl border ${borderHighlight} shadow-xs overflow-hidden 
 <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${mobileFixBtn}
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No allocations in this period.</p>'}
-<div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+                ${isMobPastLocked
+? `<div class="pt-1">
+<button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+class="w-full min-h-[40px] px-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold truncate">&#128274; View Notes &amp; Tasks (Read-Only)</button>
+</div>`
+: `<div data-pp-quick-alloc-slot="department::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
 <div class="grid grid-cols-3 gap-1.5">
 <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${selectedPk}', event)"
 class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
@@ -11673,7 +11729,7 @@ class="min-h-[40px] px-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700
 <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
 class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
 </div>
-</div>
+</div>`}
 </div>
 </details>`;
 } else {
@@ -11696,8 +11752,8 @@ if (typeof ppMatchesTaskFilter === 'function' && !ppMatchesTaskFilter(cellTasks)
 const taskHay = cellTasks.map(t => t.text).join(' ');
 if (searchQ && !(`${d.name} ${d.code} ${row.name} ${row.code} ${cmtObj.direct || ''} ${taskHay}`).toLowerCase().includes(searchQ)) return '';
 if (isAdminRow && !a.hasData && (cmtObj.hasAny || cellTasks.length > 0)) {
-const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: ui.presentMode });
-const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, ui.presentMode, false) : '';
+const adminCmtHtml = renderMobileCommentBlock(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: isMobCellRO });
+const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, null, isMobCellRO, false) : '';
 return `
 <div class="admin-hashed-card rounded-xl p-3 shadow-2xs space-y-2 min-w-0"
 style="--admin-accent:${d.color}; --accent-w:5px;">
@@ -11708,8 +11764,10 @@ style="--admin-accent:${d.color}; --accent-w:5px;">
 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
 <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">&#9998; Admin &middot; Non-FTE</span>
 <div class="flex items-center gap-1.5 shrink-0">
-<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                      ${isMobPastLocked
+? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+: `<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
 </div>
 </div>
                   ${adminCmtHtml}${adminTasksHtml}
@@ -11719,8 +11777,8 @@ const deptCap = getDeptCapacityForPeriod(d.id, selectedPk, ui.timeUnit, db).avgF
 const { fillHex, tier3, showIdentityDot } = resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
 const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
 const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: ui.presentMode });
-const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, ui.presentMode, false) : '';
+const cmtHtml = renderMobileCommentBlock(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: selectedPk, isLocked: isMobCellRO });
+const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function' ? ppRenderInlineCellTasksHtml(d.id, row.id, selectedPk, cellTasks, filledTheme, isMobCellRO, false) : '';
 const valStr = a.hasData ? formatValue(fteToDisplayValue(a.avgFte, selectedPk, ui.timeUnit)) : (isAdminRow ? 'Admin' : (cellTasks.length ? '0 FTE' : 'Note'));
 const noteOnlyLabel = isAdminRow ? 'Admin &middot; Non-FTE' : (cellTasks.length && !cmtObj.hasAny ? 'Tasks &middot; 0 FTE' : 'Note Only');
 const tierBadge = tier3
@@ -11740,21 +11798,24 @@ style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${
 </button>
 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5" style="border-top: 1px solid ${filledTheme.commentBorder};">
 <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                      ${a.hasData ? `
-<button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
+                      ${a.hasData ? (isMobCellRO
+? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${valStr}</span>`
+: `<button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
 class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>
 <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold tabular-nums">${valStr}</span>
 <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
-class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>
-                      ` : (!isAdminRow && !ui.presentMode
+class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`)
+: (!isAdminRow && !isMobCellRO
 ? `<span onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg text-center text-xs font-extrabold tabular-nums cursor-text hover:underline" style="background-color:${filledTheme.chipBg};">${formatValue(0)}</span>
 <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
 class="w-9 h-8 rounded-lg font-extrabold text-base flex items-center justify-center shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>`
 : `<span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color:${filledTheme.chipBg};">${noteOnlyLabel}</span>`)}
 </div>
 <div class="flex items-center gap-1.5 shrink-0">
-<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>
+                      ${isMobPastLocked
+? `<span class="px-2 py-1 rounded-lg text-[10px] font-bold shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&#128274; Past</span>`
+: `<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+class="h-8 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">Actions &#8943;</button>`}
 </div>
 </div>
                   ${cmtHtml}${tasksHtml}
@@ -11769,21 +11830,24 @@ style="--accent-color:${d.color}; --accent-w:5px; border-left: 5px solid ${d.col
 </button>
 <div class="pp-mcard-controls flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
 <div class="pp-mcard-stepper flex items-center gap-1.5 min-w-0">
-                    ${a.hasData ? `
-<button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
+                    ${a.hasData ? (isMobCellRO
+? `<span class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-slate-100 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>`
+: `<button type="button" aria-label="Decrease ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', -1)"
 class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">&minus;</button>
 <span class="pp-stepper-val min-w-0 px-1 text-center text-xs font-extrabold text-slate-900 tabular-nums">${valStr}</span>
 <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
-class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>
-                    ` : (!isAdminRow && !ui.presentMode
+class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`)
+: (!isAdminRow && !isMobCellRO
 ? `<span onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${selectedPk}')" title="Click to quick-edit effort inline" class="pp-stepper-val min-w-0 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-center text-xs font-extrabold tabular-nums cursor-text hover:underline">${formatValue(0)}</span>
 <button type="button" aria-label="Increase ${escapeHtml(d.name)}" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${selectedPk}', 1)"
 class="w-9 h-8 rounded-lg bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">+</button>`
 : `<span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">${noteOnlyLabel}</span>`)}
 </div>
 <div class="flex items-center gap-1.5 shrink-0">
-<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
-class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>
+                    ${isMobPastLocked
+? '<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">&#128274; Past</span>'
+: `<button type="button" aria-label="More actions for ${escapeHtml(d.name)}" onclick="openMobileCardActionSheet('${d.id}', '${row.id}', '${selectedPk}')"
+class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1 shrink-0">Actions &#8943;</button>`}
 </div>
 </div>
                 ${cmtHtml}${tasksHtml}
@@ -11802,7 +11866,7 @@ const mobileAdminDividerHtml = isFirstAdminMobileDivider
 : '';
 const mobileProjSwatchHtml = isAdminRow
 ? `<span class="w-2.5 h-9 rounded-full shrink-0 admin-hashed-swatch" style="--admin-accent:${row.color}" aria-hidden="true"></span>`
-: `<span class="w-2 h-9 rounded-full shrink-0" style="background:${row.color}" aria-hidden="true"></span>`;
+: `<span class="w-2.5 h-9 rounded-full shrink-0" style="background:${row.color}" aria-hidden="true"></span>`;
 return `
             ${mobileAdminDividerHtml}
 <details ${isOpen ? 'open' : ''} ontoggle="onMobileAccordionToggle('${row.id}', this.open)"
@@ -11832,14 +11896,19 @@ class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden mi
 <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
                 ${itemsHtml || '<p class="text-xs text-slate-400 text-center py-2">No departments assigned in this period.</p>'}
                 ${msHtml}
-<div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
+                ${isMobPastLocked
+? `<div class="pt-1">
+<button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
+class="w-full min-h-[40px] px-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold truncate">&#128274; View Notes &amp; Tasks (Read-Only)</button>
+</div>`
+: `<div data-pp-quick-alloc-slot="project::${row.id}::${selectedPk}" onclick="event.stopPropagation()" class="space-y-1.5 pt-1">
 <div class="grid grid-cols-2 gap-1.5">
 <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${selectedPk}', event)"
 class="min-h-[40px] px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold truncate">+ Quick</button>
 <button type="button" onclick="openCellDetailModal('${row.id}', '${selectedPk}')"
 class="min-h-[40px] px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold truncate">Notes</button>
 </div>
-</div>
+</div>`}
 </div>
 </details>`;
 }
@@ -11944,10 +12013,13 @@ if (!sheet || !body || !dept || !proj) return;
 const alloc = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
 const valStr = alloc.hasData ? formatValue(fteToDisplayValue(alloc.avgFte, periodKey, ui.timeUnit)) : 'Note Only';
 const hdr = formatPeriodHeader(periodKey, ui.timeUnit);
+const isSrcPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit);
 const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
 const nextHdr = formatPeriodHeader(nextPk, ui.timeUnit);
-const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12);
-const deleteEntireBtnHtml = !ui.presentMode
+const isNextPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextPk, ui.timeUnit);
+const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12)
+.filter(o => !(typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(o.key, ui.timeUnit)));
+const deleteEntireBtnHtml = (!ui.presentMode && !isSrcPastRO)
 ? `<button type="button" data-pp-mob-del-proj-alloc="1" onclick="document.getElementById('mobileCardActionSheet').close(); ppDeleteWholeProjectAllocation('${deptId}', '${projId}', '${periodKey}');"
 class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
             Delete Entire Allocation (FTE, notes &amp; tasks)
@@ -11964,20 +12036,21 @@ body.innerHTML = `
 </div>
 
 <div class="space-y-2">
+          ${isSrcPastRO ? '<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>' : ''}
 <button type="button" onclick="document.getElementById('mobileCardActionSheet').close(); openAllocationModal('${deptId}', '${projId}', '${periodKey}');"
 class="w-full min-h-[46px] px-4 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-between">
-<span>Edit Allocation &amp; Comment</span>
-<span>&#9998;</span>
+<span>${isSrcPastRO ? 'View Details (Read-Only)' : 'Edit Allocation &amp; Comment'}</span>
+<span>${isSrcPastRO ? '&#128065;' : '&#9998;'}</span>
 </button>
 
-          ${alloc.hasData ? `
-<button type="button" onclick="mobileCopyAllocationToNext('${deptId}', '${projId}', '${periodKey}')"
+          ${(!isSrcPastRO && alloc.hasData) ? `
+            ${!isNextPastRO ? `<button type="button" onclick="mobileCopyAllocationToNext('${deptId}', '${projId}', '${periodKey}')"
 class="w-full min-h-[46px] px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold text-sm flex items-center justify-between">
 <span>Extend to ${escapeHtml(nextHdr.title)}</span>
 <span>&rarr;</span>
-</button>
+</button>` : ''}
 
-<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            ${targetOpts.length ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
 <label for="mMoveTargetPeriod" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Move or Copy to Another Period</label>
 <select id="mMoveTargetPeriod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800">
                 ${targetOpts.map(o => `<option value="${o.key}" ${o.key === nextPk ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
@@ -11988,7 +12061,7 @@ class="min-h-[42px] rounded-xl bg-slate-900 text-white font-bold text-xs">Move H
 <button type="button" onclick="mobileMoveOrCopyAllocation('${deptId}', '${projId}', '${periodKey}', true)"
 class="min-h-[42px] rounded-xl bg-white border border-slate-300 text-slate-800 font-bold text-xs">Copy Here</button>
 </div>
-</div>
+</div>` : ''}
           ` : ''}
           ${deleteEntireBtnHtml}
 </div>`;
@@ -12003,6 +12076,12 @@ function mobileMoveOrCopyAllocation(deptId, projId, srcPeriodKey, isCopy) {
 const targetPk = document.getElementById('mMoveTargetPeriod')?.value;
 document.getElementById('mobileCardActionSheet')?.close();
 if (!targetPk || targetPk === srcPeriodKey) return;
+if (typeof ppIsPastPeriodReadOnly === 'function') {
+if (ppIsPastPeriodReadOnly(targetPk, ui.timeUnit) || (!isCopy && ppIsPastPeriodReadOnly(srcPeriodKey, ui.timeUnit))) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly(isCopy ? 'copy allocations into past weeks' : 'move allocations to or from past weeks');
+return;
+}
+}
 const db = getActiveDB();
 const srcData = getAllocationForPeriod(deptId, projId, srcPeriodKey, ui.timeUnit, db.allocations);
 if (!srcData.hasData) return;
@@ -12032,6 +12111,10 @@ showToast(`${isCopy ? 'Copied' : 'Moved'} to ${formatPeriodHeader(targetPk, ui.t
 }
 function mobileRemoveAllocation(deptId, projId, periodKey) {
 document.getElementById('mobileCardActionSheet')?.close();
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('remove past allocations');
+return;
+}
 const db = getActiveDB();
 const dCode = db.departments.find(d => d.id === deptId)?.code || deptId;
 const pCode = db.projects.find(p => p.id === projId)?.code || projId;
@@ -12539,6 +12622,9 @@ const isWeeklyFocusLocked = Boolean(ui.weeklyOpsFocusMode || ui.weeklyFacilitato
 const colHeaders = periods.map((pk, idx) => {
 const h = formatPeriodHeader(pk, ui.timeUnit);
 const isCurrent = pk === curPeriodKey;
+const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+const nextColPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(pk, 1) : addWeeksToWeekKey(pk, 1);
+const isNextPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextColPk, ui.timeUnit);
 if (isOverview) {
 const prevJump = !isWeeklyFocusLocked && idx === 0
 ? `<button type="button" onclick="shiftStartByInterval(-1)" title="Jump back ${periods.length} ${unitNoun}s (Shift + Left)" aria-label="Jump back ${periods.length} ${unitNoun}s"
@@ -12551,13 +12637,13 @@ class="meeting-nav-arrow w-5 h-5 rounded text-[11px] font-extrabold leading-none
 const ovTitle = ui.timeUnit === 'month' ? h.shortTitle : h.title.split(' ')[0];
 const ovSub = ui.timeUnit === 'month' ? h.sub : h.sub;
 return `
-<th scope="col" title="${escapeHtml(h.title)} (${escapeHtml(h.dateRange)})"
-class="matrix-snap-col group/col ${s.thCol} text-center border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : 'bg-slate-50'}">
+<th scope="col" title="${escapeHtml(h.title)} (${escapeHtml(h.dateRange)})${isPastLocked ? ' — Read-only past week' : ''}"
+class="matrix-snap-col group/col ${s.thCol} text-center border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : (isPastLocked ? 'bg-slate-100/90' : 'bg-slate-50')}">
 <div class="flex items-center justify-between gap-0.5">
                 ${prevJump || '<span></span>'}
 <div class="min-w-0 flex-1">
 <div class="${s.thTitle} ${isCurrent ? 'text-indigo-700' : 'text-slate-800'} truncate leading-tight">${escapeHtml(ovTitle)}</div>
-<div class="${s.thSub} text-slate-400 font-medium truncate leading-tight">${isCurrent ? '<span class="text-indigo-600 font-bold">Now</span>' : escapeHtml(ovSub)}</div>
+<div class="${s.thSub} text-slate-400 font-medium truncate leading-tight">${isCurrent ? '<span class="text-indigo-600 font-bold">Now</span>' : (isPastLocked ? '<span class="text-amber-700 font-bold">&#128274; Past</span>' : escapeHtml(ovSub))}</div>
 </div>
                 ${nextJump || '<span></span>'}
 </div>
@@ -12583,18 +12669,23 @@ class="meeting-nav-arrow w-6 h-7 rounded-lg font-extrabold text-base leading-non
 class="meeting-nav-arrow w-6 h-7 rounded-lg font-extrabold text-xs leading-none flex items-center justify-center shadow-2xs transition shrink-0 cursor-pointer">&raquo;</button>
 </div>`
 : '';
-const copyPeriodBtnHtml = !isPresent && !isCompactGrid
-? `<div class="opacity-0 group-hover/col:opacity-100 inline-flex items-center gap-0.5 transition shrink-0">
-<button type="button" onclick="copyPeriodToNext('${pk}')" title="Copy all visible allocations from ${escapeHtml(h.title)} into the next ${unitNoun}"
-class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Copy&rarr;</button>
-<button type="button" onclick="openPeriodCapacityModal('${pk}')" title="Set variable capacity or company holiday / shutdown for ${escapeHtml(h.title)}"
-class="px-1 py-0.5 rounded-md bg-white border border-slate-200 hover:border-sky-300 hover:text-sky-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Cap</button>
-<button type="button" onclick="clearPeriodAllocations('${pk}')" title="Clear all visible allocations in ${escapeHtml(h.title)}"
-class="px-1 py-0.5 rounded-md bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-500 text-[10px] font-semibold transition cursor-pointer">&times;</button>
-</div>`
+const copyBtn = !isNextPastLocked
+? `<button type="button" onclick="copyPeriodToNext('${pk}')" title="Copy all visible allocations from ${escapeHtml(h.title)} into the next ${unitNoun}"
+class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Copy&rarr;</button>`
+: '';
+const capBtn = !isPastLocked
+? `<button type="button" onclick="openPeriodCapacityModal('${pk}')" title="Set variable capacity or company holiday / shutdown for ${escapeHtml(h.title)}"
+class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-sky-300 hover:text-sky-700 text-slate-500 text-[10px] font-semibold transition cursor-pointer">Cap</button>`
+: '';
+const clearBtn = !isPastLocked
+? `<button type="button" onclick="clearPeriodAllocations('${pk}')" title="Clear all visible allocations in ${escapeHtml(h.title)}"
+class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-500 text-[10px] font-semibold transition cursor-pointer">&times;</button>`
+: '';
+const copyPeriodBtnHtml = (!isPresent && !isCompactGrid && (copyBtn || capBtn || clearBtn))
+? `<div class="opacity-0 group-hover/col:opacity-100 inline-flex items-center gap-0.5 transition shrink-0">${copyBtn}${capBtn}${clearBtn}</div>`
 : '';
 return `
-<th scope="col" class="matrix-snap-col group/col relative z-20 ${s.thCol} text-left border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : 'bg-slate-50'}">
+<th scope="col" class="matrix-snap-col group/col relative z-20 ${s.thCol} text-left border-b border-l border-slate-200 ${isCurrent ? 'matrix-th-now' : (isPastLocked ? 'bg-slate-100/90' : 'bg-slate-50')}">
 <div class="flex items-center justify-between gap-1.5">
 <div class="flex items-center gap-1.5 min-w-0">
                 ${prevArrowHtml}
@@ -12606,6 +12697,7 @@ return `
 <div class="flex items-center gap-1 shrink-0">
                 ${copyPeriodBtnHtml}
                 ${isCurrent ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-600 text-white">Now</span>' : ''}
+                ${isPastLocked ? '<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800" title="Past week — read-only for non-administrators">&#128274; Past</span>' : ''}
                 ${todayPillHtml}
                 ${nextArrowHtml}
 </div>
@@ -12796,6 +12888,8 @@ return true;
 })
 : visibleProjs;
 const cellsHtml = periods.map(pk => {
+const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+const isCellRO = isPresent || isPastLocked;
 const capObj = getDeptCapacityForPeriod(row.id, pk, ui.timeUnit, db);
 const capFte = capObj.avgFte;
 const allocFte = getDeptTotalAllocatedFte(row.id, pk, ui.timeUnit, db);
@@ -12862,7 +12956,7 @@ onclick="openCellDetailModal('${row.id}', '${pk}')">
 <div class="h-full ${barColor} rounded-full" style="width: ${Math.min(100, pct)}%"></div>
 </div>
 <div class="space-y-0.5">${ovChips}</div>
-                  ${!isPresent ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+                  ${!isCellRO ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
 <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
 title="Quick-allocate a project inline without opening the Allocate modal"
 class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
@@ -12877,7 +12971,7 @@ if (isWeeklyPairAlign && pairInfo) {
 const presentHere = pk === pairLwPk ? pairInfo.inLw : pairInfo.inTw;
 if (!presentHere) {
 if (pk === pairTwPk) {
-const addAction = !isPresent
+const addAction = !isCellRO
 ? `<button type="button" onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')" class="px-1.5 py-0.5 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold transition shrink-0">+ Add</button>`
 : '';
 return `<div class="pp-wops-pair-placeholder"${pairProjAttr} onclick="event.stopPropagation()">
@@ -12908,9 +13002,9 @@ const { fillHex, tier3, showIdentityDot } = isAdminProj
 : resolveCardStyle(a.hasData ? a.avgFte : 0, capFte, p.color);
 const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
 const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isPresent });
+const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isCellRO });
 const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, filledTheme, isPresent, false)
+? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, filledTheme, isCellRO, false)
 : '';
 const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
 const pipeBadgeFilled = p.tentative
@@ -12924,7 +13018,7 @@ const spotVisCls = spotlightId === p.id
 : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100';
 const spotSizeCls = isWideCols ? 'w-5 h-5 text-xs' : 'w-4 h-4 text-[10px]';
 const trashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-const canDelProjAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+const canDelProjAlloc = !isCellRO && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
 const delProjBtn = canDelProjAlloc
 ? (useColorFill
 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
@@ -12947,9 +13041,9 @@ const noteClickFn = (isAdminProj || isTasksOnly) ? `openAllocationModal('${row.i
 const noteKindLbl = isAdminProj ? 'Admin' : (isTasksOnly ? '0 FTE' : 'Note');
 const noteTipKind = isAdminProj ? 'Admin (Non-FTE) — Issues & Meetings' : (isTasksOnly ? 'Carried-over / Weekly Tasks (0 FTE allocated)' : 'Comment Only');
 if (isAdminProj) {
-const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isPresent });
+const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: row.id, projId: p.id, periodKey: pk, isLocked: isCellRO });
 const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, null, isPresent, false)
+? ppRenderInlineCellTasksHtml(row.id, p.id, pk, cellTasks, null, isCellRO, false)
 : '';
 const adminSpotBtn = `<button type="button" onclick="event.stopPropagation(); toggleSpotlightProject('${p.id}')" title="${spotlightId === p.id ? 'Clear project spotlight' : 'Spotlight this project across all departments'}" aria-label="Spotlight ${escapeHtml(p.name)}"
 class="${spotVisCls} ${spotlightId === p.id ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600 hover:bg-indigo-100 hover:text-indigo-700'} ${spotSizeCls} rounded font-bold flex items-center justify-center transition shrink-0">&#9678;</button>`;
@@ -12986,8 +13080,8 @@ style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1.
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
                           ${spotlightBtn}
-<span ${!isPresent && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isPresent && !isAdminProj ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
-                          ${!isPresent && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+<span ${!isCellRO && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isCellRO && !isAdminProj ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
+                          ${!isCellRO && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                           ${delProjBtn}
 </div>
 </div>
@@ -13006,8 +13100,8 @@ style="--accent-color:${p.color}; --accent-w:${s.pillBorderW}; border-left: ${s.
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
-<span ${!isPresent && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isPresent && !isAdminProj ? 'cursor-text hover:underline' : ''}">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
-                        ${!isPresent && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+<span ${!isCellRO && !isAdminProj ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProj ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isCellRO && !isAdminProj ? 'cursor-text hover:underline' : ''}">${!isAdminProj ? formatValue(0) : noteKindLbl}</span>
+                        ${!isCellRO && !isAdminProj ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                         ${delProjBtn}
 </div>
 </div>
@@ -13023,13 +13117,13 @@ const tierBadgeHtml = tier3
 : '';
 if (useColorFill) {
 return `
-<div${pairProjAttr} draggable="${!isPresent}"
+<div${pairProjAttr} draggable="${!isCellRO}"
 data-drag-type="alloc" data-drag-dept="${row.id}" data-drag-proj="${p.id}" data-drag-period="${pk}"
                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
 aria-label="${escapeHtml(p.name)}, ${valStr}, ${capShareTxt}${tierTooltip}"
 title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)}${p.tentative ? ' (Tentative Pipeline)' : ''} — ${valStr} (${capShareTxt})${tierTooltip} • Click value to inline-edit, card to open modal, drag to move/copy${escapeHtml(fullTooltipNote)}"
-class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${tentClsFilled} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
+class="matrix-card ${fte3Cls} group/pill ${spotlightCls} ${tentClsFilled} ${s.pillBox} rounded-xl shadow-xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
 style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${p.tentative ? '1.5px dashed' : '1px solid'} ${filledTheme.border};">
 <div class="flex items-center justify-between gap-1.5">
 <div class="flex items-center gap-1.5 min-w-0">
@@ -13038,16 +13132,16 @@ style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: ${
 <span class="font-mono font-bold px-1.5 py-0.5 rounded ${s.pillCode} shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${escapeHtml(p.code)}</span>
 <span class="truncate font-bold">${escapeHtml(p.name)}</span>
                         ${pipeBadgeFilled}
-                        ${!isPresent && a.isUneven ? `<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${filledTheme.text}; opacity:0.8;"></span>` : ''}
+                        ${!isCellRO && a.isUneven ? `<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${filledTheme.text}; opacity:0.8;"></span>` : ''}
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
                         ${spotlightBtn}
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
-<span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
+<span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
-                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
+                        ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                         ${delProjBtn}
 </div>
@@ -13056,28 +13150,28 @@ class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible
 </div>`;
 }
 return `
-<div${pairProjAttr} draggable="${!isPresent}"
+<div${pairProjAttr} draggable="${!isCellRO}"
 data-drag-type="alloc" data-drag-dept="${row.id}" data-drag-proj="${p.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openAllocationModal('${row.id}', '${p.id}', '${pk}')"
 title="[${escapeHtml(p.code)}] ${escapeHtml(p.name)}${p.tentative ? ' (Tentative Pipeline)' : ''} — ${valStr} (${capShareTxt}) • Click value to inline-edit, card to open modal, drag to move/copy${escapeHtml(fullTooltipNote)}"
-class="matrix-card accent-card group/pill ${spotlightCls} ${tentClsAccent} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs cursor-grab active:cursor-grabbing"
+class="matrix-card accent-card group/pill ${spotlightCls} ${tentClsAccent} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
 style="--accent-color:${p.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${p.color};">
 <div class="flex items-center justify-between gap-1">
 <div class="flex items-center gap-1.5 min-w-0">
 <span class="font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 ${s.pillCode} shrink-0">${escapeHtml(p.code)}</span>
 <span class="truncate font-semibold text-slate-800">${escapeHtml(p.name)}</span>
                       ${pipeBadgeAccent}
-                      ${!isPresent && a.isUneven ? '<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>' : ''}
+                      ${!isCellRO && a.isUneven ? '<span title="Uneven weekly split inside this month" class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>' : ''}
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
                       ${spotlightBtn}
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(p.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
-<span ${!isPresent ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
+<span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${row.id}', '${p.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${row.id}', '${p.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(p.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
-                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
+                      ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${row.id}', '${p.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(p.name)} into next period"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                       ${delProjBtn}
 </div>
@@ -13090,7 +13184,7 @@ const varLabel = capDelta > 0.005 ? 'Var ▲' : capDelta < -0.005 ? 'Var ▼' : 
 const capTooltip = capObj.hasOverride
 ? `Variable capacity override: ${Math.round(capFte * 100) / 100} FTE vs base ${row.defaultCapacity} FTE (${capDelta >= 0 ? '+' : ''}${capDelta} FTE) — click to edit`
 : `Default capacity (${row.defaultCapacity} FTE) — click to set variable override`;
-const fixOverBtnHtml = pct > overT
+const fixOverBtnHtml = !isCellRO && pct > overT
 ? `<button type="button" onclick="event.stopPropagation(); openBottleneckResolverModal('${row.id}', '${pk}')"
 title="Resolve >${overT}% overallocation with 1-click trim, shift, or capacity buffer"
 class="px-1.5 py-0.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold transition shrink-0 cursor-pointer">Fix</button>`
@@ -13102,15 +13196,20 @@ const cellHeaderHtml = isPresent
 </span>
 </div>`
 : `<div class="flex items-center justify-between gap-1 mb-1.5">
-<button type="button" onclick="event.stopPropagation(); openCapacityModal('${row.id}', '${pk}')"
+                   ${isPastLocked
+? `<span title="Past week capacity (read-only)" class="${s.capText} text-slate-500 flex items-center gap-1">
+<span class="tabular-nums">${allocDisp} / ${capDisp}</span>
+                          ${capObj.hasOverride ? `<span class="px-1 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">${varLabel}</span>` : ''}
+</span>`
+: `<button type="button" onclick="event.stopPropagation(); openCapacityModal('${row.id}', '${pk}')"
 title="${escapeHtml(capTooltip)}"
 class="${s.capText} text-slate-600 hover:text-indigo-700 flex items-center gap-1 transition">
 <span class="tabular-nums">${allocDisp} / ${capDisp}</span>
-                     ${capObj.hasOverride ? `<span class="px-1 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">${varLabel}</span>` : ''}
-</button>
+                          ${capObj.hasOverride ? `<span class="px-1 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">${varLabel}</span>` : ''}
+</button>`}
 <div class="flex items-center gap-1">
 <button type="button" onclick="event.stopPropagation(); openCellDetailModal('${row.id}', '${pk}')"
-title="${cmtCount ? cmtCount + ' project comment(s) — click to view/edit' : 'Click to add project comments for this cell'}"
+title="${isPastLocked ? 'View cell comments (read-only)' : (cmtCount ? cmtCount + ' project comment(s) — click to view/edit' : 'Click to add project comments for this cell')}"
 aria-label="Comments for ${escapeHtml(row.name)} in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
 class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md transition ${cmtCount > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]' : 'opacity-0 group-hover/cell:opacity-100 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 text-[10px]'}">
 <svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>
@@ -13126,7 +13225,7 @@ class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md transition ${cm
 <div class="h-full ${barColor} rounded-full transition-all" style="width: ${Math.min(100, pct)}%"></div>
 </div>`;
 const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
-const addBtnHtml = !isPresent
+const addBtnHtml = !isCellRO
 ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
 <div class="flex items-center gap-1 ${addBtnVisCls} transition">
 <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
@@ -13140,7 +13239,7 @@ class="py-1 px-2 rounded-lg border border-dashed border-slate-300/90 hover:borde
 : '';
 return `
 <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 ${cellToneCls} transition cursor-pointer"
-                tabindex="${isPresent ? '-1' : '0'}" ${!isPresent ? `data-kb-cell="1" data-kb-dept="${row.id}" data-kb-period="${pk}"` : ''}
+                tabindex="${isCellRO ? '-1' : '0'}" ${!isCellRO ? `data-kb-cell="1" data-kb-dept="${row.id}" data-kb-period="${pk}"` : ''}
                 ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
                 ondrop="handleCellDrop(event, '${row.id}', '${pk}')"
 onclick="openCellDetailModal('${row.id}', '${pk}')">
@@ -13464,6 +13563,8 @@ if (dPct > overT) bottleneckCount++;
 const statusCls = row.status === 'At Risk' ? 'bg-rose-100 text-rose-700' : row.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600';
 const rowSpotCls = spotlightId ? (spotlightId === row.id ? 'spotlight-active' : 'spotlight-dimmed') : '';
 const cellsHtml = periods.map(pk => {
+const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+const isCellRO = isPresent || isPastLocked;
 const totFte = getProjTotalAllocatedFte(row.id, pk, ui.timeUnit, db);
 const totStr = totFte > 0 ? formatValue(fteToDisplayValue(totFte, pk, ui.timeUnit)) : '—';
 const totCompact = totFte > 0 ? formatValue(fteToDisplayValue(totFte, pk, ui.timeUnit), ui.manpowerUnit, false) : '—';
@@ -13533,7 +13634,7 @@ onclick="openCellDetailModal('${row.id}', '${pk}')">
 </span>
 </div>
 <div class="space-y-0.5">${ovDeptChips}</div>
-                  ${!isPresent ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+                  ${!isCellRO ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
 <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
 title="${isAdminProjRow ? 'Quick-log a note or task inline' : 'Quick-assign a department inline without opening the Allocate modal'}"
 class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
@@ -13554,14 +13655,14 @@ const { fillHex, tier3, showIdentityDot } = isAdminProjRow
 : resolveCardStyle(a.hasData ? a.avgFte : 0, deptCap, d.color);
 const filledTheme = useColorFill ? (tier3 ? getFte3CardTheme(tier3, db) : getFilledCardTheme(fillHex)) : null;
 const fte3Cls = (tier3 && filledTheme && filledTheme.isGlass !== false) ? 'fte3-glass-card' : '';
-const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isPresent });
+const cmtHtml = renderInlineCommentHtml(cmtObj, filledTheme, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isCellRO });
 const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isPresent, false)
+? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, filledTheme, isCellRO, false)
 : '';
 const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
 const projTrashSize = isWideCols ? 'w-5 h-5' : 'w-4 h-4';
 const projTrashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-const canDelProjAxisAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+const canDelProjAxisAlloc = !isCellRO && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
 const delProjAxisBtn = canDelProjAxisAlloc
 ? (useColorFill
 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
@@ -13578,9 +13679,9 @@ const isTasksOnly = cellTasks.length > 0 && !cmtObj.hasAny;
 const noteClickFn = (isAdminProjRow || isTasksOnly) ? `openAllocationModal('${d.id}', '${row.id}', '${pk}')` : `openCellDetailModal('${row.id}', '${pk}')`;
 const noteKindLbl = isAdminProjRow ? 'Admin' : (isTasksOnly ? '0 FTE' : 'Note');
 if (isAdminProjRow) {
-const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isPresent });
+const adminCmtHtml = renderInlineCommentHtml(cmtObj, null, { deptId: d.id, projId: row.id, periodKey: pk, isLocked: isCellRO });
 const adminTasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, null, isPresent, false)
+? ppRenderInlineCellTasksHtml(d.id, row.id, pk, cellTasks, null, isCellRO, false)
 : '';
 return `
 <div onclick="event.stopPropagation(); ${noteClickFn}"
@@ -13608,8 +13709,8 @@ style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1.
 <span class="truncate font-bold">${escapeHtml(d.name)}</span>
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
-<span ${!isPresent && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isPresent && !isAdminProjRow ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
-                          ${!isPresent && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
+<span ${!isCellRO && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${!isCellRO && !isAdminProjRow ? 'cursor-text hover:underline' : ''}" style="background-color:${filledTheme.chipBg};">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
+                          ${!isCellRO && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
                           ${delProjAxisBtn}
 </div>
 </div>
@@ -13623,8 +13724,8 @@ style="--accent-color:${d.color}; --accent-w:${s.pillBorderW}; border-left: ${s.
 <div class="flex items-center justify-between gap-1.5">
 <span class="truncate font-semibold text-slate-700">${escapeHtml(d.name)}</span>
 <div class="flex items-center gap-0.5 shrink-0">
-<span ${!isPresent && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isPresent && !isAdminProjRow ? 'cursor-text hover:underline' : ''}">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
-                        ${!isPresent && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
+<span ${!isCellRO && !isAdminProjRow ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit effort inline"` : ''} class="text-[10px] font-bold tabular-nums ${isAdminProjRow ? 'px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700' : 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800'} shrink-0 ${!isCellRO && !isAdminProjRow ? 'cursor-text hover:underline' : ''}">${!isAdminProjRow ? formatValue(0) : noteKindLbl}</span>
+                        ${!isCellRO && !isAdminProjRow ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation" class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 font-bold flex items-center justify-center transition">+</button>` : ''}
                         ${delProjAxisBtn}
 </div>
 </div>
@@ -13652,28 +13753,28 @@ const tierBadgeHtml = tier3
 : '';
 if (useColorFill) {
 return `
-<div draggable="${!isPresent}"
+<div draggable="${!isCellRO}"
 data-drag-type="alloc" data-drag-dept="${d.id}" data-drag-proj="${row.id}" data-drag-period="${pk}"
                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openAllocationModal('${d.id}', '${row.id}', '${pk}')"
 title="[${escapeHtml(d.code)}] ${escapeHtml(d.name)}: ${valStr} (${capShareTxt} • Dept total: ${deptPct}%)${isDeptOver ? ' — BOTTLENECK: Dept Overallocated' : ''}${tierTooltip}${escapeHtml(fullTooltipNote)}"
-class="matrix-card ${fte3Cls} group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-xl shadow-xs cursor-grab active:cursor-grabbing"
+class="matrix-card ${fte3Cls} group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-xl shadow-xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
 style="background-color:${filledTheme.bg}; color:${filledTheme.text}; border: 1px solid ${filledTheme.border};">
 <div class="flex items-center justify-between gap-1.5">
 <div class="flex items-center gap-1.5 min-w-0">
                         ${showIdentityDot ? `<span class="w-2 h-2 rounded-full ring-1 ring-white/75 shrink-0" style="background:${d.color}"></span>` : ''}
                         ${tierBadgeHtml}
-                        ${!isPresent && !showIdentityDot ? `<span class="w-2 h-2 rounded-full ${loadDot} ring-1 ring-white/70 shrink-0"></span>` : ''}
+                        ${!isCellRO && !showIdentityDot ? `<span class="w-2 h-2 rounded-full ${loadDot} ring-1 ring-white/70 shrink-0"></span>` : ''}
 <span class="truncate font-bold">${escapeHtml(d.name)}</span>
                         ${bottleneckTagFilled}
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&minus;</button>` : ''}
-<span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                        ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+<span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                        ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded font-bold flex items-center justify-center transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">+</button>` : ''}
-                        ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                        ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded font-bold transition" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">&rarr;</button>` : ''}
                         ${delProjAxisBtn}
 </div>
@@ -13682,26 +13783,26 @@ class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible
 </div>`;
 }
 return `
-<div draggable="${!isPresent}"
+<div draggable="${!isCellRO}"
 data-drag-type="alloc" data-drag-dept="${d.id}" data-drag-proj="${row.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openAllocationModal('${d.id}', '${row.id}', '${pk}')"
 title="[${escapeHtml(d.code)}] ${escapeHtml(d.name)}: ${valStr} (${capShareTxt} • Dept total: ${deptPct}%)${isDeptOver ? ' — BOTTLENECK: Dept Overallocated' : ''}${escapeHtml(fullTooltipNote)}"
-class="matrix-card accent-card group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs cursor-grab active:cursor-grabbing"
+class="matrix-card accent-card group/pill ${rowSpotCls} ${bottleneckRingCls} ${s.pillBox} rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 shadow-2xs ${isCellRO ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}"
 style="--accent-color:${d.color}; --accent-w:${s.pillBorderW}; border-left: ${s.pillBorderW} solid ${d.color};">
 <div class="flex items-center justify-between gap-1">
 <div class="flex items-center gap-1.5 min-w-0">
-                      ${!isPresent ? `<span class="w-2 h-2 rounded-full ${loadDot} shrink-0"></span>` : ''}
+                      ${!isCellRO ? `<span class="w-2 h-2 rounded-full ${loadDot} shrink-0"></span>` : ''}
 <span class="truncate font-semibold text-slate-800">${escapeHtml(d.name)}</span>
                       ${bottleneckTagAccent}
 </div>
 <div class="flex items-center gap-0.5 shrink-0">
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', -1)" title="Decrease allocation" aria-label="Decrease ${escapeHtml(d.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-bold flex items-center justify-center transition">&minus;</button>` : ''}
-<span ${!isPresent ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isPresent ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
-                      ${!isPresent ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
+<span ${!isCellRO ? `onclick="startInlineValueEdit(event, '${d.id}', '${row.id}', '${pk}')" title="Click to quick-edit value inline"` : ''} class="${s.pillVal} pp-stepper-val text-slate-900 tabular-nums px-0.5 ${!isCellRO ? 'cursor-text rounded hover:underline' : ''}">${valStr}</span>
+                      ${!isCellRO ? `<button type="button" onclick="quickStepAllocation(event, '${d.id}', '${row.id}', '${pk}', 1)" title="Increase allocation" aria-label="Increase ${escapeHtml(d.name)} allocation"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 w-4 h-4 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold flex items-center justify-center transition">+</button>` : ''}
-                      ${!isPresent ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
+                      ${!isCellRO ? `<button type="button" onclick="quickExtendAllocation(event, '${d.id}', '${row.id}', '${pk}')" title="Copy into next period" aria-label="Extend ${escapeHtml(d.name)} into next period"
 class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100 px-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition">&rarr;</button>` : ''}
                       ${delProjAxisBtn}
 </div>
@@ -13711,7 +13812,7 @@ class="desktop-hover-reveal opacity-0 group-hover/pill:opacity-100 focus-visible
 }).join('');
 const msHtml = projMsList
 .map(m => `
-<div draggable="${!isPresent}"
+<div draggable="${!isCellRO}"
 data-drag-type="milestone" data-drag-ms="${m.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openMilestoneModal('${m.id}')"
@@ -13734,7 +13835,7 @@ class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md transition ${cm
 </div>
 </div>`;
 const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
-const addBtnHtml = !isPresent
+const addBtnHtml = !isCellRO
 ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
 <div class="flex items-center gap-1 ${addBtnVisCls} transition">
 <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
@@ -13749,7 +13850,7 @@ class="py-1 px-2 rounded-lg border border-dashed border-slate-300/90 hover:borde
 : '';
 return `
 <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 matrix-cell-normal transition cursor-pointer"
-                tabindex="${isPresent ? '-1' : '0'}" ${!isPresent ? `data-kb-cell="1" data-kb-proj="${row.id}" data-kb-period="${pk}"` : ''}
+                tabindex="${isCellRO ? '-1' : '0'}" ${!isCellRO ? `data-kb-cell="1" data-kb-proj="${row.id}" data-kb-period="${pk}"` : ''}
                 ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
                 ondrop="handleCellDrop(event, '${row.id}', '${pk}')"
 onclick="openCellDetailModal('${row.id}', '${pk}')">
@@ -13797,6 +13898,8 @@ let deptMilestonesRowHtml = '';
 if (ui.axis === 'department' && rows.length > 0) {
 let totalVisibleMs = 0;
 const msCellsHtml = periods.map(pk => {
+const isPastLocked = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit);
+const isMsRO = isPresent || isPastLocked;
 const pkMs = getVisibleMilestonesForDeptView(pk, db, visibleProjs);
 totalVisibleMs += pkMs.length;
 const chipsHtml = pkMs.map(m => {
@@ -13807,7 +13910,7 @@ const msSpotCls = spotlightId ? (spotlightId === m.projectId ? 'spotlight-active
 const tip = `${m.title}${p ? ' [' + p.code + ' ' + p.name + ']' : ''}${d ? ' • Dept: ' + d.code : ''} (${m.date}${drift > 0 ? ', +' + drift + 'd slip' : ''})`;
 if (isOverview) {
 return `
-<div draggable="${!isPresent}"
+<div draggable="${!isMsRO}"
 data-drag-type="milestone" data-drag-ms="${m.id}" data-drag-period="${pk}"
                   ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openMilestoneModal('${m.id}')"
@@ -13817,7 +13920,7 @@ class="${msSpotCls} px-1 py-0.5 rounded bg-violet-50 hover:bg-violet-100 border 
 </div>`;
 }
 return `
-<div draggable="${!isPresent}"
+<div draggable="${!isMsRO}"
 data-drag-type="milestone" data-drag-ms="${m.id}" data-drag-period="${pk}"
                 ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"
 onclick="event.stopPropagation(); openMilestoneModal('${m.id}')"
@@ -13834,7 +13937,7 @@ class="flex items-center justify-between gap-1 ${msSpotCls} ${s.msBox} rounded-m
 </span>
 </div>`;
 }).join('');
-const addMsBtn = !isPresent
+const addMsBtn = !isMsRO
 ? `<button type="button" onclick="event.stopPropagation(); openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(pk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')"
 title="Add a milestone in ${escapeHtml(formatPeriodHeader(pk, ui.timeUnit).title)}"
 class="${pkMs.length > 0 ? 'mt-1' : ''} w-full py-0.5 rounded-md border border-dashed border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-[10px] font-semibold text-violet-700 opacity-0 group-hover/cell:opacity-100 transition">+ Milestone</button>`
@@ -13843,7 +13946,7 @@ return `
 <td class="group/cell align-top ${s.cellPad} border-b border-l border-slate-200 bg-violet-50/40 transition cursor-pointer"
               ondragover="handleCellDragOver(event)" ondragleave="handleCellDragLeave(event)"
               ondrop="handleCellDrop(event, '__MILESTONES__', '${pk}')"
-onclick="openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(pk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')">
+onclick="${isMsRO ? '' : `openMilestoneModal('', '${ui.filterProj !== 'all' ? ui.filterProj : ''}', '${getPeriodMidDateISO(pk, ui.timeUnit)}', '${ui.filterDept !== 'all' ? ui.filterDept : ''}')`}">
 <div class="${s.pillSpace}">
                 ${chipsHtml || (isOverview ? '<div class="text-[9px] text-slate-300 text-center">&mdash;</div>' : '')}
 </div>
@@ -14102,6 +14205,10 @@ showToast('Cannot drop FTE allocations onto an Admin (Non-FTE) project.', 'warni
 return;
 }
 if (srcDept === dstDept && srcProj === dstProj && srcPeriod === targetPeriodKey) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && (ppIsPastPeriodReadOnly(targetPeriodKey, ui.timeUnit) || (!isCopy && ppIsPastPeriodReadOnly(srcPeriod, ui.timeUnit)))) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly(isCopy ? 'copy allocations into past weeks' : 'move allocations to or from past weeks');
+return;
+}
 const srcData = getAllocationForPeriod(srcDept, srcProj, srcPeriod, ui.timeUnit, db.allocations);
 if (!srcData.hasData) return;
 pushUndoState(`${isCopy ? 'Copy' : 'Move'} allocation`);
@@ -14124,6 +14231,10 @@ recordChange('Allocation', `${isCopy ? 'Copied' : 'Moved'} [${dName} -> ${pName}
 renderAll();
 showToast(`${isCopy ? 'Copied' : 'Moved'} allocation to ${targetPeriodKey}`, 'success', { undoable: true });
 } else if (activeDragPayload.type === 'milestone') {
+if (typeof ppIsPastPeriodReadOnly === 'function' && (ppIsPastPeriodReadOnly(targetPeriodKey, ui.timeUnit) || ppIsPastPeriodReadOnly(activeDragPayload.periodKey, ui.timeUnit))) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('move milestones to or from past weeks');
+return;
+}
 const ms = db.milestones.find(m => m.id === activeDragPayload.msId);
 if (!ms) return;
 pushUndoState(`Move milestone "${ms.title}"`);
@@ -14142,6 +14253,10 @@ const db = getActiveDB();
 const src = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
 if (!src.hasData) return;
 const nextPeriod = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextPeriod, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('extend allocations into past weeks');
+return;
+}
 const pCode = db.projects.find(p => p.id === projId)?.code || projId;
 pushUndoState(`Extend [${pCode}] into ${nextPeriod}`);
 setAllocationForPeriod(deptId, projId, nextPeriod, ui.timeUnit, src.avgFte, db);
@@ -14152,6 +14267,10 @@ showToast(`Extended into ${formatPeriodHeader(nextPeriod, ui.timeUnit).title}`, 
 }
 function quickStepAllocation(event, deptId, projId, periodKey, dir) {
 if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past allocations');
+return;
+}
 const db = getActiveDB();
 const cur = getAllocationForPeriod(deptId, projId, periodKey, ui.timeUnit, db.allocations);
 const { step, decimals } = getManpowerStep(ui.manpowerUnit);
@@ -14192,6 +14311,10 @@ return;
 }
 const db = getActiveDB();
 const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(nextPk, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('copy allocations into past weeks');
+return;
+}
 const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
 const visibleProjs = db.projects.filter(p => ui.filterProj === 'all' || p.id === ui.filterProj);
 const pairs = [];
@@ -14233,6 +14356,10 @@ executeCopy();
 }
 function startInlineValueEdit(event, deptId, projId, periodKey) {
 if (event) event.stopPropagation();
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past allocations');
+return;
+}
 const span = event?.currentTarget;
 if (!span || span.querySelector('input')) return;
 const db = getActiveDB();
@@ -14311,6 +14438,10 @@ return [0.25, 0.5, 1];
 }
 function ppQuickInlineAllocate(deptId, projId, periodKey, displayValue, opts = {}) {
 if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return { ok: false, reason: 'locked' };
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('allocate in past weeks');
+return { ok: false, reason: 'past_week_readonly' };
+}
 const db = getActiveDB();
 if (!db || !deptId || !projId || !periodKey) return { ok: false, reason: 'invalid' };
 const d = (db.departments || []).find(x => x && x.id === deptId);
@@ -14361,6 +14492,10 @@ function ppOpenInlineQuickAlloc(axis, fixedRowId, periodKey, ev) {
 if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
 if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
 if (ui.presentMode || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked())) return false;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('allocate in past weeks');
+return false;
+}
 const slotKey = `${axis}::${fixedRowId}::${periodKey}`;
 const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
 const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-quick-alloc-slot]'))
@@ -16855,8 +16990,13 @@ return;
 }
 const db = getActiveDB();
 const dept = db.departments.find(d => d.id === deptId);
-const wks = enumerateIsoWeekSpan(startWk, endWk).filter(wk => Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, `${deptId}::${wk}`));
-if (wks.length === 0) return;
+const isAdminRst = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const wksAll = enumerateIsoWeekSpan(startWk, endWk).filter(wk => Object.prototype.hasOwnProperty.call(db.capacityOverrides || {}, `${deptId}::${wk}`));
+const wks = isAdminRst ? wksAll : wksAll.filter(wk => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk)));
+if (wks.length === 0) {
+if (wksAll.length > 0 && typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+return;
+}
 const baseFte = Number(dept?.defaultCapacity) || 0;
 const spanTxt = `${startWk}${endWk !== startWk ? ' → ' + endWk : ''}`;
 pushUndoState(`Reset ${dept?.code || deptId} capacity override (${startWk})`);
@@ -16894,8 +17034,13 @@ showToast('Capacity overrides are restricted for your account.', 'warning');
 return;
 }
 const db = getActiveDB();
-const wks = enumerateIsoWeekSpan(startWk, endWk);
-if (wks.length === 0) return;
+const isAdminGrp = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const wksAll = enumerateIsoWeekSpan(startWk, endWk);
+const wks = isAdminGrp ? wksAll : wksAll.filter(wk => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk)));
+if (wks.length === 0) {
+if (wksAll.length > 0 && typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+return;
+}
 const targetIdSet = deptIdsCsv ? new Set(String(deptIdsCsv).split(',').filter(Boolean)) : null;
 const targetDepts = targetIdSet
 ? (db.departments || []).filter(d => targetIdSet.has(d.id))
@@ -22507,6 +22652,7 @@ const primaryRow = isDeptAxis
 ? db.departments.find(d => d.id === rowId)
 : db.projects.find(p => p.id === rowId);
 if (!primaryRow) return;
+const isPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit);
 const hdr = formatPeriodHeader(periodKey, ui.timeUnit);
 const secondaryList = isDeptAxis ? getSortedProjects(db) : getSortedDepartments(db);
 const warnT = db.settings.warnThreshold || 85;
@@ -22588,13 +22734,19 @@ const monthNoteRefHtml = (cmt && cmt.monthNote)
 ? `<div class="mt-1 text-[11px] text-slate-500 italic">Month note (${escapeHtml(getWeekOwningMonth(periodKey))}): ${fmtNote(cmt.monthNote)}</div>`
 : '';
 const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
-? ppRenderInlineCellTasksHtml(deptId, projId, periodKey, cellTasks || [], null, Boolean(ui.presentMode), false)
+? ppRenderInlineCellTasksHtml(deptId, projId, periodKey, cellTasks || [], null, Boolean(ui.presentMode || isPastRO), false)
 : '';
 const rightControlsHtml = isAdminPair
 ? `<div class="flex items-center gap-1.5 shrink-0">
 <span class="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold uppercase">Admin &middot; Non-FTE</span>
 <button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
-class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">Edit</button>
+class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">${isPastRO ? 'View' : 'Edit'}</button>
+</div>`
+: (isPastRO
+? `<div class="flex items-center gap-1.5 shrink-0">
+<span class="text-xs font-bold text-slate-700 tabular-nums px-2 py-0.5 rounded-lg border border-slate-200 bg-white">${valStr}</span>
+<button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
+class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">View</button>
 </div>`
 : `<div class="flex items-center gap-1.5 shrink-0">
 <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
@@ -22606,7 +22758,7 @@ class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 hover:bg-emerald-50 hover:text-emerald-70
 </div>
 <button type="button" onclick="openAllocationModal('${deptId}', '${projId}', '${periodKey}')"
 class="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[11px] font-semibold transition">Edit</button>
-</div>`;
+</div>`);
 const placeholderTxt = isAdminPair
 ? `Log expected departmental issues or meetings for ${escapeHtml(hdr.title)}... (start a line with "- " for bullets)`
 : `Add comments for [${escapeHtml(item.code)}] in ${escapeHtml(hdr.title)}... (start a line with "- " for bullets)`;
@@ -22623,8 +22775,9 @@ return `
 data-bullet-notes="true"
 aria-label="Comments for ${escapeHtml(item.name)} in ${escapeHtml(hdr.title)}"
 data-comment-dept="${deptId}" data-comment-proj="${projId}"
-placeholder="${placeholderTxt}"
-class="cell-comment-input w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30">${escapeHtml(cmt ? cmt.direct : '')}</textarea>
+              ${isPastRO ? 'disabled readonly' : ''}
+placeholder="${isPastRO ? 'No comments recorded (read-only)' : placeholderTxt}"
+class="cell-comment-input w-full px-3 py-2 rounded-xl border border-slate-200 ${isPastRO ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-800'} text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30">${escapeHtml(cmt ? cmt.direct : '')}</textarea>
             ${weekNotesHtml}
             ${monthNoteRefHtml}
             ${tasksHtml}
@@ -22635,7 +22788,7 @@ const cardsHtml = activeItems.length > 0
 : `<div id="cellCommentsEmptyState" class="p-4 rounded-xl border border-dashed border-slate-300 text-center text-slate-500 text-xs">
              No projects allocated in this cell yet. Click <strong>+ Allocate</strong> below or pick a ${isDeptAxis ? 'project' : 'department'} to add comments.
 </div>`;
-const addMoreDropdownHtml = unusedItems.length > 0
+const addMoreDropdownHtml = (!isPastRO && unusedItems.length > 0)
 ? `<div class="flex items-center gap-2 pt-1">
 <label for="cellAddCommentItemSelect" class="sr-only">Choose item to add comment box</label>
 <select id="cellAddCommentItemSelect" class="flex-1 px-3 py-2 sm:py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium">
@@ -22664,14 +22817,16 @@ showModal(`
 <button type="button" aria-label="Close dialog" onclick="closeModal()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl font-bold leading-none shrink-0">&times;</button>
 </div>
 
-<div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
+          ${isPastRO
+? `<div id="mCellPastLockBanner" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>`
+: `<div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
 <button type="button" onclick="openAllocationModal('${isDeptAxis ? rowId : ''}', '${isDeptAxis ? '' : rowId}', '${periodKey}')"
 class="px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition">${!isDeptAxis && isNonFteProject(primaryRow) ? '+ Add Issue / Meeting Note' : '+ Allocate Manpower'}</button>
-            ${isDeptAxis ? `<button type="button" onclick="openCapacityModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold transition">Variable Capacity</button>` : ''}
-            ${isOverallocatedSlot ? `<button type="button" onclick="openBottleneckResolverModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition">&#9888; Fix Overallocation</button>` : ''}
+                 ${isDeptAxis ? `<button type="button" onclick="openCapacityModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold transition">Variable Capacity</button>` : ''}
+                 ${isOverallocatedSlot ? `<button type="button" onclick="openBottleneckResolverModal('${rowId}', '${periodKey}')" class="px-3 py-2 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition">&#9888; Fix Overallocation</button>` : ''}
 <button type="button" onclick="openMilestoneModal('', '${isDeptAxis ? '' : rowId}', '${getPeriodMidDateISO(periodKey, ui.timeUnit)}', '${isDeptAxis ? rowId : ''}')"
 class="px-3 py-2 sm:py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-semibold transition">&#9670; Add Milestone</button>
-</div>
+</div>`}
 
 <div class="space-y-2">
 <div class="font-bold text-slate-700">Project Comments for ${escapeHtml(hdr.title)}</div>
@@ -22686,11 +22841,15 @@ class="px-3 py-2 sm:py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-viol
 
 <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
 <button type="button" onclick="closeModal()" class="px-4 py-2.5 sm:py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold transition">Close</button>
-<button type="button" onclick="saveCellCommentsModal()" class="px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Comments</button>
+            ${isPastRO ? '' : '<button type="button" onclick="saveCellCommentsModal()" class="px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Comments</button>'}
 </div>
 </div>`);
 }
 function addProjectCommentRowInModal(rowId, periodKey) {
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('add comments to past weeks');
+return;
+}
 const sel = document.getElementById('cellAddCommentItemSelect');
 if (!sel || !sel.value) return;
 const itemId = sel.value;
@@ -22734,6 +22893,10 @@ function saveCellCommentsModal() {
 const db = getActiveDB();
 const periodKey = document.getElementById('cellDetailPeriodKey')?.value;
 if (!periodKey) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit comments in past weeks');
+return;
+}
 const textareas = document.querySelectorAll('.cell-comment-input');
 let updatedCount = 0;
 const pendingUpdates = [];
@@ -22763,6 +22926,10 @@ closeModal();
 renderAll();
 }
 function stepAllocationInCellModal(rowId, deptId, projId, periodKey, dir) {
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past allocations');
+return;
+}
 const db = getActiveDB();
 const dCode = db.departments.find(d => d.id === deptId)?.code || deptId;
 const pCode = db.projects.find(p => p.id === projId)?.code || projId;
@@ -23119,6 +23286,7 @@ showModal(`
 </div>
 </div>
 
+<div id="mAllocPastLockBanner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>
 <div id="mAllocRecentProjStrip"></div>
 <div id="mAllocPrevContext"></div>
 
@@ -23221,6 +23389,7 @@ showModal(`
 </div>
 </div>
 
+<div id="mAllocPastLockBanner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">&#128274; Past week &mdash; read-only for non-administrators.</div>
 <div id="mAllocRecentProjStrip"></div>
 <div id="mAllocPrevContext"></div>
 
@@ -23390,7 +23559,25 @@ adminWrap.classList.toggle('flex', isAdminProj);
 if (cmtLbl) cmtLbl.textContent = isAdminProj ? 'Expected Departmental Issues & Requested Meetings (shown inside cell)' : (isSimplified ? 'Comments / Progress Notes' : 'Cell Comments / Notes (optional, shown inside cell)');
 if (cmtEl) cmtEl.placeholder = isAdminProj ? 'List expected departmental issues, risks, or requested meetings for this period...' : 'Add context, blockers, or key deliverables for this period...';
 if (delBtn) delBtn.textContent = (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) ? 'Delete Allocation' : (isAdminProj ? 'Remove Note' : 'Remove');
-if (saveBtn) saveBtn.textContent = isAdminProj ? 'Save Admin Note' : (isSimplified ? 'Save Update' : 'Save');
+const isPastRO = Boolean(pk && typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit));
+const pastBanner = document.getElementById('mAllocPastLockBanner');
+if (pastBanner && pastBanner.classList) pastBanner.classList.toggle('hidden', !isPastRO);
+['mAllocValue', 'mAllocComment', 'mAllocRepeat', 'mAllocEndPeriod'].forEach(id => {
+const el = document.getElementById(id);
+if (el) el.disabled = isPastRO;
+});
+document.querySelectorAll('[data-pp-alloc-modal] button[onclick*="stepAllocModalValue"], [data-pp-alloc-modal] button[onclick*="mAllocRepeat"]').forEach(btn => {
+btn.disabled = isPastRO;
+if (btn.classList) {
+btn.classList.toggle('opacity-40', isPastRO);
+btn.classList.toggle('cursor-not-allowed', isPastRO);
+}
+});
+if (delBtn && delBtn.classList) delBtn.classList.toggle('hidden', isPastRO);
+if (saveBtn) {
+if (saveBtn.classList) saveBtn.classList.toggle('hidden', isPastRO);
+saveBtn.textContent = isAdminProj ? 'Save Admin Note' : (isSimplified ? 'Save Update' : 'Save');
+}
 if (optSummaryBadge) {
 const rawStr = String(document.getElementById('mAllocValue')?.value ?? '').trim();
 optSummaryBadge.textContent = isAdminProj ? 'Non-FTE' : (rawStr !== '' && !isNaN(rawVal) ? `${rawVal} ${unitShortLabel()}` : 'None');
@@ -23437,6 +23624,10 @@ const rawVal = parseFloat(rawValStr);
 const commentTxt = document.getElementById('mAllocComment')?.value || '';
 const repeat = Math.max(1, Math.min(24, parseInt(document.getElementById('mAllocRepeat')?.value, 10) || 1));
 const isSimplified = Boolean(document.querySelector('[data-pp-simplified-modal="1"]'));
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(startPk, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past weeks');
+return;
+}
 const flushedTask = typeof ppFlushPendingModalTask === 'function'
 ? Boolean(ppFlushPendingModalTask(deptId, projId, startPk))
 : false;
@@ -23533,6 +23724,10 @@ const db = getActiveDB();
 const deptId = document.getElementById('mAllocDept').value;
 const projId = document.getElementById('mAllocProj').value;
 const pk = document.getElementById('mAllocPeriod').value;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('delete past allocations or notes');
+return;
+}
 if ((ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && typeof ppDeleteWholeProjectAllocation === 'function') {
 ppDeleteWholeProjectAllocation(deptId, projId, pk, { closeModal: true });
 return;
@@ -23771,7 +23966,7 @@ const badgeToneCls = isCurrentWkCol
 ? 'bg-teal-600 text-white'
 : (isPastWkCol ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-violet-100 text-violet-900 border border-violet-300');
 const newTaskRowHtml = (isPastWkCol && !isAdminUserWc)
-? `<div class="text-[10.5px] italic text-slate-400 px-1 py-0.5">Past week &mdash; only Administrators can add or check tasks.</div>`
+? `<div class="text-[10.5px] italic text-amber-800 px-1 py-0.5">Past week &mdash; read-only for non-administrators.</div>`
 : `<div class="flex items-center gap-1.5">
 <input type="text" data-wc-new-task="1" value="${escapeHtml(pendingNewVal)}" maxlength="300"
 placeholder="+ Add weekly task (Enter or +)..."
@@ -23790,12 +23985,12 @@ return `
                 ${isAdm ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[9.5px] font-bold shrink-0">Non-FTE</span>' : `
 <label class="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-700 shrink-0">
 <span>${unitShortLabel()}:</span>
-<input type="number" step="0.1" min="0" data-wc-fte="1" data-wc-orig="${escapeHtml(origFteStr)}" value="${escapeHtml(String(fteVal))}" placeholder="0"
-class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-center shadow-2xs" />
+<input type="number" step="0.1" min="0" data-wc-fte="1" data-wc-orig="${escapeHtml(origFteStr)}" value="${escapeHtml(String(fteVal))}" placeholder="0" ${pastCheckLockedWc ? 'disabled readonly' : ''}
+class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 ${pastCheckLockedWc ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white'} text-[11px] font-extrabold text-center shadow-2xs" />
 </label>`}
 </div>
-<textarea data-wc-comment="1" data-wc-orig="${escapeHtml(origCmt)}" data-bullet-notes="true" rows="2" placeholder="Comments / progress notes for ${escapeHtml(hdr.title)}..."
-class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/90 bg-white/95 text-xs leading-relaxed">${escapeHtml(cmtVal)}</textarea>
+<textarea data-wc-comment="1" data-wc-orig="${escapeHtml(origCmt)}" data-bullet-notes="true" rows="2" ${pastCheckLockedWc ? 'disabled readonly' : ''} placeholder="${pastCheckLockedWc ? 'Past week — read-only' : 'Comments / progress notes for ' + escapeHtml(hdr.title) + '...'}"
+class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/90 ${pastCheckLockedWc ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white/95'} text-xs leading-relaxed">${escapeHtml(cmtVal)}</textarea>
               ${(tasksHtml || tracesHtml || queuedHtml) ? `<div class="space-y-1 pt-0.5">${tasksHtml}${queuedHtml}${tracesHtml}</div>` : ''}
               ${newTaskRowHtml}
 </div>`;
@@ -23895,6 +24090,7 @@ const deptId = cell.getAttribute('data-wc-dept');
 const projId = cell.getAttribute('data-wc-proj');
 const wk = cell.getAttribute('data-wc-wk');
 if (!deptId || !projId || !wk) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(wk, 'week')) return;
 const cellKey = `${deptId}::${projId}::${wk}`;
 const cmtEl = cell.querySelector('[data-wc-comment]');
 if (cmtEl) {
@@ -24225,12 +24421,20 @@ const val = parseFloat(document.getElementById('mCapValue').value);
 if (isNaN(val) || val < 0) { showToast('Enter a valid FTE capacity.', 'warning'); return; }
 const pks = collectPeriodKeysInRange(startPk, endPk, unit);
 if (pks.length === 0) { showToast('Select a valid start and end period.', 'warning'); return; }
+const isAdminCap = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const targetWks = [];
+pks.forEach(pk => {
+(unit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+if (isAdminCap || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+});
+});
+if (targetWks.length === 0) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+return;
+}
 const dept = db.departments.find(d => d.id === deptId);
 pushUndoState(`Update ${dept?.name || deptId} capacity`);
-pks.forEach(pk => {
-const wks = unit === 'month' ? getWeeksInMonth(pk) : [pk];
-wks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
-});
+targetWks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
 const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
 recordChange('Capacity', `${dept?.name || deptId} capacity set to ${val} FTE (${spanTxt})`, {
 entity: dept ? `[${dept.code}] ${dept.name}` : deptId,
@@ -24249,6 +24453,17 @@ const startPk = document.getElementById('mCapStart').value;
 const endPk = document.getElementById('mCapEnd').value || startPk;
 const pks = collectPeriodKeysInRange(startPk, endPk, unit);
 if (pks.length === 0) return;
+const isAdminCapRst = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const targetWks = [];
+pks.forEach(pk => {
+(unit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+if (isAdminCapRst || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+});
+});
+if (targetWks.length === 0) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+return;
+}
 const dept = db.departments.find(d => d.id === deptId);
 const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
 openConfirmModal(
@@ -24257,10 +24472,7 @@ openConfirmModal(
 'Reset Range',
 () => {
 pushUndoState(`Reset ${dept?.name || deptId} capacity`);
-pks.forEach(pk => {
-const wks = unit === 'month' ? getWeeksInMonth(pk) : [pk];
-wks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
-});
+targetWks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
 recordChange('Capacity', `Reset ${dept?.name || deptId} capacity override (${spanTxt}) back to default`, {
 entity: dept ? `[${dept.code}] ${dept.name}` : deptId,
 details: [{ field: 'Capacity Override', before: spanTxt, after: `Default (${dept?.defaultCapacity ?? ''} FTE)` }],
@@ -26829,7 +27041,7 @@ bodyHtml: `
 <ul class="space-y-1 text-slate-600 leading-relaxed">
 <li>&bull; <strong>Grouping, Timeline &amp; Sorting:</strong> Switch rows between <strong>By Dept</strong> (capacity vs. load), <strong>By Project</strong> (effort across teams with <strong>&#9888; Over</strong> badges), and <strong>Timeline</strong> (Executive Gantt bars with effort intensity &amp; milestone diamonds).</li>
 <li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Entering Weekly Ops automatically filters to your department by default (restoring your prior department filter on exit; explicit <em>All Departments</em> users stay unfiltered). Work in a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, toggleable <strong>Last Week &harr; This Week</strong> task alignment (showing a numerical/alphabetical sort-order notice and <em>Not present</em> / <em>Not scheduled this week</em> placeholders), compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners. Exiting Weekly Ops or Facilitate resets the active pillbox cleanly while preserving your displayed weeks/months.</li>
-<li>&bull; <strong>Inline Task Pillboxes, Remove, Click-to-Edit &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), <strong>Drop / Restore</strong>, and a confirmation-guarded <strong>Remove</strong> pillbox across Roadmap, Weekly Ops, and Facilitate. <strong>Past-week task rules:</strong> non-admins cannot allocate, defer into, open <strong>+ Task</strong>, or check/reopen tasks in past weeks (past checkboxes are disabled and <strong>+ Task</strong> / missed-trace checkboxes are hidden); <strong>Administrators</strong> can still allocate past-week tasks and check past <strong>missed</strong> task traces inline, in the Allocation modal, and in Weekly Check-In. Click any task text or note directly to edit inline (only the checkbox marks a task done). Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
+<li>&bull; <strong>Inline Task Pillboxes, Remove, Click-to-Edit &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), <strong>Drop / Restore</strong>, and a confirmation-guarded <strong>Remove</strong> pillbox across Roadmap, Weekly Ops, and Facilitate. <strong>Past-week read-only rules:</strong> for non-administrators, <strong>all past weeks are completely read-only</strong> across tasks (add, check/reopen, edit text/owner/block/drop/delete, missed traces), notes/comments, manpower allocations (inline edit, steppers, quick allocate, extend, drag/drop, move/delete, bottleneck trim/shift, clear period, CSV/Gantt seed), and capacity overrides&mdash;past columns show a <strong>&#128274; Past</strong> badge and dialogs open read-only; <strong>Administrators</strong> retain full edit access including allocating past-week tasks and checking past <strong>missed</strong> task traces inline, in the Allocation modal, and in Weekly Check-In. Click any task text or note directly to edit inline (only the checkbox marks a task done). Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
 <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
 </ul>
@@ -27339,7 +27551,9 @@ let updatedWeeks = 0;
 let curPk = startPk;
 for (let i = 0; i < numPeriods; i++) {
 const wks = timeUnit === 'month' ? getWeeksInMonth(curPk) : [curPk];
+const isAdminHol = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
 wks.forEach(wk => {
+if (!isAdminHol && typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk)) return;
 targets.forEach(d => {
 const key = `${d.id}::${wk}`;
 if (Math.abs(cleanPct - 100) < 0.01) {
@@ -27609,6 +27823,14 @@ const pct = parseFloat(document.getElementById('mHolPct')?.value);
 const deptIds = [...document.querySelectorAll('input[data-holiday-dept]:checked')].map(el => el.value);
 if (isNaN(pct) || pct < 0 || pct > 200) { showToast('Enter a percentage between 0 and 200.', 'warning'); return; }
 if (deptIds.length === 0) { showToast('Select at least one department.', 'warning'); return; }
+const isAdminHolM = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+if (!isAdminHolM) {
+const hasEditable = pks.some(pk => (effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk]).some(wk => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))));
+if (!hasEditable) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+return;
+}
+}
 pushUndoState(`Apply ${pct}% capacity factor`);
 const res = applyHolidayFactor(deptIds, startPk, count, effectiveUnit, pct, db);
 const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : startPk;
@@ -27629,12 +27851,20 @@ if (!deptId) { showToast('Select a department.', 'warning'); return; }
 if (isNaN(val) || val < 0) { showToast('Enter a valid FTE capacity.', 'warning'); return; }
 const pks = collectPeriodKeysInRange(startPk, endPk, effectiveUnit);
 if (pks.length === 0) return;
+const isAdminPdc = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const targetWks = [];
+pks.forEach(pk => {
+(effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+if (isAdminPdc || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+});
+});
+if (targetWks.length === 0) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+return;
+}
 const dept = db.departments.find(d => d.id === deptId);
 pushUndoState(`Update ${dept?.name || deptId} capacity`);
-pks.forEach(pk => {
-const wks = effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk];
-wks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
-});
+targetWks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
 const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
 recordChange('Capacity', `${dept?.name || deptId} capacity set to ${val} FTE (${spanTxt})`);
 closeModal();
@@ -27650,6 +27880,17 @@ const endPk = document.getElementById('mHolEnd')?.value || startPk;
 const effectiveUnit = document.getElementById('mHolTimeUnit')?.value === 'week' ? 'week' : 'month';
 const pks = collectPeriodKeysInRange(startPk, endPk, effectiveUnit);
 if (!deptId || pks.length === 0) return;
+const isAdminPdr = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const targetWks = [];
+pks.forEach(pk => {
+(effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+if (isAdminPdr || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+});
+});
+if (targetWks.length === 0) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+return;
+}
 const dept = db.departments.find(d => d.id === deptId);
 const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
 openConfirmModal(
@@ -27658,10 +27899,7 @@ openConfirmModal(
 'Reset to Base',
 () => {
 pushUndoState(`Reset ${dept?.name || deptId} capacity`);
-pks.forEach(pk => {
-const wks = effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk];
-wks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
-});
+targetWks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
 recordChange('Capacity', `Reset ${dept?.name || deptId} capacity override (${spanTxt}) back to base`);
 closeModal();
 renderAll();
@@ -28277,11 +28515,20 @@ const db = getActiveDB();
 const mode = _pendingCsvImportMode || 'allocations';
 const count = _pendingCsvImportRows.length;
 if (mode === 'capacities') {
-pushUndoState(`Import ${count} CSV capacity overrides`);
+const isAdminCsv = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const csvWrites = [];
 _pendingCsvImportRows.forEach(r => {
 const wks = r.timeUnit === 'month' ? getWeeksInMonth(r.periodKey) : [r.periodKey];
-wks.forEach(wk => { db.capacityOverrides[`${r.deptId}::${wk}`] = r.fte; });
+wks.forEach(wk => {
+if (isAdminCsv || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) csvWrites.push([r.deptId, wk, r.fte]);
 });
+});
+if (csvWrites.length === 0) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('import past capacity overrides');
+return;
+}
+pushUndoState(`Import ${count} CSV capacity overrides`);
+csvWrites.forEach(([dId, wk, fte]) => { db.capacityOverrides[`${dId}::${wk}`] = fte; });
 recordChange('Capacity', `Bulk imported ${count} variable capacity row${count === 1 ? '' : 's'} via CSV/Excel paste`);
 } else if (mode === 'milestones') {
 pushUndoState(`Import ${count} CSV milestones`);
@@ -28484,6 +28731,10 @@ shiftEl.innerHTML = `Move selected project&rsquo;s load in ${escapeHtml(hdr.titl
 }
 function applyBottleneckTrim(deptId, pk) {
 if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('trim allocations in past weeks');
+return;
+}
 const db = getActiveDB();
 const projId = document.getElementById('mBotProjSelect')?.value;
 const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
@@ -28517,6 +28768,10 @@ const db = getActiveDB();
 const projId = document.getElementById('mBotProjSelect')?.value;
 const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
 if (!plan || !projId) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && (ppIsPastPeriodReadOnly(pk, ui.timeUnit) || ppIsPastPeriodReadOnly(plan.nextPk, ui.timeUnit))) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('shift allocations to or from past weeks');
+return;
+}
 const cur = getAllocationForPeriod(deptId, projId, pk, ui.timeUnit, db.allocations);
 if (!cur.hasData) return;
 const pCode = db.projects.find(p => p.id === projId)?.code || projId;
@@ -28531,6 +28786,10 @@ showToast(`Moved [${pCode}] to ${formatPeriodHeader(plan.nextPk, ui.timeUnit).ti
 }
 function applyBottleneckBuffer(deptId, pk, targetCapFte) {
 if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+return;
+}
 const db = getActiveDB();
 const dept = db.departments.find(d => d.id === deptId);
 if (!dept) return;
@@ -28690,6 +28949,10 @@ showModal(`
 }
 function clearPeriodAllocations(periodKey) {
 if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Clearing period allocations is restricted for your account.')) return;
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('clear past allocations');
+return;
+}
 const db = getActiveDB();
 const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
 const visibleProjs = db.projects.filter(p => (ui.filterProj === 'all' || p.id === ui.filterProj) && isProjectIncludedInPlan(p));
@@ -30729,7 +30992,7 @@ bodyHtml: `
 <ul class="space-y-1.5 text-slate-700 leading-relaxed">
 <li>&bull; <strong>Multi-Window Detachment &amp; Multi-Project Side-by-Side for Gantt &amp; PBS:</strong> Click <strong>Detach</strong> to pop out editable Gantt and PBS dialogs across multiple monitors simultaneously, or click <strong>Side-by-Side</strong> to open additional read-only reference windows across multiple projects at once (zero inline scripts, strict CSP). Includes focus-safe theme/accent sync, live detached Gantt sync badge updates, safe confirm cancellation, hardened Gantt task count pillboxes, and automatic close on sign-out or lock.</li>
 <li>&bull; <strong>Main DB Periodic Read/Write Split, Merge Back &amp; Workspace Integrity:</strong> Keep the main encrypted database compact by splitting older tasks and comments into AES-256-GCM encrypted Annual, Half-Year, or Quarterly read/write shard files (with atomic write-first safeguards, <strong>3-way pre-write conflict merging</strong>, dirty-shard protection during sync/export, coalesced auto-loads, Demo/What-If sandbox guards, and key rotation). Added <strong>Verify All Shards</strong> (checking <code class="px-1 rounded bg-white font-mono">period_*</code>, <code class="px-1 rounded bg-white font-mono">gantt_*</code>, and <code class="px-1 rounded bg-white font-mono">pbs_*</code> files), an amber <strong>Unloaded period data</strong> banner in Health, and one-click <strong>Merge Back</strong> with stale-file cleanup (for reversibility, changing split granularity cleanly, single-file portability/handoff, or consolidating tiny shards). Opening a database or workspace folder defaults Gantt, PBS, Snapshots/Audit, and Finance Vault links to the same folder while preserving explicit separate links.</li>
-<li>&bull; <strong>Roadmap, Quick Allocate, Weekly Ops &amp; Past-Week Task RBAC:</strong> <strong>+ Quick Alloc</strong> and <strong>+ Add</strong> stay visible on empty and populated cells across standard Roadmap, Weekly Ops, Facilitate, and 7&ndash;24 period Overview views, opening as <strong>viewport-clamped</strong> fixed popovers in narrow columns (dismissing via <code class="px-1 rounded bg-white font-mono">Esc</code>, outside click, or scroll). Added a confirmation-guarded <strong>Remove</strong> task pillbox across all Roadmap views, a <strong>Last Week &harr; This Week</strong> alignment toggle (with sort-order notice and <em>Not present</em> / <em>Not scheduled this week</em> placeholders), automatic default user-department filtering in Weekly Ops (restored on exit), clean pillbox reset on exit, and <strong>Admin-only</strong> past-week task allocation and checking of past/missed tasks across inline cards, the Allocation modal, and Weekly Check-In (non-admins are blocked with disabled past checkboxes).</li>
+<li>&bull; <strong>Roadmap, Quick Allocate, Weekly Ops &amp; Past-Week Read-Only Lockdown:</strong> <strong>+ Quick Alloc</strong> and <strong>+ Add</strong> stay visible on empty and populated cells across standard Roadmap, Weekly Ops, Facilitate, and 7&ndash;24 period Overview views, opening as <strong>viewport-clamped</strong> fixed popovers in narrow columns (dismissing via <code class="px-1 rounded bg-white font-mono">Esc</code>, outside click, or scroll). Added a confirmation-guarded <strong>Remove</strong> task pillbox across all Roadmap views, a <strong>Last Week &harr; This Week</strong> alignment toggle (with sort-order notice and <em>Not present</em> / <em>Not scheduled this week</em> placeholders), automatic default user-department filtering in Weekly Ops (restored on exit), clean pillbox reset on exit, and complete <strong>read-only past-week lockdown for non-administrators</strong> covering tasks, notes/comments, allocations (inline edit, steppers, quick alloc, drag/drop, move/delete, bottleneck trim/shift, clear period, CSV/Gantt seed), and capacity overrides (showing <strong>&#128274; Past</strong> column badges and read-only modals), while <strong>Administrators</strong> keep full access including past-week task allocation and checking past/missed traces.</li>
 <li>&bull; <strong>Health Independent Period Bar, PDF Window Source, People Departments &amp; Login Ergonomics:</strong> Health &amp; Audit uses its own period bar defaulting to <strong>7 weeks centered on the current week</strong> (1&ndash;24 granularity, independent of Roadmap), highlights the current week with the active workspace accent colour across Organisation Load, Pareto, and Capacity Heatmap, and separates <strong>Now</strong> vs. <strong>Pipeline</strong> with opposite accent colours. PDF Export adds an explicit <strong>Window Source</strong> selector (<strong>Roadmap</strong> vs. <strong>Health</strong>, defaulting to <strong>Health</strong> on the Health tab). Setup &rarr; People Directory adds a <strong>Department</strong> field (with filter, sort, and Team Users badges), and the sign-in dialog remembers the <strong>last signed-in user</strong> as the first pre-selected option with a <strong>Department badge</strong> and <strong>Clear remembered</strong> button.</li>
 <li>&bull; <strong>Offline Build &amp; QA Hardening:</strong> Added an O(N) zero-dependency safe JS minifier in <code class="px-1 rounded bg-white font-mono">scripts/minify-html.mjs</code> with control-flow paren tracking and <code class="px-1 rounded bg-white font-mono">vm.Script</code> pre-write syntax verification, plus a headless Chrome CDP smoke runner (<code class="px-1 rounded bg-white font-mono">scripts/smoke-headless-chrome.mjs</code>) verifying 0 console errors and 0 uncaught exceptions across live tabs.</li>
 </ul>
@@ -35595,6 +35858,7 @@ const nativeSetComment = setCellProjectComment;
 setCellProjectComment = function (deptId, projId, periodKey, text, db = getDb()) {
 const prev = (db && db.comments && db.comments[`${deptId}::${projId}::${periodKey}`]) || '';
 const res = nativeSetComment.apply(this, arguments);
+if (res === false) return false;
 const next = String(text || '').trim();
 if (prev.trim() !== next && db && Array.isArray(db.changeLog)) {
 const dName = (db.departments || []).find(d => d.id === deptId)?.name || deptId;
@@ -48863,6 +49127,7 @@ const safePk = escapeHtml(periodKey);
 const containerKey = `${deptId}::${projId}::${periodKey}`;
 const isLocked = Boolean(isPresent) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
 const isAdminUser = ppIsAdminForTaskRules();
+const isPastPeriodLocked = !isAdminUser && ppIsPastPeriodForTasks(periodKey, isMonth ? 'month' : 'week');
 const rowsHtml = list.map(t => {
 const pairAttr = t.alignPairKey ? ` data-pp-task-pair="${escapeHtml(t.alignPairKey)}"` : '';
 const pairCls = t.alignPairKey ? ' pp-task-paired' : '';
@@ -48890,34 +49155,35 @@ return `<div class="pp-task-row is-missed-trace${pairCls}"${pairAttr} title="${e
 const safeId = escapeHtml(t.id);
 const cbDomId = `ppTaskCb_${safeId}`;
 const pastCheckLocked = !isAdminUser && ppIsPastTaskWeek(t.currentWeek);
+const isRowReadOnly = isLocked || pastCheckLocked;
 const wkTag = isMonth && t.currentWeek ? `<span class="pp-task-wk-tag">${escapeHtml(t.currentWeek.split('-')[1] || t.currentWeek)}</span>` : '';
 const txtCls = t.dropped ? 'is-dropped' : (t.done ? 'is-done' : '');
 const ownerEntry = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
 const ownerCode = ownerEntry && ownerEntry.code ? ownerEntry.code : '';
 const ownerText = `${ownerCode ? `[${ownerCode}] ` : ''}@${t.owner}`;
 const ownerBadge = t.owner
-? (!isLocked && !t.dropped
+? (!isRowReadOnly && !t.dropped
 ? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)} (click to change)">${escapeHtml(ownerText)}</button>`
 : `<span class="pp-task-owner-pill" title="Owner: ${escapeHtml(ownerCode ? `[${ownerCode}] ${t.owner}` : t.owner)}">${escapeHtml(ownerText)}</span>`)
 : '';
-const addOwnerAction = (!t.owner && !t.done && !t.dropped && !isLocked)
+const addOwnerAction = (!t.owner && !t.done && !t.dropped && !isRowReadOnly)
 ? `<button type="button" class="pp-task-owner-pill pp-task-pill-btn pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppOpenInlineTaskOwnerMenu(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Assign owner from directory">+ Owner</button>`
 : '';
 const blockedMetaBadge = (t.blocked && !t.done && !t.dropped)
-? (!isLocked
+? (!isRowReadOnly
 ? `<button type="button" class="pp-task-blocked-pill pp-task-pill-btn" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="true" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote + ' (click to unblock)' : 'Blocked — click to unblock')}">Blocked</button>`
 : `<span class="pp-task-blocked-pill" title="${escapeHtml(t.blockerNote ? 'Blocked: ' + t.blockerNote : 'Task is blocked')}">Blocked</span>`)
 : '';
-const blockActionPill = (!t.blocked && !t.done && !t.dropped && !isLocked)
+const blockActionPill = (!t.blocked && !t.done && !t.dropped && !isRowReadOnly)
 ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppInlineToggleTaskBlocked(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" aria-pressed="false" title="Flag task as blocked">Block</button>`
 : '';
-const restoreMetaPill = (t.dropped && !t.done && !isLocked)
+const restoreMetaPill = (t.dropped && !t.done && !isRowReadOnly)
 ? `<button type="button" class="pp-task-action-pill" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Restore dropped task so it tracks again">Restore</button>`
 : '';
-const dropActionPill = (!t.dropped && !t.done && !isLocked)
+const dropActionPill = (!t.dropped && !t.done && !isRowReadOnly)
 ? `<button type="button" class="pp-task-action-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppToggleDropAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Drop/cancel task so it stops rolling over">Drop</button>`
 : '';
-const removeActionPill = !isLocked
+const removeActionPill = !isRowReadOnly
 ? `<button type="button" class="pp-task-action-pill pp-task-remove-pill pp-task-pill-subtle" data-task-id="${safeId}" onclick="ppConfirmDeleteAllocationTask(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Remove task permanently">Remove</button>`
 : '';
 const rollBadge = renderRollBadgeHtml(t);
@@ -48926,30 +49192,30 @@ const metaHtml = metaBadges ? `<span class="pp-task-meta">${metaBadges}</span>` 
 const actionPills = `${blockActionPill}${addOwnerAction}${dropActionPill}${removeActionPill}`;
 const actionsHtml = actionPills ? `<span class="pp-task-actions">${actionPills}</span>` : '';
 const blockerLineHtml = (t.blocked && !t.done && !t.dropped)
-? (!isLocked
+? (!isRowReadOnly
 ? `<button type="button" class="pp-task-blocker-line${t.blockerNote ? '' : ' pp-task-empty-prompt'}" data-task-id="${safeId}" onclick="ppOpenInlineTaskBlockerNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit blocker note">&#9888; ${t.blockerNote ? escapeHtml(t.blockerNote) : 'Add blocker note...'}</button>`
 : (t.blockerNote ? `<span class="pp-task-blocker-line">&#9888; ${escapeHtml(t.blockerNote)}</span>` : ''))
 : '';
 const rollNoteLineHtml = (!t.done && !t.dropped && ((Number(t.rollCount) || 0) > 0 || Boolean(t.carryReason)))
-? (!isLocked
+? (!isRowReadOnly
 ? `<button type="button" class="pp-task-reason-line${t.carryReason ? '' : ' pp-task-empty-prompt'}" data-task-id="${safeId}" onclick="ppOpenInlineTaskRollNote(this.dataset.taskId, event)" onmousedown="event.stopPropagation()" title="Click to add or edit why this task rolled over">&#8627; ${t.carryReason ? escapeHtml(t.carryReason) : 'Add rolled note...'}</button>`
 : (t.carryReason ? `<span class="pp-task-reason-line">&#8627; ${escapeHtml(t.carryReason)}</span>` : ''))
 : '';
-const hasMobTaskEdit = Boolean(actionPills || (t.blocked && !t.blockerNote && !t.done && !t.dropped && !isLocked) || (!t.done && !t.dropped && !t.carryReason && (Number(t.rollCount) || 0) > 0 && !isLocked));
+const hasMobTaskEdit = Boolean(actionPills || (t.blocked && !t.blockerNote && !t.done && !t.dropped && !isRowReadOnly) || (!t.done && !t.dropped && !t.carryReason && (Number(t.rollCount) || 0) > 0 && !isRowReadOnly));
 const mobTaskMoreBtnHtml = hasMobTaskEdit
 ? `<button type="button" class="pp-task-mob-more-btn" aria-expanded="false" aria-label="Task actions" title="Owner, Block, Drop, Remove or notes" onclick="ppToggleMobileTaskActions(this, event)" onmousedown="event.stopPropagation()">&#8943;</button>`
 : '';
 const statusTip = t.dropped
-? 'Dropped task (will not roll over)'
+? `Dropped task (will not roll over)${pastCheckLocked ? ' (past week — read-only)' : ''}`
 : (t.done
-? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}${pastCheckLocked ? ' (past week — Admin only to reopen)' : ''}`
+? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}${pastCheckLocked ? ' (past week — read-only)' : ''}`
 : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Rolled note: ' + t.carryReason : ''}`);
 return `<div class="pp-task-row${pairCls}"${pairAttr} title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-<input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped || pastCheckLocked ? 'disabled' : ''}
-          ${pastCheckLocked ? 'title="Past week — only Administrators can check or reopen this task"' : ''}
+<input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isRowReadOnly || t.dropped ? 'disabled' : ''}
+          ${pastCheckLocked ? 'title="Past week — read-only for non-administrators"' : ''}
 onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
 <span class="pp-task-body">
-<span class="pp-task-txt ${txtCls} ${isLocked ? '' : 'cursor-text hover:underline'}" ${isLocked ? '' : `data-task-id="${safeId}" role="button" tabindex="0" onclick="ppOpenInlineTaskTextEdit(this.dataset.taskId, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ppOpenInlineTaskTextEdit(this.dataset.taskId, event);}" onmousedown="event.stopPropagation()" title="Click to edit task text"`}>${wkTag}${escapeHtml(t.text)}</span>
+<span class="pp-task-txt ${txtCls} ${isRowReadOnly ? '' : 'cursor-text hover:underline'}" ${isRowReadOnly ? '' : `data-task-id="${safeId}" role="button" tabindex="0" onclick="ppOpenInlineTaskTextEdit(this.dataset.taskId, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ppOpenInlineTaskTextEdit(this.dataset.taskId, event);}" onmousedown="event.stopPropagation()" title="Click to edit task text"`}>${wkTag}${escapeHtml(t.text)}</span>
           ${blockerLineHtml}
           ${rollNoteLineHtml}
           ${metaHtml}
@@ -48964,13 +49230,14 @@ const addBtnStyle = filledTheme
 const existingDirectNote = (liveDb && typeof getCommentKey === 'function' && liveDb.comments)
 ? String(liveDb.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
 : '';
-const canAddTaskHere = !isLocked && (isAdminUser || !ppIsPastPeriodForTasks(periodKey, isMonth ? 'month' : 'week'));
+const canAddTaskHere = !isLocked && !isPastPeriodLocked;
 const quickAddBtn = canAddTaskHere
 ? `<button type="button" class="pp-task-add-btn" style="${addBtnStyle}"
 onclick="ppOpenInlineTaskInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
 title="Add a weekly checkable task directly to this allocation">+ Task</button>`
 : '';
-const quickNoteBtn = !isLocked
+const canEditNoteHere = !isLocked && !isPastPeriodLocked;
+const quickNoteBtn = canEditNoteHere
 ? `<button type="button" class="pp-note-add-btn" style="${addBtnStyle}"
 onclick="ppOpenInlineNoteInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
 title="${existingDirectNote ? 'Edit cell note inline' : 'Add a cell note inline'}">${existingDirectNote ? '&#9998; Note' : '+ Note'}</button>`
@@ -48987,7 +49254,7 @@ const headerHtml = list.length
 </div>`
 : '';
 if (!list.length) {
-if (isLocked) return '';
+if (isLocked || isPastPeriodLocked) return '';
 return `<div class="mt-1 space-y-1" data-pp-task-slot="${escapeHtml(containerKey)}" draggable="false" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
 <div class="flex items-center gap-1 desktop-hover-reveal opacity-0 group-hover/pill:opacity-100">${quickAddBtn}${quickNoteBtn}</div>
 </div>`;
@@ -49331,6 +49598,11 @@ if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db || !Array.isArray(db.allocationTasks)) return null;
+const rawTask = db.allocationTasks.find(t => t && t.id === taskId);
+if (rawTask && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(rawTask.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can drop or restore past tasks.', 'warning');
+return null;
+}
 ppAutoRolloverAllocationTasks(db);
 const task = db.allocationTasks.find(t => t && t.id === taskId);
 if (!task) return null;
@@ -49365,6 +49637,10 @@ const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db || !Array.isArray(db.allocationTasks) || !patch || typeof patch !== 'object') return null;
 const task = db.allocationTasks.find(t => t && t.id === taskId);
 if (!task) return null;
+if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+return null;
+}
 let changed = false;
 const metaDetails = [];
 const applyStr = (field, label, maxLen) => {
@@ -49451,7 +49727,12 @@ const clean = String(newText || '').trim().slice(0, 300);
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db || !Array.isArray(db.allocationTasks) || !clean) return null;
 const task = db.allocationTasks.find(t => t && t.id === taskId);
-if (!task || task.text === clean) return task;
+if (!task) return null;
+if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+return null;
+}
+if (task.text === clean) return task;
 if (typeof pushUndoState === 'function') pushUndoState('Edit Task');
 const prevText = task.text;
 task.text = clean;
@@ -49477,6 +49758,10 @@ if (!db || !Array.isArray(db.allocationTasks)) return false;
 const idx = db.allocationTasks.findIndex(t => t && t.id === taskId);
 if (idx < 0) return false;
 const removed = db.allocationTasks[idx];
+if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(removed.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can delete past tasks.', 'warning');
+return false;
+}
 if (typeof pushUndoState === 'function') pushUndoState('Delete Task');
 db.allocationTasks.splice(idx, 1);
 const d = (db.departments || []).find(x => x.id === removed.deptId);
@@ -49500,6 +49785,10 @@ const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db || !Array.isArray(db.allocationTasks)) return false;
 const task = db.allocationTasks.find(t => t && t.id === taskId);
 if (!task) return false;
+if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can delete past tasks.', 'warning');
+return false;
+}
 const msg = `Permanently remove "${task.text}"?\n\nThis removes the task from this allocation and Say-Do history (Undo is available).`;
 if (typeof openConfirmModal === 'function') {
 openConfirmModal('Remove Weekly Task', msg, 'Remove Task', () => ppDeleteAllocationTask(taskId), { tone: 'danger' });
@@ -49573,6 +49862,10 @@ if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
 if (!task) return null;
+if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+return null;
+}
 return ppUpdateAllocationTaskMeta(taskId, { blocked: !task.blocked });
 }
 function ppOpenInlineTaskOwnerMenu(taskId, ev) {
@@ -49581,6 +49874,10 @@ if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+if (task && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+return false;
+}
 const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
 if (!task || !triggerEl || !triggerEl.parentElement) return false;
 const existingSel = triggerEl.parentElement.querySelector('select.pp-task-inline-select');
@@ -49618,6 +49915,10 @@ if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+if (task && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+return false;
+}
 const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
 const containerEl = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('.pp-task-body, td')) || null;
 if (!task || !containerEl) return false;
@@ -49683,13 +49984,18 @@ function ppSaveInlineCellNote(deptId, projId, periodKey, text) {
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db || !deptId || !projId || !periodKey) return false;
+const noteUnit = /^\d{4}-\d{2}$/.test(String(periodKey)) ? 'month' : 'week';
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, noteUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past notes');
+return false;
+}
 if (typeof getCommentKey !== 'function' || typeof setCellProjectComment !== 'function') return false;
 const cKey = getCommentKey(deptId, projId, periodKey);
 const prev = String((db.comments && db.comments[cKey]) || '').trim();
 const next = String(text || '').trim();
 if (prev === next) return false;
 if (typeof pushUndoState === 'function') pushUndoState('Update Cell Note');
-setCellProjectComment(deptId, projId, periodKey, next, db);
+if (setCellProjectComment(deptId, projId, periodKey, next, db) === false) return false;
 const d = (db.departments || []).find(x => x && x.id === deptId);
 const p = (db.projects || []).find(x => x && x.id === projId);
 const dCode = d ? d.code : deptId;
@@ -49717,6 +50023,10 @@ if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 const task = db && Array.isArray(db.allocationTasks) ? db.allocationTasks.find(t => t && t.id === taskId) : null;
+if (task && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(task.currentWeek)) {
+if (typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can edit past tasks.', 'warning');
+return false;
+}
 const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
 if (!task || !triggerEl || !triggerEl.parentElement) return false;
 const existing = triggerEl.parentElement.querySelector('.pp-task-text-edit-wrap');
@@ -49785,6 +50095,11 @@ function ppOpenInlineNoteInput(deptId, projId, periodKey, ev) {
 if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
 if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return false;
+const noteUnit = /^\d{4}-\d{2}$/.test(String(periodKey || '')) ? 'month' : 'week';
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, noteUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past notes');
+return false;
+}
 const slotKey = `${deptId}::${projId}::${periodKey}`;
 const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
 const isNoteBtn = Boolean(triggerEl && triggerEl.classList && triggerEl.classList.contains('pp-note-add-btn'));
@@ -49950,53 +50265,59 @@ const cardToneCls = selChecked
 : 'border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700'));
 return `<div class="p-2 rounded-xl border space-y-1.5 ${cardToneCls}">
 <div class="flex items-center gap-2">
-              ${modalTaskSelectMode ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
+              ${modalTaskSelectMode && !pastCheckLocked ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
 <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped || pastCheckLocked ? 'disabled' : ''}
-                ${pastCheckLocked ? 'title="Past week — only Administrators can check or reopen this task"' : ''}
+                ${pastCheckLocked ? 'title="Past week — read-only for non-administrators"' : ''}
 onchange="ppModalToggleTask('${safeId}')" aria-label="Toggle task completion" />
 <div class="flex-1 min-w-0">
-<input type="text" value="${escapeHtml(t.text)}" onchange="ppModalUpdateTaskText('${safeId}', this.value)"
-class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:underline ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
+<input type="text" value="${escapeHtml(t.text)}" ${pastCheckLocked ? 'disabled readonly' : `onchange="ppModalUpdateTaskText('${safeId}', this.value)"`}
+class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none ${pastCheckLocked ? 'cursor-not-allowed' : 'focus:underline'} ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
 <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
 <span>${escapeHtml(originNote)}</span>
                   ${t.dropped ? '<span class="px-1 rounded bg-slate-100 text-slate-600 font-bold">Dropped</span>' : ''}
+                  ${pastCheckLocked ? '<span class="px-1 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">Read-only</span>' : ''}
 </div>
 </div>
               ${renderRollBadgeHtml(t)}
-              ${!t.done && !t.dropped ? `<button type="button" onclick="ppModalDeferTask('${safeId}')" title="Defer task to Next Week"
+              ${!pastCheckLocked && !t.done && !t.dropped ? `<button type="button" onclick="ppModalDeferTask('${safeId}')" title="Defer task to Next Week"
 class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:text-indigo-300 shrink-0">Next Wk &rarr;</button>` : ''}
-<button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
-class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>
-<button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
-class="w-6 h-6 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-center shrink-0">&times;</button>
+              ${!pastCheckLocked ? `<button type="button" onclick="ppModalToggleDropTask('${safeId}')" title="${t.dropped ? 'Restore task so it tracks again' : 'Drop/cancel task so it stops rolling over'}"
+class="px-1.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 shrink-0">${t.dropped ? 'Restore' : 'Drop'}</button>` : ''}
+              ${!pastCheckLocked ? `<button type="button" onclick="ppModalDeleteTask('${safeId}')" title="Delete task permanently" aria-label="Delete task"
+class="w-6 h-6 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-center shrink-0">&times;</button>` : ''}
 </div>
             ${showMetaRow ? `<div class="flex flex-wrap items-center gap-1.5 pl-5 text-[10px]">
-<select aria-label="Task owner" onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"
-class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[165px]">
+<select aria-label="Task owner" ${pastCheckLocked ? 'disabled' : `onchange="ppModalUpdateTaskMeta('${safeId}', { owner: this.value })"`}
+class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-semibold max-w-[165px] ${pastCheckLocked ? 'opacity-75 cursor-not-allowed' : ''}">
                 ${buildOwnerOptionsHtml(db, t.owner || '', t.deptId)}
 </select>
-              ${!t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
+              ${!pastCheckLocked && !t.done ? `<button type="button" onclick="ppModalToggleTaskBlocked('${safeId}')" aria-pressed="${t.blocked ? 'true' : 'false'}"
 class="px-1.5 py-0.5 rounded-lg border font-bold transition ${t.blocked ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-700'}">
                 ${t.blocked ? '&#9888; Blocked' : 'Flag Blocked'}
-</button>` : ''}
-              ${t.blocked && !t.done ? `<input type="text" value="${escapeHtml(t.blockerNote || '')}" maxlength="200" placeholder="Blocker dependency / owner..."
+</button>` : (t.blocked && !t.done ? `<span class="px-1.5 py-0.5 rounded-lg border border-rose-300 bg-rose-100 text-rose-800 font-bold">&#9888; Blocked</span>` : '')}
+              ${t.blocked && !t.done ? (pastCheckLocked
+? (t.blockerNote ? `<span class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900">${escapeHtml(t.blockerNote)}</span>` : '')
+: `<input type="text" value="${escapeHtml(t.blockerNote || '')}" maxlength="200" placeholder="Blocker dependency / owner..."
 onchange="ppModalUpdateTaskMeta('${safeId}', { blockerNote: this.value })"
-class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900 placeholder:text-rose-400" />` : ''}
-              ${showRollReason ? `<input type="text" value="${escapeHtml(t.carryReason || '')}" maxlength="200" placeholder="Carry-over reason (rolled ${t.rollCount}×)..."
+class="flex-1 min-w-[140px] px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50/40 text-rose-900 placeholder:text-rose-400" />`) : ''}
+              ${showRollReason ? (pastCheckLocked
+? (t.carryReason ? `<span class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950">${escapeHtml(t.carryReason)}</span>` : '')
+: `<input type="text" value="${escapeHtml(t.carryReason || '')}" maxlength="200" placeholder="Carry-over reason (rolled ${t.rollCount}×)..."
 onchange="ppModalUpdateTaskMeta('${safeId}', { carryReason: this.value })"
-class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950 placeholder:text-amber-600/70" />` : ''}
+class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-950 placeholder:text-amber-600/70" />`) : ''}
 </div>` : ''}
 </div>`;
 }).join('')
 : `<div class="text-[11px] text-slate-400 italic py-1">No weekly tasks yet. Unchecked tasks automatically roll to the next week and increment their &#8635; counter.</div>`;
-const selectToggleBtn = liveTasks.length >= 2
+const editableLiveCount = liveTasks.filter(t => isAdminUserModal || !ppIsPastTaskWeek(t.currentWeek)).length;
+const selectToggleBtn = editableLiveCount >= 2
 ? `<button type="button" onclick="ppModalToggleTaskSelectMode()" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition ${modalTaskSelectMode ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}">${modalTaskSelectMode ? 'Done' : 'Select'}</button>`
 : '';
-const bulkTaskBar = modalTaskSelectMode ? `
+const bulkTaskBar = modalTaskSelectMode && editableLiveCount >= 1 ? `
 <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-rose-50/70 border border-rose-200 text-[11px]">
 <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
 <input type="checkbox" ${allLiveSelected ? 'checked' : ''} onchange="ppModalSelectAllTasks(this.checked)" class="w-3.5 h-3.5 rounded cursor-pointer" style="accent-color:#e11d48" />
-<span>Select all (${liveTasks.length})</span>
+<span>Select all (${editableLiveCount})</span>
 </label>
 <div class="flex items-center gap-1.5">
           ${modalSelectedTaskIds.size > 0 ? `<button type="button" onclick="ppModalBulkDeleteTasks()" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px]">Delete Selected (${modalSelectedTaskIds.size})</button>` : '<span class="text-slate-400">Pick tasks to delete</span>'}
@@ -50018,8 +50339,9 @@ const otherCarryHtml = otherDeptCarry.length > 0
 const safeOId = escapeHtml(ot.id);
 const op = projMap.get(ot.projectId);
 const opCode = op ? op.code : ot.projectId;
+const otPastLocked = !isAdminUserModal && ppIsPastTaskWeek(ot.currentWeek);
 return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-200/80 text-[11px]">
-<input type="checkbox" class="pp-task-cb" onchange="ppModalToggleTask('${safeOId}')" aria-label="Mark task done" />
+<input type="checkbox" class="pp-task-cb" ${otPastLocked ? 'disabled title="Past week — read-only"' : `onchange="ppModalToggleTask('${safeOId}')"`} aria-label="Mark task done" />
 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-bold text-[10px] shrink-0">${escapeHtml(opCode)}</span>
                  ${renderRollBadgeHtml(ot)}
                  ${ot.blocked ? '<span class="pp-task-blocked-pill shrink-0">Blocked</span>' : ''}
@@ -50039,7 +50361,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();ppModalAddTask();}"
 class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700 text-xs" />
 <button type="button" onclick="ppModalAddTask()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">+ Add</button>
 </div>`
-: `<div class="text-[11px] italic text-slate-500 pt-1">Past week &mdash; only Administrators can allocate tasks.</div>`;
+: `<div class="text-[11px] italic text-slate-500 pt-1">Past week &mdash; read-only for non-administrators.</div>`;
 wrap.innerHTML = `
 <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 dark:bg-slate-800/60 dark:border-slate-700 space-y-2">
 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -50148,7 +50470,8 @@ const projId = document.getElementById('mAllocProj')?.value;
 const pk = document.getElementById('mAllocPeriod')?.value;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!deptId || !projId || !pk || !db) return;
-const live = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db).filter(t => !t.isMissedTrace);
+const isAdminNow = ppIsAdminForTaskRules();
+const live = ppGetCellTasks(deptId, projId, pk, ui.timeUnit, db).filter(t => !t.isMissedTrace && (isAdminNow || !ppIsPastTaskWeek(t.currentWeek)));
 modalSelectedTaskIds.clear();
 if (checked) live.forEach(t => modalSelectedTaskIds.add(t.id));
 ppRenderAllocModalTasks();
@@ -50157,10 +50480,15 @@ function ppModalBulkDeleteTasks() {
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db || !Array.isArray(db.allocationTasks) || !modalSelectedTaskIds.size) return;
 const idSet = new Set(modalSelectedTaskIds);
-const matching = db.allocationTasks.filter(t => t && idSet.has(t.id));
-if (!matching.length) return;
+const isAdminNow = ppIsAdminForTaskRules();
+const matching = db.allocationTasks.filter(t => t && idSet.has(t.id) && (isAdminNow || !ppIsPastTaskWeek(t.currentWeek)));
+if (!matching.length) {
+if (!isAdminNow && typeof showToast === 'function') showToast('Past weeks are read-only — only Administrators can delete past tasks.', 'warning');
+return;
+}
+const delSet = new Set(matching.map(t => t.id));
 if (typeof pushUndoState === 'function') pushUndoState(`Delete ${matching.length} weekly task${matching.length === 1 ? '' : 's'}`);
-db.allocationTasks = db.allocationTasks.filter(t => !t || !idSet.has(t.id));
+db.allocationTasks = db.allocationTasks.filter(t => !t || !delSet.has(t.id));
 const logged = logTaskChange(
 `Bulk deleted ${matching.length} weekly task(s)`,
 'Tasks',
@@ -50176,6 +50504,11 @@ if (typeof showToast === 'function') showToast(`Deleted ${matching.length} task$
 }
 function ppMoveOrCopyCellTasks(srcDept, srcProj, srcPeriod, dstDept, dstProj, dstPeriod, timeUnit, isCopy, db = (typeof getActiveDB === 'function' ? getActiveDB() : null)) {
 if (!db || !Array.isArray(db.allocationTasks) || !db.allocationTasks.length) return;
+if (!ppIsAdminForTaskRules()) {
+const dstPast = typeof ppIsPastPeriod === 'function' ? ppIsPastPeriod(dstPeriod, timeUnit) : ppIsPastPeriodForTasks(dstPeriod, timeUnit);
+const srcPast = typeof ppIsPastPeriod === 'function' ? ppIsPastPeriod(srcPeriod, timeUnit) : ppIsPastPeriodForTasks(srcPeriod, timeUnit);
+if (dstPast || (!isCopy && srcPast)) return;
+}
 const srcWeeks = (timeUnit === 'month' || /^\d{4}-\d{2}$/.test(String(srcPeriod)))
 ? new Set(typeof getWeeksInMonth === 'function' ? getWeeksInMonth(srcPeriod) : [])
 : new Set([String(srcPeriod)]);
@@ -57366,6 +57699,10 @@ if (!deptId || !projId || !periodKey) return;
 const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
 if (!db) return;
 const timeUnit = (typeof ui !== 'undefined' && ui && ui.timeUnit) ? ui.timeUnit : 'week';
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('delete past allocations, notes, or tasks');
+return false;
+}
 const isMonth = timeUnit === 'month' || /^\d{4}-\d{2}$/.test(String(periodKey));
 const weekKeys = isMonth
 ? (typeof getWeeksInMonth === 'function' ? getWeeksInMonth(periodKey) : [])
@@ -71400,9 +71737,15 @@ return 0;
 }
 const fteVal = Math.max(0.05, Math.min(20, Number(defaultFte) || 0.5));
 const db = getDb();
-const { uncovered } = ppAnalyzeGanttRoadmapGaps(db, projectIdOpt);
+const { uncovered: allUncovered } = ppAnalyzeGanttRoadmapGaps(db, projectIdOpt);
+const isAdminSeed = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+const uncovered = isAdminSeed ? allUncovered : allUncovered.filter(slot => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(slot.weekKey)));
 if (uncovered.length === 0) {
+if (allUncovered.length > 0 && typeof ppNotifyPastPeriodReadOnly === 'function') {
+ppNotifyPastPeriodReadOnly('seed allocations in past weeks');
+} else {
 toast('All scheduled Gantt department-weeks already have Roadmap FTE allocated.', 'info');
+}
 return 0;
 }
 if (typeof pushUndoState === 'function') pushUndoState(`Seed ${uncovered.length} week(s) from Gantt`);
@@ -71536,6 +71879,10 @@ const db = getDb();
 const targetWk = typeof ppResolveTaskWeekForPeriod === 'function'
 ? ppResolveTaskWeekForPeriod(periodKey, typeof ui !== 'undefined' ? ui.timeUnit : 'week')
 : String(periodKey || '');
+if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(targetWk, 'week')) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('pull tasks into past weeks');
+return 0;
+}
 const matches = ppFindActiveGanttTasksForCell(deptId, projectId, targetWk, db);
 if (matches.length === 0) {
 toast('No additional active Gantt tasks overlap this week.', 'info');

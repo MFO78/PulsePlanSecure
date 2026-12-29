@@ -254,7 +254,9 @@
       let curPk = startPk;
       for (let i = 0; i < numPeriods; i++) {
         const wks = timeUnit === 'month' ? getWeeksInMonth(curPk) : [curPk];
+        const isAdminHol = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
         wks.forEach(wk => {
+          if (!isAdminHol && typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk)) return;
           targets.forEach(d => {
             const key = `${d.id}::${wk}`;
             if (Math.abs(cleanPct - 100) < 0.01) {
@@ -541,6 +543,14 @@
       if (isNaN(pct) || pct < 0 || pct > 200) { showToast('Enter a percentage between 0 and 200.', 'warning'); return; }
       if (deptIds.length === 0) { showToast('Select at least one department.', 'warning'); return; }
 
+      const isAdminHolM = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      if (!isAdminHolM) {
+        const hasEditable = pks.some(pk => (effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk]).some(wk => !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))));
+        if (!hasEditable) {
+          if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+          return;
+        }
+      }
       pushUndoState(`Apply ${pct}% capacity factor`);
       const res = applyHolidayFactor(deptIds, startPk, count, effectiveUnit, pct, db);
       const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : startPk;
@@ -564,13 +574,21 @@
 
       const pks = collectPeriodKeysInRange(startPk, endPk, effectiveUnit);
       if (pks.length === 0) return;
+      const isAdminPdc = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      const targetWks = [];
+      pks.forEach(pk => {
+        (effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+          if (isAdminPdc || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+        });
+      });
+      if (targetWks.length === 0) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+        return;
+      }
 
       const dept = db.departments.find(d => d.id === deptId);
       pushUndoState(`Update ${dept?.name || deptId} capacity`);
-      pks.forEach(pk => {
-        const wks = effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk];
-        wks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
-      });
+      targetWks.forEach(wk => { db.capacityOverrides[`${deptId}::${wk}`] = val; });
       const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
       recordChange('Capacity', `${dept?.name || deptId} capacity set to ${val} FTE (${spanTxt})`);
       closeModal();
@@ -587,6 +605,17 @@
       const effectiveUnit = document.getElementById('mHolTimeUnit')?.value === 'week' ? 'week' : 'month';
       const pks = collectPeriodKeysInRange(startPk, endPk, effectiveUnit);
       if (!deptId || pks.length === 0) return;
+      const isAdminPdr = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+      const targetWks = [];
+      pks.forEach(pk => {
+        (effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk]).forEach(wk => {
+          if (isAdminPdr || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) targetWks.push(wk);
+        });
+      });
+      if (targetWks.length === 0) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('reset past capacity overrides');
+        return;
+      }
 
       const dept = db.departments.find(d => d.id === deptId);
       const spanTxt = pks.length > 1 ? `${pks[0]} → ${pks[pks.length - 1]}` : pks[0];
@@ -596,10 +625,7 @@
         'Reset to Base',
         () => {
           pushUndoState(`Reset ${dept?.name || deptId} capacity`);
-          pks.forEach(pk => {
-            const wks = effectiveUnit === 'month' ? getWeeksInMonth(pk) : [pk];
-            wks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
-          });
+          targetWks.forEach(wk => { delete db.capacityOverrides[`${deptId}::${wk}`]; });
           recordChange('Capacity', `Reset ${dept?.name || deptId} capacity override (${spanTxt}) back to base`);
           closeModal();
           renderAll();
@@ -1278,11 +1304,20 @@
       const count = _pendingCsvImportRows.length;
 
       if (mode === 'capacities') {
-        pushUndoState(`Import ${count} CSV capacity overrides`);
+        const isAdminCsv = typeof ppIsAdminForPastLock !== 'function' || ppIsAdminForPastLock();
+        const csvWrites = [];
         _pendingCsvImportRows.forEach(r => {
           const wks = r.timeUnit === 'month' ? getWeeksInMonth(r.periodKey) : [r.periodKey];
-          wks.forEach(wk => { db.capacityOverrides[`${r.deptId}::${wk}`] = r.fte; });
+          wks.forEach(wk => {
+            if (isAdminCsv || !(typeof ppIsPastWeekKey === 'function' && ppIsPastWeekKey(wk))) csvWrites.push([r.deptId, wk, r.fte]);
+          });
         });
+        if (csvWrites.length === 0) {
+          if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('import past capacity overrides');
+          return;
+        }
+        pushUndoState(`Import ${count} CSV capacity overrides`);
+        csvWrites.forEach(([dId, wk, fte]) => { db.capacityOverrides[`${dId}::${wk}`] = fte; });
         recordChange('Capacity', `Bulk imported ${count} variable capacity row${count === 1 ? '' : 's'} via CSV/Excel paste`);
       } else if (mode === 'milestones') {
         pushUndoState(`Import ${count} CSV milestones`);
@@ -1504,6 +1539,10 @@
 
     function applyBottleneckTrim(deptId, pk) {
       if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('trim allocations in past weeks');
+        return;
+      }
       const db = getActiveDB();
       const projId = document.getElementById('mBotProjSelect')?.value;
       const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
@@ -1538,6 +1577,10 @@
       const projId = document.getElementById('mBotProjSelect')?.value;
       const plan = computeBottleneckOptions(deptId, pk, ui.timeUnit, db);
       if (!plan || !projId) return;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && (ppIsPastPeriodReadOnly(pk, ui.timeUnit) || ppIsPastPeriodReadOnly(plan.nextPk, ui.timeUnit))) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('shift allocations to or from past weeks');
+        return;
+      }
       const cur = getAllocationForPeriod(deptId, projId, pk, ui.timeUnit, db.allocations);
       if (!cur.hasData) return;
       const pCode = db.projects.find(p => p.id === projId)?.code || projId;
@@ -1553,6 +1596,10 @@
 
     function applyBottleneckBuffer(deptId, pk, targetCapFte) {
       if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Bottleneck Resolver is restricted for your account.')) return;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('modify past capacity overrides');
+        return;
+      }
       const db = getActiveDB();
       const dept = db.departments.find(d => d.id === deptId);
       if (!dept) return;
@@ -1734,6 +1781,10 @@
 
     function clearPeriodAllocations(periodKey) {
       if (!ppGuardPowerTool((canTab, isWo) => !isWo && canTab('matrix'), 'Clearing period allocations is restricted for your account.')) return;
+      if (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(periodKey, ui.timeUnit)) {
+        if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('clear past allocations');
+        return;
+      }
       const db = getActiveDB();
       const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
       const visibleProjs = db.projects.filter(p => (ui.filterProj === 'all' || p.id === ui.filterProj) && isProjectIncludedInPlan(p));

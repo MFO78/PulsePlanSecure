@@ -119,6 +119,7 @@
     setCellProjectComment = function (deptId, projId, periodKey, text, db = getDb()) {
       const prev = (db && db.comments && db.comments[`${deptId}::${projId}::${periodKey}`]) || '';
       const res = nativeSetComment.apply(this, arguments);
+      if (res === false) return false;
       const next = String(text || '').trim();
       if (prev.trim() !== next && db && Array.isArray(db.changeLog)) {
         const dName = (db.departments || []).find(d => d.id === deptId)?.name || deptId;
