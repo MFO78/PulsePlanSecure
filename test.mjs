@@ -20245,6 +20245,30 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
       const injectedCmdCb = Boolean(appendedEl && String(appendedEl.innerHTML || '').includes('data-pp-ucmd-cb="u_cmd"'));
       document.createElement = origCreateEl;
 
+      // Dual Risk Quadrants, explanations, Baseline strip & drill-down invariance
+      auth.ppApplyAuthenticatedSession('open');
+      ui.execCommandFilterDept = 'all';
+      ui.execCommandBaselineId = '';
+      const beforeFilterHtml = (() => {
+        const m0 = ppRenderExecutiveCommand();
+        return { m: m0, html: mocks.healthMountCommand.innerHTML };
+      })();
+      const hasDualQuads = beforeFilterHtml.html.includes('data-pp-ec-quad="project"')
+        && beforeFilterHtml.html.includes('data-pp-ec-quad="department"')
+        && beforeFilterHtml.html.includes('How risk is estimated:');
+      const hasBaseStrip = beforeFilterHtml.html.includes('data-pp-ec-base-strip="1"')
+        && beforeFilterHtml.html.includes('Pre-Q4 Baseline');
+      const hasExplanations = beforeFilterHtml.html.includes('pp-ec-exp');
+
+      // Mutating global ui.filterProj / ui.filterDept must NOT change Command Center
+      ui.filterProj = 'p_alpha';
+      ui.filterDept = 'd_eng';
+      const afterFilterM = ppRenderExecutiveCommand();
+      const filterInvariant = JSON.stringify(afterFilterM.quadrant) === JSON.stringify(beforeFilterHtml.m.quadrant)
+        && afterFilterM.pillars.delivery.totalDriftDays === beforeFilterHtml.m.pillars.delivery.totalDriftDays;
+      ui.filterProj = 'all';
+      ui.filterDept = 'all';
+
       // Session lock clears #healthMountCommand
       const prevLocked = globalThis.ppIsSessionLocked;
       globalThis.ppIsSessionLocked = () => true;
@@ -20257,6 +20281,7 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
         winLengthsOk, execMathOk, capMathOk, delMathOk, finMathOk,
         trajOk, quadOk, actionsOk, scoreOk,
         noFinOk, cmdUserLanded, noHealthBlocked, normPreserved, injectedCmdCb, lockCleared,
+        hasDualQuads, hasBaseStrip, hasExplanations, filterInvariant,
       };
     } finally {
       liveDB = prevLive;
@@ -20266,6 +20291,8 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
       ui.healthSubTab = prevSub;
       ui.execCommandWindow = prevWin;
       ui.filterDept = prevDept;
+      ui.filterProj = 'all';
+      ui.execCommandFilterDept = 'all';
       document.getElementById = prevGetById;
       document.querySelectorAll = prevQuerySelAll;
       document.documentElement.classList = prevDocCls;
@@ -20292,6 +20319,10 @@ test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, traj
   assert.equal(out.normPreserved, true, 'normalizeAndMigrateDB preserves defaultCommandView');
   assert.equal(out.injectedCmdCb, true, 'Team Users cards render Default after login: Executive Command checkbox');
   assert.equal(out.lockCleared, true, 'Locked session clears #healthMountCommand');
+  assert.equal(out.hasDualQuads, true, 'Command Center renders both Project and Department risk quadrants with explicit estimation formulas');
+  assert.equal(out.hasBaseStrip, true, 'Baseline Comparison Strip displays active snapshot deltas');
+  assert.equal(out.hasExplanations, true, 'All Command Center frames include explanatory captions');
+  assert.equal(out.filterInvariant, true, 'Global ui.filterProj/ui.filterDept mutations do not alter Command Center quadrants or drift');
 });
 
 let passed = 0;

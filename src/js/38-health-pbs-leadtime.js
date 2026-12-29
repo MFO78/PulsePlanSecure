@@ -77,13 +77,15 @@
     return null;
   }
 
-  function collectLeadTimeRows(db) {
+  function collectLeadTimeRows(db, opts = {}) {
+    const ignoreUi = Boolean(opts && opts.ignoreUiFilters);
+    const incTent = opts && opts.includeTentative !== undefined ? Boolean(opts.includeTentative) : (ui ? ui.includeTentative : true);
     const msById = new Map((db.milestones || []).map((m) => [m.id, m]));
     const visibleProjs = (db.projects || []).filter((p) => {
       if (!p || p.archived) return false;
-      if (ui && ui.filterProj !== 'all' && p.id !== ui.filterProj) return false;
+      if (!ignoreUi && ui && ui.filterProj !== 'all' && p.id !== ui.filterProj) return false;
       /* Same tentative rule as the other Health cards: hidden unless Include Tentative is on or the project is selected. */
-      if (p.tentative && ui && !ui.includeTentative && ui.filterProj !== p.id) return false;
+      if (p.tentative && !incTent && (ignoreUi || !ui || ui.filterProj !== p.id)) return false;
       return true;
     });
 
@@ -101,7 +103,7 @@
       if (!doc || !Array.isArray(doc.items)) return;
       doc.items.forEach((it) => {
         if (!it || typeof it.leadTime !== 'number' || !Number.isFinite(it.leadTime) || it.leadTime <= 0) return;
-        if (ui && ui.filterDept !== 'all' && it.deptId !== ui.filterDept) return;
+        if (!ignoreUi && ui && ui.filterDept !== 'all' && it.deptId !== ui.filterDept) return;
         const ms = it.milestoneId ? msById.get(it.milestoneId) : null;
         if (!ms || !ms.date || (ms.projectId && ms.projectId !== proj.id)) return;
         if (/^(completed|done)$/i.test(String(ms.status || '').trim())) return;

@@ -36,6 +36,7 @@
       execCommandWindow: 8,           // 4 | 8 | 12 | 13 (weeks)
       execCommandBaselineId: '',      // '' = auto prior baseline snapshot, or snapshot id
       execCommandQuadrantAxis: 'project', // 'project' | 'department'
+      execCommandFilterDept: 'all',   // independent dept filter for Executive Command Center
       filterDept: 'all',
       filterProj: 'all',
       hideEmptyRows: false,
