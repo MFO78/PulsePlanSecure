@@ -3583,6 +3583,14 @@
       return { ok: true, fte: fteVal, displayValue: raw };
     }
 
+    let _ppQuickAllocDismissCleanup = null;
+    function cleanupQuickAllocDismiss() {
+      if (typeof _ppQuickAllocDismissCleanup === 'function') {
+        try { _ppQuickAllocDismissCleanup(); } catch (_e) {}
+        _ppQuickAllocDismissCleanup = null;
+      }
+    }
+
     function ppOpenInlineQuickAlloc(axis, fixedRowId, periodKey, ev) {
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -3594,7 +3602,9 @@
         || document.querySelector(`[data-pp-quick-alloc-slot="${CSS.escape(slotKey)}"]`);
       if (!slot) return false;
 
-      const existing = slot.querySelector('.pp-quick-alloc-box');
+      cleanupQuickAllocDismiss();
+      const existing = slot.querySelector('.pp-quick-alloc-box')
+        || document.querySelector(`.pp-quick-alloc-box[data-pp-qa-slot="${CSS.escape(slotKey)}"]`);
       if (existing) { existing.remove(); return true; }
       document.querySelectorAll('.pp-quick-alloc-box').forEach(el => el.remove());
 
@@ -3632,14 +3642,33 @@
       const slotRect = typeof slot.getBoundingClientRect === 'function' ? slot.getBoundingClientRect() : null;
       const isCompactSlot = (typeof slot.getAttribute === 'function' && slot.getAttribute('data-pp-quick-alloc-compact') === '1')
         || Boolean(slotRect && slotRect.width > 0 && slotRect.width < 175);
-      const popAlignCls = (slotRect && typeof window !== 'undefined' && window.innerWidth && (slotRect.left + 235 > window.innerWidth))
-        ? 'right-0'
-        : 'left-0';
 
       const box = document.createElement('div');
+      box.setAttribute('data-pp-qa-slot', slotKey);
       box.className = isCompactSlot
-        ? `pp-quick-alloc-box absolute top-full ${popAlignCls} mt-1 z-40 w-[225px] min-w-[215px] p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-xl space-y-1.5 text-[11px]`
+        ? 'pp-quick-alloc-box fixed z-[60] w-[228px] max-w-[calc(100vw-16px)] p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-2xl space-y-1.5 text-[11px]'
         : 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
+      if (isCompactSlot && slotRect && slotRect.width > 0 && typeof window !== 'undefined' && window.innerWidth > 0) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight || 768;
+        const popW = 228;
+        const estH = 210;
+        const clampedLeft = Math.max(8, Math.min(vw - popW - 8, slotRect.left));
+        box.style.left = `${Math.round(clampedLeft)}px`;
+        const spaceBelow = vh - slotRect.bottom;
+        const spaceAbove = slotRect.top;
+        if (spaceBelow < estH && spaceAbove > spaceBelow) {
+          const rawBottom = vh - slotRect.top + 4;
+          const clampedBottom = Math.max(8, Math.min(vh - estH - 8, rawBottom));
+          box.style.bottom = `${Math.round(clampedBottom)}px`;
+          box.style.top = 'auto';
+        } else {
+          const rawTop = slotRect.bottom + 4;
+          const clampedTop = Math.max(8, Math.min(vh - estH - 8, rawTop));
+          box.style.top = `${Math.round(clampedTop)}px`;
+          box.style.bottom = 'auto';
+        }
+      }
       box.setAttribute('onclick', 'event.stopPropagation()');
       box.setAttribute('onmousedown', 'event.stopPropagation()');
 
@@ -3796,7 +3825,40 @@
       fullModalRow.appendChild(fullModalBtn);
       box.appendChild(fullModalRow);
 
-      slot.appendChild(box);
+      const mountHost = (isCompactSlot && typeof document !== 'undefined' && document.body && typeof document.body.appendChild === 'function')
+        ? document.body
+        : slot;
+      mountHost.appendChild(box);
+      const closeBox = () => {
+        if (box.parentNode) box.remove();
+        cleanupQuickAllocDismiss();
+      };
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        const onDocMouseDown = (e) => {
+          const t = e && e.target;
+          if (!t) return;
+          if (box.contains && box.contains(t)) return;
+          if (slot.contains && slot.contains(t)) return;
+          closeBox();
+        };
+        const onDocKeyDown = (e) => {
+          if (e && e.key === 'Escape') closeBox();
+        };
+        const wrapEl = document.getElementById ? document.getElementById('matrixWrapper') : null;
+        const onScroll = () => { if (isCompactSlot) closeBox(); };
+        document.addEventListener('mousedown', onDocMouseDown, true);
+        document.addEventListener('keydown', onDocKeyDown, true);
+        if (wrapEl && typeof wrapEl.addEventListener === 'function') {
+          wrapEl.addEventListener('scroll', onScroll, { passive: true });
+        }
+        _ppQuickAllocDismissCleanup = () => {
+          document.removeEventListener('mousedown', onDocMouseDown, true);
+          document.removeEventListener('keydown', onDocKeyDown, true);
+          if (wrapEl && typeof wrapEl.removeEventListener === 'function') {
+            wrapEl.removeEventListener('scroll', onScroll);
+          }
+        };
+      }
       const focusTarget = box.querySelector('select') || box.querySelector('input');
       if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
       return true;

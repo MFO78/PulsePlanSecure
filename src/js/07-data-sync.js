@@ -2236,6 +2236,9 @@
             if (typeof window !== 'undefined' && typeof window.ppClearPeriodSplitMemory === 'function') {
               window.ppClearPeriodSplitMemory();
             }
+            if (typeof window !== 'undefined' && typeof window.ppResetPeriodSplitAutoLoadRetries === 'function') {
+              window.ppResetPeriodSplitAutoLoadRetries();
+            }
             if (typeof window !== 'undefined' && typeof window.ppResetPeopleDirectoryMemory === 'function') {
               window.ppResetPeopleDirectoryMemory();
             }

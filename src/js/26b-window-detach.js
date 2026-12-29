@@ -58,9 +58,15 @@
 
   function applyThemeToPopup(popDoc) {
     if (typeof document === 'undefined' || !document.documentElement || !popDoc || !popDoc.documentElement) return;
-    popDoc.documentElement.className = document.documentElement.className || '';
+    const isThemeCls = (c) => c === 'dark' || /^theme-/.test(c) || /^pp-accent-/.test(c) || /^pp-theme-/.test(c);
+    const cl = document.documentElement.classList;
+    const rawClasses = (cl && typeof cl.length === 'number')
+      ? Array.from(cl)
+      : String(document.documentElement.className || '').split(/\s+/).filter(Boolean);
+    const srcClasses = rawClasses.filter(isThemeCls);
+    popDoc.documentElement.className = srcClasses.join(' ');
     if (document.body && popDoc.body) {
-      const isDark = document.documentElement.classList && document.documentElement.classList.contains('dark');
+      const isDark = srcClasses.includes('dark');
       if (popDoc.body.classList && typeof popDoc.body.classList.toggle === 'function') {
         popDoc.body.classList.toggle('dark', Boolean(isDark));
       }
@@ -140,6 +146,8 @@
       win: popWin,
       doc: popDoc,
       dialogEl,
+      isSideBySide: false,
+      onRefresh: null,
       onDock: typeof opts.onDock === 'function' ? opts.onDock : null,
       onExternalClose: typeof opts.onExternalClose === 'function' ? opts.onExternalClose : null,
       cleanup: null,
@@ -173,6 +181,116 @@
 
     try { if (typeof popWin.focus === 'function') popWin.focus(); } catch (_e) {}
     return { ok: true, win: popWin, doc: popDoc };
+  }
+
+  function openSideBySideWindow(opts = {}) {
+    const key = String(opts.key || '').trim();
+    if (!key) return { ok: false, reason: 'invalid-args' };
+    if (typeof window === 'undefined' || typeof window.open !== 'function') {
+      return { ok: false, reason: 'unsupported' };
+    }
+    bindMainUnload();
+
+    const applyHtml = (entry, nextHtml) => {
+      if (!entry || !entry.doc || !entry.doc.body) return;
+      let root = entry.doc.getElementById ? entry.doc.getElementById('ppSideBySideRoot') : null;
+      if (!root) {
+        root = entry.doc.createElement('div');
+        root.id = 'ppSideBySideRoot';
+        root.style.cssText = 'width:100vw;height:100vh;overflow:auto;box-sizing:border-box;background:var(--surface-card,#fff);color:var(--text-primary,#0f172a);';
+        entry.doc.body.innerHTML = '';
+        entry.doc.body.appendChild(root);
+      }
+      root.innerHTML = String(nextHtml || '');
+    };
+
+    const prev = entries.get(key);
+    if (prev && prev.win && !prev.win.closed && prev.isSideBySide) {
+      if (opts.title) setTitle(key, opts.title);
+      if (typeof opts.onRefresh === 'function') prev.onRefresh = opts.onRefresh;
+      if (opts.html !== undefined) applyHtml(prev, opts.html);
+      applyThemeToPopup(prev.doc);
+      cloneStylesIntoPopup(prev.doc);
+      focus(key);
+      return { ok: true, reused: true, win: prev.win, doc: prev.doc, updateHtml: (h) => applyHtml(prev, h) };
+    }
+    if (prev) entries.delete(key);
+
+    const width = Math.max(640, Math.round(Number(opts.width) || 1180));
+    const height = Math.max(480, Math.round(Number(opts.height) || 780));
+    const features = `popup=yes,width=${width},height=${height},resizable=yes,scrollbars=yes`;
+    const popWin = window.open('', `pp_sbs_${key}`, features);
+    if (!popWin || !popWin.document) {
+      return { ok: false, reason: 'popup-blocked' };
+    }
+
+    const popDoc = popWin.document;
+    const title = String(opts.title || 'PulsePlanSecure — Side-by-Side');
+    try { popDoc.title = title; } catch (_e) {}
+    applyThemeToPopup(popDoc);
+    cloneStylesIntoPopup(popDoc);
+
+    const entry = {
+      key,
+      title,
+      win: popWin,
+      doc: popDoc,
+      dialogEl: null,
+      isSideBySide: true,
+      onRefresh: typeof opts.onRefresh === 'function' ? opts.onRefresh : null,
+      onDock: null,
+      onExternalClose: typeof opts.onExternalClose === 'function' ? opts.onExternalClose : null,
+      cleanup: null,
+      isClosingProgrammatically: false,
+      handledExternalClose: false,
+    };
+
+    applyHtml(entry, opts.html || '');
+
+    const handlePopupClosed = () => {
+      if (entry.isClosingProgrammatically || entry.handledExternalClose) return;
+      entry.handledExternalClose = true;
+      entries.delete(key);
+      if (entry.onExternalClose) {
+        try { entry.onExternalClose(); } catch (_e) {}
+      }
+    };
+    if (typeof popWin.addEventListener === 'function') {
+      popWin.addEventListener('beforeunload', handlePopupClosed);
+      popWin.addEventListener('pagehide', handlePopupClosed);
+    }
+
+    entries.set(key, entry);
+    try { if (typeof popWin.focus === 'function') popWin.focus(); } catch (_e) {}
+    return { ok: true, win: popWin, doc: popDoc, updateHtml: (h) => applyHtml(entry, h) };
+  }
+
+  function refreshSideBySide(key, html) {
+    const entry = entries.get(String(key || ''));
+    if (!entry || !entry.isSideBySide) return false;
+    if (entry.win && entry.win.closed) {
+      entries.delete(entry.key);
+      return false;
+    }
+    const nextHtml = html !== undefined ? html : (typeof entry.onRefresh === 'function' ? entry.onRefresh() : undefined);
+    if (nextHtml === undefined) return false;
+    const root = entry.doc && entry.doc.getElementById ? entry.doc.getElementById('ppSideBySideRoot') : null;
+    if (root) root.innerHTML = String(nextHtml);
+    return true;
+  }
+
+  function refreshAllSideBySide(prefix = '') {
+    let count = 0;
+    entries.forEach((entry, k) => {
+      if (!entry.isSideBySide) return;
+      if (prefix && !k.startsWith(prefix)) return;
+      if (refreshSideBySide(k)) count++;
+    });
+    return count;
+  }
+
+  function listKeys() {
+    return Array.from(entries.keys()).filter(k => isDetached(k));
   }
 
   function dock(key, { reopenModal = true } = {}) {
@@ -264,9 +382,19 @@
         let done = false;
         const finish = (v) => { if (!done) { done = true; resolve(Boolean(v)); } };
         openConfirmModal(opts.title || 'Confirm', message, opts.confirmLabel || 'Confirm', () => finish(true));
-        const btn = typeof document !== 'undefined' ? document.getElementById('mConfirmCancelBtn') : null;
-        if (btn && typeof btn.addEventListener === 'function') {
-          btn.addEventListener('click', () => finish(false), { once: true });
+        if (typeof document !== 'undefined') {
+          const btn = document.getElementById('mConfirmCancelBtn');
+          if (btn && typeof btn.addEventListener === 'function') {
+            btn.addEventListener('click', () => finish(false), { once: true });
+          }
+          const closeBtn = document.getElementById('appModalCloseBtn');
+          if (closeBtn && typeof closeBtn.addEventListener === 'function') {
+            closeBtn.addEventListener('click', () => finish(false), { once: true });
+          }
+          const appModal = document.getElementById('appModal');
+          if (appModal && typeof appModal.addEventListener === 'function') {
+            appModal.addEventListener('close', () => finish(false), { once: true });
+          }
         }
       });
     }
@@ -278,6 +406,10 @@
 
   globalThis.ppWindowDetach = {
     detach,
+    openSideBySideWindow,
+    refreshSideBySide,
+    refreshAllSideBySide,
+    listKeys,
     dock,
     close,
     closeAll,

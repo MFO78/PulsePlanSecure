@@ -1217,6 +1217,7 @@
   const BUTTONS = {
     ppPbsExpandWinBtn: () => toggleExpandWindow(),
     ppPbsDetachWinBtn: () => toggleDetachWindow(),
+    ppPbsSideBySideBtn: () => openSideBySideReference(),
     ppPbsCloseBtn: () => closeDialog(),
     ppPbsAddRootBtn: () => openForm(null, null),
     ppPbsUndoBtn: () => undo(),
@@ -1466,6 +1467,41 @@
     } finally {
       isTransferringWindow = false;
     }
+  }
+
+  function openSideBySideReference() {
+    const mgr = typeof globalThis !== 'undefined' ? globalThis.ppWindowDetach : null;
+    if (!mgr || typeof mgr.openSideBySideWindow !== 'function') {
+      C().toast('Side-by-side windows are unavailable in this environment.', 'warning');
+      return false;
+    }
+    const core = C();
+    const projectId = core.state && core.state.activeProjectId;
+    if (!projectId) return false;
+    const project = typeof core.getProject === 'function' ? core.getProject(projectId) : null;
+    const buildSnapshotHtml = () => {
+      const curBody = (ui.dialog && ui.dialog.innerHTML) ? ui.dialog.innerHTML : '';
+      const banner = `<div style="padding:6px 12px;background:#eef2ff;color:#3730a3;border-bottom:1px solid #c7d2fe;font-size:11px;font-weight:700;display:flex;justify-content:space-between;align-items:center;"><span>Side-by-Side Reference &mdash; ${project ? `[${project.code}] ${project.name}` : 'PBS'} (Read-Only Snapshot)</span><span style="opacity:.75;">Close window anytime</span></div>`;
+      return `${banner}<div style="pointer-events:none;user-select:text;">${curBody}</div>`;
+    };
+    const title = `Ref PBS — ${project ? `[${project.code}] ${project.name}` : 'PulsePlanSecure'}`;
+    const res = mgr.openSideBySideWindow({
+      key: `pbs_view_${projectId}`,
+      title,
+      width: 1120,
+      height: 760,
+      html: buildSnapshotHtml(),
+      onRefresh: () => ((core.state && core.state.activeProjectId === projectId) ? buildSnapshotHtml() : undefined),
+    });
+    if (!res || !res.ok) {
+      core.toast(res && res.reason === 'popup-blocked'
+        ? 'Popup blocked by browser — allow popups for this page to open a side-by-side window.'
+        : 'Could not open side-by-side PBS window.', 'warning');
+      return false;
+    }
+    mgr.syncTheme();
+    core.toast(`Opened side-by-side reference for ${project ? project.code : 'PBS'}.`, 'success');
+    return true;
   }
 
   async function onClosed() {

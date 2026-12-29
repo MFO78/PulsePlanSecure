@@ -420,7 +420,9 @@
   }
 
   function refreshStatus() {
-    const badge = typeof document !== 'undefined' ? document.getElementById('ppGanttSyncBadge') : null;
+    const dlg = getDialog();
+    const badge = (dlg && typeof dlg.querySelector === 'function' ? dlg.querySelector('#ppGanttSyncBadge') : null)
+      || (typeof document !== 'undefined' ? document.getElementById('ppGanttSyncBadge') : null);
     if (!badge) return;
     const S = C.state;
     badge.textContent = S.syncStatusText;
@@ -1791,6 +1793,7 @@
         }
       }
       else if (act === 'toggle-detach') toggleDetachWindow();
+      else if (act === 'popout-copy') openSideBySideReference();
       else if (act === 'zoom-in') stepTimelineZoom(1);
       else if (act === 'zoom-out') stepTimelineZoom(-1);
       else if (act === 'row-grow') stepRowHeight(1);
@@ -2764,6 +2767,44 @@
     } finally {
       isTransferringWindow = false;
     }
+  }
+
+  function openSideBySideReference() {
+    const mgr = typeof globalThis !== 'undefined' ? globalThis.ppWindowDetach : null;
+    if (!mgr || typeof mgr.openSideBySideWindow !== 'function') {
+      C.toast('Side-by-side windows are unavailable in this environment.', 'warning');
+      return false;
+    }
+    const S = C.state;
+    const projectId = S && S.activeProjectId;
+    if (!projectId) return false;
+    const dlg = getDialog();
+    const project = C.getProject(projectId);
+    const buildSnapshotHtml = () => {
+      const curBody = (dlg && dlg.querySelector && dlg.querySelector('.pp-gt-shell'))
+        ? dlg.querySelector('.pp-gt-shell').outerHTML
+        : (dlg ? dlg.innerHTML : '');
+      const banner = `<div style="padding:6px 12px;background:#f0fdfa;color:#115e59;border-bottom:1px solid #99f6e4;font-size:11px;font-weight:700;display:flex;justify-content:space-between;align-items:center;"><span>Side-by-Side Reference &mdash; ${project ? `[${project.code}] ${project.name}` : 'Gantt'} (Read-Only Snapshot)</span><span style="opacity:.75;">Close window anytime</span></div>`;
+      return `${banner}<div style="pointer-events:none;user-select:text;">${curBody}</div>`;
+    };
+    const title = `Ref Gantt — ${project ? `[${project.code}] ${project.name}` : 'PulsePlanSecure'}`;
+    const res = mgr.openSideBySideWindow({
+      key: `gantt_view_${projectId}`,
+      title,
+      width: 1180,
+      height: 780,
+      html: buildSnapshotHtml(),
+      onRefresh: () => ((C.state && C.state.activeProjectId === projectId) ? buildSnapshotHtml() : undefined),
+    });
+    if (!res || !res.ok) {
+      C.toast(res && res.reason === 'popup-blocked'
+        ? 'Popup blocked by browser — allow popups for this page to open a side-by-side window.'
+        : 'Could not open side-by-side Gantt window.', 'warning');
+      return false;
+    }
+    mgr.syncTheme();
+    C.toast(`Opened side-by-side reference for ${project ? project.code : 'Gantt'}.`, 'success');
+    return true;
   }
 
   async function openProjectGanttModal(projectId, opts = {}) {

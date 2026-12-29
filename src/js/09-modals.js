@@ -1887,6 +1887,13 @@
       captureWeeklyCheckInDraftsFromDOM();
       const draft = _weeklyCheckInDrafts[cellKey];
       if (!draft) return;
+      const parts = String(cellKey || '').split('::');
+      const wk = parts[parts.length - 1] || '';
+      const isAdminUser = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+      if (!isAdminUser && typeof ppIsPastTaskWeek === 'function' && ppIsPastTaskWeek(wk)) {
+        if (typeof showToast === 'function') showToast('Only Administrators can allocate tasks to past weeks.', 'warning');
+        return;
+      }
       const txt = String(draft.pendingInput || '').trim().slice(0, 300);
       if (!txt) return;
       draft.queuedTasks = Array.isArray(draft.queuedTasks) ? draft.queuedTasks : [];
@@ -2011,6 +2018,11 @@
           const liveTasks = allCellTasks.filter(t => !t.isMissedTrace);
           const missedTraces = allCellTasks.filter(t => t.isMissedTrace);
 
+          const isCurrentWkCol = wk === curWk;
+          const isPastWkCol = !isCurrentWkCol && wk < curWk;
+          const isAdminUserWc = typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+          const pastCheckLockedWc = isPastWkCol && !isAdminUserWc;
+
           const tasksHtml = liveTasks.map(t => {
             const isChecked = (draft && draft.taskChecks && Object.prototype.hasOwnProperty.call(draft.taskChecks, t.id))
               ? Boolean(draft.taskChecks[t.id])
@@ -2025,8 +2037,8 @@
               ? `<span class="pp-task-owner-pill">@${escapeHtml(t.owner)}</span>`
               : '';
             return `
-              <label class="flex items-start gap-1.5 text-[11px] text-slate-700 cursor-pointer">
-                <input type="checkbox" data-wc-task-id="${escapeHtml(t.id)}" ${isChecked ? 'checked' : ''} class="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer shrink-0" />
+              <label class="flex items-start gap-1.5 text-[11px] text-slate-700 ${pastCheckLockedWc ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}">
+                <input type="checkbox" data-wc-task-id="${escapeHtml(t.id)}" ${isChecked ? 'checked' : ''} ${pastCheckLockedWc ? 'disabled title="Past week — only Administrators can check or reopen this task"' : ''} class="mt-0.5 w-3.5 h-3.5 rounded ${pastCheckLockedWc ? 'cursor-not-allowed' : 'cursor-pointer'} shrink-0" />
                 <span class="${isChecked ? 'line-through opacity-60' : 'font-medium'} flex-1 min-w-0 break-words">${escapeHtml(t.text)}</span>
                 <span class="inline-flex items-center gap-1 shrink-0">${blkBadge}${ownerBadge}${rollBadge}</span>
               </label>`;
@@ -2034,8 +2046,14 @@
 
           const tracesHtml = missedTraces.map(t => {
             const destShort = String(t.rolledToWeek || t.currentWeek || '').split('-')[1] || t.currentWeek || '';
+            const missedWk = String(t.missedInWeek || wk || '');
+            const traceCtrl = (isAdminUserWc && t.id && typeof ppAdminCheckMissedTask === 'function')
+              ? `<input type="checkbox" class="pp-task-cb pp-task-cb-missed-admin shrink-0" data-missed-task-id="${escapeHtml(t.id)}" data-missed-week="${escapeHtml(missedWk)}"
+                   onchange="ppAdminCheckMissedTask(this.dataset.missedTaskId, this.dataset.missedWeek, event)"
+                   title="Admin: mark this missed task completed in ${escapeHtml(missedWk)}" aria-label="Admin complete missed task: ${escapeHtml(t.text)}" />`
+              : `<span class="shrink-0">&#8618;</span>`;
             return `<div class="flex items-center justify-between gap-1.5 text-[10.5px] text-rose-700/80 italic opacity-85">
-              <span class="truncate">&#8618; ${escapeHtml(t.text)}</span>
+              <span class="inline-flex items-center gap-1.5 min-w-0 truncate">${traceCtrl}<span class="truncate">${escapeHtml(t.text)}</span></span>
               <span class="pp-task-missed-badge shrink-0">Missed &rarr; ${escapeHtml(destShort)}</span>
             </div>`;
           }).join('');
@@ -2051,12 +2069,21 @@
                 class="w-4 h-4 rounded text-rose-600 hover:bg-rose-100 font-bold leading-none flex items-center justify-center shrink-0">&times;</button>
             </div>`).join('');
 
-          const isCurrentWkCol = wk === curWk;
-          const isPastWkCol = !isCurrentWkCol && wk < curWk;
           const colToneCls = isCurrentWkCol ? 'pp-wc-col-now' : (isPastWkCol ? 'pp-wc-col-past' : 'pp-wc-col-next');
           const badgeToneCls = isCurrentWkCol
             ? 'bg-teal-600 text-white'
             : (isPastWkCol ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-violet-100 text-violet-900 border border-violet-300');
+
+          const newTaskRowHtml = (isPastWkCol && !isAdminUserWc)
+            ? `<div class="text-[10.5px] italic text-slate-400 px-1 py-0.5">Past week &mdash; only Administrators can add or check tasks.</div>`
+            : `<div class="flex items-center gap-1.5">
+                <input type="text" data-wc-new-task="1" value="${escapeHtml(pendingNewVal)}" maxlength="300"
+                  placeholder="+ Add weekly task (Enter or +)..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();ppWcQueueNewTask('${escapeHtml(cellKey)}');}"
+                  class="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-slate-200/90 bg-white/95 text-[11px]" />
+                <button type="button" onclick="ppWcQueueNewTask('${escapeHtml(cellKey)}')" title="Queue task into this week"
+                  class="px-2 py-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-extrabold shrink-0">+</button>
+              </div>`;
 
           return `
             <div class="p-3 rounded-xl border ${colToneCls} space-y-2" data-wc-cell data-wc-dept="${escapeHtml(deptId)}" data-wc-proj="${escapeHtml(p.id)}" data-wc-wk="${escapeHtml(wk)}">
@@ -2075,14 +2102,7 @@
               <textarea data-wc-comment="1" data-wc-orig="${escapeHtml(origCmt)}" data-bullet-notes="true" rows="2" placeholder="Comments / progress notes for ${escapeHtml(hdr.title)}..."
                 class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/90 bg-white/95 text-xs leading-relaxed">${escapeHtml(cmtVal)}</textarea>
               ${(tasksHtml || tracesHtml || queuedHtml) ? `<div class="space-y-1 pt-0.5">${tasksHtml}${queuedHtml}${tracesHtml}</div>` : ''}
-              <div class="flex items-center gap-1.5">
-                <input type="text" data-wc-new-task="1" value="${escapeHtml(pendingNewVal)}" maxlength="300"
-                  placeholder="+ Add weekly task (Enter or +)..."
-                  onkeydown="if(event.key==='Enter'){event.preventDefault();ppWcQueueNewTask('${escapeHtml(cellKey)}');}"
-                  class="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-slate-200/90 bg-white/95 text-[11px]" />
-                <button type="button" onclick="ppWcQueueNewTask('${escapeHtml(cellKey)}')" title="Queue task into this week"
-                  class="px-2 py-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-extrabold shrink-0">+</button>
-              </div>
+              ${newTaskRowHtml}
             </div>`;
         }).join('');
 

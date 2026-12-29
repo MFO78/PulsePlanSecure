@@ -35,7 +35,9 @@
   // Maps shardId -> { id, filename, granularity, lastSavedCanonical, lastPayload, lastModified, encrypted, fileHandle }
   const loadedShards = new Map();
   const inFlightLoads = new Set();
-  const failedAutoLoads = new Set();
+  const inFlightLoadPromises = new Map();
+  const failedAutoLoads = new Map(); // shardId -> timestampMs
+  const AUTO_LOAD_RETRY_COOLDOWN_MS = 30000;
   let isSplitting = false;
   let hasWarnedNoFolder = false;
   let lastAutoSplitAt = 0;
@@ -378,14 +380,23 @@
     return buildShardPayload(shardId, granularity, [...tasksByKey.values()], comments);
   }
 
-  function getActiveStrippableShardIds(skipShardIds = null) {
+  function isShardDirty(db, shardId, entry) {
+    if (!db || !entry) return false;
+    const payload = extractShardDataFromDb(db, shardId);
+    const canonical = canonicalShardContent(payload.tasks, payload.comments);
+    return canonical !== entry.lastSavedCanonical;
+  }
+
+  function getActiveStrippableShardIds(skipShardIds = null, db = null) {
     if (loadedShards.size === 0) return [];
     const skip = skipShardIds instanceof Set
       ? skipShardIds
       : (Array.isArray(skipShardIds) ? new Set(skipShardIds) : null);
     const out = [];
-    loadedShards.forEach((_entry, id) => {
-      if (!skip || !skip.has(id)) out.push(id);
+    loadedShards.forEach((entry, id) => {
+      if (skip && skip.has(id)) return;
+      if (db && isShardDirty(db, id, entry)) return;
+      out.push(id);
     });
     return out;
   }
@@ -393,11 +404,11 @@
   /**
    * Returns a clone of `db` with tasks & comments belonging to cleanly-flushed
    * currently-loaded shards stripped out so Main DB stays compact.
-   * Never mutates `db`. Unloaded shards and failed-flush shards are NEVER stripped.
+   * Never mutates `db`. Unloaded shards, dirty shards, and failed-flush shards are NEVER stripped.
    */
   function ppStripLoadedShardsForMainSync(db, skipShardIds = null) {
     if (!db || typeof db !== 'object') return db;
-    const stripIds = getActiveStrippableShardIds(skipShardIds);
+    const stripIds = getActiveStrippableShardIds(skipShardIds, db);
     if (stripIds.length === 0) return db;
 
     const matchesAny = (pk) => {
@@ -567,22 +578,105 @@
    * FLUSH DIRTY LOADED SHARDS ON SAVE
    * ========================================================================== */
 
+  function shardTaskMergeKey(t) {
+    return t.id
+      ? `id:${t.id}`
+      : `txt:${t.deptId}::${t.projectId}::${taskEffectiveWeek(t)}::${String(t.text || '').trim().toLowerCase()}`;
+  }
+
+  function threeWayMergeShardPayloads(shardId, granularity, baseDoc, localDoc, remoteDoc) {
+    const taskCanon = (t) => t ? JSON.stringify(stripTransientTaskFlags(t)) : '';
+    const mapTasks = (doc) => {
+      const m = new Map();
+      (doc && Array.isArray(doc.tasks) ? doc.tasks : []).forEach(t => {
+        if (!t || typeof t !== 'object') return;
+        m.set(shardTaskMergeKey(t), stripTransientTaskFlags(t));
+      });
+      return m;
+    };
+    const bTasks = mapTasks(baseDoc);
+    const lTasks = mapTasks(localDoc);
+    const rTasks = mapTasks(remoteDoc);
+    const allTaskKeys = new Set([...bTasks.keys(), ...lTasks.keys(), ...rTasks.keys()]);
+    const mergedTasks = [];
+    allTaskKeys.forEach(k => {
+      const b = bTasks.get(k);
+      const l = lTasks.get(k);
+      const r = rTasks.get(k);
+      const bs = taskCanon(b), ls = taskCanon(l), rs = taskCanon(r);
+      if (ls === rs) { if (l) mergedTasks.push(l); return; }
+      if (ls === bs) { if (r) mergedTasks.push(r); return; } // unchanged locally -> take remote (incl. delete)
+      if (rs === bs) { if (l) mergedTasks.push(l); return; } // unchanged remotely -> take local (incl. delete)
+      if (l && r) {
+        const lt = String(l.updatedAt || l.createdAt || '');
+        const rt = String(r.updatedAt || r.createdAt || '');
+        mergedTasks.push(rt > lt ? r : l);
+      } else if (l) {
+        mergedTasks.push(l);
+      } else if (r) {
+        mergedTasks.push(r);
+      }
+    });
+
+    const normC = (doc) => {
+      const out = {};
+      if (doc && doc.comments && typeof doc.comments === 'object') {
+        Object.keys(doc.comments).forEach(k => {
+          const v = doc.comments[k];
+          if (v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v);
+        });
+      }
+      return out;
+    };
+    const bc = normC(baseDoc);
+    const lc = normC(localDoc);
+    const rc = normC(remoteDoc);
+    const allCKeys = new Set([...Object.keys(bc), ...Object.keys(lc), ...Object.keys(rc)]);
+    const mergedComments = {};
+    allCKeys.forEach(k => {
+      const bv = bc[k], lv = lc[k], rv = rc[k];
+      if (lv === rv) { if (lv !== undefined) mergedComments[k] = lv; return; }
+      if (lv === bv) { if (rv !== undefined) mergedComments[k] = rv; return; }
+      if (rv === bv) { if (lv !== undefined) mergedComments[k] = lv; return; }
+      if (lv !== undefined) mergedComments[k] = lv;
+      else if (rv !== undefined) mergedComments[k] = rv;
+    });
+
+    return buildShardPayload(shardId, granularity, mergedTasks, mergedComments);
+  }
+
+  function applyMergedShardPayloadToDb(db, shardId, mergedPayload) {
+    if (!db || !mergedPayload) return;
+    if (!Array.isArray(db.allocationTasks)) db.allocationTasks = [];
+    if (!db.comments || typeof db.comments !== 'object') db.comments = {};
+    db.allocationTasks = db.allocationTasks.filter(t => !t || !periodKeyMatchesShard(taskEffectiveWeek(t), shardId));
+    (mergedPayload.tasks || []).forEach(t => db.allocationTasks.push(stripTransientTaskFlags(t)));
+    Object.keys(db.comments).forEach(k => {
+      const p = parseCommentKey(k);
+      if (p && periodKeyMatchesShard(p.periodKey, shardId)) delete db.comments[k];
+    });
+    Object.keys(mergedPayload.comments || {}).forEach(k => {
+      db.comments[k] = String(mergedPayload.comments[k]);
+    });
+  }
+
   async function ppFlushDirtyPeriodShards(dbOverride = null, dirHandleOverride = null) {
     const failedShardIds = [];
     const flushedIds = [];
+    const mergedShardIds = [];
     if (loadedShards.size === 0 || isSandboxOrLocked()) {
-      return { ok: true, flushedIds, failedShardIds };
+      return { ok: true, flushedIds, failedShardIds, mergedShardIds };
     }
     const db = getDb(dbOverride);
-    if (!db) return { ok: true, flushedIds, failedShardIds };
+    if (!db) return { ok: true, flushedIds, failedShardIds, mergedShardIds };
 
     const dirHandle = getWorkspaceDirHandle(dirHandleOverride);
     const manifestById = new Map(getManifestShards(db).map(s => [s.id, s]));
 
     for (const [shardId, entry] of loadedShards.entries()) {
       const manifest = manifestById.get(shardId);
-      const payload = extractShardDataFromDb(db, shardId);
-      const canonical = canonicalShardContent(payload.tasks, payload.comments);
+      let payload = extractShardDataFromDb(db, shardId);
+      let canonical = canonicalShardContent(payload.tasks, payload.comments);
       if (canonical === entry.lastSavedCanonical) continue;
 
       const filename = shardFilenameFor(shardId, manifest || entry);
@@ -594,6 +688,34 @@
         if (!targetHandle || typeof targetHandle.createWritable !== 'function') {
           failedShardIds.push(shardId);
           continue;
+        }
+        // Pre-write conflict check: if remote file changed since last load/write, 3-way merge before writing
+        if (entry.lastModified > 0 && typeof targetHandle.getFile === 'function') {
+          try {
+            const remoteFile = await withIoTimeout(targetHandle.getFile(), `Stat ${filename}`);
+            const remoteMtime = Number((remoteFile && remoteFile.lastModified) || 0);
+            if (remoteMtime > entry.lastModified) {
+              const remoteText = await withIoTimeout(remoteFile.text(), `Read remote ${filename}`);
+              if (remoteText && remoteText.trim()) {
+                const remoteDecoded = await decodeShardText(remoteText);
+                const merged = threeWayMergeShardPayloads(
+                  shardId,
+                  payload.granularity,
+                  entry.lastPayload || { tasks: [], comments: {} },
+                  payload,
+                  remoteDecoded.doc
+                );
+                applyMergedShardPayloadToDb(db, shardId, merged);
+                payload = merged;
+                canonical = canonicalShardContent(merged.tasks, merged.comments);
+                mergedShardIds.push(shardId);
+              }
+            }
+          } catch (mergeErr) {
+            console.warn(`Pre-write conflict merge failed for period shard ${filename}:`, mergeErr);
+            failedShardIds.push(shardId);
+            continue;
+          }
         }
         const { text, encrypted } = await serializeShard(payload);
         const wr = await writeTextToHandle(targetHandle, text, filename);
@@ -621,7 +743,7 @@
       }
     }
 
-    return { ok: failedShardIds.length === 0, flushedIds, failedShardIds };
+    return { ok: failedShardIds.length === 0, flushedIds, failedShardIds, mergedShardIds };
   }
 
   /* ==========================================================================
@@ -794,6 +916,10 @@
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) {
       return { ok: false, reason: 'locked' };
     }
+    if (!dbOverride && isSandboxOrLocked()) {
+      safeToast('Periodic DB split is disabled in Demo / What-If mode.', 'warning');
+      return { ok: false, reason: 'sandbox-or-locked' };
+    }
     const db = getDb(dbOverride);
     if (!db) return { ok: false, reason: 'no-db' };
 
@@ -818,13 +944,14 @@
       const shardIds = Object.keys(plan.byShard).sort((a, b) =>
         plan.byShard[a].minWeek.localeCompare(plan.byShard[b].minWeek) || a.localeCompare(b)
       );
+      const registeredManifestIds = new Set(getManifestShards(db).map(s => s.id));
       const prepared = [];
 
-      // Phase 1: read & merge existing shard files
+      // Phase 1: read & merge existing shard files ONLY when still registered in manifest (prevents resurrecting tasks after merge-back)
       for (const id of shardIds) {
         const bucket = plan.byShard[id];
         let existingDoc = null;
-        if (hasDir) {
+        if (hasDir && registeredManifestIds.has(id)) {
           try {
             const ex = await readExistingShardFromDir(dirHandle, bucket.filename);
             if (ex) existingDoc = ex.doc;
@@ -972,13 +1099,32 @@
     return { diskCanonical, mergedPayload: mergedNow };
   }
 
+  function isAutoLoadInCooldown(id) {
+    const ts = failedAutoLoads.get(id);
+    if (!ts) return false;
+    if (Date.now() - ts >= AUTO_LOAD_RETRY_COOLDOWN_MS) {
+      failedAutoLoads.delete(id);
+      return false;
+    }
+    return true;
+  }
+
+  function ppResetPeriodSplitAutoLoadRetries() {
+    failedAutoLoads.clear();
+  }
+
   async function loadPeriodShard(shardId, dirHandleOverride = null, dbOverride = null, { silent = false } = {}) {
     const id = String(shardId || '').trim();
     const bounds = getShardBounds(id);
     if (!bounds) return { ok: false, reason: 'invalid-shard-id' };
+    if (!dbOverride && isSandboxOrLocked()) {
+      if (!silent) safeToast('Periodic DB split is disabled in Demo / What-If mode.', 'warning');
+      return { ok: false, reason: 'sandbox-or-locked' };
+    }
     const db = getDb(dbOverride);
     if (!db) return { ok: false, reason: 'no-db' };
     if (loadedShards.has(id)) return { ok: true, id, alreadyLoaded: true };
+    if (inFlightLoadPromises.has(id)) return inFlightLoadPromises.get(id);
 
     const manifest = getManifestShards(db).find(s => s.id === id);
     const filename = shardFilenameFor(id, manifest);
@@ -988,34 +1134,42 @@
       return { ok: false, reason: 'no-folder' };
     }
 
-    try {
-      const existing = await readExistingShardFromDir(dirHandle, filename);
-      if (!existing) {
-        if (!silent) safeToast(`Period file ${filename} not found in workspace folder.`, 'error');
-        return { ok: false, reason: 'not-found' };
+    inFlightLoads.add(id);
+    const promise = (async () => {
+      try {
+        const existing = await readExistingShardFromDir(dirHandle, filename);
+        if (!existing) {
+          if (!silent) safeToast(`Period file ${filename} not found in workspace folder.`, 'error');
+          return { ok: false, reason: 'not-found' };
+        }
+        const { diskCanonical, mergedPayload } = mergeLoadedShardIntoDb(db, id, existing.doc);
+        loadedShards.set(id, {
+          id,
+          filename,
+          granularity: existing.doc.granularity || bounds.granularity,
+          lastSavedCanonical: diskCanonical,
+          lastPayload: mergedPayload,
+          lastModified: existing.lastModified,
+          encrypted: existing.encrypted,
+          fileHandle: existing.fh || null,
+        });
+        failedAutoLoads.delete(id);
+        if (!silent) {
+          safeToast(`Loaded ${filename} (read/write).`, 'success');
+          refreshViews();
+        }
+        return { ok: true, id, filename, encrypted: existing.encrypted, taskCount: (existing.doc.tasks || []).length };
+      } catch (err) {
+        failedAutoLoads.set(id, Date.now());
+        if (!silent) safeToast(`Failed to load ${filename}: ${err?.message || err}`, 'error');
+        return { ok: false, reason: 'read-failed', error: String(err?.message || err) };
+      } finally {
+        inFlightLoads.delete(id);
+        inFlightLoadPromises.delete(id);
       }
-      const { diskCanonical, mergedPayload } = mergeLoadedShardIntoDb(db, id, existing.doc);
-      loadedShards.set(id, {
-        id,
-        filename,
-        granularity: existing.doc.granularity || bounds.granularity,
-        lastSavedCanonical: diskCanonical,
-        lastPayload: mergedPayload,
-        lastModified: existing.lastModified,
-        encrypted: existing.encrypted,
-        fileHandle: existing.fh || null,
-      });
-      failedAutoLoads.delete(id);
-      if (!silent) {
-        safeToast(`Loaded ${filename} (read/write).`, 'success');
-        refreshViews();
-      }
-      return { ok: true, id, filename, encrypted: existing.encrypted, taskCount: (existing.doc.tasks || []).length };
-    } catch (err) {
-      failedAutoLoads.add(id);
-      if (!silent) safeToast(`Failed to load ${filename}: ${err?.message || err}`, 'error');
-      return { ok: false, reason: 'read-failed', error: String(err?.message || err) };
-    }
+    })();
+    inFlightLoadPromises.set(id, promise);
+    return promise;
   }
 
   function ppEnsurePeriodShardsForPeriods(periods, _timeUnit = 'week', dirHandleOverride = null) {
@@ -1030,27 +1184,26 @@
     const needed = [];
     for (let i = 0; i < shards.length; i++) {
       const s = shards[i];
-      if (loadedShards.has(s.id) || inFlightLoads.has(s.id) || failedAutoLoads.has(s.id)) continue;
+      if (loadedShards.has(s.id) || inFlightLoads.has(s.id) || isAutoLoadInCooldown(s.id)) continue;
       if (periods.some(pk => periodKeyMatchesShard(pk, s))) needed.push(s.id);
     }
     if (needed.length === 0) return Promise.resolve([]);
 
-    needed.forEach(id => inFlightLoads.add(id));
     return Promise.all(needed.map(id => loadPeriodShard(id, dirHandle, db, { silent: true })))
       .then(results => {
-        needed.forEach(id => inFlightLoads.delete(id));
         if (results.some(r => r && r.ok && !r.alreadyLoaded)) {
           refreshViews();
         }
         return results;
       })
-      .catch(() => {
-        needed.forEach(id => { inFlightLoads.delete(id); failedAutoLoads.add(id); });
-        return [];
-      });
+      .catch(() => []);
   }
 
   async function importPeriodShardFile(dbOverride = null) {
+    if (!dbOverride && isSandboxOrLocked()) {
+      safeToast('Periodic DB split is disabled in Demo / What-If mode.', 'warning');
+      return { ok: false, reason: 'sandbox-or-locked' };
+    }
     const db = getDb(dbOverride);
     if (!db) return { ok: false, reason: 'no-db' };
 
@@ -1128,6 +1281,10 @@
   }
 
   async function unloadPeriodShard(shardId, dbOverride = null, dirHandleOverride = null) {
+    if (!dbOverride && isSandboxOrLocked()) {
+      safeToast('Periodic DB split is disabled in Demo / What-If mode.', 'warning');
+      return { ok: false, reason: 'sandbox-or-locked' };
+    }
     const id = String(shardId || '').trim();
     const entry = loadedShards.get(id);
     if (!entry) return { ok: false, reason: 'not-loaded' };
@@ -1163,9 +1320,17 @@
   }
 
   async function mergePeriodShardBackToMain(shardId, dirHandleOverride = null, dbOverride = null) {
+    if (!dbOverride && isSandboxOrLocked()) {
+      safeToast('Periodic DB split is disabled in Demo / What-If mode.', 'warning');
+      return { ok: false, reason: 'sandbox-or-locked' };
+    }
     const id = String(shardId || '').trim();
     const db = getDb(dbOverride);
     if (!db) return { ok: false, reason: 'no-db' };
+    const manifestEntry = getManifestShards(db).find(s => s.id === id);
+    const loadedEntry = loadedShards.get(id);
+    const filename = shardFilenameFor(id, manifestEntry || loadedEntry);
+
     if (!loadedShards.has(id)) {
       const loaded = await loadPeriodShard(id, dirHandleOverride, db, { silent: true });
       if (!loaded.ok) return loaded;
@@ -1175,20 +1340,78 @@
     }
     loadedShards.delete(id);
     failedAutoLoads.delete(id);
+
+    // Clean up stale shard file on disk so a future split cannot resurrect deleted tasks
+    let fileRemoved = false;
+    const dirHandle = getWorkspaceDirHandle(dirHandleOverride);
+    if (dirHandle && typeof dirHandle.removeEntry === 'function' && filename) {
+      try {
+        await withIoTimeout(dirHandle.removeEntry(filename), `Remove ${filename}`);
+        fileRemoved = true;
+      } catch (_rmErr) {}
+    }
+
     if (!dbOverride) {
-      if (typeof recordChange === 'function') recordChange('Split', `Merged period shard ${id} back into Main DB`, { shardId: id });
+      if (typeof recordChange === 'function') recordChange('Split', `Merged period shard ${id} back into Main DB${fileRemoved ? ` (removed ${filename})` : ''}`, { shardId: id });
       if (typeof touchDBAndSave === 'function') touchDBAndSave();
-      safeToast(`Merged period ${id} back into Main DB.`, 'success');
+      safeToast(`Merged period ${id} back into Main DB${fileRemoved ? ' and removed old shard file.' : '.'}`, 'success');
       refreshViews();
     }
-    return { ok: true, id };
+    return { ok: true, id, filename, fileRemoved };
   }
 
   function ppClearPeriodSplitMemory() {
     loadedShards.clear();
     inFlightLoads.clear();
+    inFlightLoadPromises.clear();
     failedAutoLoads.clear();
     hasWarnedNoFolder = false;
+  }
+
+  /* ==========================================================================
+   * VERIFY ALL WORKSPACE SHARDS (period_*, gantt_*, pbs_*)
+   * ========================================================================== */
+
+  async function verifyAllWorkspaceShards(dirHandleOverride = null) {
+    const dirHandle = getWorkspaceDirHandle(dirHandleOverride);
+    if (!dirHandle || typeof dirHandle.values !== 'function') {
+      return { ok: false, reason: 'no-folder', total: 0, verified: 0, plainCount: 0, failed: [] };
+    }
+    const fmt = safeEncFormat();
+    const pass = typeof ppSyncPassphrase === 'string' ? ppSyncPassphrase : '';
+    let total = 0;
+    let verified = 0;
+    let plainCount = 0;
+    const failed = [];
+    const shardNameRe = /^(?:period_\d{4}(?:-(?:H[12]|Q[1-4]))?|gantt_[A-Za-z0-9_-]+|pbs_[A-Za-z0-9_-]+)\.json$/i;
+    try {
+      for await (const entry of dirHandle.values()) {
+        if (!entry || entry.kind !== 'file' || !shardNameRe.test(String(entry.name || ''))) continue;
+        total++;
+        try {
+          const file = await withIoTimeout(entry.getFile(), `Stat ${entry.name}`);
+          const rawText = await withIoTimeout(file.text(), `Read ${entry.name}`);
+          const parsed = JSON.parse(rawText);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON object');
+          if (parsed.format === fmt) {
+            if (!pass || typeof decryptPulsePlanData !== 'function') {
+              throw new Error('Passphrase required to verify encrypted shard');
+            }
+            const plainStr = await decryptPulsePlanData(parsed, pass);
+            if (typeof plainStr === 'string') JSON.parse(plainStr);
+            verified++;
+          } else {
+            plainCount++;
+            verified++;
+          }
+        } catch (err) {
+          failed.push({ filename: entry.name, error: String(err?.message || err) });
+        }
+      }
+    } catch (iterErr) {
+      return { ok: false, reason: 'scan-failed', total, verified, plainCount, failed: [...failed, { filename: '(folder)', error: String(iterErr?.message || iterErr) }] };
+    }
+    return { ok: failed.length === 0, total, verified, plainCount, failed };
   }
 
   /* ==========================================================================
@@ -1296,6 +1519,8 @@
     if (!mount) return;
     const db = getDb();
     if (!db) { mount.innerHTML = ''; return; }
+    const sandboxDisabled = isSandboxOrLocked();
+    const disAttr = sandboxDisabled ? 'disabled' : '';
     const policy = getPolicy(db);
     const metrics = estimateMainCoreBytes(db);
     const plan = planPeriodSplit(db, { mode: 'manual' });
@@ -1338,9 +1563,9 @@
                     : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold uppercase">On Disk</span>'}</td>
                   <td class="px-2.5 py-1.5 text-right whitespace-nowrap space-x-1">
                     ${isLoaded
-                      ? `<button type="button" data-ps-unload="${safeEscape(s.id)}" class="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">Unload</button>`
-                      : `<button type="button" data-ps-load="${safeEscape(s.id)}" class="px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100">Load</button>`}
-                    <button type="button" data-ps-merge="${safeEscape(s.id)}" class="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-amber-50 hover:border-amber-300">Merge Back</button>
+                      ? `<button type="button" ${disAttr} data-ps-unload="${safeEscape(s.id)}" class="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-50">Unload</button>`
+                      : `<button type="button" ${disAttr} data-ps-load="${safeEscape(s.id)}" class="px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100 disabled:opacity-50">Load</button>`}
+                    <button type="button" ${disAttr} data-ps-merge="${safeEscape(s.id)}" class="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-amber-50 hover:border-amber-300 disabled:opacity-50">Merge Back</button>
                   </td>
                 </tr>`;
               }).join('')}
@@ -1360,6 +1585,8 @@
           </span>
         </div>
 
+        ${sandboxDisabled ? '<div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">Periodic DB Split controls are disabled in Demo / What-If mode (applies to Live DB only).</div>' : ''}
+
         <div class="space-y-1">
           <div class="h-2.5 w-full rounded-full overflow-hidden bg-slate-100 border border-slate-200 flex" aria-label="Main DB composition">
             <div style="width:${pct(metrics.tasksBytes)}%" class="bg-indigo-500" title="Tasks: ${safeFormatBytes(metrics.tasksBytes)}"></div>
@@ -1378,12 +1605,12 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-2.5">
           <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-            <input id="ppPsEnabled" type="checkbox" ${policy.enabled ? 'checked' : ''} class="rounded border-slate-300" />
+            <input id="ppPsEnabled" type="checkbox" ${disAttr} ${policy.enabled ? 'checked' : ''} class="rounded border-slate-300" />
             Auto-split enabled
           </label>
           <label class="flex items-center justify-between gap-1.5 text-slate-700">
             <span>Granularity</span>
-            <select id="ppPsGranularity" class="px-1.5 py-0.5 border border-slate-300 rounded bg-white">
+            <select id="ppPsGranularity" ${disAttr} class="px-1.5 py-0.5 border border-slate-300 rounded bg-white">
               <option value="year" ${policy.granularity === 'year' ? 'selected' : ''}>Yearly</option>
               <option value="half" ${policy.granularity === 'half' ? 'selected' : ''}>Half-Year</option>
               <option value="quarter" ${policy.granularity === 'quarter' ? 'selected' : ''}>Quarterly</option>
@@ -1391,17 +1618,19 @@
           </label>
           <label class="flex items-center justify-between gap-1.5 text-slate-700">
             <span>Max DB (KB)</span>
-            <input id="ppPsMaxKb" type="number" min="64" max="51200" step="64" value="${policy.maxDbSizeKb}" class="w-20 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-right tabular-nums" />
+            <input id="ppPsMaxKb" ${disAttr} type="number" min="64" max="51200" step="64" value="${policy.maxDbSizeKb}" class="w-20 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-right tabular-nums" />
           </label>
           <label class="flex items-center justify-between gap-1.5 text-slate-700">
             <span>Keep recent wks (&ge;9)</span>
-            <input id="ppPsKeepWeeks" type="number" min="9" max="260" step="1" value="${policy.keepRecentWeeks}" class="w-16 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-right tabular-nums" />
+            <input id="ppPsKeepWeeks" ${disAttr} type="number" min="9" max="260" step="1" value="${policy.keepRecentWeeks}" class="w-16 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-right tabular-nums" />
           </label>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="ppPsSplitNowBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">Split Now</button>
-          <button type="button" id="ppPsOpenFileBtn" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition">Open Period File&hellip;</button>
+          <button type="button" id="ppPsSplitNowBtn" ${disAttr} class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition disabled:opacity-50">Split Now</button>
+          <button type="button" id="ppPsOpenFileBtn" ${disAttr} class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition disabled:opacity-50">Open Period File&hellip;</button>
+          <button type="button" id="ppPsVerifyAllBtn" ${disAttr} class="px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 text-xs font-semibold hover:bg-teal-50 transition disabled:opacity-50">Verify All Shards</button>
+          <span id="ppPsVerifyResult" class="text-[11px] font-semibold text-slate-600"></span>
         </div>
 
         ${rowsHtml}
@@ -1409,6 +1638,7 @@
     `;
 
     const persistPolicy = () => {
+      if (isSandboxOrLocked()) return;
       const targetDb = getDb();
       if (!targetDb) return;
       if (!targetDb.settings) targetDb.settings = {};
@@ -1434,10 +1664,26 @@
       const res = await runPeriodSplit({ mode: 'manual', allowDownloadFallback: true });
       if (!res.ok) {
         if (res.reason === 'no-eligible-periods') safeToast('No complete periods older than the retention window to split.', 'info');
-        else if (res.reason !== 'busy') safeToast(`Period split skipped/failed: ${res.error || res.reason}`, 'warning');
+        else if (res.reason !== 'busy' && res.reason !== 'sandbox-or-locked') safeToast(`Period split skipped/failed: ${res.error || res.reason}`, 'warning');
       }
     });
     mount.querySelector('#ppPsOpenFileBtn')?.addEventListener('click', () => { importPeriodShardFile(); });
+    mount.querySelector('#ppPsVerifyAllBtn')?.addEventListener('click', async () => {
+      const outEl = mount.querySelector('#ppPsVerifyResult');
+      if (outEl) outEl.textContent = 'Verifying…';
+      const res = await verifyAllWorkspaceShards();
+      if (!outEl) return;
+      if (res.reason === 'no-folder') {
+        outEl.textContent = 'Link a workspace folder first.';
+        outEl.className = 'text-[11px] font-semibold text-amber-700';
+      } else if (res.ok) {
+        outEl.textContent = `Verified ${res.verified}/${res.total} shard file(s)${res.plainCount ? ` (${res.plainCount} unencrypted)` : ''}.`;
+        outEl.className = 'text-[11px] font-semibold text-emerald-700';
+      } else {
+        outEl.textContent = `${res.failed.length} of ${res.total} shard(s) failed: ${res.failed.map(f => f.filename).join(', ')}`;
+        outEl.className = 'text-[11px] font-semibold text-rose-700';
+      }
+    });
     mount.querySelectorAll('[data-ps-load]').forEach(btn => {
       btn.addEventListener('click', () => loadPeriodShard(btn.getAttribute('data-ps-load')));
     });
@@ -1455,6 +1701,7 @@
     DEFAULT_POLICY,
     MIN_KEEP_RECENT_WEEKS,
     HYSTERESIS_RATIO,
+    AUTO_LOAD_RETRY_COOLDOWN_MS,
     getShardBounds,
     getShardIdForPeriodKey,
     periodKeyMatchesShard,
@@ -1466,6 +1713,8 @@
     importPeriodShardFile,
     unloadPeriodShard,
     mergePeriodShardBackToMain,
+    verifyAllWorkspaceShards,
+    resetAutoLoadRetries: ppResetPeriodSplitAutoLoadRetries,
     flushDirtyShards: ppFlushDirtyPeriodShards,
     stripLoadedShards: ppStripLoadedShardsForMainSync,
     reapplyLoadedShards: ppReapplyLoadedPeriodShardsAfterMainReload,
@@ -1481,6 +1730,7 @@
   globalThis.ppStripLoadedShardsForMainSync = ppStripLoadedShardsForMainSync;
   globalThis.ppReapplyLoadedPeriodShardsAfterMainReload = ppReapplyLoadedPeriodShardsAfterMainReload;
   globalThis.ppEnsurePeriodShardsForPeriods = ppEnsurePeriodShardsForPeriods;
+  globalThis.ppResetPeriodSplitAutoLoadRetries = ppResetPeriodSplitAutoLoadRetries;
   globalThis.ppRenderPeriodSplitCard = ppRenderPeriodSplitCard;
   globalThis.ppGetMatrixPeriodSplitBannerHtml = ppGetMatrixPeriodSplitBannerHtml;
   globalThis.ppClearPeriodSplitMemory = ppClearPeriodSplitMemory;
@@ -1493,6 +1743,7 @@
     window.ppStripLoadedShardsForMainSync = ppStripLoadedShardsForMainSync;
     window.ppReapplyLoadedPeriodShardsAfterMainReload = ppReapplyLoadedPeriodShardsAfterMainReload;
     window.ppEnsurePeriodShardsForPeriods = ppEnsurePeriodShardsForPeriods;
+    window.ppResetPeriodSplitAutoLoadRetries = ppResetPeriodSplitAutoLoadRetries;
     window.ppRenderPeriodSplitCard = ppRenderPeriodSplitCard;
     window.ppGetMatrixPeriodSplitBannerHtml = ppGetMatrixPeriodSplitBannerHtml;
     window.ppClearPeriodSplitMemory = ppClearPeriodSplitMemory;

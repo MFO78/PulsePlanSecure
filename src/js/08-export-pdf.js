@@ -23,6 +23,9 @@
       let strippedPayload = (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppGetStrippedCloneForMainSync === 'function')
         ? window.ppGetStrippedCloneForMainSync(exportPayload)
         : exportPayload;
+      if (!ui.demoMode && !ui.whatIfMode && typeof window !== 'undefined' && typeof window.ppFlushDirtyPeriodShards === 'function') {
+        try { await window.ppFlushDirtyPeriodShards(db); } catch (_e) {}
+      }
       if (!ui.demoMode && typeof window !== 'undefined' && typeof window.ppStripLoadedShardsForMainSync === 'function') {
         strippedPayload = window.ppStripLoadedShardsForMainSync(strippedPayload);
       }
@@ -329,30 +332,50 @@
       openExportPdfModal();
     }
 
-    function getPdfExportPeriods(opts = {}) {
+    function getPdfExportPeriodSpec(opts = {}) {
+      const rawSrc = opts && opts.windowSource ? String(opts.windowSource) : (ui.pdfOptions && ui.pdfOptions.windowSource ? String(ui.pdfOptions.windowSource) : 'auto');
+      const source = rawSrc === 'health' ? 'health' : (rawSrc === 'roadmap' ? 'roadmap' : (ui.activeTab === 'health' ? 'health' : 'roadmap'));
+      const unit = source === 'health' && typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : ui.timeUnit;
       const raw = opts && opts.periodCount !== undefined ? opts.periodCount : (ui.pdfOptions ? ui.pdfOptions.periodCount : 'match');
-      if (!raw || raw === 'match') return getVisiblePeriods();
-      const count = Math.max(1, Math.min(24, parseInt(raw, 10) || getActiveHorizon()));
-      const out = [];
-      for (let i = 0; i < count; i++) {
-        if (ui.timeUnit === 'month') out.push(addMonthsToMonthKey(ui.startMonth, i));
-        else out.push(addWeeksToWeekKey(ui.startWeek, i));
+      if (!raw || raw === 'match') {
+        const periods = source === 'health' && typeof getHealthVisiblePeriods === 'function'
+          ? getHealthVisiblePeriods()
+          : getVisiblePeriods();
+        return { source, unit, periods };
       }
-      return out;
+      const fallbackH = source === 'health' && typeof getHealthHorizon === 'function' ? getHealthHorizon() : getActiveHorizon();
+      const count = Math.max(1, Math.min(24, parseInt(raw, 10) || fallbackH));
+      const start = source === 'health'
+        ? (unit === 'month' ? ui.healthStartMonth : ui.healthStartWeek)
+        : (unit === 'month' ? ui.startMonth : ui.startWeek);
+      const effStart = start || (typeof getCenteredStartPeriod === 'function' ? getCenteredStartPeriod(unit, count) : (unit === 'month' ? getCurrentMonthKey() : getCurrentWeekKey()));
+      const periods = [];
+      for (let i = 0; i < count; i++) {
+        if (unit === 'month') periods.push(addMonthsToMonthKey(effStart, i));
+        else periods.push(addWeeksToWeekKey(effStart, i));
+      }
+      return { source, unit, periods };
+    }
+
+    function getPdfExportPeriods(opts = {}) {
+      return getPdfExportPeriodSpec(opts).periods;
     }
 
     function syncPdfHorizonSummary() {
       const outEl = document.getElementById('mPdfHorizonSummary');
       if (!outEl) return;
+      const rawSrc = document.getElementById('mPdfWindowSource')?.value || (ui.activeTab === 'health' ? 'health' : 'roadmap');
       const rawCount = document.getElementById('mPdfPeriodCount')?.value || 'match';
       const cols = Math.max(3, Math.min(6, parseInt(document.getElementById('mPdfColsPerPage')?.value, 10) || 6));
-      const periods = getPdfExportPeriods({ periodCount: rawCount });
-      const unitPlural = ui.timeUnit === 'month' ? (periods.length === 1 ? 'month' : 'months') : (periods.length === 1 ? 'week' : 'weeks');
+      const spec = getPdfExportPeriodSpec({ windowSource: rawSrc, periodCount: rawCount });
+      const periods = spec.periods;
+      const unitPlural = spec.unit === 'month' ? (periods.length === 1 ? 'month' : 'months') : (periods.length === 1 ? 'week' : 'weeks');
       const pages = Math.max(1, Math.ceil(periods.length / cols));
-      const firstLbl = periods.length ? formatPeriodHeader(periods[0], ui.timeUnit).shortTitle : '';
-      const lastLbl = periods.length ? formatPeriodHeader(periods[periods.length - 1], ui.timeUnit).shortTitle : '';
+      const firstLbl = periods.length ? formatPeriodHeader(periods[0], spec.unit).shortTitle : '';
+      const lastLbl = periods.length ? formatPeriodHeader(periods[periods.length - 1], spec.unit).shortTitle : '';
       const rangeStr = periods.length > 1 ? `${firstLbl} → ${lastLbl}` : firstLbl;
-      outEl.textContent = `${periods.length} ${unitPlural} (${rangeStr}) • ${pages} matrix ${pages === 1 ? 'page' : 'pages'} (${Math.min(cols, periods.length)} cols/page)`;
+      const srcLbl = spec.source === 'health' ? 'Health' : 'Roadmap';
+      outEl.textContent = `${srcLbl}: ${periods.length} ${unitPlural} (${rangeStr}) • ${pages} matrix ${pages === 1 ? 'page' : 'pages'} (${Math.min(cols, periods.length)} cols/page)`;
     }
 
     function syncPdfDeliveryButtonLabel() {
@@ -381,6 +404,9 @@
       const defaultDelivery = isMobileNow ? (canWebShare ? 'share' : 'download') : (canSavePicker ? 'disk' : 'download');
       const opts = { colorMode: 'match', periodCount: 'match', colsPerPage: 6, delivery: defaultDelivery, ...(ui.pdfOptions || {}) };
       if (opts.delivery === 'disk' && !canSavePicker) opts.delivery = 'download';
+      const defaultWindowSrc = (opts.windowSource === 'health' || opts.windowSource === 'roadmap')
+        ? opts.windowSource
+        : (ui.activeTab === 'health' ? 'health' : 'roadmap');
       const defaultSnapId = ui.compareSnapshotId || (db.snapshots[0] ? db.snapshots[0].id : '');
       const activeModeLabelMap = {
         accent: 'Accent Border',
@@ -389,17 +415,22 @@
         fte3: '3-Level Green/Yellow/Red',
       };
       const curModeLabel = activeModeLabelMap[getActiveCellColorMode()] || 'Accent Border';
-      const curHorizon = getActiveHorizon();
-      const unitPlural = ui.timeUnit === 'month' ? 'months' : 'weeks';
-      const periodCountChoices = [2, 3, 4, 5, 6, 8, 12, 18, 24];
+      const rmH = getActiveHorizon();
+      const rmU = ui.timeUnit === 'month' ? 'months' : 'weeks';
+      const hlH = typeof getHealthHorizon === 'function' ? getHealthHorizon() : 7;
+      const hlU = (typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : 'week') === 'month' ? 'months' : 'weeks';
+      const unitPlural = defaultWindowSrc === 'health' ? hlU : rmU;
+      const curHorizon = defaultWindowSrc === 'health' ? hlH : rmH;
+      const periodCountChoices = [2, 3, 4, 5, 6, 7, 8, 12, 18, 24];
       const selPeriodCount = String(opts.periodCount || 'match');
       const selCols = Math.max(3, Math.min(6, Number(opts.colsPerPage) || 6));
-      const initPeriods = getPdfExportPeriods({ periodCount: selPeriodCount });
+      const initSpec = getPdfExportPeriodSpec({ windowSource: defaultWindowSrc, periodCount: selPeriodCount });
+      const initPeriods = initSpec.periods;
       const initPages = Math.max(1, Math.ceil(initPeriods.length / selCols));
       const initRange = initPeriods.length > 1
-        ? `${formatPeriodHeader(initPeriods[0], ui.timeUnit).shortTitle} → ${formatPeriodHeader(initPeriods[initPeriods.length - 1], ui.timeUnit).shortTitle}`
-        : (initPeriods[0] ? formatPeriodHeader(initPeriods[0], ui.timeUnit).shortTitle : '');
-      const initSummaryTxt = `${initPeriods.length} ${initPeriods.length === 1 ? (ui.timeUnit === 'month' ? 'month' : 'week') : unitPlural} (${initRange}) • ${initPages} matrix ${initPages === 1 ? 'page' : 'pages'} (${Math.min(selCols, initPeriods.length)} cols/page)`;
+        ? `${formatPeriodHeader(initPeriods[0], initSpec.unit).shortTitle} → ${formatPeriodHeader(initPeriods[initPeriods.length - 1], initSpec.unit).shortTitle}`
+        : (initPeriods[0] ? formatPeriodHeader(initPeriods[0], initSpec.unit).shortTitle : '');
+      const initSummaryTxt = `${initSpec.source === 'health' ? 'Health' : 'Roadmap'}: ${initPeriods.length} ${initPeriods.length === 1 ? (initSpec.unit === 'month' ? 'month' : 'week') : unitPlural} (${initRange}) • ${initPages} matrix ${initPages === 1 ? 'page' : 'pages'} (${Math.min(selCols, initPeriods.length)} cols/page)`;
       const submitBtnLabel = opts.delivery === 'disk'
         ? 'Save PDF to Disk…'
         : (opts.delivery === 'download' ? 'Download PDF to Disk' : (opts.delivery === 'share' ? 'Share PDF Report' : 'Generate PDF Report'));
@@ -432,14 +463,23 @@
 
           <fieldset class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-2.5">
             <legend class="sr-only">Matrix PDF period range, visual style, and column density</legend>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="mPdfWindowSource" class="block font-semibold text-indigo-950 mb-1">Window Source</label>
+                <select id="mPdfWindowSource" onchange="syncPdfHorizonSummary()" class="w-full px-2.5 py-2 rounded-xl border border-indigo-200 bg-white font-semibold text-slate-800">
+                  <option value="roadmap" ${defaultWindowSrc === 'roadmap' ? 'selected' : ''}>Roadmap Window (${rmH} ${rmU})</option>
+                  <option value="health" ${defaultWindowSrc === 'health' ? 'selected' : ''}>Health &amp; Audit Window (${hlH} ${hlU})</option>
+                </select>
+              </div>
               <div>
                 <label for="mPdfPeriodCount" class="block font-semibold text-indigo-950 mb-1">Periods in Report</label>
                 <select id="mPdfPeriodCount" onchange="syncPdfHorizonSummary()" class="w-full px-2.5 py-2 rounded-xl border border-indigo-200 bg-white font-semibold text-slate-800">
-                  <option value="match" ${selPeriodCount === 'match' ? 'selected' : ''}>Match Active View (${curHorizon} ${unitPlural})</option>
+                  <option value="match" ${selPeriodCount === 'match' ? 'selected' : ''}>Match Selected Window (${curHorizon} ${unitPlural})</option>
                   ${periodCountChoices.map(n => `<option value="${n}" ${selPeriodCount === String(n) ? 'selected' : ''}>${n} ${unitPlural}</option>`).join('')}
                 </select>
               </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label for="mPdfColsPerPage" class="block font-semibold text-indigo-950 mb-1">Columns per Page</label>
                 <select id="mPdfColsPerPage" onchange="syncPdfHorizonSummary()" class="w-full px-2.5 py-2 rounded-xl border border-indigo-200 bg-white font-semibold text-slate-800">
@@ -537,11 +577,13 @@
 
     async function runPdfExportFromModal() {
       const delivery = document.getElementById('mPdfDelivery')?.value || (isMobileViewport() ? 'auto' : 'download');
+      const windowSource = document.getElementById('mPdfWindowSource')?.value || (ui.activeTab === 'health' ? 'health' : 'roadmap');
       const rawPeriodCount = document.getElementById('mPdfPeriodCount')?.value || 'match';
       const periodCount = rawPeriodCount === 'match' ? 'match' : Math.max(1, Math.min(24, parseInt(rawPeriodCount, 10) || getActiveHorizon()));
       ui.pdfOptions = {
         ...(ui.pdfOptions || {}),
         title: (document.getElementById('mPdfTitle')?.value || 'PulsePlan - Company Roadmap & Utilisation Report').trim(),
+        windowSource,
         colorMode: document.getElementById('mPdfColorMode')?.value || 'match',
         periodCount,
         colsPerPage: Math.max(3, Math.min(6, parseInt(document.getElementById('mPdfColsPerPage')?.value, 10) || 6)),
@@ -1542,7 +1584,10 @@
 
     async function generateRoadmapPDF(opts = {}) {
       const db = getActiveDB();
-      const periods = getPdfExportPeriods(opts);
+      const periodSpec = getPdfExportPeriodSpec(opts);
+      const periods = periodSpec.periods;
+      const pdfTimeUnit = periodSpec.unit || ui.timeUnit;
+      void pdfTimeUnit;
 
       const openPrintFallback = (reason) => {
         showToast(reason || 'Offline PDF fallback: opening print dialog (select "Save as PDF")...', 'info');

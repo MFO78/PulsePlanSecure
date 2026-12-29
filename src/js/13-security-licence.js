@@ -351,6 +351,9 @@
             id: String(u.id),
             name: String(u.name),
             roleTitle: String(u.roleTitle || ''),
+            ...(typeof ppResolveUserDepartment === 'function' && dbObj
+              ? (() => { const d = ppResolveUserDepartment(u, dbObj); return d && d.name ? { deptName: String(d.name) } : {}; })()
+              : {}),
             isAdmin: Boolean(u.isAdmin),
             mustChangePassword: Boolean(u.mustChangePassword),
             keySlot: ppSanitizeOuterKeySlot(u.keySlot),
@@ -361,6 +364,9 @@
           id: String(u.id),
           name: String(u.name),
           roleTitle: String(u.roleTitle || ''),
+          ...(typeof ppResolveUserDepartment === 'function' && dbObj
+            ? (() => { const d = ppResolveUserDepartment(u, dbObj); return d && d.name ? { deptName: String(d.name) } : {}; })()
+            : {}),
           isAdmin: Boolean(u.isAdmin),
         })),
       };

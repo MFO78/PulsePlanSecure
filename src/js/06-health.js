@@ -453,13 +453,27 @@
       if (typeof ppRenderHealthTasksWidget === 'function') {
         const visibleTaskProjs = (db.projects || []).filter(p => p && !p.archived && (ui.filterProj === 'all' || p.id === ui.filterProj) && (ui.includeTentative || !p.tentative));
         const tasksCardHtml = ppRenderHealthTasksWidget(db, periods, visibleDepts, visibleTaskProjs);
+        const shardBannerHtml = (typeof globalThis.ppGetMatrixPeriodSplitBannerHtml === 'function' && !ui.demoMode && !ui.whatIfMode)
+          ? globalThis.ppGetMatrixPeriodSplitBannerHtml(periods, healthUnit)
+          : '';
+        const bannerCardHtml = shardBannerHtml
+          ? `<div id="ppHealthShardBannerCard" class="p-3 mb-3 rounded-2xl border border-amber-200 bg-amber-50/60 dark:bg-amber-950/25 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-amber-900 dark:text-amber-200">Older period data covers part of the selected Health range.</span>
+            ${shardBannerHtml}
+          </div>`
+          : '';
         if (tasksCardHtml) {
-          if (tasksMountEl) tasksMountEl.innerHTML = tasksCardHtml;
-          else if (kpisEl && typeof kpisEl.insertAdjacentHTML === 'function') kpisEl.insertAdjacentHTML('afterend', tasksCardHtml);
+          const combinedHtml = bannerCardHtml + tasksCardHtml;
+          if (tasksMountEl) tasksMountEl.innerHTML = combinedHtml;
+          else if (kpisEl && typeof kpisEl.insertAdjacentHTML === 'function') kpisEl.insertAdjacentHTML('afterend', combinedHtml);
           const mountedTasksCard = document.getElementById('ppHealthTasksCard');
           if (mountedTasksCard && globalThis.ppTableSort && typeof globalThis.ppTableSort.enhanceHealthAndEvolution === 'function') {
             globalThis.ppTableSort.enhanceHealthAndEvolution(mountedTasksCard);
           }
+        } else if (bannerCardHtml && tasksMountEl) {
+          tasksMountEl.innerHTML = bannerCardHtml;
+        } else if (tasksMountEl) {
+          tasksMountEl.innerHTML = '';
         }
       }
 

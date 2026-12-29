@@ -62,6 +62,36 @@
     } catch (_e) {}
   }
 
+  function ppClearLastLoginAccount(fileName = '') {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return false;
+      const cleanFile = String(fileName || '').trim();
+      if (!cleanFile) {
+        localStorage.removeItem(LAST_LOGIN_ACCOUNT_KEY);
+        return true;
+      }
+      const prev = ppReadLastLoginAccount();
+      if (!prev) return true;
+      const byFile = { ...(prev.byFile || {}) };
+      const removed = byFile[cleanFile] || null;
+      delete byFile[cleanFile];
+      const hasOtherFiles = Object.keys(byFile).length > 0;
+      const matchesGlobal = removed && removed.accountId === prev.accountId;
+      if (!hasOtherFiles && (matchesGlobal || !prev.accountId)) {
+        localStorage.removeItem(LAST_LOGIN_ACCOUNT_KEY);
+      } else {
+        localStorage.setItem(LAST_LOGIN_ACCOUNT_KEY, JSON.stringify({
+          accountId: matchesGlobal ? '' : prev.accountId,
+          userName: matchesGlobal ? '' : prev.userName,
+          byFile,
+        }));
+      }
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
   function ppResolveRememberedLoginAccountId(accounts, adminName, fileName = '') {
     const saved = ppReadLastLoginAccount();
     if (!saved) return { accountId: '__ADMIN__', wasRemembered: false };
@@ -710,6 +740,11 @@
     }
     if (isSigningOut) return;
     isSigningOut = true;
+    try {
+      if (typeof globalThis !== 'undefined' && globalThis.ppWindowDetach && typeof globalThis.ppWindowDetach.closeAll === 'function') {
+        globalThis.ppWindowDetach.closeAll();
+      }
+    } catch (_e) {}
 
     const skipFlush = opts.skipFlush !== undefined
       ? Boolean(opts.skipFlush)
@@ -1583,7 +1618,7 @@
     }
   }
 
-  function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, promoteDefaultFirst = false, rememberedAccountId = '', onAuthenticate, onCancel }) {
+  function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, promoteDefaultFirst = false, rememberedAccountId = '', rememberedFileName = '', onAuthenticate, onCancel }) {
     removeAuthOverlay();
     const overlay = document.createElement('dialog');
     overlay.id = 'ppAuthOverlay';
@@ -1593,25 +1628,32 @@
     overlay.style.background = 'rgba(15, 23, 42, 0.58)';
     overlay.style.backdropFilter = 'blur(4px)';
 
+    const liveForDept = (typeof getDb === 'function') ? getDb() : null;
     const allAccounts = [
       {
         id: '__ADMIN__',
         name: adminName || 'Administrator',
         roleTitle: 'Main Administrator · Full Access',
+        deptName: '',
         isMainAdmin: true,
         isAdmin: true,
         mustChange: false,
       },
-      ...accounts.map(u => ({
-        id: u.id,
-        name: u.name,
-        roleTitle: u.isAdmin ? (u.roleTitle ? `${u.roleTitle} · Admin` : 'Administrator') : (u.roleTitle || 'Team Member'),
-        isMainAdmin: false,
-        isAdmin: Boolean(u.isAdmin),
-        mustChange: Boolean(u.mustChangePassword),
-      })),
+      ...accounts.map(u => {
+        const deptName = String(u.deptName || ((typeof ppResolveUserDepartment === 'function' && liveForDept) ? (ppResolveUserDepartment(u, liveForDept)?.name || '') : '') || '').trim();
+        return {
+          id: u.id,
+          name: u.name,
+          roleTitle: u.isAdmin ? (u.roleTitle ? `${u.roleTitle} · Admin` : 'Administrator') : (u.roleTitle || 'Team Member'),
+          deptName,
+          isMainAdmin: false,
+          isAdmin: Boolean(u.isAdmin),
+          mustChange: Boolean(u.mustChangePassword),
+        };
+      }),
     ];
 
+    let activeRememberedId = rememberedAccountId || '';
     let selectedId = allAccounts.some(a => a.id === defaultAccountId)
       ? defaultAccountId
       : '__ADMIN__';
@@ -1624,21 +1666,26 @@
       }
     }
 
-    const optionsHtml = allAccounts.map(acct => {
+    const buildOptionsHtml = () => allAccounts.map(acct => {
       const roleSuffix = acct.isMainAdmin
         ? 'Main Administrator'
         : (acct.isAdmin ? 'Admin' : (acct.roleTitle || 'Team Member'));
       const tempSuffix = acct.mustChange ? ' · Temp Password' : '';
-      const lastSuffix = (rememberedAccountId && acct.id === rememberedAccountId) ? ' · Last signed in' : '';
+      const lastSuffix = (activeRememberedId && acct.id === activeRememberedId) ? ' · Last signed in' : '';
       return `<option value="${esc(acct.id)}" ${acct.id === selectedId ? 'selected' : ''}>${esc(acct.name)} (${esc(roleSuffix)}${tempSuffix}${lastSuffix})</option>`;
     }).join('') + (Array.isArray(resetRequiredUsers) && resetRequiredUsers.length > 0
       ? resetRequiredUsers.map(u => `<option value="" disabled>${esc(u.name || 'User')} (Password reset required by Admin)</option>`).join('')
       : '');
+    const optionsHtml = buildOptionsHtml();
 
     const resetNoticeHtml = Array.isArray(resetRequiredUsers) && resetRequiredUsers.length > 0
       ? `<div class="rounded-xl px-3 py-2 text-[11px] bg-amber-50 text-amber-900 border border-amber-200 leading-relaxed">
           <strong>Password Reset Required:</strong> ${esc(resetRequiredUsers.map(u => u.name).filter(Boolean).join(', '))} cannot sign in until an Administrator assigns a new temporary password.
         </div>`
+      : '';
+
+    const clearRememberedBtnHtml = activeRememberedId
+      ? `<button type="button" id="ppLoginClearRememberedBtn" class="text-[10.5px] font-semibold text-indigo-600 hover:underline cursor-pointer">Clear remembered</button>`
       : '';
 
     overlay.innerHTML = `
@@ -1662,7 +1709,10 @@
 
           <form id="ppLoginForm" class="space-y-3.5" onsubmit="return false;">
             <div class="space-y-1.5">
-              <label for="ppLoginAcctSelect" class="block text-[11px] font-bold uppercase tracking-wider" style="color:var(--text-faint,#64748b)">Select User Account</label>
+              <div class="flex items-center justify-between gap-2">
+                <label for="ppLoginAcctSelect" class="block text-[11px] font-bold uppercase tracking-wider" style="color:var(--text-faint,#64748b)">Select User Account</label>
+                ${clearRememberedBtnHtml}
+              </div>
               <select id="ppLoginAcctSelect" class="pp-login-select" aria-label="Select user account">${optionsHtml}</select>
               <div id="ppLoginSelectedPreview" class="pp-login-preview"></div>
             </div>
@@ -1707,6 +1757,7 @@
     const errBox = overlay.querySelector('#ppLoginErr');
     const submitBtn = overlay.querySelector('#ppLoginSubmitBtn');
     const eyeBtn = overlay.querySelector('#ppLoginEyeBtn');
+    const clearRemBtn = overlay.querySelector('#ppLoginClearRememberedBtn');
 
     const updateSelectedUI = () => {
       const acct = allAccounts.find(a => a.id === selectedId) || allAccounts[0];
@@ -1716,12 +1767,16 @@
       if (previewEl) {
         const badgeText = acct.isMainAdmin ? 'Main Admin' : (acct.isAdmin ? 'Admin' : 'Member');
         const badgeCls = acct.isAdmin ? 'pp-role-admin' : 'pp-role-user';
+        const deptBadgeHtml = acct.deptName
+          ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[9.5px] font-bold" data-pp-login-dept="1">${esc(acct.deptName)}</span>`
+          : '';
         previewEl.innerHTML = `
           <span class="pp-auth-avatar ${acct.isAdmin ? 'pp-auth-avatar-admin' : ''}">${esc(getInitials(acct.name))}</span>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-xs font-extrabold truncate" style="color:var(--text-heading,#0f172a)">${esc(acct.name)}</span>
               <span class="pp-role-badge ${badgeCls}">${badgeText}</span>
+              ${deptBadgeHtml}
               ${acct.mustChange ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">Temp Password</span>' : ''}
             </div>
             <div class="text-[11px] truncate" style="color:var(--text-muted,#64748b)">
@@ -1735,6 +1790,15 @@
 
     acctSel?.addEventListener('change', () => {
       selectedId = acctSel.value || '__ADMIN__';
+      updateSelectedUI();
+    });
+
+    clearRemBtn?.addEventListener('click', () => {
+      ppClearLastLoginAccount(rememberedFileName);
+      activeRememberedId = '';
+      selectedId = '__ADMIN__';
+      if (acctSel) acctSel.innerHTML = buildOptionsHtml();
+      clearRemBtn.style.display = 'none';
       updateSelectedUI();
     });
 
@@ -1837,6 +1901,7 @@
         defaultAccountId: remembered.accountId,
         promoteDefaultFirst: true,
         rememberedAccountId: remembered.wasRemembered ? remembered.accountId : '',
+        rememberedFileName: fileName,
         onAuthenticate: async (accountId, password) => {
           const result = await ppDecryptWithUserCredentials(envelope, accountId, password);
           ppSaveLastLoginAccount(
@@ -3800,6 +3865,7 @@
     ppOpenSwitchLoginModal,
     ppReadLastLoginAccount,
     ppSaveLastLoginAccount,
+    ppClearLastLoginAccount,
     ppResolveRememberedLoginAccountId,
     ppCheckForcedPasswordChange,
     ppOpenPasswordActionModal,

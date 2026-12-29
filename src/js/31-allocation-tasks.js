@@ -854,7 +854,20 @@
     return `<span class="pp-task-roll ${cls}" title="${escapeHtml(tip)}">&#8635;${r}</span>`;
   }
 
-  /* Renders interactive task checklist + read-only missed traces + inline quick-add right inside a Roadmap cell card (Desktop & Mobile). */
+  function ppIsAdminForTaskRules() {
+    return typeof ppHasAdminAccess !== 'function' || ppHasAdminAccess();
+  }
+
+  function ppIsPastTaskWeek(weekKey, todayWeek) {
+    if (!isValidWeekKey(weekKey)) return false;
+    return ppWeeksBetweenIsoWeeks(weekKey, safeTodayWeek(todayWeek)) > 0;
+  }
+
+  function ppIsPastPeriodForTasks(periodKey, timeUnit, todayWeek) {
+    return ppIsPastTaskWeek(ppResolveTaskWeekForPeriod(periodKey, timeUnit, todayWeek), todayWeek);
+  }
+
+  /* Renders interactive task checklist + read-only missed traces (Admin-checkable) + inline quick-add right inside a Roadmap cell card (Desktop & Mobile). */
   function ppRenderInlineCellTasksHtml(deptId, projId, periodKey, cellTasks, filledTheme = null, isPresent = false, isOverview = false) {
     injectTaskStyles();
     const list = Array.isArray(cellTasks) ? cellTasks : [];
@@ -885,17 +898,26 @@
     const safePk = escapeHtml(periodKey);
     const containerKey = `${deptId}::${projId}::${periodKey}`;
     const isLocked = Boolean(isPresent) || (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+    const isAdminUser = ppIsAdminForTaskRules();
 
     const rowsHtml = list.map(t => {
       const pairAttr = t.alignPairKey ? ` data-pp-task-pair="${escapeHtml(t.alignPairKey)}"` : '';
       const pairCls = t.alignPairKey ? ' pp-task-paired' : '';
       if (t.isMissedTrace) {
+        const safeId = escapeHtml(t.id);
+        const missedWk = String(t.missedInWeek || periodKey || '');
+        const safeMissedWk = escapeHtml(missedWk);
         const destShort = String(t.rolledToWeek || t.currentWeek || '').split('-')[1] || t.currentWeek || '';
         const statusLabel = t.done
-          ? `Not performed in ${t.missedInWeek || periodKey} — rolled to ${t.currentWeek} (completed there)`
-          : `Not performed in ${t.missedInWeek || periodKey} — rolled over to ${t.currentWeek} (↻${t.rollCount || 1})`;
+          ? `Not performed in ${missedWk} — rolled to ${t.currentWeek} (completed there)`
+          : `Not performed in ${missedWk} — rolled over to ${t.currentWeek} (↻${t.rollCount || 1})`;
+        const missedCtrlHtml = (isAdminUser && !isLocked && t.id && isValidWeekKey(missedWk))
+          ? `<input type="checkbox" class="pp-task-cb pp-task-cb-missed-admin" data-missed-task-id="${safeId}" data-missed-week="${safeMissedWk}"
+               onchange="ppAdminCheckMissedTask(this.dataset.missedTaskId, this.dataset.missedWeek, event)"
+               title="Admin: mark this missed task completed in ${safeMissedWk}" aria-label="Admin complete missed task: ${escapeHtml(t.text)}" />`
+          : `<span class="pp-task-missed-icon" aria-hidden="true">&#8618;</span>`;
         return `<div class="pp-task-row is-missed-trace${pairCls}"${pairAttr} title="${escapeHtml(statusLabel)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-          <span class="pp-task-missed-icon" aria-hidden="true">&#8618;</span>
+          ${missedCtrlHtml}
           <span class="pp-task-body">
             <span class="pp-task-txt is-missed">${escapeHtml(t.text)}</span>
             <span class="pp-task-meta"><span class="pp-task-missed-badge" title="${escapeHtml(statusLabel)}">Missed &rarr; ${escapeHtml(destShort)}</span></span>
@@ -904,6 +926,7 @@
       }
       const safeId = escapeHtml(t.id);
       const cbDomId = `ppTaskCb_${safeId}`;
+      const pastCheckLocked = !isAdminUser && ppIsPastTaskWeek(t.currentWeek);
       const wkTag = isMonth && t.currentWeek ? `<span class="pp-task-wk-tag">${escapeHtml(t.currentWeek.split('-')[1] || t.currentWeek)}</span>` : '';
       const txtCls = t.dropped ? 'is-dropped' : (t.done ? 'is-done' : '');
       const ownerEntry = t.owner ? peopleLookup.get(String(t.owner).trim().toLowerCase()) : null;
@@ -964,10 +987,11 @@
       const statusTip = t.dropped
         ? 'Dropped task (will not roll over)'
         : (t.done
-            ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}`
+            ? `Completed${t.doneWeek ? ' in ' + t.doneWeek : ''}${pastCheckLocked ? ' (past week — Admin only to reopen)' : ''}`
             : `Open task (origin ${t.originWeek})${t.owner ? ' • Owner: ' + t.owner : ''}${t.blocked ? ' • BLOCKED' + (t.blockerNote ? ': ' + t.blockerNote : '') : ''}${t.carryReason ? ' • Rolled note: ' + t.carryReason : ''}`);
       return `<div class="pp-task-row${pairCls}"${pairAttr} title="${escapeHtml(statusTip)}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
-        <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped ? 'disabled' : ''}
+        <input type="checkbox" id="${cbDomId}" class="pp-task-cb" ${t.done ? 'checked' : ''} ${isLocked || t.dropped || pastCheckLocked ? 'disabled' : ''}
+          ${pastCheckLocked ? 'title="Past week — only Administrators can check or reopen this task"' : ''}
           onchange="ppToggleAllocationTask('${safeId}', event)" aria-label="Toggle task: ${escapeHtml(t.text)}" />
         <span class="pp-task-body">
           <span class="pp-task-txt ${txtCls} ${isLocked ? '' : 'cursor-text hover:underline'}" ${isLocked ? '' : `data-task-id="${safeId}" role="button" tabindex="0" onclick="ppOpenInlineTaskTextEdit(this.dataset.taskId, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ppOpenInlineTaskTextEdit(this.dataset.taskId, event);}" onmousedown="event.stopPropagation()" title="Click to edit task text"`}>${wkTag}${escapeHtml(t.text)}</span>
@@ -988,7 +1012,8 @@
       ? String(liveDb.comments[getCommentKey(deptId, projId, periodKey)] || '').trim()
       : '';
 
-    const quickAddBtn = !isLocked
+    const canAddTaskHere = !isLocked && (isAdminUser || !ppIsPastPeriodForTasks(periodKey, isMonth ? 'month' : 'week'));
+    const quickAddBtn = canAddTaskHere
       ? `<button type="button" class="pp-task-add-btn" style="${addBtnStyle}"
            onclick="ppOpenInlineTaskInput('${safeD}', '${safeP}', '${safePk}', event)" onmousedown="event.stopPropagation()"
            title="Add a weekly checkable task directly to this allocation">+ Task</button>`
@@ -1243,6 +1268,10 @@
 
     const unit = timeUnitOverride || (typeof ui !== 'undefined' && ui ? ui.timeUnit : 'week');
     const wk = ppResolveTaskWeekForPeriod(periodKey, unit);
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(wk)) {
+      if (typeof showToast === 'function') showToast('Only Administrators can allocate tasks to past weeks.', 'warning');
+      return null;
+    }
     const nowIso = new Date().toISOString();
 
     if (typeof pushUndoState === 'function') pushUndoState('Add Weekly Task');
@@ -1294,11 +1323,62 @@
     return task;
   }
 
+  function ppAdminCheckMissedTask(taskId, missedWeekKey, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
+    if (!ppIsAdminForTaskRules()) {
+      if (typeof showToast === 'function') showToast('Only Administrators can check past (missed) tasks.', 'warning');
+      if (typeof renderAll === 'function') renderAll();
+      return null;
+    }
+    if (!isValidWeekKey(missedWeekKey)) return null;
+    const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
+    if (!db || !Array.isArray(db.allocationTasks)) return null;
+    const task = db.allocationTasks.find(t => t && t.id === taskId);
+    if (!task) return null;
+
+    if (typeof pushUndoState === 'function') pushUndoState('Complete Past (Missed) Task');
+    const nowIso = new Date().toISOString();
+    const prevWeek = task.currentWeek;
+    task.done = true;
+    task.dropped = false;
+    task.currentWeek = missedWeekKey;
+    task.doneWeek = missedWeekKey;
+    task.doneAt = nowIso;
+    task.updatedAt = nowIso;
+    task.rollCount = Math.max(0, ppWeeksBetweenIsoWeeks(task.originWeek, missedWeekKey));
+    stampDeptCheckInIfAvailable(task.deptId, db);
+
+    const d = (db.departments || []).find(x => x.id === task.deptId);
+    const p = (db.projects || []).find(x => x.id === task.projectId);
+    const entity = `${d ? d.code : task.deptId} \u2192 ${p ? p.code : task.projectId}`;
+    const logged = logTaskChange(
+      `Admin completed past (missed) task in ${missedWeekKey}: ${task.text.slice(0, 80)}`,
+      entity,
+      [
+        { field: 'Status', before: `Missed (${prevWeek})`, after: `Done (${missedWeekKey})` },
+        { field: 'Week', before: prevWeek, after: missedWeekKey },
+      ]
+    );
+    if (!logged && typeof touchDBAndSave === 'function') touchDBAndSave();
+    if (typeof renderAll === 'function') renderAll();
+    refreshOpenCellDetailModalIfAny();
+    return task;
+  }
+
   function ppToggleAllocationTask(taskId, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return null;
     const db = typeof getActiveDB === 'function' ? getActiveDB() : null;
     if (!db || !Array.isArray(db.allocationTasks)) return null;
+
+    // Check past-week RBAC before auto-rollover mutates currentWeek
+    const rawTask = db.allocationTasks.find(t => t && t.id === taskId);
+    if (rawTask && !ppIsAdminForTaskRules() && ppIsPastTaskWeek(rawTask.currentWeek)) {
+      if (typeof showToast === 'function') showToast('Only Administrators can check or reopen tasks in past weeks.', 'warning');
+      if (typeof renderAll === 'function') renderAll();
+      return null;
+    }
 
     ppAutoRolloverAllocationTasks(db);
     const task = db.allocationTasks.find(t => t && t.id === taskId);
@@ -1445,6 +1525,10 @@
       : nowWk;
     const targetWk = typeof addWeeksToWeekKey === 'function' ? addWeeksToWeekKey(baseWk, delta) : baseWk;
     if (!isValidWeekKey(targetWk) || targetWk === task.currentWeek) return task;
+    if (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(targetWk)) {
+      if (typeof showToast === 'function') showToast('Only Administrators can move tasks into past weeks.', 'warning');
+      return null;
+    }
 
     if (typeof pushUndoState === 'function') pushUndoState('Defer Weekly Task');
     const prevWk = task.currentWeek;
@@ -1547,6 +1631,10 @@
   function ppOpenInlineTaskInput(deptId, projId, periodKey, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (!ppIsAdminForTaskRules() && ppIsPastPeriodForTasks(periodKey, typeof ui !== 'undefined' && ui ? ui.timeUnit : 'week')) {
+      if (typeof showToast === 'function') showToast('Only Administrators can allocate tasks to past weeks.', 'warning');
+      return false;
+    }
     const slotKey = `${deptId}::${projId}::${periodKey}`;
     const triggerEl = (ev && (ev.currentTarget || ev.target)) || null;
     const slot = (triggerEl && typeof triggerEl.closest === 'function' && triggerEl.closest('[data-pp-task-slot]'))
@@ -1982,17 +2070,27 @@
     const rolledOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0).length;
     const blockedOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && Boolean(t.blocked)).length;
     const targetWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
+    const isAdminUserModal = ppIsAdminForTaskRules();
+    const isPastTargetModal = ppIsPastTaskWeek(targetWk);
     const allLiveSelected = liveTasks.length > 0 && liveTasks.every(t => modalSelectedTaskIds.has(t.id));
 
     const rowsHtml = tasks.length
       ? tasks.map(t => {
           if (t.isMissedTrace) {
+            const safeId = escapeHtml(t.id);
+            const missedWk = String(t.missedInWeek || targetWk || '');
+            const safeMissedWk = escapeHtml(missedWk);
             const destShort = String(t.rolledToWeek || t.currentWeek || '').split('-')[1] || t.currentWeek || '';
             const traceSub = t.done
-              ? `Not performed in ${t.missedInWeek || targetWk} • Rolled to ${t.currentWeek} (completed)`
-              : `Not performed in ${t.missedInWeek || targetWk} • Rolled to ${t.currentWeek} (↻${t.rollCount || 1})`;
+              ? `Not performed in ${missedWk} • Rolled to ${t.currentWeek} (completed)`
+              : `Not performed in ${missedWk} • Rolled to ${t.currentWeek} (↻${t.rollCount || 1})`;
+            const missedCtrl = (isAdminUserModal && t.id && isValidWeekKey(missedWk))
+              ? `<input type="checkbox" class="pp-task-cb pp-task-cb-missed-admin shrink-0" data-missed-task-id="${safeId}" data-missed-week="${safeMissedWk}"
+                   onchange="ppAdminCheckMissedTask(this.dataset.missedTaskId, this.dataset.missedWeek, event)"
+                   title="Admin: mark this missed task completed in ${safeMissedWk}" aria-label="Admin complete missed task: ${escapeHtml(t.text)}" />`
+              : `<span class="pp-task-missed-icon" aria-hidden="true">&#8618;</span>`;
             return `<div class="flex items-center gap-2 p-2 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 dark:bg-rose-950/20 dark:border-rose-900/50 opacity-85">
-              <span class="pp-task-missed-icon" aria-hidden="true">&#8618;</span>
+              ${missedCtrl}
               <div class="flex-1 min-w-0">
                 <div class="text-xs font-medium italic text-slate-700 dark:text-slate-300 break-words">${escapeHtml(t.text)}</div>
                 <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(traceSub)}</div>
@@ -2001,6 +2099,7 @@
             </div>`;
           }
           const safeId = escapeHtml(t.id);
+          const pastCheckLocked = !isAdminUserModal && ppIsPastTaskWeek(t.currentWeek);
           const originNote = t.rollCount > 0 ? `Started ${t.originWeek} • Rolled ${t.rollCount}×` : `Origin ${t.originWeek}`;
           const selChecked = modalSelectedTaskIds.has(t.id);
           const isRolledOpen = !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0;
@@ -2016,7 +2115,8 @@
           return `<div class="p-2 rounded-xl border space-y-1.5 ${cardToneCls}">
             <div class="flex items-center gap-2">
               ${modalTaskSelectMode ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
-              <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped ? 'disabled' : ''}
+              <input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped || pastCheckLocked ? 'disabled' : ''}
+                ${pastCheckLocked ? 'title="Past week — only Administrators can check or reopen this task"' : ''}
                 onchange="ppModalToggleTask('${safeId}')" aria-label="Toggle task completion" />
               <div class="flex-1 min-w-0">
                 <input type="text" value="${escapeHtml(t.text)}" onchange="ppModalUpdateTaskText('${safeId}', this.value)"
@@ -2099,6 +2199,16 @@
          </div>`
       : '';
 
+    const modalCanAddHere = isAdminUserModal || !isPastTargetModal;
+    const modalAddTaskRowHtml = modalCanAddHere
+      ? `<div class="flex items-center gap-1.5 pt-1">
+          <input id="mAllocNewTaskInput" type="text" maxlength="300" placeholder="Add a deliverable or action item for ${escapeHtml(targetWk)}..."
+            onkeydown="if(event.key==='Enter'){event.preventDefault();ppModalAddTask();}"
+            class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700 text-xs" />
+          <button type="button" onclick="ppModalAddTask()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">+ Add</button>
+        </div>`
+      : `<div class="text-[11px] italic text-slate-500 pt-1">Past week &mdash; only Administrators can allocate tasks.</div>`;
+
     wrap.innerHTML = `
       <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 dark:bg-slate-800/60 dark:border-slate-700 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2109,7 +2219,7 @@
             ${blockedOpenCnt > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">&#9888; ${blockedOpenCnt} blocked</span>` : ''}
           </label>
           <div class="flex items-center gap-2">
-            ${typeof ppFindActiveGanttTasksForCell === 'function' ? (() => {
+            ${modalCanAddHere && typeof ppFindActiveGanttTasksForCell === 'function' ? (() => {
               const gMatches = ppFindActiveGanttTasksForCell(deptId, projId, targetWk, db);
               return gMatches.length > 0
                 ? `<button type="button" onclick="if(typeof ppPullGanttTasksIntoWeeklyOps==='function')ppPullGanttTasksIntoWeeklyOps('${escapeHtml(deptId)}','${escapeHtml(projId)}','${escapeHtml(pk)}')" title="Pull ${gMatches.length} active Gantt task(s) scheduled in ${escapeHtml(targetWk)}" class="px-2 py-0.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[10px] font-bold transition">&darr; Pull Gantt (${gMatches.length})</button>`
@@ -2121,12 +2231,7 @@
         </div>
         ${bulkTaskBar}
         <div class="space-y-1.5 max-h-44 overflow-y-auto">${rowsHtml}</div>
-        <div class="flex items-center gap-1.5 pt-1">
-          <input id="mAllocNewTaskInput" type="text" maxlength="300" placeholder="Add a deliverable or action item for ${escapeHtml(targetWk)}..."
-            onkeydown="if(event.key==='Enter'){event.preventDefault();ppModalAddTask();}"
-            class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700 text-xs" />
-          <button type="button" onclick="ppModalAddTask()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">+ Add</button>
-        </div>
+        ${modalAddTaskRowHtml}
       </div>
       ${otherCarryHtml}`;
   }
@@ -3076,6 +3181,7 @@
   globalThis.ppGetEffectiveTaskState = ppGetEffectiveTaskState;
   globalThis.ppAutoRolloverAllocationTasks = ppAutoRolloverAllocationTasks;
   globalThis.ppIsTaskMissedInWeek = ppIsTaskMissedInWeek;
+  globalThis.ppIsPastTaskWeek = ppIsPastTaskWeek;
   globalThis.ppGetCellTasks = ppGetCellTasks;
   globalThis.ppMatchesTaskFilter = ppMatchesTaskFilter;
   globalThis.ppComputeWeeklyTaskStats = ppComputeWeeklyTaskStats;
@@ -3091,6 +3197,7 @@
   globalThis.ppGetDefaultTaskOwner = ppGetDefaultTaskOwner;
   globalThis.ppAddAllocationTask = ppAddAllocationTask;
   globalThis.ppToggleAllocationTask = ppToggleAllocationTask;
+  globalThis.ppAdminCheckMissedTask = ppAdminCheckMissedTask;
   globalThis.ppToggleDropAllocationTask = ppToggleDropAllocationTask;
   globalThis.ppUpdateAllocationTaskText = ppUpdateAllocationTaskText;
   globalThis.ppUpdateAllocationTaskMeta = ppUpdateAllocationTaskMeta;

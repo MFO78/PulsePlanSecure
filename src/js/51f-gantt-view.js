@@ -1336,6 +1336,7 @@
             ${!isMaster ? `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-teal-soft" data-gt-act="open-master" title="Open Automatic Master Gantt generated from all available project Gantts">Master Gantt</button>` : `<button type="button" class="pp-gt-btn pp-gt-btn-xs pp-gt-btn-sky-soft" data-gt-act="refresh-master" title="Refresh Master Gantt from all project Gantts">Refresh</button>`}
             ${ctx.isDetached ? '' : `<button type="button" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="toggle-expand" title="Expand / Restore">${uiState.expanded ? 'Restore' : 'Expand'}</button>`}
             <button type="button" id="ppGanttDetachBtn" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="toggle-detach" aria-pressed="${ctx.isDetached ? 'true' : 'false'}" title="${ctx.isDetached ? 'Dock Gantt back into main window' : 'Detach Gantt to a separate window (for a second screen)'}">${ctx.isDetached ? '\u21b5 Dock' : '\u29c9 Detach'}</button>
+            <button type="button" id="ppGanttSideBySideBtn" class="pp-gt-btn pp-gt-btn-xs" data-gt-act="popout-copy" title="Open an independent side-by-side reference window for this project (supports multiple projects simultaneously)">\u25a7 Side-by-Side</button>
             <button type="button" id="ppGanttCloseBtn" class="pp-gt-btn pp-gt-btn-xs" aria-label="Close Gantt dialog">&times;</button>
           </div>
         </header>
