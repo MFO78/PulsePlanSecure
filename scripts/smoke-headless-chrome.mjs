@@ -191,7 +191,7 @@ async function run() {
     if (!report.wopsActive || !report.wopsExited) throw new Error('Weekly Ops toggle ON/OFF failed.');
     if (report.ovBtnCount < 1 || !report.ovPopoverOk) throw new Error('12-week Overview Quick Alloc popover failed viewport/Escape check.');
     if (!report.healthHas7w) throw new Error('Health default horizon is not 7 weeks.');
-    if (report.versionStr !== 'v10.4-secure') throw new Error(`Unexpected version: ${report.versionStr}`);
+    if (report.versionStr !== 'v10.5-secure') throw new Error(`Unexpected version: ${report.versionStr}`);
 
     console.log('✅ Headless Chrome smoke test passed (0 console errors, 0 uncaught exceptions).');
   } finally {

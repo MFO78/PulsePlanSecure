@@ -3275,9 +3275,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v10.4-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v10.5-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.4.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.4.0');
+  assert.ok(swText.includes('pulseplan-v10.5.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.5.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3378,11 +3378,12 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.4-secure vers
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v10.4-secure', 'PP_BUILD_INFO.version updated to v10.4-secure');
-  assert.ok(out.buildId.includes('v10.4'), 'PULSEPLAN_BUILD_ID updated to v10.4');
-  assert.ok(out.wnTitle.includes('v10.4-secure'), 'Manual What\'s New title updated to v10.4-secure');
+  assert.equal(out.appVersion, 'v10.5-secure', 'PP_BUILD_INFO.version updated to v10.5-secure');
+  assert.ok(out.buildId.includes('v10.5'), 'PULSEPLAN_BUILD_ID updated to v10.5');
+  assert.ok(out.wnTitle.includes('v10.5-secure'), 'Manual What\'s New title updated to v10.5-secure');
   assert.ok(
-    out.wnBody.includes('v10.4-secure Highlights')
+    out.wnBody.includes('v10.5-secure Highlights')
+    && out.wnBody.includes('v10.4-secure')
     && out.wnBody.includes('v10.3-secure')
     && out.wnBody.includes('v10.2-secure')
     && out.wnBody.includes('v10.1-secure')
@@ -3395,7 +3396,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.4-secure vers
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes v10.4-secure highlights and historical v10.3/v10.2/v10.1/v10.0/v9 updates'
+    'Manual What\'s New includes v10.5-secure highlights and historical v10.4/v10.3/v10.2/v10.1/v10.0/v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -7472,7 +7473,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v10.4.0-secure-icons')
+    swText.includes('pulseplan-v10.5.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
@@ -9328,9 +9329,9 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
   }
 });
 
-test('v10.4 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
+test('v10.5 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.4.0-secure-icons'), 'sw.js cache name updated to v10.4.0');
+  assert.ok(swText.includes('pulseplan-v10.5.0-secure-icons'), 'sw.js cache name updated to v10.5.0');
 
   const prevGetById = sandbox.document.getElementById;
   const elMap = new Map();
@@ -9428,8 +9429,8 @@ test('v10.4 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
       };
     })()`, sandbox);
 
-    assert.equal(out.appVersion, 'v10.4-secure', 'PP_BUILD_INFO.version is v10.4-secure');
-    assert.ok(out.buildId.includes('v10.4'), 'PULSEPLAN_BUILD_ID reflects v10.4');
+    assert.equal(out.appVersion, 'v10.5-secure', 'PP_BUILD_INFO.version is v10.5-secure');
+    assert.ok(out.buildId.includes('v10.5'), 'PULSEPLAN_BUILD_ID reflects v10.5');
     assert.deepEqual([...out.codes], ['AIC', 'ATL', 'CLD', 'EPR', 'NVA'], 'Demo project codes remain sorted & intact');
     assert.equal(out.extLen, 5, 'Demo externalCosts keeps expected 5 entries');
     assert.ok(out.peopleLen >= 8, 'Demo People Directory populated');
@@ -9449,9 +9450,9 @@ test('v10.4 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
 
     assert.equal(out.hasProjectsSection, true, 'User Manual includes dedicated Projects Hub (PBS & Gantt) section');
     assert.ok(out.pwZeroCloudSec && out.pwZeroCloudSec.bodyHtml.includes('Data Sovereignty') && out.pwZeroCloudSec.bodyHtml.includes('Air-Gap') && out.pwZeroCloudSec.bodyHtml.includes('Delegated Administrator') && out.pwZeroCloudSec.bodyHtml.includes('cannot be decrypted'), 'User Manual includes Passwords & Zero-Cloud section explaining recovery and zero-cloud benefits');
-    assert.ok(out.wnTitle.includes('v10.4-secure') && out.wnBody.includes('v10.4-secure Highlights') && out.wnBody.includes('Previous release (v10.3-secure)'), 'What\'s New updated for v10.4-secure');
+    assert.ok(out.wnTitle.includes('v10.5-secure') && out.wnBody.includes('v10.5-secure Highlights') && out.wnBody.includes('Previous release (v10.4-secure)'), 'What\'s New updated for v10.5-secure');
     assert.equal(out.ganttMentions, 1, 'Per-Project Gantt Schedule appears once in What\'s New without duplicate patch');
-    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.4 features');
+    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.5 features');
   } finally {
     sandbox.document.getElementById = prevGetById;
   }
@@ -9703,7 +9704,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     })()`, sandbox);
 
     assert.equal(out.openNow, true, 'openLandingShowcase opens landing overlay cleanly');
-    assert.ok(out.highTechHtml.includes('v10.4-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.4 branding & 4-sector selector');
+    assert.ok(out.highTechHtml.includes('v10.5-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.5 branding & 4-sector selector');
     assert.ok(!out.highTechHtml.includes('id="ppLpFooterExitBtn"') && !out.highTechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.mechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.comparePageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"'), 'Launch view is isolated to Step 6 so steps 1-5 stay focused');
     assert.ok(out.comparePageHtml.includes('id="ppLpViewCompare" class="pp-lp-panel is-active"') && out.comparePageHtml.includes('Step 5 of 6'), 'Step 5 renders dedicated Compare tab cleanly');
     assert.ok(out.lastPageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && out.lastPageHtml.includes('Step 6 of 6') && out.lastPageHtml.includes('ppLpEnterAppBtn') && out.lastPageHtml.includes('ppLpUserNameInput') && out.lastPageHtml.includes('ppLpExploreDemoBtn') && out.lastPageHtml.includes('ppLpBuildSetupBtn') && out.lastPageHtml.includes('ppLpOpenGuideBtn') && out.lastPageHtml.includes('ppLpOpenManualBtn'), 'Step 6 renders dedicated Launch view with purple action strip');
@@ -11279,7 +11280,7 @@ test('Quick Wins 1-5: lock/RBAC guards on Gantt/Matrix/Sync/Tasks/UserSwitcher, 
   const expectedSwHash = createHash('sha256').update(html).digest('hex').slice(0, 8);
   const swTextNow = fs.readFileSync('sw.js', 'utf8');
   assert.equal(
-    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.4.0-secure-icons-${expectedSwHash}';`),
+    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.5.0-secure-icons-${expectedSwHash}';`),
     true,
     'sw.js CACHE_NAME carries the auto-stamped 8-char index.html content hash'
   );
@@ -13792,7 +13793,7 @@ test('v10.1 suite: ppHooks, Gantt-Roadmap gaps/seed, Weekly Ops Gantt pull & syn
   assert.equal(fs.existsSync('scripts/smoke-browser.mjs'), true, 'Playwright smoke script exists at scripts/smoke-browser.mjs');
   const smokeSrc = fs.readFileSync('scripts/smoke-browser.mjs', 'utf8');
   assert.ok(smokeSrc.includes('chromium.launch') && smokeSrc.includes('dataProjectsBody'), 'Smoke script covers real browser portfolio checks');
-  assert.equal(html.includes('v10.4-secure'), true, 'Compiled index.html splash pill carries v10.4-secure');
+  assert.equal(html.includes('v10.5-secure'), true, 'Compiled index.html splash pill carries v10.5-secure');
   assert.equal(html.includes('id="milestonesSourceFilter"') && html.includes('id="departmentsFilterBar"') && html.includes('id="changeLogTypeFilter"'), true, 'Compiled HTML includes v10.1 filter bars');
 
   const out = vm.runInContext(`(() => {
@@ -17218,15 +17219,19 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
       const emptyHtml = gt.view.buildDialogHtml({ ...baseDlgCtx, doc: emptyDoc, scheduled: emptySched });
       const emptyPopupOk = emptyHtml.includes('data-gt-act="open-link-xml"') && !emptyHtml.includes('data-gt-act="link-xml"');
 
-      // 1f. Manual & What's New reflect v10.4
+      // 1f. Manual & What's New reflect v10.5
       const wnSec = (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : []).find(s => s.id === 'whatsnew');
       const ovSec = (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : []).find(s => s.id === 'overview');
-      const docsV104Ok = Boolean(
-        wnSec && wnSec.title.includes('v10.4-secure') && wnSec.bodyHtml.includes('v10.4-secure Highlights')
+      const docsV105Ok = Boolean(
+        wnSec && wnSec.title.includes('v10.5-secure') && wnSec.bodyHtml.includes('v10.5-secure Highlights')
+        && wnSec.bodyHtml.includes('Previous release (v10.4-secure)')
         && wnSec.bodyHtml.includes('Previous release (v10.3-secure)')
+        && wnSec.bodyHtml.includes('Executive Command Center') && wnSec.bodyHtml.includes('Pulse Score')
+        && wnSec.bodyHtml.includes('Dual Risk Quadrants') && wnSec.bodyHtml.includes('Copy Summary')
+        && wnSec.bodyHtml.includes('KPI Targets')
         && wnSec.bodyHtml.includes('Periodic Read/Write Split') && wnSec.bodyHtml.includes('Detach') && wnSec.bodyHtml.includes('7 weeks')
         && wnSec.bodyHtml.includes('Automatic Master Gantt') && wnSec.bodyHtml.includes('Link XML Gantt')
-        && ovSec && ovSec.bodyHtml.includes('PulsePlanSecure v10.4')
+        && ovSec && ovSec.bodyHtml.includes('PulsePlanSecure v10.5')
       );
 
       // 2. Organisation Load vs. Variable Capacity & Pareto Analysis crisp HTML/CSS chart alignment
@@ -17284,7 +17289,7 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
         && paretoHtml.includes('vector-effect="non-scaling-stroke"')
         && !paretoHtml.includes('<text ');
 
-      return { notifyRoutedOk, sandboxLinkedOk, secFallbackOk, missingFallbackOk, reloadBtnOk, popupSepOk, emptyPopupOk, docsV104Ok, loadCrispOk, barSelectOk, paretoCrispOk };
+      return { notifyRoutedOk, sandboxLinkedOk, secFallbackOk, missingFallbackOk, reloadBtnOk, popupSepOk, emptyPopupOk, docsV105Ok, loadCrispOk, barSelectOk, paretoCrispOk };
     } finally {
       window.showOpenFilePicker = prevPicker;
       document.getElementById = prevGetById;
@@ -17312,7 +17317,7 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
   assert.equal(out.secFallbackOk && out.missingFallbackOk, true, 'Link XML falls back to file input on SecurityError or missing showOpenFilePicker');
   assert.equal(out.reloadBtnOk, true, 'Gantt renders #ppGtXmlLinkInput and Reload XML button in non-FS-API fallback mode');
   assert.equal(out.popupSepOk && out.emptyPopupOk, true, 'Link XML opens dedicated explanatory popup and is fully separated from Import MS Project XML');
-  assert.equal(out.docsV104Ok, true, 'User Manual and What\'s New updated for v10.4-secure');
+  assert.equal(out.docsV105Ok, true, 'User Manual and What\'s New updated for v10.5-secure');
   assert.equal(out.loadCrispOk, true, 'Organisation Load renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
   assert.equal(out.barSelectOk, true, 'selectHealthChartBar highlights active bar and populates readout');
   assert.equal(out.paretoCrispOk, true, 'Pareto Analysis renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
@@ -19536,16 +19541,18 @@ test('Detached windows (Bugs #5 & #6), multi-project side-by-side (Imp #3), PDF 
   assert.equal(out.rbacAdminAllowed, true, 'Past-week RBAC: admin can add past-week tasks and check missed traces');
 });
 
-test('User Manual & What\'s New document Merge Back rationale and all recent v10.4 updates without duplicate guarded strings', () => {
+test('User Manual & What\'s New document Merge Back rationale, v10.4 updates, and all v10.5 features without duplicate guarded strings', () => {
   const out = vm.runInContext(`(() => {
     const byId = new Map((MANUAL_SECTIONS || []).map(s => [s.id, s]));
     const overview = (byId.get('overview') && byId.get('overview').bodyHtml) || '';
     const roadmap = (byId.get('roadmap') && byId.get('roadmap').bodyHtml) || '';
     const projects = (byId.get('projects') && byId.get('projects').bodyHtml) || '';
+    const powertools = (byId.get('powertools') && byId.get('powertools').bodyHtml) || '';
     const health = (byId.get('health') && byId.get('health').bodyHtml) || '';
     const sync = (byId.get('sync') && byId.get('sync').bodyHtml) || '';
+    const shortcuts = (byId.get('shortcuts') && byId.get('shortcuts').bodyHtml) || '';
     const wn = (byId.get('whatsnew') && byId.get('whatsnew').bodyHtml) || '';
-    const allManual = overview + roadmap + projects + health + sync;
+    const allManual = overview + roadmap + projects + powertools + health + sync + shortcuts;
     const count = (txt, re) => (txt.match(re) || []).length;
     return {
       hasMergeRationale: sync.includes('When &amp; How to Merge Shards Back')
@@ -19563,6 +19570,16 @@ test('User Manual & What\'s New document Merge Back rationale and all recent v10
         && sync.includes('Clear remembered')
         && sync.includes('Department badge')
         && sync.includes('Window Source'),
+      hasV105Manual: overview.includes('PulsePlanSecure v10.5')
+        && roadmap.includes('Carried-Over &amp; Blocked on Other Projects')
+        && roadmap.includes('append at the bottom')
+        && powertools.includes('Executive Command KPI Targets')
+        && health.includes('Executive Command Center')
+        && health.includes('Dual Risk Quadrants')
+        && health.includes('Stacked &times;N')
+        && health.includes('Copy Summary')
+        && sync.includes('Default: Executive Command')
+        && shortcuts.includes('Executive Command Center'),
       hasCoreManual: allManual.includes('5-Tab Workspace')
         && allManual.includes('Per-Project Gantt Schedule')
         && allManual.includes('Baselines &amp; Audit')
@@ -19577,6 +19594,16 @@ test('User Manual & What\'s New document Merge Back rationale and all recent v10
         && wn.includes('viewport-clamped')
         && wn.includes('read-only past-week lockdown')
         && wn.includes('smoke-headless-chrome.mjs'),
+      hasV105WhatsNew: wn.includes('v10.5-secure Highlights')
+        && wn.includes('Previous release (v10.4-secure)')
+        && wn.includes('Executive Command Center')
+        && wn.includes('Dual Risk Quadrants')
+        && wn.includes('Stacked &times;N')
+        && wn.includes('KPI Targets')
+        && wn.includes('Copy Summary')
+        && wn.includes('Default: Executive Command')
+        && wn.includes('Carried-Over &amp; Blocked on Other Projects')
+        && wn.includes('appended newly added allocations and tasks at the bottom'),
       singleMentionsOk: count(wn, /Product Breakdown Structure \\(PBS\\)/g) === 1
         && count(wn, /MS Project XML Milestone Import/g) === 1
         && count(wn, /Owners &amp; Technical Leads Directory/g) === 1
@@ -19586,8 +19613,10 @@ test('User Manual & What\'s New document Merge Back rationale and all recent v10
 
   assert.equal(out.hasMergeRationale, true, 'Sync manual explains when and how to merge shards back');
   assert.equal(out.hasRecentManual, true, 'User Manual documents all recent v10.4 updates');
+  assert.equal(out.hasV105Manual, true, 'User Manual documents all v10.5 features');
   assert.equal(out.hasCoreManual, true, 'User Manual retains core required section phrases');
   assert.equal(out.hasWhatsNewUpdates, true, 'What\'s New documents all recent v10.4 updates');
+  assert.equal(out.hasV105WhatsNew, true, 'What\'s New documents all v10.5 highlights');
   assert.equal(out.singleMentionsOk, true, 'What\'s New preserves single-mention guarded strings');
 });
 

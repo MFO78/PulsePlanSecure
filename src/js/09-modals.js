@@ -3564,7 +3564,7 @@
       const canNativeInstall = Boolean(deferredPwaPrompt) && !installed;
       const checkedAttr = (isAutoFirstRun || ui.welcomeSeen) ? 'checked' : '';
       const hasFs = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
-      const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.4-secure';
+      const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.5-secure';
 
       showModal(`
         <div class="p-4 sm:p-6 space-y-4 text-xs">
