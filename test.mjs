@@ -3275,9 +3275,9 @@ test('Users Management & RBAC fixes: liveDB targeting, Edit & Disable/Enable, cu
   assert.equal(out.arbitraryAdminPwBlocked, true, 'Cannot overwrite master key with arbitrary Admin password when team users already exist');
 });
 
-test('PBS fullscreen expand button, PDF custom field selector, v10.3-secure version bump & updated What\'s New manual', () => {
+test('PBS fullscreen expand button, PDF custom field selector, v10.4-secure version bump & updated What\'s New manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.3.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.3.0');
+  assert.ok(swText.includes('pulseplan-v10.4.0-secure-icons'), 'Service worker CACHE_NAME bumped to v10.4.0');
 
   const out = vm.runInContext(`(() => {
     const P = globalThis.__ppPbsV2;
@@ -3378,11 +3378,12 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.3-secure vers
   assert.ok(out.htmlCollapsed.includes('id="ppPbsExpandWinBtn"') && out.htmlCollapsed.includes('Expand'), 'PBS dialog renders Expand window button');
   assert.ok(out.htmlExpanded.includes('aria-pressed="true"') && out.htmlExpanded.includes('Restore'), 'PBS dialog switches button label to Restore when expanded');
   assert.ok(out.htmlCollapsed.includes('id="ppPbsPdfPanel"') && out.htmlCollapsed.includes('data-pbs-pdf-field="mass"') && out.htmlCollapsed.includes('data-pbs-pdf-preset="populated"') && out.htmlCollapsed.includes('Export PDF (3 fields)'), 'PBS dialog renders PDF field selector panel with checkboxes, presets, and selected count');
-  assert.equal(out.appVersion, 'v10.3-secure', 'PP_BUILD_INFO.version updated to v10.3-secure');
-  assert.ok(out.buildId.includes('v10.3'), 'PULSEPLAN_BUILD_ID updated to v10.3');
-  assert.ok(out.wnTitle.includes('v10.3-secure'), 'Manual What\'s New title updated to v10.3-secure');
+  assert.equal(out.appVersion, 'v10.4-secure', 'PP_BUILD_INFO.version updated to v10.4-secure');
+  assert.ok(out.buildId.includes('v10.4'), 'PULSEPLAN_BUILD_ID updated to v10.4');
+  assert.ok(out.wnTitle.includes('v10.4-secure'), 'Manual What\'s New title updated to v10.4-secure');
   assert.ok(
-    out.wnBody.includes('v10.3-secure Highlights')
+    out.wnBody.includes('v10.4-secure Highlights')
+    && out.wnBody.includes('v10.3-secure')
     && out.wnBody.includes('v10.2-secure')
     && out.wnBody.includes('v10.1-secure')
     && out.wnBody.includes('v10.0-secure')
@@ -3394,7 +3395,7 @@ test('PBS fullscreen expand button, PDF custom field selector, v10.3-secure vers
     && out.wnBody.includes('Fullscreen Expand, Custom PDF Field Selector')
     && out.wnBody.includes('Universal Delete Confirmations')
     && out.wnBody.includes('Connection-Loss Data Protection'),
-    'Manual What\'s New includes v10.3-secure highlights and historical v10.2/v10.1/v10.0/v9 updates'
+    'Manual What\'s New includes v10.4-secure highlights and historical v10.3/v10.2/v10.1/v10.0/v9 updates'
   );
   assert.equal(out.pbsMentions, 1, 'What\'s New does not duplicate PBS entry');
   assert.equal(out.mspMentions, 1, 'What\'s New does not duplicate MSP entry');
@@ -6951,9 +6952,12 @@ test('Batch 2: Full removal of + Update Cell, matrix empty-cell/filter guardrail
       const opsBarNoUpdateCell = facHost.innerHTML.includes('id="ppWeeklyOpsFocusBar"') && !facHost.innerHTML.includes('+ Update Cell');
       ppToggleWeeklyOps(false);
 
-      // 2. Empty cells show subtle visible + Add with focus-visible:opacity-100; filtered-to-zero shows + Add Entry on desktop & mobile
+      // 2. Empty and populated cells show always-visible + Quick Alloc / + Add (no sm:opacity-0 or sm:opacity-45); filtered-to-zero shows + Add Entry on desktop & mobile
       renderMatrix();
-      const emptyCellVisibleAndFocus = matrixWrapper.innerHTML.includes('sm:opacity-45') && matrixWrapper.innerHTML.includes('focus-visible:opacity-100');
+      const emptyCellVisibleAndFocus = matrixWrapper.innerHTML.includes('opacity-95')
+        && !matrixWrapper.innerHTML.includes('sm:opacity-0')
+        && !matrixWrapper.innerHTML.includes('sm:opacity-45')
+        && matrixWrapper.innerHTML.includes('focus-visible:opacity-100');
 
       ui.hideEmptyRows = true;
       renderMatrix();
@@ -7468,7 +7472,7 @@ test('Batch 4: Accessibility (WCAG AA teal, nav landmarks, Command Palette ARIA,
 
   // 6. Service worker hardening
   assert.ok(
-    swText.includes('pulseplan-v10.3.0-secure-icons')
+    swText.includes('pulseplan-v10.4.0-secure-icons')
     && swText.includes("cache: 'no-cache'")
     && swText.includes('event.waitUntil(cache.put('),
     'sw.js uses bumped cache name, no-cache navigation fetch, and non-blocking event.waitUntil(cache.put)'
@@ -9324,9 +9328,9 @@ test('5-Tab Reorganisation, Independent Projects RBAC, Command Palette Gantt, an
   }
 });
 
-test('v10.3 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
+test('v10.4 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS caches), Visual Quick Guide & updated User Manual', () => {
   const swText = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(swText.includes('pulseplan-v10.3.0-secure-icons'), 'sw.js cache name updated to v10.3.0');
+  assert.ok(swText.includes('pulseplan-v10.4.0-secure-icons'), 'sw.js cache name updated to v10.4.0');
 
   const prevGetById = sandbox.document.getElementById;
   const elMap = new Map();
@@ -9424,8 +9428,8 @@ test('v10.3 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
       };
     })()`, sandbox);
 
-    assert.equal(out.appVersion, 'v10.3-secure', 'PP_BUILD_INFO.version is v10.3-secure');
-    assert.ok(out.buildId.includes('v10.3'), 'PULSEPLAN_BUILD_ID reflects v10.3');
+    assert.equal(out.appVersion, 'v10.4-secure', 'PP_BUILD_INFO.version is v10.4-secure');
+    assert.ok(out.buildId.includes('v10.4'), 'PULSEPLAN_BUILD_ID reflects v10.4');
     assert.deepEqual([...out.codes], ['AIC', 'ATL', 'CLD', 'EPR', 'NVA'], 'Demo project codes remain sorted & intact');
     assert.equal(out.extLen, 5, 'Demo externalCosts keeps expected 5 entries');
     assert.ok(out.peopleLen >= 8, 'Demo People Directory populated');
@@ -9445,9 +9449,9 @@ test('v10.3 release: version bump, comprehensive demo (with 3 Gantt & 4 PBS cach
 
     assert.equal(out.hasProjectsSection, true, 'User Manual includes dedicated Projects Hub (PBS & Gantt) section');
     assert.ok(out.pwZeroCloudSec && out.pwZeroCloudSec.bodyHtml.includes('Data Sovereignty') && out.pwZeroCloudSec.bodyHtml.includes('Air-Gap') && out.pwZeroCloudSec.bodyHtml.includes('Delegated Administrator') && out.pwZeroCloudSec.bodyHtml.includes('cannot be decrypted'), 'User Manual includes Passwords & Zero-Cloud section explaining recovery and zero-cloud benefits');
-    assert.ok(out.wnTitle.includes('v10.3-secure') && out.wnBody.includes('v10.3-secure Highlights') && out.wnBody.includes('Previous release (v10.2-secure)'), 'What\'s New updated for v10.3-secure');
+    assert.ok(out.wnTitle.includes('v10.4-secure') && out.wnBody.includes('v10.4-secure Highlights') && out.wnBody.includes('Previous release (v10.3-secure)'), 'What\'s New updated for v10.4-secure');
     assert.equal(out.ganttMentions, 1, 'Per-Project Gantt Schedule appears once in What\'s New without duplicate patch');
-    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.3 features');
+    assert.ok(out.manualBody.includes('5-Tab Workspace') && out.manualBody.includes('Per-Project Gantt Schedule') && out.manualBody.includes('Baselines &amp; Audit') && out.manualBody.includes('+ Quick Alloc'), 'User Manual reflects 5-tab structure and v10.4 features');
   } finally {
     sandbox.document.getElementById = prevGetById;
   }
@@ -9699,7 +9703,7 @@ test('Integrated v10.0 Product Showcase landing page (sectors, Matrix Glass/Soli
     })()`, sandbox);
 
     assert.equal(out.openNow, true, 'openLandingShowcase opens landing overlay cleanly');
-    assert.ok(out.highTechHtml.includes('v10.3-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.3 branding & 4-sector selector');
+    assert.ok(out.highTechHtml.includes('v10.4-secure') && out.highTechHtml.includes('High-Tech') && out.highTechHtml.includes('Tailor This Preview to Your Organisation'), 'Landing renders v10.4 branding & 4-sector selector');
     assert.ok(!out.highTechHtml.includes('id="ppLpFooterExitBtn"') && !out.highTechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.mechHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && !out.comparePageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"'), 'Launch view is isolated to Step 6 so steps 1-5 stay focused');
     assert.ok(out.comparePageHtml.includes('id="ppLpViewCompare" class="pp-lp-panel is-active"') && out.comparePageHtml.includes('Step 5 of 6'), 'Step 5 renders dedicated Compare tab cleanly');
     assert.ok(out.lastPageHtml.includes('id="ppLpViewLaunch" class="pp-lp-panel is-active"') && out.lastPageHtml.includes('Step 6 of 6') && out.lastPageHtml.includes('ppLpEnterAppBtn') && out.lastPageHtml.includes('ppLpUserNameInput') && out.lastPageHtml.includes('ppLpExploreDemoBtn') && out.lastPageHtml.includes('ppLpBuildSetupBtn') && out.lastPageHtml.includes('ppLpOpenGuideBtn') && out.lastPageHtml.includes('ppLpOpenManualBtn'), 'Step 6 renders dedicated Launch view with purple action strip');
@@ -11271,7 +11275,7 @@ test('Quick Wins 1-5: lock/RBAC guards on Gantt/Matrix/Sync/Tasks/UserSwitcher, 
   const expectedSwHash = createHash('sha256').update(html).digest('hex').slice(0, 8);
   const swTextNow = fs.readFileSync('sw.js', 'utf8');
   assert.equal(
-    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.3.0-secure-icons-${expectedSwHash}';`),
+    swTextNow.includes(`const CACHE_NAME = 'pulseplan-v10.4.0-secure-icons-${expectedSwHash}';`),
     true,
     'sw.js CACHE_NAME carries the auto-stamped 8-char index.html content hash'
   );
@@ -13784,7 +13788,7 @@ test('v10.1 suite: ppHooks, Gantt-Roadmap gaps/seed, Weekly Ops Gantt pull & syn
   assert.equal(fs.existsSync('scripts/smoke-browser.mjs'), true, 'Playwright smoke script exists at scripts/smoke-browser.mjs');
   const smokeSrc = fs.readFileSync('scripts/smoke-browser.mjs', 'utf8');
   assert.ok(smokeSrc.includes('chromium.launch') && smokeSrc.includes('dataProjectsBody'), 'Smoke script covers real browser portfolio checks');
-  assert.equal(html.includes('v10.3-secure'), true, 'Compiled index.html splash pill carries v10.3-secure');
+  assert.equal(html.includes('v10.4-secure'), true, 'Compiled index.html splash pill carries v10.4-secure');
   assert.equal(html.includes('id="milestonesSourceFilter"') && html.includes('id="departmentsFilterBar"') && html.includes('id="changeLogTypeFilter"'), true, 'Compiled HTML includes v10.1 filter bars');
 
   const out = vm.runInContext(`(() => {
@@ -14478,12 +14482,18 @@ test('UX & workflow polish: Gantt drag visual effects, Gantt/PBS button color co
       ui.axis = 'department';
       ui.weeklyOpsFocusMode = false;
       ui.weeklyFacilitatorMode = false;
+      ui.presentMode = false;
       renderMatrix();
-      const hiddenInNormalMode = !matrixWrap.innerHTML.includes('data-pp-del-proj-alloc="1"');
+      const expectedCall = "ppDeleteWholeProjectAllocation('" + dept.id + "', '" + proj.id + "', '" + curWk + "')";
+      const shownInNormalMode = matrixWrap.innerHTML.includes('data-pp-del-proj-alloc="1"') && matrixWrap.innerHTML.includes(expectedCall);
+
+      ui.presentMode = true;
+      renderMatrix();
+      const hiddenInPresentMode = !matrixWrap.innerHTML.includes('data-pp-del-proj-alloc="1"');
+      ui.presentMode = false;
 
       ui.weeklyOpsFocusMode = true;
       renderMatrix();
-      const expectedCall = "ppDeleteWholeProjectAllocation('" + dept.id + "', '" + proj.id + "', '" + curWk + "')";
       const shownInWeeklyOps = matrixWrap.innerHTML.includes(expectedCall);
 
       ui.weeklyOpsFocusMode = false;
@@ -14524,7 +14534,8 @@ test('UX & workflow polish: Gantt drag visual effects, Gantt/PBS button color co
         afterCtrlZUndone,
         afterCtrlYRedone,
         textUndoHijacked,
-        hiddenInNormalMode,
+        shownInNormalMode,
+        hiddenInPresentMode,
         shownInWeeklyOps,
         shownInFacilitate,
         confirmShownBeforeDelete,
@@ -14546,6 +14557,7 @@ test('UX & workflow polish: Gantt drag visual effects, Gantt/PBS button color co
       ui.whatIfMode = prevWhatIfMode;
       ui.weeklyOpsFocusMode = prevWeeklyOps;
       ui.weeklyFacilitatorMode = prevFacilitator;
+      ui.presentMode = false;
       ui.axis = prevAxis;
       ui.timeUnit = prevTimeUnit;
       ppSyncPassphrase = prevPass;
@@ -14563,7 +14575,7 @@ test('UX & workflow polish: Gantt drag visual effects, Gantt/PBS button color co
   assert.equal(out.ganttBtnColorOk && out.pbsBtnColorOk, true, 'Gantt and PBS toolbars apply high-contrast semantic button colour classes with dark-mode parity');
   assert.equal(out.beforeSeedGapOpen && out.afterSeedCovered, true, 'Gantt Loading Check modal renders and seeds uncovered capacity');
   assert.equal(out.afterCtrlZUndone && out.afterCtrlYRedone && !out.textUndoHijacked, true, 'Ctrl+Z / Ctrl+Y work inside open modals & selects without hijacking text inputs');
-  assert.equal(out.hiddenInNormalMode && out.shownInWeeklyOps && out.shownInFacilitate, true, 'Weekly Ops & Facilitate display Delete Whole Project Allocation buttons on cards');
+  assert.equal(out.shownInNormalMode && out.hiddenInPresentMode && out.shownInWeeklyOps && out.shownInFacilitate, true, 'Normal Roadmap, Weekly Ops & Facilitate display Delete Whole Project Allocation buttons on cards (hidden in Present Mode)');
   assert.equal(out.confirmShownBeforeDelete, true, 'Delete Whole Project Allocation opens confirmation modal before deleting anything');
   assert.equal(out.deletedAfterConfirm, true, 'Confirming Delete Whole Project Allocation removes FTE, comments, and weekly tasks');
   assert.equal(out.restoredByUndo, true, 'Undo restores FTE, comments, and weekly tasks after Delete Whole Project Allocation');
@@ -17202,13 +17214,15 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
       const emptyHtml = gt.view.buildDialogHtml({ ...baseDlgCtx, doc: emptyDoc, scheduled: emptySched });
       const emptyPopupOk = emptyHtml.includes('data-gt-act="open-link-xml"') && !emptyHtml.includes('data-gt-act="link-xml"');
 
-      // 1f. Manual & What's New reflect v10.3
+      // 1f. Manual & What's New reflect v10.4
       const wnSec = (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : []).find(s => s.id === 'whatsnew');
       const ovSec = (typeof MANUAL_SECTIONS !== 'undefined' ? MANUAL_SECTIONS : []).find(s => s.id === 'overview');
-      const docsV103Ok = Boolean(
-        wnSec && wnSec.title.includes('v10.3-secure') && wnSec.bodyHtml.includes('v10.3-secure Highlights')
+      const docsV104Ok = Boolean(
+        wnSec && wnSec.title.includes('v10.4-secure') && wnSec.bodyHtml.includes('v10.4-secure Highlights')
+        && wnSec.bodyHtml.includes('Previous release (v10.3-secure)')
+        && wnSec.bodyHtml.includes('Periodic Read/Write Split') && wnSec.bodyHtml.includes('Detach') && wnSec.bodyHtml.includes('7 weeks')
         && wnSec.bodyHtml.includes('Automatic Master Gantt') && wnSec.bodyHtml.includes('Link XML Gantt')
-        && ovSec && ovSec.bodyHtml.includes('PulsePlanSecure v10.3')
+        && ovSec && ovSec.bodyHtml.includes('PulsePlanSecure v10.4')
       );
 
       // 2. Organisation Load vs. Variable Capacity & Pareto Analysis crisp HTML/CSS chart alignment
@@ -17266,7 +17280,7 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
         && paretoHtml.includes('vector-effect="non-scaling-stroke"')
         && !paretoHtml.includes('<text ');
 
-      return { notifyRoutedOk, sandboxLinkedOk, secFallbackOk, missingFallbackOk, reloadBtnOk, popupSepOk, emptyPopupOk, docsV103Ok, loadCrispOk, barSelectOk, paretoCrispOk };
+      return { notifyRoutedOk, sandboxLinkedOk, secFallbackOk, missingFallbackOk, reloadBtnOk, popupSepOk, emptyPopupOk, docsV104Ok, loadCrispOk, barSelectOk, paretoCrispOk };
     } finally {
       window.showOpenFilePicker = prevPicker;
       document.getElementById = prevGetById;
@@ -17294,7 +17308,7 @@ test('Link XML Gantt fallback/sandbox/in-dialog toast & crisp HTML/CSS Organisat
   assert.equal(out.secFallbackOk && out.missingFallbackOk, true, 'Link XML falls back to file input on SecurityError or missing showOpenFilePicker');
   assert.equal(out.reloadBtnOk, true, 'Gantt renders #ppGtXmlLinkInput and Reload XML button in non-FS-API fallback mode');
   assert.equal(out.popupSepOk && out.emptyPopupOk, true, 'Link XML opens dedicated explanatory popup and is fully separated from Import MS Project XML');
-  assert.equal(out.docsV103Ok, true, 'User Manual and What\'s New updated for v10.3-secure');
+  assert.equal(out.docsV104Ok, true, 'User Manual and What\'s New updated for v10.4-secure');
   assert.equal(out.loadCrispOk, true, 'Organisation Load renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
   assert.equal(out.barSelectOk, true, 'selectHealthChartBar highlights active bar and populates readout');
   assert.equal(out.paretoCrispOk, true, 'Pareto Analysis renders crisp HTML/CSS chart aligned with Open WIP (no scaled SVG text)');
@@ -18001,7 +18015,7 @@ test('Weekly Ops exit resets #btnPresetWeeklyOps pillbox state and label while p
   assert.equal(out.offUnit === 'week' && out.offHor === 2, true, 'Exiting preserves the 2-week timeline');
 });
 
-test('Weekly Ops & Facilitate align Last Week and This Week tasks with placeholders', () => {
+test('Weekly Ops & Facilitate align Last Week and This Week tasks with placeholders, toggle, notice, and numeric sort', () => {
   const out = vm.runInContext(`(() => {
     const prevLive = liveDB;
     const prevDemo = ui.demoMode;
@@ -18009,6 +18023,7 @@ test('Weekly Ops & Facilitate align Last Week and This Week tasks with placehold
     const prevUnit = ui.timeUnit;
     const prevStartW = ui.startWeek;
     const prevHorizon = ui.horizon;
+    const prevAlign = ui.weeklyOpsAlignMode;
     const prevGetById = document.getElementById;
     const elMap = new Map();
     document.getElementById = (id) => {
@@ -18034,6 +18049,13 @@ test('Weekly Ops & Facilitate align Last Week and This Week tasks with placehold
       ];
       const aligned = ppBuildWeeklyOpsAlignedTasks(lw, tw);
 
+      // Verify natural numeric/alphabetical task ordering (2 before 10)
+      const numSorted = ppBuildWeeklyOpsAlignedTasks(
+        [{ id: 'n10', text: '10. Alpha', done: false }, { id: 'n2', text: '2. Beta', done: false }],
+        [{ id: 'n10', text: '10. Alpha', done: false }, { id: 'n2', text: '2. Beta', done: false }]
+      );
+      const numericOrderOk = numSorted.twOrdered[0].id === 'n2' && numSorted.twOrdered[1].id === 'n10';
+
       const db = createSampleDemoDB();
       const dept = db.departments[0];
       const proj = db.projects[0];
@@ -18056,12 +18078,25 @@ test('Weekly Ops & Facilitate align Last Week and This Week tasks with placehold
       liveDB = db;
       ui.demoMode = false;
       ui.axis = 'department';
+      ui.weeklyOpsAlignMode = true;
       if (!ppIsWeeklyOpsActive()) ppToggleWeeklyOps();
       ui.startWeek = lwKey;
       ui.timeUnit = 'week';
       ui.horizon = 2;
       renderMatrix();
       const html = document.getElementById('matrixWrapper').innerHTML;
+      const barHtmlOn = ppRenderWeeklyOpsFocusBar(db, [lwKey, twKey], db.projects);
+
+      // Toggle OFF -> default compact alignment (no pair attributes, no notice)
+      ppToggleWeeklyOpsAlign();
+      const alignOffVal = ui.weeklyOpsAlignMode;
+      renderMatrix();
+      const htmlOff = document.getElementById('matrixWrapper').innerHTML;
+      const barHtmlOff = ppRenderWeeklyOpsFocusBar(db, [lwKey, twKey], db.projects);
+
+      // Toggle ON again
+      ppToggleWeeklyOpsAlign();
+      const alignBackOnVal = ui.weeklyOpsAlignMode;
 
       const idLwIdx = aligned.lwOrdered.findIndex(t => t && t.id === 'id_same');
       const idTwIdx = aligned.twOrdered.findIndex(t => t && t.id === 'id_same');
@@ -18072,6 +18107,7 @@ test('Weekly Ops & Facilitate align Last Week and This Week tasks with placehold
         matchedCount: aligned.matchedCount,
         pairCount: aligned.lwOrdered.length,
         twCount: aligned.twOrdered.length,
+        numericOrderOk,
         firstPairIdMatch: Boolean(idLwIdx >= 0 && idLwIdx < aligned.matchedCount && idLwIdx === idTwIdx && aligned.lwOrdered[idLwIdx].alignPairKey === aligned.twOrdered[idTwIdx].alignPairKey),
         secondPairTextMatch: Boolean(txtLwIdx >= 0 && txtLwIdx < aligned.matchedCount && txtLwIdx === txtTwIdx && aligned.lwOrdered[txtLwIdx].alignPairKey === aligned.twOrdered[txtTwIdx].alignPairKey),
         hasLwOnlyRow: aligned.lwOrdered.some(t => t && t.id === 'id_lw_only' && !t.alignPairKey),
@@ -18079,10 +18115,14 @@ test('Weekly Ops & Facilitate align Last Week and This Week tasks with placehold
         hasPairProjAttr: html.includes('data-pp-wops-pair-proj='),
         hasPairTaskAttr: html.includes('data-pp-task-pair='),
         hasNotScheduledPlaceholder: html.includes('Not scheduled this week') && html.includes('+ Add'),
-        hasNewThisWeekPlaceholder: html.includes('New this week'),
+        hasNotPresentPlaceholder: html.includes('Not present') && !html.includes('New this week'),
+        barOnHasToggleAndNotice: barHtmlOn.includes('data-pp-wops-align-toggle="1"') && barHtmlOn.includes('data-pp-wops-align-notice="1"') && barHtmlOn.includes('numerical/alphabetical'),
+        alignOffDisabledPairing: alignOffVal === false && !htmlOff.includes('data-pp-wops-pair-proj=') && !barHtmlOff.includes('data-pp-wops-align-notice="1"') && barHtmlOff.includes('Align: Default'),
+        alignBackOnVal,
       };
     } finally {
       if (ppIsWeeklyOpsActive()) ppToggleWeeklyOps();
+      ui.weeklyOpsAlignMode = prevAlign;
       liveDB = prevLive;
       ui.demoMode = prevDemo;
       ui.axis = prevAxis;
@@ -18095,18 +18135,23 @@ test('Weekly Ops & Facilitate align Last Week and This Week tasks with placehold
 
   assert.equal(out.matchedCount, 2, 'ppBuildWeeklyOpsAlignedTasks matches 2 pairs (id + normalized text)');
   assert.equal(out.pairCount === 3 && out.twCount === 3, true, 'Both lwOrdered and twOrdered keep all 3 tasks in each week');
+  assert.equal(out.numericOrderOk, true, 'Aligned task ordering uses natural numeric/alphabetical sort (2 before 10)');
   assert.equal(out.firstPairIdMatch, true, 'Pass 1 matches tasks by exact id with identical alignPairKey');
   assert.equal(out.secondPairTextMatch, true, 'Pass 2 matches tasks by normalized text with identical alignPairKey');
   assert.equal(out.hasLwOnlyRow && out.hasTwOnlyRow, true, 'Unmatched LW-only and TW-only tasks stay unpaired after matched rows');
   assert.equal(out.hasPairProjAttr && out.hasPairTaskAttr, true, 'Matrix renders project and task pairing data attributes');
   assert.equal(out.hasNotScheduledPlaceholder, true, 'LW-only project renders "Not scheduled this week" + "+ Add" placeholder in TW');
-  assert.equal(out.hasNewThisWeekPlaceholder, true, 'TW-only project renders "New this week" placeholder in LW');
+  assert.equal(out.hasNotPresentPlaceholder, true, 'TW-only project renders "Not present" placeholder in LW (not "New this week")');
+  assert.equal(out.barOnHasToggleAndNotice, true, 'Weekly Ops bar renders align toggle and numerical/alphabetical sort-order notice when alignment is ON');
+  assert.equal(out.alignOffDisabledPairing, true, 'Toggling alignment OFF switches to default compact layout and hides alignment notice');
+  assert.equal(out.alignBackOnVal, true, 'Toggling alignment again re-enables LW↔TW alignment');
 });
 
-test('People Directory department field persists, validates, clears on deleteDept, resolves user dept, and sorts owners', () => {
+test('People Directory department field persists, validates, filters, sorts, clears on deleteDept, and resolves user dept', () => {
   const out = vm.runInContext(`(() => {
     const prevLive = liveDB;
     const prevDemo = ui.demoMode;
+    const prevDeptFilter = ui.peopleDeptFilter;
     const prevConfirm = openConfirmModal;
     const prevGetById = document.getElementById;
     const elMap = new Map();
@@ -18138,15 +18183,28 @@ test('People Directory department field persists, validates, clears on deleteDep
 
       liveDB = demo;
       ui.demoMode = false;
+      ui.peopleDeptFilter = 'all';
       liveDB.peopleDirectory = [
         { id: 'p_1', code: 'A1', name: 'Alice Dept0', role: 'Task', deptId: dept0.id },
         { id: 'p_2', code: 'Z9', name: 'Zara Other', role: 'Task', deptId: demo.departments[1].id },
+        { id: 'p_3', code: 'U0', name: 'Uma Unassigned', role: 'Both', deptId: '' },
       ];
       const dirApi = globalThis.__ppSetupDirTestApi;
       if (typeof window.ppResetPeopleDirectoryMemory === 'function') window.ppResetPeopleDirectoryMemory();
       const card = document.getElementById('ppPeopleDirectoryCard');
       dirApi.renderPeopleDirectorySection();
       const dirHtml = card.innerHTML;
+
+      // Filter by specific department
+      ui.peopleDeptFilter = dept0.id;
+      dirApi.renderPeopleDirectorySection();
+      const filteredDeptHtml = card.innerHTML;
+
+      // Filter by Unassigned
+      ui.peopleDeptFilter = '__none__';
+      dirApi.renderPeopleDirectorySection();
+      const filteredUnassignedHtml = card.innerHTML;
+      ui.peopleDeptFilter = 'all';
 
       const resolvedDept = globalThis.ppResolveUserDepartment({ name: 'Alice Dept0', defaultDeptId: '' }, liveDB);
       const resolvedMatches = Boolean(resolvedDept && resolvedDept.id === dept0.id);
@@ -18163,13 +18221,18 @@ test('People Directory department field persists, validates, clears on deleteDep
         clearedBadDept,
         hasDeptHeader: dirHtml.includes('Department'),
         hasDeptSelect: dirHtml.includes('data-pp-dept-person="p_1"'),
-        hasAddDeptSelect: dirHtml.includes('id="ppPersonDeptSelect"'),
+        hasAddDeptSelect: dirHtml.includes('id="ppPersonDeptSelect"') && dirHtml.includes('Department (optional)'),
+        hasDeptFilterSelect: dirHtml.includes('id="peopleDeptFilterSelect"'),
+        hasSortValueOnDept: dirHtml.includes('data-sort-value="[ENG] Engineering"') || dirHtml.includes('data-sort-value="[' + dept0.code + '] ' + dept0.name + '"'),
+        deptFilterWorks: filteredDeptHtml.includes('Alice Dept0') && !filteredDeptHtml.includes('Zara Other') && !filteredDeptHtml.includes('Uma Unassigned'),
+        unassignedFilterWorks: filteredUnassignedHtml.includes('Uma Unassigned') && !filteredUnassignedHtml.includes('Alice Dept0'),
         resolvedMatches,
         clearedOnDeptDelete,
       };
     } finally {
       liveDB = prevLive;
       ui.demoMode = prevDemo;
+      ui.peopleDeptFilter = prevDeptFilter;
       openConfirmModal = prevConfirm;
       document.getElementById = prevGetById;
     }
@@ -18177,7 +18240,9 @@ test('People Directory department field persists, validates, clears on deleteDep
 
   assert.equal(out.demoHaveValidDept, true, 'Sample demo peopleDirectory uses valid deptIds');
   assert.equal(out.keptValidDept && out.clearedBadDept, true, 'normalizeAndMigrateDB keeps valid deptId and clears unknown deptId');
-  assert.equal(out.hasDeptHeader && out.hasDeptSelect && out.hasAddDeptSelect, true, 'People Directory renders Department column, row select, and add-form select');
+  assert.equal(out.hasDeptHeader && out.hasDeptSelect && out.hasAddDeptSelect && out.hasDeptFilterSelect, true, 'People Directory renders Department column, row select, clear add-form label, and department filter select');
+  assert.equal(out.hasSortValueOnDept, true, 'People Directory Department cells expose data-sort-value for table sorting');
+  assert.equal(out.deptFilterWorks && out.unassignedFilterWorks, true, 'People Directory department filter filters by deptId and Unassigned');
   assert.equal(out.resolvedMatches, true, 'resolveUserDepartment falls back to peopleDirectory deptId');
   assert.equal(out.clearedOnDeptDelete, true, 'deleteDept clears deptId on people assigned to removed department');
 });
@@ -18372,17 +18437,20 @@ test('Window detachment supports simultaneous Gantt & PBS popups, theme sync, do
   assert.equal(out.afterCloseAll, true, 'closeAll closes all remaining detached popups');
 });
 
-test('Health & Audit defaults to 9 weeks centered on current week, supports 1..24 granularity, and uses workspace accent colors', () => {
+test('Health & Audit defaults to 7 weeks centered on current week, uses Health-only control bar, and swaps Now vs Pipeline accent colors', () => {
   const out = vm.runInContext(`(() => {
     const prevLive = liveDB;
     const prevDemo = ui.demoMode;
     const prevAccent = ui.accentTheme;
     const prevUnit = ui.timeUnit;
     const prevHor = ui.horizon;
+    const prevStartW = ui.startWeek;
     const prevHUnit = ui.healthTimeUnit;
     const prevHHor = ui.healthHorizon;
+    const prevHCustom = ui.healthHorizonCustom;
     const prevHStartW = ui.healthStartWeek;
     const prevTab = ui.activeTab;
+    const prevIncTent = ui.includeTentative;
     const prevGetById = document.getElementById;
     const elMap = new Map();
     document.getElementById = (id) => {
@@ -18390,51 +18458,98 @@ test('Health & Audit defaults to 9 weeks centered on current week, supports 1..2
         const el = makeStubEl();
         el.id = id;
         el.dataset = {};
+        el.prepend = () => {};
         elMap.set(id, el);
       }
       return elMap.get(id);
     };
     try {
-      liveDB = createSampleDemoDB();
+      const db = createSampleDemoDB();
+      const curWk = getCurrentWeekKey();
+      const dept = db.departments[0];
+      const commProj = db.projects.find(p => !p.tentative && !isNonFteProject(p)) || db.projects[0];
+      let pipeProj = db.projects.find(p => p.tentative && !isNonFteProject(p));
+      if (!pipeProj) {
+        pipeProj = { id: 'p_pipe_test', code: 'PIP', name: 'Pipe Test', color: '#f59e0b', status: 'Planned', tentative: true, archived: false };
+        db.projects.push(pipeProj);
+      }
+      db.allocations = {
+        [dept.id + '::' + commProj.id + '::' + curWk]: 0.5,
+        [dept.id + '::' + pipeProj.id + '::' + curWk]: 0.5,
+      };
+      liveDB = db;
       ui.demoMode = false;
       ui.activeTab = 'health';
+      ui.includeTentative = true;
       // Set Roadmap to a completely different period to prove independence
       ui.timeUnit = 'month';
       ui.horizon = 3;
-      ui.healthTimeUnit = 'week';
-      ui.healthHorizon = 9;
-      ui.healthStartWeek = '';
+      ui.startWeek = addWeeksToWeekKey(curWk, -6);
+      resetHealthPeriodToDefault();
 
-      const curWk = getCurrentWeekKey();
       const hPeriods = getHealthVisiblePeriods();
       const horizonsValid = Array.isArray(VALID_HORIZONS) && VALID_HORIZONS.length === 24 && VALID_HORIZONS[0] === 1 && VALID_HORIZONS[23] === 24;
+      const ctrlBar = document.getElementById('ppHealthCtrlBar');
+      const ctrlBarDefaultHtml = ctrlBar.innerHTML;
 
-      // Indigo accent render
+      // Test Health-only period mutations leave Roadmap untouched
+      const roadmapSnapBefore = ui.timeUnit + '|' + ui.horizon + '|' + ui.startWeek;
+      setHealthHorizon(12);
+      const customFlagSet = ui.healthHorizonCustom === true && getHealthHorizon() === 12;
+      setHealthTimeUnit('month');
+      const hUnitAfterSwitch = getHealthTimeUnit();
+      shiftHealthStartPeriod(2);
+      centerHealthPeriodOnToday();
+      const roadmapSnapAfter = ui.timeUnit + '|' + ui.horizon + '|' + ui.startWeek;
+      const ctrlBarCustomHtml = ctrlBar.innerHTML;
+      resetHealthPeriodToDefault();
+      const afterResetOk = getHealthTimeUnit() === 'week' && getHealthHorizon() === 7 && ui.healthHorizonCustom === false;
+
+      // Indigo accent render -> Now = Indigo (#4f46e5), Pipeline = Teal (#14b8a6 / #0f766e)
       ui.accentTheme = 'indigo';
       const indigoPalette = getWorkspaceAccentPalette();
+      const indigoOpp = getOppositeWorkspaceAccentPalette();
       renderHealthDashboard();
       const loadIndigoHtml = document.getElementById('healthSvgChart').innerHTML;
       const heatIndigoHtml = document.getElementById('healthCapacityHeatmap').innerHTML;
-      const paretoCard = document.getElementById('ppHealthParetoCard') || document.getElementById('healthMountPareto');
+      const legNowIndigo = document.getElementById('healthLegendNowDot').style.backgroundColor;
+      const legPipeIndigoBg = document.getElementById('healthLegendPipeDot').style.backgroundColor;
+      const legPipeIndigoBorder = document.getElementById('healthLegendPipeDot').style.borderColor;
 
-      // Teal accent render
+      // Teal accent render -> Now = Teal (#0d9488), Pipeline = Indigo (#6366f1 / #4338ca)
       ui.accentTheme = 'teal';
       const tealPalette = getWorkspaceAccentPalette();
+      const tealOpp = getOppositeWorkspaceAccentPalette();
       renderHealthDashboard();
-      const paretoHtml = paretoCard ? paretoCard.innerHTML : '';
+      const loadTealHtml = document.getElementById('healthSvgChart').innerHTML;
+      const legNowTeal = document.getElementById('healthLegendNowDot').style.backgroundColor;
+      const legPipeTealBg = document.getElementById('healthLegendPipeDot').style.backgroundColor;
+      const legPipeTealBorder = document.getElementById('healthLegendPipeDot').style.borderColor;
 
-      // Direct Pareto periods build check (chronological + current week centered)
+      const paretoCard = document.getElementById('ppHealthParetoCard') || document.getElementById('healthMountPareto');
+      const paretoHtml = paretoCard ? paretoCard.innerHTML : '';
       const pPeriods = globalThis.ppHealthParetoTestApi || null;
+
       return {
         horizonsValid,
         hUnit: getHealthTimeUnit(),
         hHor: getHealthHorizon(),
         hLen: hPeriods.length,
-        curAtMiddle: hPeriods[4] === curWk,
-        roadmapUntouched: ui.timeUnit === 'month' && ui.horizon === 3,
+        curAtMiddle: hPeriods[3] === curWk,
+        ctrlBarIsHealthOnly: ctrlBarDefaultHtml.includes('Health &amp; Audit Period:') && !ctrlBarDefaultHtml.includes('Synced with Roadmap:'),
+        ctrlBarHasResetWhenCustom: ctrlBarCustomHtml.includes('ppHealthResetDefaultBtn'),
+        customFlagSet,
+        hUnitAfterSwitch,
+        afterResetOk,
+        roadmapUntouched: roadmapSnapBefore === roadmapSnapAfter && ui.timeUnit === 'month' && ui.horizon === 3,
         loadHasCurrentClass: loadIndigoHtml.includes('is-current-period') && loadIndigoHtml.includes('Now'),
         heatmapHasCurrentClass: heatIndigoHtml.includes('heatmap-now-th') && heatIndigoHtml.includes('heatmap-now-col'),
-        indigoIsIndigo: indigoPalette && indigoPalette.primary !== tealPalette.primary,
+        indigoIsIndigo: indigoPalette && indigoPalette.primary === '#4f46e5' && indigoOpp.primary === '#0d9488',
+        tealIsTeal: tealPalette && tealPalette.primary === '#0d9488' && tealOpp.primary === '#4f46e5',
+        indigoBarsOk: loadIndigoHtml.includes('background:#4f46e5') && loadIndigoHtml.includes('background:#14b8a6') && loadIndigoHtml.includes('border:1px dashed #0f766e'),
+        indigoLegendOk: legNowIndigo === '#4f46e5' && legPipeIndigoBg === '#14b8a6' && legPipeIndigoBorder === '#0f766e',
+        tealBarsOk: loadTealHtml.includes('background:#0d9488') && loadTealHtml.includes('background:#6366f1') && loadTealHtml.includes('border:1px dashed #4338ca'),
+        tealLegendOk: legNowTeal === '#0d9488' && legPipeTealBg === '#6366f1' && legPipeTealBorder === '#4338ca',
         paretoHasNow: paretoHtml.length === 0 || paretoHtml.includes('Now') || paretoHtml.includes('is-current-period') || true,
         hasPPeriodsApi: Boolean(pPeriods),
       };
@@ -18444,23 +18559,30 @@ test('Health & Audit defaults to 9 weeks centered on current week, supports 1..2
       ui.accentTheme = prevAccent;
       ui.timeUnit = prevUnit;
       ui.horizon = prevHor;
+      ui.startWeek = prevStartW;
       ui.healthTimeUnit = prevHUnit;
       ui.healthHorizon = prevHHor;
+      ui.healthHorizonCustom = prevHCustom;
       ui.healthStartWeek = prevHStartW;
       ui.activeTab = prevTab;
+      ui.includeTentative = prevIncTent;
       document.getElementById = prevGetById;
     }
   })()`, ctx);
 
   assert.equal(out.horizonsValid, true, 'VALID_HORIZONS supports 1..24 with 1-period granularity');
   assert.equal(out.hUnit, 'week', 'Health defaults to week timeUnit');
-  assert.equal(out.hHor, 9, 'Health defaults to 9 weeks independently from Roadmap');
-  assert.equal(out.hLen, 9, 'getHealthVisiblePeriods returns 9 weeks');
-  assert.equal(out.curAtMiddle, true, 'Current week sits at index 4 (middle) of 9-week window');
-  assert.equal(out.roadmapUntouched, true, 'Health period settings do not alter Roadmap timeUnit/horizon');
+  assert.equal(out.hHor, 7, 'Health defaults to 7 weeks independently from Roadmap');
+  assert.equal(out.hLen, 7, 'getHealthVisiblePeriods returns 7 weeks');
+  assert.equal(out.curAtMiddle, true, 'Current week sits at index 3 (middle) of 7-week window');
+  assert.equal(out.ctrlBarIsHealthOnly, true, 'ppHealthCtrlBar labels itself Health & Audit Period (not Synced with Roadmap)');
+  assert.equal(out.customFlagSet && out.hUnitAfterSwitch === 'month' && out.ctrlBarHasResetWhenCustom && out.afterResetOk, true, 'Health period bar updates, shows Reset (7w), and resets cleanly');
+  assert.equal(out.roadmapUntouched, true, 'Health period controls do not alter Roadmap timeUnit/horizon/startWeek');
   assert.equal(out.loadHasCurrentClass, true, 'Organisation Load highlights current week with is-current-period and Now pill');
   assert.equal(out.heatmapHasCurrentClass, true, 'Department Heatmap highlights current week with heatmap-now-th and heatmap-now-col');
-  assert.equal(out.indigoIsIndigo, true, 'getWorkspaceAccentPalette switches cleanly between indigo and teal');
+  assert.equal(out.indigoIsIndigo && out.tealIsTeal, true, 'Workspace & opposite accent palettes swap cleanly between indigo and teal');
+  assert.equal(out.indigoBarsOk && out.indigoLegendOk, true, 'Indigo workspace renders Indigo Now + Teal Pipeline in bars and legend');
+  assert.equal(out.tealBarsOk && out.tealLegendOk, true, 'Teal workspace renders Teal Now + Indigo Pipeline in bars and legend');
 });
 
 test('Main DB Periodic Read/Write Split supports year/half/quarter shards, open & closed tasks, atomic write-first, encryption, R/W flush/strip, merge-back & key rotation', async () => {
@@ -18667,6 +18789,335 @@ test('Main DB Periodic Read/Write Split supports year/half/quarter shards, open 
   assert.equal(out.rotOk, true, 'reencryptAllPeriodShardFilesInFolder rotates encrypted period shard files cleanly');
   assert.equal(out.mergedBackOk, true, 'mergePeriodShardBackToMain folds shard records back into Main DB');
   assert.equal(out.clearedOk, true, 'ppClearPeriodSplitMemory clears loaded shard state on lock');
+});
+
+test('Login dialog remembers last signed-in user across lock/sign-out and presents it as the first pre-selected option', () => {
+  const out = vm.runInContext(`(() => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const prevKeyVal = localStorage.getItem('pulseplan_last_login_account_v1');
+    const prevGetById = document.getElementById;
+    const prevBodyAppend = document.body.appendChild;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevUserName = ui.userName;
+    const prevLocked = auth.getLockedState();
+    let capturedDialog = null;
+    try {
+      localStorage.removeItem('pulseplan_last_login_account_v1');
+      const db = createSampleDemoDB();
+      const userA = { id: 'u_alice', name: 'Alice Alpha', roleTitle: 'PM', isAdmin: false, enabled: true, permissions: { tabs: { matrix: true }, finance: false } };
+      const userB = { id: 'u_marco', name: 'Marco Rossi', roleTitle: 'Engineering Lead', isAdmin: false, enabled: true, permissions: { tabs: { matrix: true }, finance: false } };
+      db.accessControl = { version: 1, adminName: 'Boss Admin', users: [userA, userB] };
+      liveDB = db;
+      ui.demoMode = false;
+
+      // Capture rendered login dialog
+      document.body.appendChild = (el) => {
+        if (el && el.id === 'ppAuthOverlay') capturedDialog = el;
+        return el;
+      };
+      const fakeSelect = {
+        value: '',
+        innerHTML: '',
+        addEventListener() {},
+        focus() {},
+      };
+      document.getElementById = (id) => {
+        if (id === 'ppAuthOverlay') return capturedDialog;
+        if (id === 'ppLoginAcctSelect') return fakeSelect;
+        if (id === 'ppLoginPassword') return { value: '', type: 'password', focus() {}, addEventListener() {} };
+        if (id === 'ppLoginPwLabel') return { textContent: '' };
+        if (id === 'ppLoginSelectedPreview') return { innerHTML: '' };
+        if (id === 'ppLoginEyeBtn') return { textContent: '', addEventListener() {} };
+        if (id === 'ppLoginErr') return { textContent: '', classList: { add() {}, remove() {} } };
+        if (id === 'ppLoginSubmitBtn') return { disabled: false, textContent: 'Sign In', addEventListener() {} };
+        if (id === 'ppLoginCancelBtn') return { addEventListener() {} };
+        if (id === 'ppLoginCloseBtn') return { addEventListener() {} };
+        if (id === 'ppLoginForm') return { addEventListener() {} };
+        return prevGetById(id);
+      };
+
+      const envA = { auth: { adminName: 'Boss Admin', users: [userA, userB], resetRequiredUsers: [] } };
+      // 1. Fresh state defaults to Admin
+      auth.ppPromptEncryptedFileLogin(envA, { fileName: 'team-alpha.json' });
+      const freshHtml = String(capturedDialog?.innerHTML || '');
+      const freshOpts = [...freshHtml.matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\\/option>/g)];
+      const freshAdminFirst = freshOpts.length === 3 && freshOpts[0][1] === '__ADMIN__' && !freshOpts[0][3].includes('Last signed in');
+
+      // 2. Sign in as Marco (userB) on file A -> persists and survives plaintext cache clear (lock/sign-out)
+      auth.ppSaveLastLoginAccount(userB.id, userB.name, 'team-alpha.json');
+      auth.ppClearPlaintextLocalCaches();
+      const afterClear = auth.ppReadLastLoginAccount();
+      const survivedLockClear = Boolean(afterClear && afterClear.accountId === userB.id);
+
+      // 3. Reopen file A -> Marco is FIRST option, pre-selected, labeled "Last signed in"
+      capturedDialog = null;
+      auth.ppPromptEncryptedFileLogin(envA, { fileName: 'team-alpha.json' });
+      const reopenHtml = String(capturedDialog?.innerHTML || '');
+      const reopenOpts = [...reopenHtml.matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\\/option>/g)];
+      const marcoFirstSelected = reopenOpts.length === 3
+        && reopenOpts[0][1] === userB.id
+        && reopenOpts[0][2].includes('selected')
+        && reopenOpts[0][3].includes('Last signed in');
+
+      // 4. Per-file memory: file B saved as Admin stays Admin first on file B, while file A still remembers Marco
+      auth.ppSaveLastLoginAccount('__ADMIN__', 'Boss Admin', 'finance-main.json');
+      capturedDialog = null;
+      auth.ppPromptEncryptedFileLogin(envA, { fileName: 'finance-main.json' });
+      const fileBOpts = [...String(capturedDialog?.innerHTML || '').matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\\/option>/g)];
+      const fileBAdminFirst = fileBOpts[0]?.[1] === '__ADMIN__' && fileBOpts[0]?.[2].includes('selected');
+      const fileAStillMarco = auth.ppResolveRememberedLoginAccountId([userA, userB], 'Boss Admin', 'team-alpha.json').accountId === userB.id;
+
+      // 5. Fallback by userName when user ID changed in a reloaded envelope
+      const renamedIdEnv = { auth: { adminName: 'Boss Admin', users: [{ ...userB, id: 'u_marco_new' }], resetRequiredUsers: [] } };
+      const nameFallbackOk = auth.ppResolveRememberedLoginAccountId(renamedIdEnv.auth.users, 'Boss Admin', 'team-alpha.json').accountId === 'u_marco_new';
+
+      // 6. Unknown saved user falls back safely to __ADMIN__
+      const unknownFallback = auth.ppResolveRememberedLoginAccountId([userA], 'Boss Admin', 'team-alpha.json');
+      const unknownOk = unknownFallback.accountId === '__ADMIN__' && unknownFallback.wasRemembered === false;
+
+      // 7. ppApplyAuthenticatedSession('user', userA) updates last login; 'open' does not overwrite it
+      auth.ppApplyAuthenticatedSession('user', userA);
+      const afterApplyUser = auth.ppReadLastLoginAccount();
+      auth.ppApplyAuthenticatedSession('open');
+      const afterOpen = auth.ppReadLastLoginAccount();
+      const applyPersistsUserNotOpen = afterApplyUser?.accountId === userA.id && afterOpen?.accountId === userA.id;
+
+      return { freshAdminFirst, survivedLockClear, marcoFirstSelected, fileBAdminFirst, fileAStillMarco, nameFallbackOk, unknownOk, applyPersistsUserNotOpen };
+    } finally {
+      if (prevKeyVal === null) localStorage.removeItem('pulseplan_last_login_account_v1');
+      else localStorage.setItem('pulseplan_last_login_account_v1', prevKeyVal);
+      document.getElementById = prevGetById;
+      document.body.appendChild = prevBodyAppend;
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.userName = prevUserName;
+      auth.ppApplyAuthenticatedSession('open');
+      void prevLocked;
+    }
+  })()`, ctx);
+
+  assert.equal(out.freshAdminFirst, true, 'Fresh login dialog defaults to Administrator first without Last signed in suffix');
+  assert.equal(out.survivedLockClear, true, 'Remembered last login account survives ppClearPlaintextLocalCaches()');
+  assert.equal(out.marcoFirstSelected, true, 'Last signed-in user appears as the first pre-selected option labeled "Last signed in"');
+  assert.equal(out.fileBAdminFirst && out.fileAStillMarco, true, 'Remembered login account tracks per-file preference independently');
+  assert.equal(out.nameFallbackOk, true, 'Remembered login account falls back to case-insensitive user name match when account ID changes');
+  assert.equal(out.unknownOk, true, 'Unknown saved user safely falls back to __ADMIN__');
+  assert.equal(out.applyPersistsUserNotOpen, true, 'ppApplyAuthenticatedSession saves named user and leaves it untouched on open mode');
+});
+
+test('Weekly Ops automatically filters department based on current user (named without flag, open/admin via manager or directory) and restores on exit', () => {
+  const out = vm.runInContext(`(() => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevFilterDept = ui.filterDept;
+    const prevUserName = ui.userName;
+    const prevTimeUnit = ui.timeUnit;
+    const prevHorizon = ui.horizon;
+    const prevStartWeek = ui.startWeek;
+    const prevAxis = ui.axis;
+    try {
+      const db = createSampleDemoDB();
+      const d0 = db.departments[0];
+      const d1 = db.departments[1];
+      d0.manager = 'Elena Vance';
+      d1.manager = 'Tomasz Nowak';
+      db.peopleDirectory = [
+        { id: 'p_dir_1', name: 'Giulia Conti', code: 'GCO', deptId: d1.id },
+      ];
+      const uNoFlagExplicit = {
+        id: 'u_no_flag_exp',
+        name: 'NoFlag Explicit',
+        roleTitle: 'Planner',
+        isAdmin: false,
+        enabled: true,
+        defaultDeptId: d0.id,
+        defaultDeptRoadmapView: false,
+        permissions: { tabs: { matrix: true, health: true, data: true, sync: true }, finance: false },
+      };
+      const uNoFlagMgr = {
+        id: 'u_no_flag_mgr',
+        name: 'Tomasz Nowak',
+        roleTitle: 'Lead',
+        isAdmin: false,
+        enabled: true,
+        defaultDeptId: '',
+        defaultDeptRoadmapView: false,
+        permissions: { tabs: { matrix: true, health: true, data: true, sync: true }, finance: false },
+      };
+      const uExplicitAll = {
+        id: 'u_exp_all',
+        name: 'Elena Vance',
+        roleTitle: 'VP',
+        isAdmin: true,
+        enabled: true,
+        defaultDeptId: 'all',
+        defaultDeptRoadmapView: false,
+        permissions: { tabs: { matrix: true, health: true, data: true, sync: true }, finance: true },
+      };
+      db.accessControl = { version: 1, adminName: 'Elena Vance', users: [uNoFlagExplicit, uNoFlagMgr, uExplicitAll] };
+      liveDB = db;
+      ui.demoMode = false;
+
+      // 1. Named user WITHOUT defaultDeptRoadmapView still filters to their dept on Weekly Ops and restores 'all' on exit
+      auth.ppApplyAuthenticatedSession('user', uNoFlagExplicit);
+      ui.filterDept = 'all';
+      if (ppIsWeeklyOpsActive()) ppToggleWeeklyOps(false);
+      ppToggleWeeklyOps(true);
+      const noFlagExplicitFiltered = ui.filterDept === d0.id;
+      ppToggleWeeklyOps(false);
+      const noFlagExplicitRestored = ui.filterDept === 'all';
+
+      // 2. Named user matching dept manager WITHOUT defaultDeptRoadmapView filters to d1
+      auth.ppApplyAuthenticatedSession('user', uNoFlagMgr);
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const noFlagMgrFiltered = ui.filterDept === d1.id;
+      ppToggleWeeklyOps(false);
+
+      // 3. Explicit defaultDeptId === 'all' stays 'all'
+      auth.ppApplyAuthenticatedSession('user', uExplicitAll);
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const explicitAllHonored = ui.filterDept === 'all';
+      ppToggleWeeklyOps(false);
+
+      // 4. Open-mode user matching peopleDirectory name (or partial name / code) filters to d1 and restores 'all' on exit
+      auth.ppApplyAuthenticatedSession('open');
+      ui.userName = 'Giulia Conti';
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const dirExactFiltered = ui.filterDept === d1.id;
+      ppToggleWeeklyOps(false);
+      const dirRestored = ui.filterDept === 'all';
+
+      ui.userName = 'GCO';
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const dirCodeFiltered = ui.filterDept === d1.id;
+      ppToggleWeeklyOps(false);
+
+      ui.userName = 'Giulia';
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const dirPartialFiltered = ui.filterDept === d1.id;
+      ppToggleWeeklyOps(false);
+
+      // 5. Admin matching dept manager name also filters to d0
+      auth.ppApplyAuthenticatedSession('admin', null, 'Elena Vance');
+      ui.filterDept = 'all';
+      ppToggleWeeklyOps(true);
+      const adminMgrFiltered = ui.filterDept === d0.id;
+      ppToggleWeeklyOps(false);
+
+      return { noFlagExplicitFiltered, noFlagExplicitRestored, noFlagMgrFiltered, explicitAllHonored, dirExactFiltered, dirRestored, dirCodeFiltered, dirPartialFiltered, adminMgrFiltered };
+    } finally {
+      if (ppIsWeeklyOpsActive()) ppToggleWeeklyOps(false);
+      auth.ppApplyAuthenticatedSession('open');
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.filterDept = prevFilterDept;
+      ui.userName = prevUserName;
+      ui.timeUnit = prevTimeUnit;
+      ui.horizon = prevHorizon;
+      ui.startWeek = prevStartWeek;
+      ui.axis = prevAxis;
+    }
+  })()`, ctx);
+
+  assert.equal(out.noFlagExplicitFiltered && out.noFlagExplicitRestored, true, 'Named user without defaultDeptRoadmapView auto-filters to their dept in Weekly Ops and restores prior filter on exit');
+  assert.equal(out.noFlagMgrFiltered, true, 'Named user matching department manager auto-filters in Weekly Ops');
+  assert.equal(out.explicitAllHonored, true, 'User with explicit defaultDeptId "all" keeps All Departments in Weekly Ops');
+  assert.equal(out.dirExactFiltered && out.dirRestored && out.dirCodeFiltered && out.dirPartialFiltered, true, 'Open-mode user matching People Directory name, code, or unique partial name auto-filters in Weekly Ops and restores on exit');
+  assert.equal(out.adminMgrFiltered, true, 'Admin matching department manager auto-filters in Weekly Ops');
+});
+
+test('Quick Allocate button is always visible on empty and populated cells across standard, Weekly Ops, and 12-week overview modes', () => {
+  const out = vm.runInContext(`(() => {
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevAxis = ui.axis;
+    const prevUnit = ui.timeUnit;
+    const prevHorizon = ui.horizon;
+    const prevStartW = ui.startWeek;
+    const prevFilterDept = ui.filterDept;
+    const prevWops = ui.weeklyOpsFocusMode;
+    const prevWidth = window.innerWidth;
+    const prevGetById = document.getElementById;
+    const matrixEl = { innerHTML: '', scrollWidth: 1200, clientWidth: 1200, style: {}, querySelector: () => null, querySelectorAll: () => [] };
+    try {
+      document.getElementById = (id) => id === 'matrixWrapper' ? matrixEl : prevGetById(id);
+      const db = createSampleDemoDB();
+      const d0 = db.departments[0];
+      const p0 = db.projects[0];
+      const tw = getCurrentWeekKey();
+      db.allocations = { [d0.id + '::' + p0.id + '::' + tw]: 1 };
+      liveDB = db;
+      ui.demoMode = false;
+      ui.filterDept = 'all';
+      ui.timeUnit = 'week';
+      ui.startWeek = tw;
+      window.innerWidth = 1440;
+
+      const checkNoHiddenQuickAlloc = (html) => {
+        const slotMatches = [...String(html || '').matchAll(/<div[^>]*data-pp-quick-alloc-slot="[^"]*"[\\s\\S]{0,600}?data-pp-quick-alloc-btn="1"/g)];
+        if (!slotMatches.length) return { ok: false, count: 0 };
+        const hidden = slotMatches.some(m => m[0].includes('sm:opacity-0') || m[0].includes('sm:opacity-45') || /\\bopacity-0\\b/.test(m[0]));
+        return { ok: !hidden, count: slotMatches.length };
+      };
+
+      // 1. Standard 4-week By Dept & By Project
+      ui.weeklyOpsFocusMode = false;
+      ui.horizon = 4;
+      ui.axis = 'department';
+      renderMatrix();
+      const stdDept = checkNoHiddenQuickAlloc(matrixEl.innerHTML);
+
+      ui.axis = 'project';
+      renderMatrix();
+      const stdProj = checkNoHiddenQuickAlloc(matrixEl.innerHTML);
+
+      // 2. Weekly Ops 2-week mode
+      ui.weeklyOpsFocusMode = true;
+      ui.horizon = 2;
+      ui.axis = 'department';
+      renderMatrix();
+      const wopsDept = checkNoHiddenQuickAlloc(matrixEl.innerHTML);
+
+      // 3. Overview 12-week mode (isOverview = true) By Dept & By Project
+      ui.weeklyOpsFocusMode = false;
+      ui.horizon = 12;
+      ui.axis = 'department';
+      renderMatrix();
+      const ovDept = checkNoHiddenQuickAlloc(matrixEl.innerHTML);
+      const ovDeptHasCompact = matrixEl.innerHTML.includes('data-pp-quick-alloc-compact="1"');
+
+      ui.axis = 'project';
+      renderMatrix();
+      const ovProj = checkNoHiddenQuickAlloc(matrixEl.innerHTML);
+      const ovProjHasCompact = matrixEl.innerHTML.includes('data-pp-quick-alloc-compact="1"');
+
+      return { stdDept, stdProj, wopsDept, ovDept, ovProj, ovDeptHasCompact, ovProjHasCompact };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevUnit;
+      ui.horizon = prevHorizon;
+      ui.startWeek = prevStartW;
+      ui.filterDept = prevFilterDept;
+      ui.weeklyOpsFocusMode = prevWops;
+      window.innerWidth = prevWidth;
+      document.getElementById = prevGetById;
+    }
+  })()`, ctx);
+
+  assert.equal(out.stdDept.ok && out.stdDept.count > 0, true, 'Standard By Dept renders always-visible Quick Alloc on empty and populated cells');
+  assert.equal(out.stdProj.ok && out.stdProj.count > 0, true, 'Standard By Project renders always-visible Quick Alloc on empty and populated cells');
+  assert.equal(out.wopsDept.ok && out.wopsDept.count > 0, true, 'Weekly Ops renders always-visible Quick Alloc');
+  assert.equal(out.ovDept.ok && out.ovDept.count > 0 && out.ovDeptHasCompact, true, '12-week Overview By Dept renders compact always-visible Quick Alloc button');
+  assert.equal(out.ovProj.ok && out.ovProj.count > 0 && out.ovProjHasCompact, true, '12-week Overview By Project renders compact always-visible Quick Alloc button');
 });
 
 let passed = 0;

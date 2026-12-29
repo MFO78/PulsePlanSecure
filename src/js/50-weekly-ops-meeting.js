@@ -128,6 +128,24 @@
     if (typeof showToast === 'function') showToast('Exited Weekly Ops Focus Mode', 'info');
   }
 
+  function resolveWeeklyOpsDefaultDept() {
+    const activeDb = (typeof getActiveDB === 'function' ? getActiveDB() : null) || (typeof liveDB !== 'undefined' ? liveDB : null);
+    const authDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : activeDb;
+    if (!activeDb || typeof ppResolveUserDepartment !== 'function') return null;
+    const sess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
+    let candidate = null;
+    if (sess && sess.mode === 'user' && sess.userId) {
+      const users = authDb && authDb.accessControl && Array.isArray(authDb.accessControl.users) ? authDb.accessControl.users : [];
+      const userRec = users.find(u => u && u.id === sess.userId);
+      candidate = userRec || { name: sess.userName || (typeof ui !== 'undefined' ? ui.userName : '') || '', roleTitle: sess.roleTitle || '', defaultDeptId: '' };
+    } else {
+      const liveName = (typeof ui !== 'undefined' && ui && ui.userName) || '';
+      const resolvedName = (sess && sess.mode === 'admin') ? (sess.userName || liveName) : (liveName || (sess && sess.userName) || '');
+      candidate = { name: resolvedName, roleTitle: (sess && sess.roleTitle) || '', defaultDeptId: '' };
+    }
+    return ppResolveUserDepartment(candidate, activeDb);
+  }
+
   function ppApplyMeetingPreset(preset) {
     if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
     if (typeof ui === 'undefined' || !ui) return;
@@ -152,17 +170,9 @@
       ui.matrixSettingsOpen = false;
       ui.showCellComments = true;
       ui.meetingPreset = 'weekly';
-      if ((!ui.filterDept || ui.filterDept === 'all') && typeof ppGetAuthSession === 'function') {
-        const sess = ppGetAuthSession();
-        if (sess && sess.mode === 'user' && sess.userId) {
-          const activeDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : (typeof getActiveDB === 'function' ? getActiveDB() : null);
-          const users = activeDb && activeDb.accessControl && Array.isArray(activeDb.accessControl.users) ? activeDb.accessControl.users : [];
-          const userRec = users.find(u => u && u.id === sess.userId);
-          if (userRec && userRec.defaultDeptRoadmapView) {
-            const matchedDept = typeof ppResolveUserDepartment === 'function' ? ppResolveUserDepartment(userRec, activeDb) : null;
-            if (matchedDept && matchedDept.id) ui.filterDept = matchedDept.id;
-          }
-        }
+      if (!ui.filterDept || ui.filterDept === 'all') {
+        const matchedDept = resolveWeeklyOpsDefaultDept();
+        if (matchedDept && matchedDept.id) ui.filterDept = matchedDept.id;
       }
       if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
         document.documentElement.classList.remove('pp-facilitator-focus');
@@ -463,6 +473,42 @@
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }
 
+  function ppToggleWeeklyOpsAlign(forceState) {
+    if (typeof ui === 'undefined' || !ui) return false;
+    const next = forceState !== undefined ? Boolean(forceState) : (ui.weeklyOpsAlignMode === false);
+    ui.weeklyOpsAlignMode = next;
+    if (typeof persistUIPrefs === 'function') persistUIPrefs();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showToast === 'function') {
+      showToast(
+        next
+          ? 'LW↔TW alignment active — new tasks are inserted in priority & numerical/alphabetical order, not at the bottom of the list.'
+          : 'Switched to default compact alignment.',
+        'info'
+      );
+    }
+    return next;
+  }
+
+  function renderWeeklyOpsAlignToggleBtn() {
+    const alignOn = typeof ui === 'undefined' || !ui || ui.weeklyOpsAlignMode !== false;
+    const cls = alignOn
+      ? 'px-2.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-[11px] font-bold transition whitespace-nowrap'
+      : 'px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition whitespace-nowrap';
+    const title = alignOn
+      ? 'LW↔TW alignment is ON (new tasks are placed in priority & numerical/alphabetical order, not at the bottom). Click to switch to Default alignment.'
+      : 'Default compact alignment is ON. Click to align Last Week & This Week tasks horizontally.';
+    return `<button type="button" data-pp-wops-align-toggle="1" aria-pressed="${alignOn ? 'true' : 'false'}" onclick="ppToggleWeeklyOpsAlign()" title="${title}" class="${cls}">${alignOn ? 'Align: LW&harr;TW' : 'Align: Default'}</button>`;
+  }
+
+  function renderWeeklyOpsAlignNoticeHtml() {
+    const alignOn = typeof ui === 'undefined' || !ui || ui.weeklyOpsAlignMode !== false;
+    if (!alignOn) return '';
+    return `<div data-pp-wops-align-notice="1" role="status" class="mt-1.5 px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-indigo-50/70 text-[10.5px] font-medium text-indigo-900">
+      LW&harr;TW alignment active: new tasks are placed in priority &amp; numerical/alphabetical order rather than at the bottom of the list.
+    </div>`;
+  }
+
   function ppRenderWeeklyOpsFocusBar(db, periods, visibleProjs) {
     if (typeof ui === 'undefined' || !ui || !ui.weeklyOpsFocusMode) return '';
     const depts = getSortedDeptsSafe(db);
@@ -510,6 +556,7 @@
                 ${filterPill('rolled', 'Rolled')}
                 ${filterPill('blocked', 'Blocked')}
               </div>` : ''}
+            ${renderWeeklyOpsAlignToggleBtn()}
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal(${scopeDeptAttr})"
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
             ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
@@ -524,6 +571,7 @@
                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-[11px] font-bold transition">Exit Weekly Ops</button>`}
           </div>
         </div>
+        ${renderWeeklyOpsAlignNoticeHtml()}
       </div>`;
   }
 
@@ -610,6 +658,7 @@
             ${ppRenderDeptReadinessDotHtml(dept, db, false)}
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
+            ${renderWeeklyOpsAlignToggleBtn()}
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal('${esc(dept.id)}')"
               class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">
               Triage (${triageCount})
@@ -629,6 +678,7 @@
             </button>
           </div>
         </div>
+        ${renderWeeklyOpsAlignNoticeHtml()}
 
         <div class="pp-fac-capture-row flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Capture:</span>
@@ -2263,6 +2313,7 @@
   globalThis.ppDeleteWholeProjectAllocation = ppDeleteWholeProjectAllocation;
   globalThis.ppIsWeeklyOpsActive = ppIsWeeklyOpsActive;
   globalThis.ppToggleWeeklyOps = ppToggleWeeklyOps;
+  globalThis.ppToggleWeeklyOpsAlign = ppToggleWeeklyOpsAlign;
   globalThis.ppApplyMeetingPreset = ppApplyMeetingPreset;
   globalThis.ppRecordDeptCheckIn = ppRecordDeptCheckIn;
   globalThis.ppGetDeptCheckInReadiness = ppGetDeptCheckInReadiness;

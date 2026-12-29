@@ -18,6 +18,71 @@
     'pulseplan_msp_meta_v1',
     'pulseplan_saved_views_v1',
   ];
+  const LAST_LOGIN_ACCOUNT_KEY = 'pulseplan_last_login_account_v1';
+
+  function ppReadLastLoginAccount() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return null;
+      const raw = localStorage.getItem(LAST_LOGIN_ACCOUNT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        accountId: typeof parsed.accountId === 'string' ? parsed.accountId : '',
+        userName: typeof parsed.userName === 'string' ? parsed.userName : '',
+        byFile: (parsed.byFile && typeof parsed.byFile === 'object' && !Array.isArray(parsed.byFile)) ? parsed.byFile : {},
+      };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function ppSaveLastLoginAccount(accountId, userName = '', fileName = '') {
+    const cleanId = String(accountId || '').trim();
+    if (!cleanId) return;
+    const cleanName = String(userName || '').trim();
+    const cleanFile = String(fileName || '').trim();
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return;
+      const prev = ppReadLastLoginAccount();
+      const byFile = prev && prev.byFile ? { ...prev.byFile } : {};
+      if (cleanFile) {
+        delete byFile[cleanFile];
+        byFile[cleanFile] = { accountId: cleanId, userName: cleanName };
+        const keys = Object.keys(byFile);
+        if (keys.length > 20) {
+          keys.slice(0, keys.length - 20).forEach(k => { delete byFile[k]; });
+        }
+      }
+      localStorage.setItem(LAST_LOGIN_ACCOUNT_KEY, JSON.stringify({
+        accountId: cleanId,
+        userName: cleanName,
+        byFile,
+      }));
+    } catch (_e) {}
+  }
+
+  function ppResolveRememberedLoginAccountId(accounts, adminName, fileName = '') {
+    const saved = ppReadLastLoginAccount();
+    if (!saved) return { accountId: '__ADMIN__', wasRemembered: false };
+    const cleanFile = String(fileName || '').trim();
+    const hasFileEntry = Boolean(cleanFile && saved.byFile && saved.byFile[cleanFile] && typeof saved.byFile[cleanFile] === 'object');
+    const candidates = hasFileEntry ? [saved.byFile[cleanFile]] : [saved];
+    const list = Array.isArray(accounts) ? accounts : [];
+    const adminLower = String(adminName || 'Administrator').trim().toLowerCase();
+    for (const cand of candidates) {
+      const cid = String(cand.accountId || '').trim();
+      const cname = String(cand.userName || '').trim().toLowerCase();
+      if (cid === '__ADMIN__') return { accountId: '__ADMIN__', wasRemembered: true };
+      if (cid && list.some(u => u && u.id === cid)) return { accountId: cid, wasRemembered: true };
+      if (cname) {
+        const byName = list.find(u => u && String(u.name || '').trim().toLowerCase() === cname);
+        if (byName) return { accountId: byName.id, wasRemembered: true };
+        if (adminLower && cname === adminLower) return { accountId: '__ADMIN__', wasRemembered: true };
+      }
+    }
+    return { accountId: '__ADMIN__', wasRemembered: false };
+  }
 
   const ppAuthSession = {
     mode: 'open', // 'open' | 'admin' | 'user' | 'locked'
@@ -229,6 +294,9 @@
     const prevUserId = ppAuthSession.userId;
     const db = getDb();
     const ac = ensureAccessControl(db);
+    const activeFileName = (typeof linkedFileHandle !== 'undefined' && linkedFileHandle && linkedFileHandle.name)
+      || (ppLockedState && ppLockedState.fileName)
+      || '';
     exitLockedScreenUI();
     ppLockedState = null;
 
@@ -245,6 +313,10 @@
       ppAuthSession.isAdmin = delegatedAdmin;
       ppAuthSession.mustChangePassword = Boolean(userRecord.mustChangePassword);
       ppAuthSession.permissions = perms;
+
+      if (userRecord.id) {
+        ppSaveLastLoginAccount(userRecord.id, userRecord.name || '', activeFileName);
+      }
 
       if (typeof ui !== 'undefined') {
         ui.userName = userRecord.name;
@@ -274,6 +346,7 @@
         tabs: { matrix: true, projects: true, health: true, data: true, sync: true },
         finance: true,
       };
+      ppSaveLastLoginAccount('__ADMIN__', adminLabel, activeFileName);
       if (typeof ui !== 'undefined') {
         ui.userName = adminLabel;
         if (typeof persistUIPrefs === 'function') persistUIPrefs();
@@ -379,7 +452,7 @@
       if (el) el.innerHTML = '';
     });
     document.getElementById('ppAdminAccessCard')?.remove();
-    document.getElementById('ppPeopleDirCard')?.remove();
+    document.getElementById('ppPeopleDirectoryCard')?.remove();
     document.getElementById('ppHealthBurnBudgetFrame')?.remove();
     document.getElementById('ppHealthTasksCard')?.remove();
     document.getElementById('ppHealthParetoCard')?.remove();
@@ -1510,7 +1583,7 @@
     }
   }
 
-  function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, onAuthenticate, onCancel }) {
+  function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, promoteDefaultFirst = false, rememberedAccountId = '', onAuthenticate, onCancel }) {
     removeAuthOverlay();
     const overlay = document.createElement('dialog');
     overlay.id = 'ppAuthOverlay';
@@ -1543,12 +1616,21 @@
       ? defaultAccountId
       : '__ADMIN__';
 
+    if (promoteDefaultFirst && selectedId) {
+      const matchIdx = allAccounts.findIndex(a => a.id === selectedId);
+      if (matchIdx > 0) {
+        const [chosen] = allAccounts.splice(matchIdx, 1);
+        allAccounts.unshift(chosen);
+      }
+    }
+
     const optionsHtml = allAccounts.map(acct => {
       const roleSuffix = acct.isMainAdmin
         ? 'Main Administrator'
         : (acct.isAdmin ? 'Admin' : (acct.roleTitle || 'Team Member'));
       const tempSuffix = acct.mustChange ? ' · Temp Password' : '';
-      return `<option value="${esc(acct.id)}" ${acct.id === selectedId ? 'selected' : ''}>${esc(acct.name)} (${esc(roleSuffix)}${tempSuffix})</option>`;
+      const lastSuffix = (rememberedAccountId && acct.id === rememberedAccountId) ? ' · Last signed in' : '';
+      return `<option value="${esc(acct.id)}" ${acct.id === selectedId ? 'selected' : ''}>${esc(acct.name)} (${esc(roleSuffix)}${tempSuffix}${lastSuffix})</option>`;
     }).join('') + (Array.isArray(resetRequiredUsers) && resetRequiredUsers.length > 0
       ? resetRequiredUsers.map(u => `<option value="" disabled>${esc(u.name || 'User')} (Password reset required by Admin)</option>`).join('')
       : '');
@@ -1740,8 +1822,10 @@
       const authUsers = Array.isArray(envelope?.auth?.users) ? envelope.auth.users : [];
       const resetRequiredUsers = Array.isArray(envelope?.auth?.resetRequiredUsers) ? envelope.auth.resetRequiredUsers : [];
       const adminName = envelope?.auth?.adminName || 'Administrator';
-      const fileLabel = opts.fileName ? `"${opts.fileName}"` : 'encrypted PulsePlan database';
+      const fileName = opts.fileName || '';
+      const fileLabel = fileName ? `"${fileName}"` : 'encrypted PulsePlan database';
       const hasAnyTeam = authUsers.length > 0 || resetRequiredUsers.length > 0;
+      const remembered = ppResolveRememberedLoginAccountId(authUsers, adminName, fileName);
       renderModernLoginDialog({
         title: hasAnyTeam ? 'Sign In to Workspace' : 'Unlock Encrypted Workspace',
         subtitle: hasAnyTeam
@@ -1750,9 +1834,16 @@
         adminName,
         accounts: authUsers,
         resetRequiredUsers,
-        defaultAccountId: '__ADMIN__',
+        defaultAccountId: remembered.accountId,
+        promoteDefaultFirst: true,
+        rememberedAccountId: remembered.wasRemembered ? remembered.accountId : '',
         onAuthenticate: async (accountId, password) => {
           const result = await ppDecryptWithUserCredentials(envelope, accountId, password);
+          ppSaveLastLoginAccount(
+            accountId,
+            result && result.authRole === 'admin' ? adminName : (result?.userRecord?.name || ''),
+            fileName
+          );
           resolve(result);
         },
         onCancel: () => resolve(null),
@@ -2122,6 +2213,18 @@
         </div>
       </div>` : '';
 
+    const deptLookupSrc = Array.isArray(db?.departments) && db.departments.length
+      ? db.departments
+      : ((typeof getActiveDB === 'function' && Array.isArray(getActiveDB()?.departments)) ? getActiveDB().departments : []);
+    const deptByIdForUsers = new Map(deptLookupSrc.filter(Boolean).map(d => [d.id, d]));
+    const dirListForUsers = (typeof window !== 'undefined' && typeof window.ppGetPeopleDirectory === 'function')
+      ? window.ppGetPeopleDirectory()
+      : (Array.isArray(db?.peopleDirectory) ? db.peopleDirectory : []);
+    const dirDeptByName = new Map();
+    dirListForUsers.forEach(p => {
+      if (p && p.name && p.deptId) dirDeptByName.set(String(p.name).trim().toLowerCase(), p.deptId);
+    });
+
     return `
       ${usersBulkHeaderHtml}
       <div class="pp-user-list">
@@ -2133,6 +2236,13 @@
           const isResetting = pendingResetUserId === u.id;
           const isEditing = pendingEditUserId === u.id;
           const resetValue = isResetting ? (pendingResetDraft || (pendingResetDraft = generateTempPassword())) : '';
+          const userDeptId = (u.defaultDeptId && u.defaultDeptId !== 'all' && deptByIdForUsers.has(u.defaultDeptId))
+            ? u.defaultDeptId
+            : (dirDeptByName.get(String(u.name || '').trim().toLowerCase()) || '');
+          const userDeptObj = userDeptId ? deptByIdForUsers.get(userDeptId) : null;
+          const userDeptBadge = userDeptObj
+            ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-bold">${esc(userDeptObj.code ? `[${userDeptObj.code}] ${userDeptObj.name}` : userDeptObj.name)}</span>`
+            : '';
           const statusChip = isDisabled
             ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold whitespace-nowrap">Disabled</span>'
             : (u.needsAdminKeyReset
@@ -2156,7 +2266,7 @@
                       ${isSelf ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9.5px] font-bold">You</span>' : ''}
                       ${statusChip}
                     </div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">${esc(u.roleTitle || (isUserAdmin ? 'Delegated Administrator' : 'Team Member'))}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5"><span>${esc(u.roleTitle || (isUserAdmin ? 'Delegated Administrator' : 'Team Member'))}</span>${userDeptBadge}</div>
                   </div>
                 </div>
 
@@ -2271,6 +2381,7 @@
     const deptList = typeof getSortedDepartments === 'function'
       ? getSortedDepartments(deptSourceDb)
       : rawDepts;
+    const deptByIdForPicker = new Map(deptList.map(d => [d.id, d]));
 
     return `
       <div class="space-y-4 text-xs">
@@ -2317,7 +2428,11 @@
                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pick Owner / Tech Lead</label>
                 <select data-pp-pick-person class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium">
                   <option value="">Custom name...</option>
-                  ${availablePeople.map(p => `<option value="${esc(p.name)}" data-role="${esc(p.role)}">${esc(p.name)} (${esc(p.role)})</option>`).join('')}
+                  ${availablePeople.map(p => {
+                    const pDept = p.deptId ? deptByIdForPicker.get(p.deptId) : null;
+                    const pDeptCode = pDept ? (pDept.code || pDept.name || '') : '';
+                    return `<option value="${esc(p.name)}" data-role="${esc(p.role)}" data-dept-id="${esc(p.deptId || '')}">${esc(p.name)} (${esc(p.role)}${pDeptCode ? ` · ${esc(pDeptCode)}` : ''})</option>`;
+                  }).join('')}
                 </select>
               </div>` : ''}
               <div class="${availablePeople.length > 0 ? 'sm:col-span-4' : 'sm:col-span-5'}">
@@ -3683,6 +3798,9 @@
     ppUnlockFromLockedScreen,
     ppPromptEncryptedFileLogin,
     ppOpenSwitchLoginModal,
+    ppReadLastLoginAccount,
+    ppSaveLastLoginAccount,
+    ppResolveRememberedLoginAccountId,
     ppCheckForcedPasswordChange,
     ppOpenPasswordActionModal,
     ppOpenChangeAdminPasswordModal,

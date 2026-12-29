@@ -358,16 +358,32 @@
     }
 
     const depts = getDeptsList();
-    const buildDeptOptionsHtml = (selectedId = '') => `<option value="">— No dept —</option>` + depts.map(d => {
+    const buildDeptOptionsHtml = (selectedId = '', emptyLabel = '— Select dept —') => `<option value="">${esc(emptyLabel)}</option>` + depts.map(d => {
       const lbl = d.code ? `[${d.code}] ${d.name}` : d.name;
       return `<option value="${esc(d.id)}" ${selectedId === d.id ? 'selected' : ''}>${esc(lbl)}</option>`;
     }).join('');
+    const buildDeptFilterOptionsHtml = (selectedFilter = 'all') => [
+      `<option value="all" ${selectedFilter === 'all' ? 'selected' : ''}>All Departments</option>`,
+      `<option value="__none__" ${selectedFilter === '__none__' ? 'selected' : ''}>Unassigned</option>`,
+      ...depts.map(d => {
+        const lbl = d.code ? `[${d.code}] ${d.name}` : d.name;
+        return `<option value="${esc(d.id)}" ${selectedFilter === d.id ? 'selected' : ''}>${esc(lbl)}</option>`;
+      }),
+    ].join('');
     const deptById = new Map(depts.map(d => [d.id, d]));
 
     const searchQ = (typeof ui !== 'undefined' && ui ? String(ui.peopleSearch || '') : '').trim().toLowerCase();
     const roleFilter = (typeof ui !== 'undefined' && ui && ui.peopleRoleFilter) ? String(ui.peopleRoleFilter) : 'all';
+    let deptFilter = (typeof ui !== 'undefined' && ui && ui.peopleDeptFilter) ? String(ui.peopleDeptFilter) : 'all';
+    if (deptFilter !== 'all' && deptFilter !== '__none__' && !deptById.has(deptFilter)) {
+      deptFilter = 'all';
+      if (typeof ui !== 'undefined' && ui) ui.peopleDeptFilter = 'all';
+    }
+    const hasAnyFilter = Boolean(searchQ || roleFilter !== 'all' || deptFilter !== 'all');
     const filteredPeople = peopleList.filter(p => {
       if (roleFilter !== 'all' && p.role !== roleFilter) return false;
+      if (deptFilter === '__none__' && p.deptId) return false;
+      if (deptFilter !== 'all' && deptFilter !== '__none__' && p.deptId !== deptFilter) return false;
       const dObj = p.deptId ? deptById.get(p.deptId) : null;
       const dText = dObj ? `${dObj.code || ''} ${dObj.name || ''}` : '';
       if (searchQ && !`${p.code || ''} ${p.name || ''} ${p.role || ''} ${dText}`.toLowerCase().includes(searchQ)) return false;
@@ -377,20 +393,22 @@
     const rowsHtml = filteredPeople.length
       ? filteredPeople.map(p => {
           const isEditing = editingPersonId === p.id;
+          const dObj = p.deptId ? deptById.get(p.deptId) : null;
+          const deptSortVal = dObj ? formatDeptLabel(p.deptId, depts) : '';
           return isEditing
             ? `
         <tr data-pp-row-id="${esc(p.id)}" class="bg-indigo-50/40">
           <td class="pp-sel-col"><input type="checkbox" class="pp-sel-cb" data-pp-row-cb="people" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}" /></td>
           <td><input type="text" maxlength="12" data-pp-edit-code="${esc(p.id)}" value="${esc(p.code || '')}" placeholder="CODE" aria-label="Code for ${esc(p.name)}" class="pp-people-input font-mono uppercase font-bold" style="width:86px" /></td>
           <td><input type="text" data-pp-edit-name="${esc(p.id)}" value="${esc(p.name)}" placeholder="Full name..." aria-label="Name for ${esc(p.name)}" class="pp-people-input font-semibold" style="min-width:150px;width:100%" /></td>
-          <td>
+          <td data-sort-value="${esc(p.role)}">
             <select class="pp-people-select" data-pp-role-person="${esc(p.id)}" aria-label="Role for ${esc(p.name)}">
               ${ROLES.map(r => `<option value="${esc(r)}" ${p.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
             </select>
           </td>
-          <td>
+          <td data-sort-value="${esc(deptSortVal)}">
             <select class="pp-people-select" data-pp-dept-person="${esc(p.id)}" aria-label="Department for ${esc(p.name)}">
-              ${buildDeptOptionsHtml(p.deptId || '')}
+              ${buildDeptOptionsHtml(p.deptId || '', '— Select dept —')}
             </select>
           </td>
           <td style="text-align:right;white-space:nowrap">
@@ -403,14 +421,14 @@
           <td class="pp-sel-col"><input type="checkbox" class="pp-sel-cb" data-pp-row-cb="people" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}" /></td>
           <td class="font-mono font-bold text-slate-600">${p.code ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px]">${esc(p.code)}</span>` : '<span class="text-slate-400">&mdash;</span>'}</td>
           <td><strong>${esc(p.name)}</strong></td>
-          <td>
+          <td data-sort-value="${esc(p.role)}">
             <select class="pp-people-select" data-pp-role-person="${esc(p.id)}" aria-label="Role for ${esc(p.name)}">
               ${ROLES.map(r => `<option value="${esc(r)}" ${p.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
             </select>
           </td>
-          <td>
+          <td data-sort-value="${esc(deptSortVal)}">
             <select class="pp-people-select" data-pp-dept-person="${esc(p.id)}" aria-label="Department for ${esc(p.name)}">
-              ${buildDeptOptionsHtml(p.deptId || '')}
+              ${buildDeptOptionsHtml(p.deptId || '', '— Select dept —')}
             </select>
           </td>
           <td style="text-align:right;white-space:nowrap">
@@ -422,17 +440,22 @@
       : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted,#64748b);padding:1rem">${peopleList.length ? 'No matching people in directory.' : 'No Project Owners or Technical Leads added yet.'}</td></tr>`;
 
     const existingBody = card.querySelector('#ppPeopleDirectoryBody');
-    if (existingBody && card.querySelector('#peopleFilterBar')) {
+    if (existingBody && card.querySelector('#peopleFilterBar') && card.querySelector('#ppPersonDeptSelect') && card.querySelector('#peopleDeptFilterSelect')) {
       existingBody.innerHTML = rowsHtml;
       const addDeptSel = card.querySelector('#ppPersonDeptSelect');
       if (addDeptSel) {
         const prevVal = addDeptSel.value || '';
-        addDeptSel.innerHTML = buildDeptOptionsHtml(prevVal);
+        addDeptSel.innerHTML = buildDeptOptionsHtml(prevVal, 'Department (optional)');
         if (prevVal && depts.some(d => d.id === prevVal)) addDeptSel.value = prevVal;
+      }
+      const deptFilterSel = card.querySelector('#peopleDeptFilterSelect');
+      if (deptFilterSel) {
+        deptFilterSel.innerHTML = buildDeptFilterOptionsHtml(deptFilter);
+        deptFilterSel.value = deptFilter;
       }
       const countEl = card.querySelector('#peopleFilteredCount');
       if (countEl) {
-        countEl.textContent = (searchQ || roleFilter !== 'all')
+        countEl.textContent = hasAnyFilter
           ? `${filteredPeople.length} of ${peopleList.length}`
           : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`;
       }
@@ -459,7 +482,7 @@
             ${ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}
           </select>
           <select id="ppPersonDeptSelect" class="pp-people-select" aria-label="Department">
-            ${buildDeptOptionsHtml('')}
+            ${buildDeptOptionsHtml('', 'Department (optional)')}
           </select>
           <button type="submit" class="pp-people-btn">+ Add Person</button>
         </form>
@@ -467,7 +490,7 @@
       <div id="peopleFilterBar" class="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
         <div class="relative flex-1 min-w-0 sm:max-w-xs">
           <label for="peopleSearchInput" class="sr-only">Search people directory</label>
-          <input id="peopleSearchInput" type="text" value="${esc(typeof ui !== 'undefined' && ui ? (ui.peopleSearch || '') : '')}" placeholder="Search people..."
+          <input id="peopleSearchInput" type="text" value="${esc(typeof ui !== 'undefined' && ui ? (ui.peopleSearch || '') : '')}" placeholder="Search name, code, role or dept..."
             class="w-full px-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
           <button id="btnClearPeopleSearch" type="button" aria-label="Clear people search"
             class="${searchQ ? '' : 'hidden '}pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
@@ -479,7 +502,11 @@
               return `<button type="button" data-ppl-role="${esc(r)}" aria-pressed="${on ? 'true' : 'false'}" class="${on ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition' : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition'}">${r === 'all' ? 'All' : esc(r)}</button>`;
             }).join('')}
           </div>
-          <span id="peopleFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">${(searchQ || roleFilter !== 'all') ? `${filteredPeople.length} of ${peopleList.length}` : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`}</span>
+          <label for="peopleDeptFilterSelect" class="sr-only">Filter people by department</label>
+          <select id="peopleDeptFilterSelect" class="pp-people-select" aria-label="Filter people by department">
+            ${buildDeptFilterOptionsHtml(deptFilter)}
+          </select>
+          <span id="peopleFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">${hasAnyFilter ? `${filteredPeople.length} of ${peopleList.length}` : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`}</span>
         </div>
       </div>
       <div id="ppBulkBar-people" class="pp-bulk-bar">
@@ -527,6 +554,10 @@
         const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-ppl-role]') : null;
         if (!btn) return;
         if (typeof ui !== 'undefined' && ui) ui.peopleRoleFilter = btn.getAttribute('data-ppl-role') || 'all';
+        renderPeopleDirectorySection();
+      });
+      card.querySelector('#peopleDeptFilterSelect')?.addEventListener('change', (ev) => {
+        if (typeof ui !== 'undefined' && ui) ui.peopleDeptFilter = String(ev.target.value || 'all');
         renderPeopleDirectorySection();
       });
       card.querySelector('#ppAddPersonForm')?.addEventListener('submit', (ev) => {

@@ -419,6 +419,7 @@
     function _refreshHealthView() {
       if (typeof renderControls === 'function') renderControls();
       if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+      if (typeof globalThis.ppRenderHealthControlBar === 'function') globalThis.ppRenderHealthControlBar();
       if (typeof globalThis.ppRenderHealthPareto === 'function') globalThis.ppRenderHealthPareto();
       if (typeof globalThis.ppRenderHealthBurnBudgetFrame === 'function') globalThis.ppRenderHealthBurnBudgetFrame();
       if (typeof globalThis.ppRenderHealthTasksCard === 'function') globalThis.ppRenderHealthTasksCard();
@@ -434,8 +435,9 @@
       _refreshHealthView();
     }
     function setHealthHorizon(val) {
-      const next = Math.max(1, Math.min(24, Math.round(Number(val) || 9)));
+      const next = Math.max(1, Math.min(24, Math.round(Number(val) || 7)));
       ui.healthHorizon = next;
+      ui.healthHorizonCustom = true;
       const unit = getHealthTimeUnit();
       if (unit === 'month') ui.healthStartMonth = getCenteredStartPeriod('month', next);
       else ui.healthStartWeek = getCenteredStartPeriod('week', next);
@@ -477,12 +479,24 @@
       triggerHaptic(6);
       _refreshHealthView();
     }
+    function resetHealthPeriodToDefault() {
+      ui.healthTimeUnit = 'week';
+      ui.healthHorizon = 7;
+      ui.healthHorizonCustom = false;
+      ui.healthStartWeek = '';
+      ui.healthStartMonth = '';
+      ui.selectedChartPeriodIdx = -1;
+      persistUIPrefs();
+      triggerHaptic(6);
+      _refreshHealthView();
+    }
     globalThis.setHealthTimeUnit = setHealthTimeUnit;
     globalThis.setHealthHorizon = setHealthHorizon;
     globalThis.stepHealthHorizon = stepHealthHorizon;
     globalThis.shiftHealthStartPeriod = shiftHealthStartPeriod;
     globalThis.shiftHealthStartByInterval = shiftHealthStartByInterval;
     globalThis.centerHealthPeriodOnToday = centerHealthPeriodOnToday;
+    globalThis.resetHealthPeriodToDefault = resetHealthPeriodToDefault;
     function shiftStartPeriod(delta) {
       if (ui.timeUnit === 'month') ui.startMonth = addMonthsToMonthKey(ui.startMonth, delta);
       else ui.startWeek = addWeeksToWeekKey(ui.startWeek, delta);
@@ -1063,6 +1077,15 @@
           if (parsedUI.cellColorMode === undefined) ui.cellColorMode = 'fill';
           if (parsedUI.horizon === undefined) ui.horizon = 4;
           else ui.horizon = getActiveHorizon();
+          if (parsedUI.weeklyOpsAlignMode === undefined) ui.weeklyOpsAlignMode = true;
+          if (parsedUI.peopleDeptFilter === undefined) ui.peopleDeptFilter = 'all';
+          if (ui.healthTimeUnit !== 'week' && ui.healthTimeUnit !== 'month') ui.healthTimeUnit = 'week';
+          if (!parsedUI.healthHorizonCustom) {
+            ui.healthHorizon = 7;
+            ui.healthHorizonCustom = false;
+          } else {
+            ui.healthHorizon = getHealthHorizon();
+          }
           ui.presentMode = false;
           ui.weeklyFacilitatorMode = false;
           ui.weeklyOpsFocusMode = false;

@@ -34,7 +34,7 @@
       style: 'glass', // 'glass' | 'solid'
     };
 
-    const PULSEPLAN_BUILD_ID = '2026-12-22-v10.3';
+    const PULSEPLAN_BUILD_ID = '2026-12-28-v10.4';
     const ppHooks = (typeof globalThis !== 'undefined' && globalThis.ppHooks) ? globalThis.ppHooks : (() => {
       const _listeners = Object.create(null);
       const bus = {

@@ -232,20 +232,28 @@
     container.appendChild(card);
   }
 
-  /* ---------- 4. Bidirectional Weeks/Months, Horizon, Project, Period Span & Prev/Today/Next Bar in Health & Evolution ---------- */
+  /* ---------- 4. Independent Health & Audit Timeframe Bar (Default 7 Weeks, Centered on Now) ---------- */
   function navigateHealthTimeline(action, shiftByHorizon = false) {
+    if (action === 'prev-interval') {
+      if (typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(-1);
+      return;
+    }
+    if (action === 'next-interval') {
+      if (typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(1);
+      return;
+    }
     if (action === 'prev') {
-      if (shiftByHorizon && typeof shiftStartByInterval === 'function') return shiftStartByInterval(-1);
-      if (typeof shiftStartPeriod === 'function') return shiftStartPeriod(-1);
+      if (shiftByHorizon && typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(-1);
+      if (typeof shiftHealthStartPeriod === 'function') return shiftHealthStartPeriod(-1);
       return;
     }
     if (action === 'next') {
-      if (shiftByHorizon && typeof shiftStartByInterval === 'function') return shiftStartByInterval(1);
-      if (typeof shiftStartPeriod === 'function') return shiftStartPeriod(1);
+      if (shiftByHorizon && typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(1);
+      if (typeof shiftHealthStartPeriod === 'function') return shiftHealthStartPeriod(1);
       return;
     }
     if (action === 'today') {
-      if (typeof jumpToToday === 'function') return jumpToToday();
+      if (typeof centerHealthPeriodOnToday === 'function') return centerHealthPeriodOnToday();
     }
   }
 
@@ -278,9 +286,11 @@
   }
 
   function getVisiblePeriodSpanText() {
-    const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
+    const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : [];
     if (!Array.isArray(periods) || periods.length === 0) return '';
-    const tu = (typeof ui !== 'undefined' && ui.timeUnit) || 'month';
+    const tu = typeof getHealthTimeUnit === 'function'
+      ? getHealthTimeUnit()
+      : ((typeof ui !== 'undefined' && ui && ui.healthTimeUnit === 'month') ? 'month' : 'week');
     const fmt = (pk) => (typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, tu).title : pk);
     const first = fmt(periods[0]);
     const last = fmt(periods[periods.length - 1]);
@@ -302,10 +312,14 @@
     }
     const horizons = (typeof VALID_HORIZONS !== 'undefined' && Array.isArray(VALID_HORIZONS))
       ? VALID_HORIZONS
-      : [1, 2, 3, 4, 6, 12, 18, 24];
-    const curHorizon = typeof getActiveHorizon === 'function'
-      ? Number(getActiveHorizon()) || 4
-      : (Number(ui.horizon) || 4);
+      : Array.from({ length: 24 }, (_, i) => i + 1);
+    const hUnit = typeof getHealthTimeUnit === 'function'
+      ? getHealthTimeUnit()
+      : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
+    const hHorizon = typeof getHealthHorizon === 'function'
+      ? Number(getHealthHorizon()) || 7
+      : Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 7)));
+    const isNonDefault = hUnit !== 'week' || hHorizon !== 7;
     const sortedProjs = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || []))
       .filter(p => !p.archived || ui.filterProj === p.id);
     const fmtProj = (p) => (typeof formatProjectOptionLabel === 'function'
@@ -315,22 +329,29 @@
 
     bar.innerHTML = `
       <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;width:100%">
-        <strong style="font-size:12px">Synced with Roadmap:</strong>
-        <div class="pp-health-btn-grp" role="group" aria-label="Timeframe navigation">
-          <button type="button" class="pp-health-seg" data-pp-nav="prev" aria-label="Previous period" title="Previous period (Left Arrow)">&larr;</button>
-          <button type="button" class="pp-health-seg" data-pp-nav="today" aria-label="Jump to today" title="Jump to today (T)">Today</button>
-          <button type="button" class="pp-health-seg" data-pp-nav="next" aria-label="Next period" title="Next period (Right Arrow)">&rarr;</button>
+        <strong style="font-size:12px">Health &amp; Audit Period:</strong>
+        <div class="pp-health-btn-grp" role="group" aria-label="Health timeframe navigation">
+          <button type="button" class="pp-health-seg" data-pp-nav="prev-interval" aria-label="Jump back one full Health window" title="Jump back one full Health window">&laquo;</button>
+          <button type="button" class="pp-health-seg" data-pp-nav="prev" aria-label="Previous Health period" title="Previous period (Left Arrow)">&larr;</button>
+          <button type="button" class="pp-health-seg" data-pp-nav="today" aria-label="Center current period in the middle" title="Center current period in the middle (T)">Now</button>
+          <button type="button" class="pp-health-seg" data-pp-nav="next" aria-label="Next Health period" title="Next period (Right Arrow)">&rarr;</button>
+          <button type="button" class="pp-health-seg" data-pp-nav="next-interval" aria-label="Jump forward one full Health window" title="Jump forward one full Health window">&raquo;</button>
         </div>
-        <div class="pp-health-btn-grp" role="group" aria-label="Time unit">
-          <button type="button" class="pp-health-seg ${ui.timeUnit === 'month' ? 'active' : ''}" data-pp-tu="month">Months</button>
-          <button type="button" class="pp-health-seg ${ui.timeUnit === 'week' ? 'active' : ''}" data-pp-tu="week">Weeks</button>
+        <div class="pp-health-btn-grp" role="group" aria-label="Health time unit">
+          <button type="button" class="pp-health-seg ${hUnit === 'week' ? 'active' : ''}" data-pp-tu="week">Weeks</button>
+          <button type="button" class="pp-health-seg ${hUnit === 'month' ? 'active' : ''}" data-pp-tu="month">Months</button>
         </div>
-        <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600">
+        <div style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600">
           <span>Periods:</span>
-          <select id="ppHealthHorizonSel" class="pp-health-sel">
-            ${horizons.map(h => `<option value="${h}" ${h === curHorizon ? 'selected' : ''}>${h} ${ui.timeUnit === 'week' ? 'weeks' : 'months'}</option>`).join('')}
-          </select>
-        </label>
+          <div class="pp-health-btn-grp" role="group" aria-label="Health period count">
+            <button type="button" class="pp-health-seg" data-pp-hstep="-1" aria-label="Show fewer Health periods" title="Show fewer periods">&minus;</button>
+            <select id="ppHealthHorizonSel" class="pp-health-sel" aria-label="Health period count" style="border:0;border-radius:0">
+              ${horizons.map(h => `<option value="${h}" ${h === hHorizon ? 'selected' : ''}>${h} ${hUnit === 'week' ? (h === 1 ? 'week' : 'weeks') : (h === 1 ? 'month' : 'months')}</option>`).join('')}
+            </select>
+            <button type="button" class="pp-health-seg" data-pp-hstep="1" aria-label="Show more Health periods" title="Show more periods">+</button>
+          </div>
+        </div>
+        ${isNonDefault ? `<button type="button" id="ppHealthResetDefaultBtn" class="pp-health-seg" style="border:1px solid var(--border-subtle,#cbd5e1);border-radius:.55rem" title="Reset Health &amp; Audit window to default 7 weeks centered on Now">Reset (7w)</button>` : ''}
         ${spanText ? `<span id="ppHealthPeriodSpan" class="pp-health-span-pill" aria-live="polite">${esc(spanText)}</span>` : ''}
         <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600">
           <span>Project:</span>
@@ -348,22 +369,36 @@
     bar.querySelectorAll('[data-pp-tu]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextTu = btn.getAttribute('data-pp-tu');
-        if (typeof setTimeUnit === 'function') setTimeUnit(nextTu);
+        if (typeof setHealthTimeUnit === 'function') setHealthTimeUnit(nextTu);
         else {
-          ui.timeUnit = nextTu;
-          if (typeof renderAll === 'function') renderAll();
+          ui.healthTimeUnit = nextTu === 'month' ? 'month' : 'week';
+          if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+          renderHealthControlBar();
         }
       });
     });
 
+    bar.querySelectorAll('[data-pp-hstep]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const delta = parseInt(btn.getAttribute('data-pp-hstep'), 10) || 0;
+        if (typeof stepHealthHorizon === 'function') stepHealthHorizon(delta);
+      });
+    });
+
     bar.querySelector('#ppHealthHorizonSel')?.addEventListener('change', (ev) => {
-      const nextHor = parseInt(ev.target.value, 10) || 4;
-      if (typeof setHorizon === 'function') {
-        setHorizon(nextHor);
+      const nextHor = Math.max(1, Math.min(24, parseInt(ev.target.value, 10) || 7));
+      if (typeof setHealthHorizon === 'function') {
+        setHealthHorizon(nextHor);
       } else {
-        ui.horizon = nextHor;
-        if (typeof renderAll === 'function') renderAll();
+        ui.healthHorizon = nextHor;
+        ui.healthHorizonCustom = true;
+        if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+        renderHealthControlBar();
       }
+    });
+
+    bar.querySelector('#ppHealthResetDefaultBtn')?.addEventListener('click', () => {
+      if (typeof resetHealthPeriodToDefault === 'function') resetHealthPeriodToDefault();
     });
 
     bar.querySelector('#ppHealthProjectSel')?.addEventListener('change', (ev) => {
@@ -371,6 +406,8 @@
       if (typeof renderAll === 'function') renderAll();
     });
   }
+
+  globalThis.ppRenderHealthControlBar = renderHealthControlBar;
 
   /* ---------- 5. Sync & Snapshots: Masked Password-Gated Clear Plan (Keep Setup & Data) ---------- */
   function enhanceSyncClearButtons() {

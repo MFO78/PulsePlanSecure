@@ -77,6 +77,7 @@ img, video { max-width: 100%; height: auto; }
 .bg-indigo-50\/60 { background-color: rgba(238, 242, 255, 0.6); }
 .bg-indigo-50\/70 { background-color: rgba(238, 242, 255, 0.7); }
 .bg-indigo-50\/80 { background-color: rgba(238, 242, 255, 0.8); }
+.bg-indigo-50\/85 { background-color: rgba(238, 242, 255, 0.85); }
 .bg-indigo-500 { background-color: #6366f1; }
 .bg-indigo-600 { background-color: #4f46e5; }
 .bg-rose-100 { background-color: #ffe4e6; }
@@ -119,7 +120,6 @@ img, video { max-width: 100%; height: auto; }
 .bg-teal-700 { background-color: #0f766e; }
 .bg-transparent { background-color: transparent; }
 .bg-violet-100 { background-color: #ede9fe; }
-.bg-violet-400 { background-color: #a78bfa; }
 .bg-violet-50 { background-color: #f5f3ff; }
 .bg-violet-50\/40 { background-color: rgba(245, 243, 255, 0.4); }
 .bg-violet-50\/70 { background-color: rgba(245, 243, 255, 0.7); }
@@ -143,6 +143,7 @@ img, video { max-width: 100%; height: auto; }
 .border-emerald-200 { border-color: #a7f3d0; }
 .border-emerald-300 { border-color: #6ee7b7; }
 .border-indigo-200 { border-color: #c7d2fe; }
+.border-indigo-200\/80 { border-color: rgba(199, 210, 254, 0.8); }
 .border-indigo-200\/90 { border-color: rgba(199, 210, 254, 0.9); }
 .border-indigo-300 { border-color: #a5b4fc; }
 .border-indigo-400 { border-color: #818cf8; }
@@ -169,7 +170,6 @@ img, video { max-width: 100%; height: auto; }
 .border-violet-200 { border-color: #ddd6fe; }
 .border-violet-200\/80 { border-color: rgba(221, 214, 254, 0.8); }
 .border-violet-300 { border-color: #c4b5fd; }
-.border-violet-600 { border-color: #7c3aed; }
 .border-white\/10 { border-color: rgba(255, 255, 255, 0.1); }
 .border-white\/25 { border-color: rgba(255, 255, 255, 0.25); }
 .break-all { word-break: break-all; }
@@ -305,6 +305,7 @@ img, video { max-width: 100%; height: auto; }
 .min-w-\[160px\] { min-width: 160px; }
 .min-w-\[170px\] { min-width: 170px; }
 .min-w-\[200px\] { min-width: 200px; }
+.min-w-\[215px\] { min-width: 215px; }
 .min-w-\[28px\] { min-width: 28px; }
 .min-w-\[480px\] { min-width: 480px; }
 .min-w-\[56px\] { min-width: 56px; }
@@ -321,6 +322,7 @@ img, video { max-width: 100%; height: auto; }
 .opacity-80 { opacity: 0.8; }
 .opacity-85 { opacity: 0.85; }
 .opacity-90 { opacity: 0.9; }
+.opacity-95 { opacity: 0.95; }
 .overscroll-contain { overscroll-behavior: contain; }
 .pointer-events-auto { pointer-events: auto; }
 .pointer-events-none { pointer-events: none; }
@@ -468,6 +470,7 @@ img, video { max-width: 100%; height: auto; }
 .w-7 { width: 1.75rem; }
 .w-8 { width: 2rem; }
 .w-9 { width: 2.25rem; }
+.w-\[225px\] { width: 225px; }
 .w-\[62px\] { width: 62px; }
 .w-\[calc\(100\%-2rem\)\] { width: calc(100% - 2rem); }
 .w-full { width: 100%; }
@@ -476,6 +479,7 @@ img, video { max-width: 100%; height: auto; }
 .z-10 { z-index: 10; }
 .z-20 { z-index: 20; }
 .z-30 { z-index: 30; }
+.z-40 { z-index: 40; }
 .z-50 { z-index: 50; }
 .z-\[35\] { z-index: 35; }
 .z-\[9999\] { z-index: 9999; }
@@ -592,9 +596,11 @@ img, video { max-width: 100%; height: auto; }
 .pt-3 { padding-top: 0.75rem; }
 .pt-4 { padding-top: 1rem; }
 .pt-5 { padding-top: 1.25rem; }
+.right-0 { right: 0px; }
 .right-4 { right: 1rem; }
 .top-0 { top: 0px; }
 .top-1\.5 { top: 0.375rem; }
+.top-full { top: 100%; }
 html.dark .dark\:bg-amber-900\/50 { background-color: rgba(120, 53, 15, 0.5); }
 html.dark .dark\:bg-amber-950\/20 { background-color: rgba(69, 26, 3, 0.2); }
 html.dark .dark\:bg-amber-950\/30 { background-color: rgba(69, 26, 3, 0.3); }
@@ -780,8 +786,6 @@ html.dark .dark\:hover\:bg-slate-800\/60:hover { background-color: rgba(30, 41, 
 .sm\:max-w-xs { max-width: 20rem; }
 .sm\:min-w-\[180px\] { min-width: 180px; }
 .sm\:min-w-\[200px\] { min-width: 200px; }
-.sm\:opacity-0 { opacity: 0; }
-.sm\:opacity-45 { opacity: 0.45; }
 .sm\:table-cell { display: table-cell; }
 .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
 .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
@@ -5941,8 +5945,11 @@ background-color: rgba(20, 184, 166, 0.12);
 border-left-color: rgba(45, 212, 191, 0.42);
 border-right-color: rgba(45, 212, 191, 0.42);
 }
-.pp-health-tf-btn.is-active { background: #4f46e5; color: #ffffff; }
-html.pp-accent-teal .pp-health-tf-btn.is-active { background: #0f766e; color: #ffffff; }</style>
+.pp-hc-leg-now { background-color: #4f46e5; }
+.pp-hc-leg-pipe { background-color: #14b8a6; border: 1px dashed #0f766e; }
+html.pp-accent-teal .pp-hc-leg-now { background-color: #0d9488; }
+html.pp-accent-teal .pp-hc-leg-pipe { background-color: #6366f1; border: 1px dashed #4338ca; }
+html.pp-accent-teal .pp-health-seg.active { background: #0f766e; color: #ffffff; }</style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
@@ -5972,7 +5979,7 @@ Skip to main workspace
 <circle class="pp-splash-beacon" cx="33.5" cy="20.5" r="2.3" fill="#34d399"/>
 </svg>
 </div>
-<div class="pp-splash-pill">v10.3-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
+<div class="pp-splash-pill">v10.4-secure &bull; AES-256-GCM &bull; Zero Cloud</div>
 <h2 id="ppSplashTitle" class="pp-splash-title">PulsePlanSecure</h2>
 <p class="pp-splash-motto">Plan Every Team, Schedule &amp; Cost &mdash; 100% Local, Zero Cloud.</p>
 <div id="ppSplashMobileNotice" class="pp-splash-mobile-notice" role="note" aria-label="Mobile screen notice">
@@ -6682,27 +6689,6 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <button id="healthSubnav-budget" type="button" role="tab" aria-controls="healthMountBudget" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('budget')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Budget &amp; Drivers</button>
 <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="snapshotsManagerCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Baselines &amp; Audit</button>
 </div>
-<div id="healthTimeframeControls" class="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Health and Audit timeframe">
-<div role="group" aria-label="Health time unit" class="inline-flex items-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-xs">
-<button id="health-time-week" type="button" aria-pressed="true" onclick="setHealthTimeUnit('week')" class="pp-health-tf-btn is-active px-2 py-1 rounded-md text-[11px] font-bold transition">Weeks</button>
-<button id="health-time-month" type="button" aria-pressed="false" onclick="setHealthTimeUnit('month')" class="pp-health-tf-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Months</button>
-</div>
-<div class="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-<button type="button" onclick="shiftHealthStartByInterval(-1)" title="Jump back one full Health window" aria-label="Jump back one full Health window" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">&laquo;</button>
-<button type="button" onclick="shiftHealthStartPeriod(-1)" title="Previous period" aria-label="Previous Health period" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold border-l border-slate-200 transition">&lsaquo;</button>
-<button type="button" onclick="centerHealthPeriodOnToday()" title="Center current week/month in the middle" class="px-2.5 py-1 hover:bg-slate-100 text-slate-700 font-bold border-x border-slate-200 transition">Now</button>
-<button type="button" onclick="shiftHealthStartPeriod(1)" title="Next period" aria-label="Next Health period" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold border-r border-slate-200 transition">&rsaquo;</button>
-<button type="button" onclick="shiftHealthStartByInterval(1)" title="Jump forward one full Health window" aria-label="Jump forward one full Health window" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">&raquo;</button>
-</div>
-<div class="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden" title="Independent Health & Audit period count (1–24)">
-<button type="button" onclick="stepHealthHorizon(-1)" title="Show fewer periods" aria-label="Show fewer Health periods" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">&minus;</button>
-<label for="healthHorizonSelect" class="sr-only">Health period count</label>
-<select id="healthHorizonSelect" onchange="setHealthHorizon(this.value)" class="px-2 py-1 border-x border-slate-200 bg-white text-[11px] font-semibold text-slate-800 focus:outline-none">
-<option value="1">1 Wk</option><option value="2">2 Wks</option><option value="3">3 Wks</option><option value="4">4 Wks</option><option value="5">5 Wks</option><option value="6">6 Wks</option><option value="7">7 Wks</option><option value="8">8 Wks</option><option value="9" selected>9 Wks</option><option value="10">10 Wks</option><option value="11">11 Wks</option><option value="12">12 Wks</option><option value="13">13 Wks</option><option value="14">14 Wks</option><option value="15">15 Wks</option><option value="16">16 Wks</option><option value="17">17 Wks</option><option value="18">18 Wks</option><option value="19">19 Wks</option><option value="20">20 Wks</option><option value="21">21 Wks</option><option value="22">22 Wks</option><option value="23">23 Wks</option><option value="24">24 Wks</option>
-</select>
-<button type="button" onclick="stepHealthHorizon(1)" title="Show more periods" aria-label="Show more Health periods" class="px-2 py-1 hover:bg-slate-100 text-slate-600 font-bold transition">+</button>
-</div>
-</div>
 </div>
 <div id="healthKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4"></div>
 <div id="healthMountTasks"></div>
@@ -6714,9 +6700,9 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <p class="text-xs text-slate-500">Tap any bar to inspect exact period load &amp; capacity</p>
 </div>
 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-semibold text-slate-500">
-<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600" aria-hidden="true"></span>Current</span>
+<span class="inline-flex items-center gap-1"><span id="healthLegendNowDot" class="w-2 h-2 rounded-full pp-hc-leg-now" aria-hidden="true"></span>Now</span>
 <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-500" aria-hidden="true"></span>Committed</span>
-<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-400 border border-dashed border-violet-600" aria-hidden="true"></span>Pipeline</span>
+<span class="inline-flex items-center gap-1"><span id="healthLegendPipeDot" class="w-2 h-2 rounded-full pp-hc-leg-pipe" aria-hidden="true"></span>Pipeline</span>
 <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true"></span>Over</span>
 <span class="inline-flex items-center gap-1"><span class="w-3.5 border-t-2 border-dashed border-slate-800 dark:border-slate-200" aria-hidden="true"></span>Cap</span>
 </div>
@@ -6727,7 +6713,7 @@ class="hidden pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-s
 <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-3">
 <div>
 <h2 class="text-sm font-bold text-slate-900">Department Health (Avg &amp; Peak)</h2>
-<p class="text-xs text-slate-500">Across visible roadmap periods</p>
+<p class="text-xs text-slate-500">Across selected Health periods</p>
 </div>
 <div id="deptHealthList" class="space-y-3"></div>
 </div>
@@ -7621,7 +7607,7 @@ yellowFte: 1.0,
 redFte: 2.5,
 style: 'glass', 
 };
-const PULSEPLAN_BUILD_ID = '2026-12-22-v10.3';
+const PULSEPLAN_BUILD_ID = '2026-12-28-v10.4';
 const ppHooks = (typeof globalThis !== 'undefined' && globalThis.ppHooks) ? globalThis.ppHooks : (() => {
 const _listeners = Object.create(null);
 const bus = {
@@ -8429,6 +8415,7 @@ darkMode: false,
 presentMode: false,
 weeklyFacilitatorMode: false,
 weeklyOpsFocusMode: false,
+weeklyOpsAlignMode: true,
 meetingPreset: '', 
 compactRowLabels: true, 
 noteSize: 'md', 
@@ -8443,7 +8430,8 @@ horizon: 4,
 startMonth: getCurrentMonthKey(),
 startWeek: getCurrentWeekKey(),
 healthTimeUnit: 'week',
-healthHorizon: 9,
+healthHorizon: 7,
+healthHorizonCustom: false,
 healthStartWeek: '',
 healthStartMonth: '',
 filterDept: 'all',
@@ -8463,6 +8451,7 @@ milestonesSourceFilter: 'all',
 departmentsSearch: '',
 peopleSearch: '',
 peopleRoleFilter: 'all',
+peopleDeptFilter: 'all',
 changeLogTypeFilter: 'all',
 changeLogGrouped: true,
 changeLogExpandedAll: false,
@@ -8536,10 +8525,10 @@ function getHealthTimeUnit() {
 return ui.healthTimeUnit === 'month' ? 'month' : 'week';
 }
 function getHealthHorizon() {
-return Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+return Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 7)));
 }
 function getCenteredStartPeriod(unit, count) {
-const n = Math.max(1, Math.min(24, Math.round(Number(count) || 9)));
+const n = Math.max(1, Math.min(24, Math.round(Number(count) || 7)));
 const half = Math.floor((n - 1) / 2);
 if (unit === 'month') return addMonthsToMonthKey(getCurrentMonthKey(), -half);
 return addWeeksToWeekKey(getCurrentWeekKey(), -half);
@@ -8570,10 +8559,36 @@ border: '#6366f1',
 text: '#4338ca',
 };
 }
+function getOppositeWorkspaceAccentPalette() {
+const cur = getWorkspaceAccentPalette();
+if (cur.name === 'teal') {
+return {
+name: 'indigo',
+primary: '#4f46e5',
+primaryDark: '#4338ca',
+primaryLight: '#6366f1',
+rgb: [79, 70, 229],
+softBg: 'rgba(79, 70, 229, 0.12)',
+border: '#6366f1',
+text: '#4338ca',
+};
+}
+return {
+name: 'teal',
+primary: '#0d9488',
+primaryDark: '#0f766e',
+primaryLight: '#14b8a6',
+rgb: [13, 148, 136],
+softBg: 'rgba(13, 148, 136, 0.14)',
+border: '#14b8a6',
+text: '#0f766e',
+};
+}
 globalThis.getHealthTimeUnit = getHealthTimeUnit;
 globalThis.getHealthHorizon = getHealthHorizon;
 globalThis.getCenteredStartPeriod = getCenteredStartPeriod;
 globalThis.getWorkspaceAccentPalette = getWorkspaceAccentPalette;
+globalThis.getOppositeWorkspaceAccentPalette = getOppositeWorkspaceAccentPalette;
 function isOverviewHorizon(count = getActiveHorizon()) {
 return Number(count) > 6;
 }
@@ -10281,7 +10296,7 @@ function getHealthVisiblePeriods() {
 const unit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
 const count = typeof getHealthHorizon === 'function'
 ? getHealthHorizon()
-: Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+: Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 7)));
 let start = unit === 'month' ? ui.healthStartMonth : ui.healthStartWeek;
 if (!start) {
 start = typeof getCenteredStartPeriod === 'function'
@@ -10793,32 +10808,8 @@ horSel.innerHTML = VALID_HORIZONS
 .join('');
 horSel.value = String(activeHorizon);
 }
-const hUnit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
-const hHor = typeof getHealthHorizon === 'function' ? getHealthHorizon() : Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
-const hWkBtn = document.getElementById('health-time-week');
-const hMoBtn = document.getElementById('health-time-month');
-if (hWkBtn) {
-const active = hUnit === 'week';
-hWkBtn.setAttribute('aria-pressed', String(active));
-hWkBtn.className = active
-? 'pp-health-tf-btn is-active px-2 py-1 rounded-md text-[11px] font-bold transition'
-: 'pp-health-tf-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
-}
-if (hMoBtn) {
-const active = hUnit === 'month';
-hMoBtn.setAttribute('aria-pressed', String(active));
-hMoBtn.className = active
-? 'pp-health-tf-btn is-active px-2 py-1 rounded-md text-[11px] font-bold transition'
-: 'pp-health-tf-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
-}
-const hHorSel = document.getElementById('healthHorizonSelect');
-if (hHorSel) {
-const huS = hUnit === 'month' ? 'Mo' : 'Wk';
-const huP = hUnit === 'month' ? 'Mos' : 'Wks';
-hHorSel.innerHTML = VALID_HORIZONS
-.map(n => `<option value="${n}" ${n === hHor ? 'selected' : ''}>${n} ${n === 1 ? huS : huP}</option>`)
-.join('');
-hHorSel.value = String(hHor);
+if (typeof globalThis.ppRenderHealthControlBar === 'function' && ui.activeTab === 'health') {
+globalThis.ppRenderHealthControlBar();
 }
 const stepBackBtn = document.getElementById('btnStepIntervalBack');
 const stepFwdBtn = document.getElementById('btnStepIntervalFwd');
@@ -11961,18 +11952,12 @@ const hdr = formatPeriodHeader(periodKey, ui.timeUnit);
 const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
 const nextHdr = formatPeriodHeader(nextPk, ui.timeUnit);
 const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12);
-const isWeeklyOpsOrFac = Boolean(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode);
-const deleteEntireBtnHtml = isWeeklyOpsOrFac && !ui.presentMode
+const deleteEntireBtnHtml = !ui.presentMode
 ? `<button type="button" data-pp-mob-del-proj-alloc="1" onclick="document.getElementById('mobileCardActionSheet').close(); ppDeleteWholeProjectAllocation('${deptId}', '${projId}', '${periodKey}');"
 class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
             Delete Entire Allocation (FTE, notes &amp; tasks)
 </button>`
-: (alloc.hasData
-? `<button type="button" onclick="mobileRemoveAllocation('${deptId}', '${projId}', '${periodKey}')"
-class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
-                Remove Allocation
-</button>`
-: '');
+: '';
 body.innerHTML = `
 <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
 <div class="flex items-start justify-between gap-2">
@@ -12786,7 +12771,7 @@ const avgPct = sumC > 0 ? Math.round((sumA / sumC) * 100) : 0;
 const badgeCls = avgPct > overT ? 'bg-rose-100 text-rose-700' : avgPct >= warnT ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
 const avgBarColor = avgPct > overT ? 'bg-rose-500' : avgPct >= warnT ? 'bg-amber-500' : 'bg-emerald-500';
 const peakTextCls = peakPct > overT ? 'text-rose-600 font-bold' : peakPct >= warnT ? 'text-amber-700 font-bold' : 'text-slate-600 font-semibold';
-const isWeeklyPairAlign = Boolean(isWeeklyFocusLocked && periods.length === 2 && !isOverview);
+const isWeeklyPairAlign = Boolean(isWeeklyFocusLocked && ui.weeklyOpsAlignMode !== false && periods.length === 2 && !isOverview);
 const pairLwPk = isWeeklyPairAlign ? periods[0] : null;
 const pairTwPk = isWeeklyPairAlign ? periods[1] : null;
 const pairedCellDataByProj = isWeeklyPairAlign ? new Map() : null;
@@ -12882,6 +12867,11 @@ onclick="openCellDetailModal('${row.id}', '${pk}')">
 <div class="h-full ${barColor} rounded-full" style="width: ${Math.min(100, pct)}%"></div>
 </div>
 <div class="space-y-0.5">${ovChips}</div>
+                  ${!isPresent ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+<button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
+title="Quick-allocate a project inline without opening the Allocate modal"
+class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
+</div>` : ''}
 </td>`;
 }
 const pills = rowPairedProjs.map(p => {
@@ -12901,7 +12891,7 @@ return `<div class="pp-wops-pair-placeholder"${pairProjAttr} onclick="event.stop
 </div>`;
 }
 return `<div class="pp-wops-pair-placeholder is-prev-empty"${pairProjAttr} onclick="event.stopPropagation()">
-<span class="min-w-0 truncate">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} &middot; <span class="font-normal">New this week</span></span>
+<span class="min-w-0 truncate">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} &middot; <span class="font-normal">Not present</span></span>
 </div>`;
 }
 }
@@ -12939,14 +12929,15 @@ const spotVisCls = spotlightId === p.id
 : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100';
 const spotSizeCls = isWideCols ? 'w-5 h-5 text-xs' : 'w-4 h-4 text-[10px]';
 const trashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-const delProjBtn = (isWeeklyFocusLocked && !isPresent)
+const canDelProjAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+const delProjBtn = canDelProjAlloc
 ? (useColorFill
 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
 class="${spotSizeCls} rounded font-bold flex items-center justify-center opacity-80 hover:opacity-100 hover:bg-rose-600 hover:text-white transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${trashSvg}</button>`
 : `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
 class="${spotSizeCls} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${trashSvg}</button>`)
 : '';
-const delProjBtnAdmin = (isWeeklyFocusLocked && !isPresent)
+const delProjBtnAdmin = canDelProjAlloc
 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
 class="${spotSizeCls} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${trashSvg}</button>`
 : '';
@@ -13139,9 +13130,7 @@ class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md transition ${cm
 <div class="w-full ${s.barH} rounded-full bg-slate-200/80 overflow-hidden" aria-hidden="true">
 <div class="h-full ${barColor} rounded-full transition-all" style="width: ${Math.min(100, pct)}%"></div>
 </div>`;
-const addBtnVisCls = pills
-? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
-: 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
+const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
 const addBtnHtml = !isPresent
 ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
 <div class="flex items-center gap-1 ${addBtnVisCls} transition">
@@ -13549,6 +13538,11 @@ onclick="openCellDetailModal('${row.id}', '${pk}')">
 </span>
 </div>
 <div class="space-y-0.5">${ovDeptChips}</div>
+                  ${!isPresent ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+<button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
+title="${isAdminProjRow ? 'Quick-log a note or task inline' : 'Quick-assign a department inline without opening the Allocate modal'}"
+class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
+</div>` : ''}
 </td>`;
 }
 const isAdminProjRow = isNonFteProject(row);
@@ -13572,14 +13566,15 @@ const tasksHtml = typeof ppRenderInlineCellTasksHtml === 'function'
 const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
 const projTrashSize = isWideCols ? 'w-5 h-5' : 'w-4 h-4';
 const projTrashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-const delProjAxisBtn = (isWeeklyFocusLocked && !isPresent)
+const canDelProjAxisAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+const delProjAxisBtn = canDelProjAxisAlloc
 ? (useColorFill
 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
 class="${projTrashSize} rounded font-bold flex items-center justify-center opacity-80 hover:opacity-100 hover:bg-rose-600 hover:text-white transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${projTrashSvg}</button>`
 : `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
 class="${projTrashSize} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${projTrashSvg}</button>`)
 : '';
-const delProjAxisBtnAdmin = (isWeeklyFocusLocked && !isPresent)
+const delProjAxisBtnAdmin = canDelProjAxisAlloc
 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
 class="${projTrashSize} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${projTrashSvg}</button>`
 : '';
@@ -13743,9 +13738,7 @@ class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md transition ${cm
 : `<span class="text-slate-800 font-bold tabular-nums">${totStr}</span>`}
 </div>
 </div>`;
-const addBtnVisCls = (pills || msHtml)
-? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
-: 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
+const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
 const addBtnHtml = !isPresent
 ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
 <div class="flex items-center gap-1 ${addBtnVisCls} transition">
@@ -13965,7 +13958,7 @@ wrapper.innerHTML = `
 wrapper.scrollLeft = keepScroll ? prevScrollLeft : 0;
 if (typeof requestAnimationFrame === 'function') {
 requestAnimationFrame(syncMatrixFloatingHeader);
-if (ui.axis === 'department' && isWeeklyFocusLocked && periods.length === 2 && !isOverview && typeof ppSyncWeeklyOpsPairAlignment === 'function') {
+if (ui.axis === 'department' && isWeeklyFocusLocked && ui.weeklyOpsAlignMode !== false && periods.length === 2 && !isOverview && typeof ppSyncWeeklyOpsPairAlignment === 'function') {
 requestAnimationFrame(ppSyncWeeklyOpsPairAlignment);
 }
 }
@@ -14403,8 +14396,16 @@ allocRows.sort((a, b) => (a.allocated ? 1 : 0) - (b.allocated ? 1 : 0));
 const presets = getQuickAllocPresets();
 const defaultVal = presets[1] ?? presets[0];
 const { step } = getManpowerStep(ui.manpowerUnit);
+const slotRect = typeof slot.getBoundingClientRect === 'function' ? slot.getBoundingClientRect() : null;
+const isCompactSlot = (typeof slot.getAttribute === 'function' && slot.getAttribute('data-pp-quick-alloc-compact') === '1')
+|| Boolean(slotRect && slotRect.width > 0 && slotRect.width < 175);
+const popAlignCls = (slotRect && typeof window !== 'undefined' && window.innerWidth && (slotRect.left + 235 > window.innerWidth))
+? 'right-0'
+: 'left-0';
 const box = document.createElement('div');
-box.className = 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
+box.className = isCompactSlot
+? `pp-quick-alloc-box absolute top-full ${popAlignCls} mt-1 z-40 w-[225px] min-w-[215px] p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-xl space-y-1.5 text-[11px]`
+: 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
 box.setAttribute('onclick', 'event.stopPropagation()');
 box.setAttribute('onmousedown', 'event.stopPropagation()');
 if (prevPills.length) {
@@ -14627,7 +14628,7 @@ twEl.style.minHeight = `${maxCardH}px`;
 if (!_ppWopsResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
 _ppWopsResizeBound = true;
 window.addEventListener('resize', () => {
-if (typeof ui !== 'undefined' && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && typeof requestAnimationFrame === 'function') {
+if (typeof ui !== 'undefined' && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && ui.weeklyOpsAlignMode !== false && typeof requestAnimationFrame === 'function') {
 requestAnimationFrame(ppSyncWeeklyOpsPairAlignment);
 }
 });
@@ -14687,8 +14688,11 @@ const warnT = db.settings.warnThreshold || 85;
 const statusTxt = s.pct > overT ? 'Overallocated' : s.pct >= warnT ? 'High Load' : 'Healthy';
 const statusCls = s.pct > overT ? 'text-rose-600' : s.pct >= warnT ? 'text-amber-700' : 'text-emerald-700';
 readout.classList.remove('hidden');
+const oppAccent = typeof getOppositeWorkspaceAccentPalette === 'function'
+? getOppositeWorkspaceAccentPalette()
+: { primaryDark: '#0f766e', primaryLight: '#14b8a6' };
 const pipeNote = s.tentativeDisp > 0.005
-? ` <span class="text-violet-700 font-semibold">(Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)})</span>`
+? ` <span class="font-semibold" style="color:${ui.darkMode ? oppAccent.primaryLight : oppAccent.primaryDark}">(Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)})</span>`
 : '';
 readout.innerHTML = `
 <span class="min-w-0 break-words"><strong>${escapeHtml(s.label)}</strong>: Allocated ${formatValue(s.allocDisp)} / Cap ${formatValue(s.capDisp)}${pipeNote}</span>
@@ -14759,7 +14763,19 @@ const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisible
 const curPeriodKey = healthUnit === 'month' ? getCurrentMonthKey() : getCurrentWeekKey();
 const accent = typeof getWorkspaceAccentPalette === 'function'
 ? getWorkspaceAccentPalette()
-: { primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] };
+: { name: 'indigo', primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] };
+const oppAccent = typeof getOppositeWorkspaceAccentPalette === 'function'
+? getOppositeWorkspaceAccentPalette()
+: (accent.name === 'teal'
+? { name: 'indigo', primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] }
+: { name: 'teal', primary: '#0d9488', primaryLight: '#14b8a6', primaryDark: '#0f766e', rgb: [13, 148, 136] });
+const legNowEl = document.getElementById('healthLegendNowDot');
+if (legNowEl && legNowEl.style) legNowEl.style.backgroundColor = accent.primary;
+const legPipeEl = document.getElementById('healthLegendPipeDot');
+if (legPipeEl && legPipeEl.style) {
+legPipeEl.style.backgroundColor = oppAccent.primaryLight;
+legPipeEl.style.borderColor = oppAccent.primaryDark;
+}
 const warnT = db.settings.warnThreshold || 85;
 const overT = db.settings.overThreshold || 100;
 const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
@@ -14908,8 +14924,8 @@ const hCapPct = pctOfMax(s.capDisp);
 const commIsRed = commOver || (isOver && hTentPct < 0.3);
 const fillComm = commIsRed ? '#f43f5e' : (isCur ? accent.primary : nonCurCommFill);
 const commRing = (isCur && commIsRed) ? `box-shadow:0 0 0 2px ${accent.primary};` : '';
-const fillTent = isOver ? '#fb7185' : '#a78bfa';
-const tentBorder = isOver ? '#e11d48' : '#7c3aed';
+const fillTent = isOver ? '#fb7185' : oppAccent.primaryLight;
+const tentBorder = isOver ? '#e11d48' : oppAccent.primaryDark;
 const isSel = Number(ui.selectedChartPeriodIdx) === idx;
 const cxPct = ((idx + 0.5) / stats.length) * 100;
 capPts.push(`${(cxPct * 10).toFixed(1)},${(100 - hCapPct).toFixed(2)}`);
@@ -24964,7 +24980,7 @@ const installed = typeof isPwaInstalled === 'function' ? isPwaInstalled() : fals
 const canNativeInstall = Boolean(deferredPwaPrompt) && !installed;
 const checkedAttr = (isAutoFirstRun || ui.welcomeSeen) ? 'checked' : '';
 const hasFs = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
-const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.3-secure';
+const verBadge = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.4-secure';
 showModal(`
 <div class="p-4 sm:p-6 space-y-4 text-xs">
 <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" aria-hidden="true"></div>
@@ -25762,6 +25778,7 @@ if (next !== cur) setHorizon(next);
 function _refreshHealthView() {
 if (typeof renderControls === 'function') renderControls();
 if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+if (typeof globalThis.ppRenderHealthControlBar === 'function') globalThis.ppRenderHealthControlBar();
 if (typeof globalThis.ppRenderHealthPareto === 'function') globalThis.ppRenderHealthPareto();
 if (typeof globalThis.ppRenderHealthBurnBudgetFrame === 'function') globalThis.ppRenderHealthBurnBudgetFrame();
 if (typeof globalThis.ppRenderHealthTasksCard === 'function') globalThis.ppRenderHealthTasksCard();
@@ -25777,8 +25794,9 @@ persistUIPrefs();
 _refreshHealthView();
 }
 function setHealthHorizon(val) {
-const next = Math.max(1, Math.min(24, Math.round(Number(val) || 9)));
+const next = Math.max(1, Math.min(24, Math.round(Number(val) || 7)));
 ui.healthHorizon = next;
+ui.healthHorizonCustom = true;
 const unit = getHealthTimeUnit();
 if (unit === 'month') ui.healthStartMonth = getCenteredStartPeriod('month', next);
 else ui.healthStartWeek = getCenteredStartPeriod('week', next);
@@ -25820,12 +25838,24 @@ persistUIPrefs();
 triggerHaptic(6);
 _refreshHealthView();
 }
+function resetHealthPeriodToDefault() {
+ui.healthTimeUnit = 'week';
+ui.healthHorizon = 7;
+ui.healthHorizonCustom = false;
+ui.healthStartWeek = '';
+ui.healthStartMonth = '';
+ui.selectedChartPeriodIdx = -1;
+persistUIPrefs();
+triggerHaptic(6);
+_refreshHealthView();
+}
 globalThis.setHealthTimeUnit = setHealthTimeUnit;
 globalThis.setHealthHorizon = setHealthHorizon;
 globalThis.stepHealthHorizon = stepHealthHorizon;
 globalThis.shiftHealthStartPeriod = shiftHealthStartPeriod;
 globalThis.shiftHealthStartByInterval = shiftHealthStartByInterval;
 globalThis.centerHealthPeriodOnToday = centerHealthPeriodOnToday;
+globalThis.resetHealthPeriodToDefault = resetHealthPeriodToDefault;
 function shiftStartPeriod(delta) {
 if (ui.timeUnit === 'month') ui.startMonth = addMonthsToMonthKey(ui.startMonth, delta);
 else ui.startWeek = addWeeksToWeekKey(ui.startWeek, delta);
@@ -26369,6 +26399,15 @@ if (parsedUI.compactRowLabels === undefined) ui.compactRowLabels = true;
 if (parsedUI.cellColorMode === undefined) ui.cellColorMode = 'fill';
 if (parsedUI.horizon === undefined) ui.horizon = 4;
 else ui.horizon = getActiveHorizon();
+if (parsedUI.weeklyOpsAlignMode === undefined) ui.weeklyOpsAlignMode = true;
+if (parsedUI.peopleDeptFilter === undefined) ui.peopleDeptFilter = 'all';
+if (ui.healthTimeUnit !== 'week' && ui.healthTimeUnit !== 'month') ui.healthTimeUnit = 'week';
+if (!parsedUI.healthHorizonCustom) {
+ui.healthHorizon = 7;
+ui.healthHorizonCustom = false;
+} else {
+ui.healthHorizon = getHealthHorizon();
+}
 ui.presentMode = false;
 ui.weeklyFacilitatorMode = false;
 ui.weeklyOpsFocusMode = false;
@@ -26638,7 +26677,7 @@ badge: 'Basics',
 keywords: 'getting started demo live database fte days hours weekly pro rata 5-tab roadmap projects health setup data sync visual guide',
 bodyHtml: `
 <p class="text-slate-600 leading-relaxed">
-<strong>PulsePlanSecure v10.3</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
+<strong>PulsePlanSecure v10.4</strong> is a self-contained, offline-first engineering portfolio, capacity, schedule, and financial command centre.
             All data lives locally in your browser or inside AES-256-GCM encrypted <code class="px-1 py-0.5 rounded bg-slate-100 font-mono">.json</code> files synced via OneDrive, Google Drive Desktop, SharePoint, or a company network folder.
 </p>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -26664,15 +26703,15 @@ bodyHtml: `
 id: 'roadmap',
 title: 'Unified Roadmap Matrix & Weekly Ops',
 badge: 'Roadmap',
-keywords: 'roadmap matrix department project weeks months fte color accent fill 3-level glass solid transparent drag drop copy period range comments capacity override bottleneck owner tasks say-do triage weekly ops quick alloc inline note block drop rolled note auto bullets',
+keywords: 'roadmap matrix department project weeks months fte color accent fill 3-level glass solid transparent drag drop copy period range comments capacity override bottleneck owner tasks say-do triage weekly ops quick alloc inline note block drop rolled note auto bullets remove task align toggle default department overview',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
 <div class="font-bold text-slate-900">Clean Meeting-Ready Canvas with Weekly Ops &amp; Facilitate Modes</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
 <li>&bull; <strong>Grouping, Timeline &amp; Sorting:</strong> Switch rows between <strong>By Dept</strong> (capacity vs. load), <strong>By Project</strong> (effort across teams with <strong>&#9888; Over</strong> badges), and <strong>Timeline</strong> (Executive Gantt bars with effort intensity &amp; milestone diamonds).</li>
-<li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Switch into a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners. Exiting Weekly Ops or Facilitate preserves your currently displayed weeks/months.</li>
-<li>&bull; <strong>Inline Task Pillboxes, Click-to-Edit &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), and <strong>Drop / Restore</strong> pills. In Roadmap, Weekly Ops, and Facilitate, click any task text or note directly to edit inline (only the checkbox marks a task done). Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
+<li>&bull; <strong>Weekly Ops Mode (<code class="px-1 rounded bg-white font-mono">W</code>) &amp; Facilitator Focus:</strong> Entering Weekly Ops automatically filters to your department by default (restoring your prior department filter on exit; explicit <em>All Departments</em> users stay unfiltered). Work in a streamlined 2-week standup layout with <strong>Say-Do</strong> completion pills, toggleable <strong>Last Week &harr; This Week</strong> task alignment (showing a numerical/alphabetical sort-order notice and <em>Not present</em> / <em>Not scheduled this week</em> placeholders), compact <strong>Carry-Over &amp; Blocker Triage</strong> (Done / Keep / Defer / Drop / Unblock), <strong>Copy Weekly Minutes</strong>, and Admin <strong>Facilitator Quick Capture</strong> supporting both <strong>Task</strong> (with <strong>Blocked</strong> toggle) and <strong>Note</strong> capture with People Directory <code class="px-1 rounded bg-white font-mono">[CODE]</code> owners. Exiting Weekly Ops or Facilitate resets the active pillbox cleanly while preserving your displayed weeks/months.</li>
+<li>&bull; <strong>Inline Task Pillboxes, Remove, Click-to-Edit &amp; + Note:</strong> Every task card shows interactive <strong>Owner</strong> (<code class="px-1 rounded bg-white font-mono">[CODE] @Owner</code> / <code class="px-1 rounded bg-white font-mono">+ Owner</code>), <strong>Block / Blocked</strong> (+ clickable inline <em>Blocker note</em>), clickable <em>Rolled note</em> (<code class="px-1 rounded bg-white font-mono">&#8627; Add rolled note...</code>), <strong>Drop / Restore</strong>, and a confirmation-guarded <strong>Remove</strong> pillbox across Roadmap, Weekly Ops, and Facilitate. Click any task text or note directly to edit inline (only the checkbox marks a task done). Click <strong>+ Note</strong> beside <strong>+ Task</strong> to edit cell notes directly inside any card with live <code class="px-1 rounded bg-white font-mono">- </code> automatic bullet lists while typing.</li>
 <li>&bull; <strong>Time Scale, Standard vs. Overview &amp; Interval Jump:</strong> Switch between <strong>Months</strong> and <strong>Weeks</strong> (1&ndash;6 editable columns, or 12/18/24 Overview). Step with <code class="px-1 rounded bg-white font-mono">&larr;/&rarr;</code> or jump by interval with <code class="px-1 rounded bg-white font-mono">Shift+&larr;/&rarr;</code>.</li>
 <li>&bull; <strong>Row Labels &amp; Size:</strong> Inside <strong>Filters &amp; Display</strong>, toggle <strong>Vertical</strong> (62 px compact spine) vs. <strong>Detailed</strong> (248 px panel with Peak %, Manager/Owner, Budget bars &amp; Milestones), and set <strong>Notes &amp; Tasks</strong> size (<strong>Norm / Large / XL</strong>).</li>
 </ul>
@@ -26680,7 +26719,7 @@ bodyHtml: `
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
 <div class="font-bold text-slate-900">Fast Inline Editing, Quick Allocate &amp; 3-Level Glass vs. Solid Finish</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
-<li>&bull; <strong>+ Quick Alloc Pillboxes, Inline Edit &amp; Hover Steppers:</strong> Click <strong>+ Quick Alloc</strong> (beside <strong>+ Add</strong>) on any cell or mobile card to allocate in one click using <strong>Copy prev</strong> pills, project/dept dropdowns, preset effort pills, or Admin quick notes&mdash;without opening the Allocate modal. Click any value (including all <code class="px-1 rounded bg-white font-mono">0 FTE</code> non-Admin cards across note-only, tasks-only, and mobile views) to edit effort inline or tap <strong>+</strong> to step, navigate with <strong>Arrow Keys + Enter/F2</strong>, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
+<li>&bull; <strong>Always-Visible + Quick Alloc Pillboxes, Inline Edit &amp; Hover Steppers:</strong> <strong>+ Quick Alloc</strong> (beside <strong>+ Add</strong>) stays visible on both empty and populated cells across standard Roadmap, Weekly Ops, Facilitate, mobile cards, and 7&ndash;24 period Overview views (opening as a floating compact popover in narrow columns). Use <strong>Copy prev</strong> pills, project/dept dropdowns, preset effort pills, or Admin quick notes&mdash;without opening the Allocate modal. Click any value (including all <code class="px-1 rounded bg-white font-mono">0 FTE</code> non-Admin cards across note-only, tasks-only, and mobile views) to edit effort inline or tap <strong>+</strong> to step, navigate with <strong>Arrow Keys + Enter/F2</strong>, or hover cards for <strong>&minus; / +</strong> stepping, <strong>&rarr;</strong> extend, and <strong>&#9678;</strong> Spotlight.</li>
 <li>&bull; <strong>One-Click Bottleneck Resolver:</strong> Click <strong>Fix</strong> on any overallocated cell to trim (honouring custom over-thresholds, rounding safely down, and preserving zero weeks in uneven months), defer +1 period, or add a temporary contractor buffer (1-click Undoable).</li>
 <li>&bull; <strong>4 Card Colour Schemes (incl. Glass vs. Solid 3-Level):</strong> Choose <strong>Accent</strong>, <strong>Fill</strong>, <strong>By FTE</strong> (6-tier heat scale), or <strong>3-Level</strong> (Green / Yellow / Red demand tiers). Open <strong>&#9881; Tune</strong> to configure thresholds and switch between the modern semi-transparent <strong>Glass</strong> finish and the high-opacity <strong>Solid</strong> finish.</li>
 </ul>
@@ -26691,13 +26730,13 @@ bodyHtml: `
 id: 'projects',
 title: 'Projects Hub: Portfolio, Milestones, PBS & Gantt',
 badge: 'Projects',
-keywords: 'projects portfolio milestones dependencies critical path pbs product breakdown structure swap pareto gantt cpm predecessors fs ss ff sf expand collapse multi-select xml ms project pdf bar labels',
+keywords: 'projects portfolio milestones dependencies critical path pbs product breakdown structure swap pareto gantt cpm predecessors fs ss ff sf expand collapse multi-select xml ms project pdf bar labels detach window second screen multi-window',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
 <div class="font-bold text-slate-900">Projects &rarr; Portfolio &amp; Milestones</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
-<li>&bull; <strong>Unified Portfolio Grid &amp; Gantt-Driven MSP Lock:</strong> Manage Committed (FTE), Tentative/Pipeline, and Admin (Non-FTE) projects, search and filter by status/archived, multi-select rows for bulk Delete or Archive, Shift full project timelines (<code class="px-1 rounded bg-white font-mono">&#8644; Shift</code>), clone projects, or launch <strong>PBS</strong>, <strong>Gantt</strong>, and <strong>MSP</strong>. When a project has local Gantt tasks, <strong>MSP</strong> automatically disables (explaining on hover that the local Gantt is now the driver) and re-enables if all Gantt tasks are removed.</li>
+<li>&bull; <strong>Unified Portfolio Grid &amp; Gantt-Driven MSP Lock:</strong> Manage Committed (FTE), Tentative/Pipeline, and Admin (Non-FTE) projects, search and filter by status/archived, multi-select rows for bulk Delete or Archive, Shift full project timelines (<code class="px-1 rounded bg-white font-mono">&#8644; Shift</code>), clone projects, or launch <strong>PBS</strong>, <strong>Gantt</strong>, and <strong>MSP</strong>. Gantt task count pillboxes guard against lock poisoning and Demo leaks while scanning renamed/case-insensitive files accurately. When a project has local Gantt tasks, <strong>MSP</strong> automatically disables (explaining on hover that the local Gantt is now the driver) and re-enables if all Gantt tasks are removed.</li>
 <li>&bull; <strong>Milestones Search, Filters, Source Badges &amp; Bulk Updates:</strong> Search and filter Milestones by Project, Department, Drift (Slipped/On Plan/Early), Source (<strong>Gantt / MSP / Manual</strong>), and Status; jump directly via <strong>Open Gantt</strong>; multi-select rows for bulk <strong>Status Change</strong>, <strong>Shift Weeks</strong>, or Delete; run one-click <strong>Cascade Dates</strong>; and export <code class="px-1 rounded bg-white font-mono">.ics</code> calendar events.</li>
 </ul>
 </div>
@@ -26705,13 +26744,14 @@ bodyHtml: `
 <div class="font-bold text-indigo-950">Per-Project Gantt Schedule (CPM, Baselines &amp; Vector PDF)</div>
 <ul class="space-y-1 text-slate-700 leading-relaxed">
 <li>&bull; <strong>WBS Hierarchy, Predecessor Logic &amp; Manual Critical Override:</strong> Build phases and leaf tasks with Expand/Collapse summary folders, multi-select checkboxes for bulk task deletion, <code class="px-1 rounded bg-white font-mono">FS / SS / FF / SF</code> links + lag days, automatic cycle detection naming exact conflicting tasks, live CPM <strong>Critical Path</strong> highlighting, a manual <strong>Crit</strong> checkbox column overriding CPM (rolling up to summaries), and live computed end previews inside Task Details as you adjust duration.</li>
+<li>&bull; <strong>Multi-Window Detachment (Second Screen Support):</strong> Click <strong>Detach</strong> on any <strong>Gantt</strong> or <strong>PBS</strong> dialog to pop it out into its own standalone browser window&mdash;work on multiple Gantt and PBS windows side by side across two screens with live theme sync, one-click dock-back, and automatic cleanup on close/lock.</li>
 <li>&bull; <strong>Company Holidays, Baselines, Master Gantt &amp; Sync:</strong> Sync Company Holidays defined in <strong>Setup</strong> straight into project calendars, capture Schedule Baselines to inspect task/project variance slips, sync Gantt milestones bidirectionally with Roadmap milestones, and open the read-only <strong>Automatic Master Gantt</strong> (built live from all available project Gantts) from Projects, Health, any Gantt header, or <code class="px-1 rounded bg-white font-mono">Ctrl+K</code>.</li>
 <li>&bull; <strong>Independent Link XML (Live Read-Only) &amp; Import MS Project:</strong> Use <strong>Import MS Project</strong> for one-time <code class="px-1 rounded bg-white font-mono">.xml</code> schedule import/export, or click the separate <strong>Link XML</strong> button to connect an external MS Project <code class="px-1 rounded bg-white font-mono">.xml</code> source for automatic updates (live polling in desktop Chrome/Edge; one-click <strong>Reload XML</strong> in other browsers). Linked XML Gantts stay read-only until you click <strong>Unlink XML</strong>. Run <strong>Loading Check</strong> to detect Gantt weeks with <code class="px-1 rounded bg-white font-mono">0 FTE</code> on the Roadmap, export multi-page Vector PDFs showing both the WBS table and chart with task names rendered inside/beside bars, and store encrypted <code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code> sidecars in a linked Gantt folder.</li>
 </ul>
 </div>
 <div class="p-3 rounded-xl bg-teal-50/60 border border-teal-200 space-y-1.5">
 <div class="font-bold text-teal-950">Product Breakdown Structure (PBS) &amp; SWaP-C Rollups</div>
-<p class="text-slate-700 leading-relaxed">Open <strong>PBS</strong> on any project to manage multi-level deliverable trees with Expand/Restore fullscreen editing, maturity gates, non-double-counting Mass/Power/Unit Cost rollups, lead-time vs. milestone risk warnings, 80/20 Pareto charts, customizable 27-field PDF reports, SVG diagrams, and encrypted <code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code> folder sync.</p>
+<p class="text-slate-700 leading-relaxed">Open <strong>PBS</strong> on any project to manage multi-level deliverable trees with Expand/Restore fullscreen or <strong>Detach</strong> multi-window editing, maturity gates, non-double-counting Mass/Power/Unit Cost rollups, lead-time vs. milestone risk warnings, 80/20 Pareto charts, customizable 27-field PDF reports, SVG diagrams, and encrypted <code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code> folder sync.</p>
 </div>
 </div>`,
 },
@@ -26747,7 +26787,7 @@ bodyHtml: `
 id: 'powertools',
 title: 'Shift Schedule, What-If, Setup & People Directory',
 badge: 'Setup & Tools',
-keywords: 'shift project slip delay holiday shutdown company holidays people directory owners tech leads code manager lead optional pbs module capacity range budget archive completed what-if scenario sandbox clone saved views presets csv excel paste import',
+keywords: 'shift project slip delay holiday shutdown company holidays people directory department owners tech leads code manager lead optional pbs module capacity range budget archive completed what-if scenario sandbox clone saved views presets csv excel paste import',
 bodyHtml: `
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -26760,7 +26800,7 @@ bodyHtml: `
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
 <div class="font-bold text-slate-900">Setup &rarr; Departments, Holidays &amp; People Directory</div>
-<p class="text-slate-600 leading-relaxed">Assign separate Department <strong>Manager</strong> and <strong>Lead</strong> dropdowns populated from the People Directory, configure capacity, day rate, grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, and <strong>Company Holidays</strong> (auto-synced into Gantt calendars), and edit People <strong>Name + Code</strong> (<code class="px-1 rounded bg-white font-mono">[CODE]</code>) inline with automatic rename propagation across Projects, Departments, and Tasks.</p>
+<p class="text-slate-600 leading-relaxed">Assign separate Department <strong>Manager</strong> and <strong>Lead</strong> dropdowns populated from the People Directory, configure capacity, day rate, grouped <strong>Variable Capacity &amp; Holiday/Shutdown %</strong> spans, and <strong>Company Holidays</strong> (auto-synced into Gantt calendars). Each People Directory entry now includes a <strong>Department</strong> field (with directory filtering, sorting, Team Users badges, and automatic user-department resolution for Weekly Ops) alongside inline <strong>Name + Code</strong> (<code class="px-1 rounded bg-white font-mono">[CODE]</code>) rename propagation across Projects, Departments, and Tasks.</p>
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
 <div class="font-bold text-slate-900">Units, Thresholds &amp; Optional Workspace Modules</div>
@@ -26780,12 +26820,13 @@ bodyHtml: `
 id: 'health',
 title: 'Health Tab: Capacity, Delivery, Budget & Baselines',
 badge: 'Health',
-keywords: 'health kpi chart heatmap capacity delivery gantt pbs lead time risk budget pareto cost split baselines audit snapshot comparison diff changelog say-do trend owner breakdown open rolled tasks csv export grouped admin restore',
+keywords: 'health kpi chart heatmap capacity delivery gantt pbs lead time risk budget pareto cost split baselines audit snapshot comparison diff changelog say-do trend owner breakdown open rolled tasks csv export grouped admin restore 7 weeks centered current week now pipeline accent',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-<div class="font-bold text-slate-900">4 Focused Health Sub-Tabs (With Project Filter Sync)</div>
+<div class="font-bold text-slate-900">4 Focused Health Sub-Tabs (Independent 7-Week Default Period Bar)</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
+<li>&bull; <strong>Health-Only Period Selection:</strong> Health &amp; Audit now uses its own period control bar independent of the Roadmap matrix, defaulting to <strong>7 weeks centered on the current week</strong> with <strong>1&ndash;24 period granularity</strong>. Current-week highlights automatically use the active workspace accent colour (Teal or Indigo) across <strong>Organisation Load vs. Variable Capacity</strong>, <strong>Pareto Analysis (80/20 Drivers)</strong>, and the <strong>Department &times; Period Capacity Heatmap</strong>, while <strong>Now</strong> and <strong>Pipeline</strong> use opposite workspace accent colours so they remain clearly distinct.</li>
 <li>&bull; <strong>Capacity &amp; Tasks:</strong> Track Average Utilisation %, Bottleneck Slots, unified crisp HTML/CSS <strong>Organisation Load vs. Variable Capacity</strong> chart (aligned with <strong>Portfolio Master Gantt</strong>, <strong>Open WIP by Owner</strong>, and <strong>8-Week Say-Do Trend</strong>), clickable Heatmap, and the upgraded <strong>Weekly Task Execution Tracker</strong> featuring an <strong>8-Week Say-Do Trend</strong>, <strong>By-Owner</strong> Say-Do/WIP summary, a unified <strong>Open &amp; Rolled Tasks</strong> table (with inline Owner/Block/Rolled Note/Defer/Done actions that stay checked until switching menus), Owner/Status/Search filters, and <strong>CSV export</strong>.</li>
 <li>&bull; <strong>Delivery &amp; Schedule:</strong> Inspect the aligned HTML/CSS <strong>Portfolio Master Gantt</strong> (with <strong>Open Full Master Gantt</strong> shortcut and Vector PDF embed), live <strong>Gantt Schedule Health Rollup</strong>, <strong>Gantt &harr; Roadmap Loading Check</strong>, and <strong>PBS Procurement Lead-Time Risks</strong> with one-click <strong>&rarr; Gantt</strong> procurement task creation.</li>
 <li>&bull; <strong>Budget &amp; Drivers:</strong> Inspect <strong>Burn &amp; Budget Analysis</strong> (Labour + External Consultants + PBS Materials), multi-period consultant attribution, <strong>Spending Split</strong>, and crisp HTML/CSS interactive <strong>80/20 Pareto</strong> charts aligned with the Health dashboard styling.</li>
@@ -26798,21 +26839,22 @@ bodyHtml: `
 id: 'sync',
 title: 'Data & Sync: Encrypted Files, Vaults, RBAC & Exports',
 badge: 'Data & Sync',
-keywords: 'data sync shared file google drive conflict guard overwrite reload backup json csv pdf export offline retention rolling prune rbac finance vault pbs folder gantt folder',
+keywords: 'data sync shared file google drive conflict guard overwrite reload backup json csv pdf export offline retention rolling prune rbac finance vault pbs folder gantt folder workspace folder periodic split shard last login remember',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-<div class="font-bold text-slate-900">Shared Folder Auto-Sync &amp; Pre-Write Conflict Guard</div>
+<div class="font-bold text-slate-900">Shared Folder Auto-Sync, Workspace Coordination &amp; Periodic Read/Write Split</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
 <li>&bull; Link a shared <code class="px-1 rounded bg-white font-mono">.json</code> file in OneDrive, Google Drive Desktop, SharePoint, or a network folder from <strong>Data &amp; Sync</strong>. Edits auto-save with AES-256-GCM encryption and teammate changes auto-reload.</li>
-<li>&bull; <strong>Sync Hub Folders, Encrypted Snapshots &amp; Audit Sidecars:</strong> Optionally connect a dedicated <strong>Finance Vault</strong> (Split-DEK encrypted rates &amp; budgets), <strong>PBS Folder</strong> (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>), <strong>Gantt Folder</strong> (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>), and encrypted full-database <strong>Snapshot v2</strong> (<code class="px-1 rounded bg-white font-mono">.json</code>) / <strong>Audit Log v1</strong> sidecar files under the same session passphrase (with Admin-only restore &amp; Finance-gated financials).</li>
+<li>&bull; <strong>Workspace Folder Coordination:</strong> Opening a database or workspace folder automatically defaults <strong>Gantt</strong> (<code class="px-1 rounded bg-white font-mono">gantt_&lt;CODE&gt;.json</code>), <strong>PBS</strong> (<code class="px-1 rounded bg-white font-mono">pbs_&lt;CODE&gt;.json</code>), <strong>Snapshots / Audit</strong> (<code class="px-1 rounded bg-white font-mono">pulseplan-snapshot-v2</code> / <code class="px-1 rounded bg-white font-mono">pulseplan-auditlog-v1</code>), and <strong>Finance Vault</strong> (Split-DEK encrypted rates &amp; budgets) links to that same folder while preserving any explicit separate links.</li>
+<li>&bull; <strong>Main DB Periodic Read/Write Split:</strong> Keep the main encrypted database compact over multi-year use by splitting older tasks and comments into AES-256-GCM encrypted <strong>Annual, Half-Year, or Quarterly</strong> read/write shard files (<code class="px-1 rounded bg-white font-mono">pulseplan-period-shard</code>). Uses atomic write-first safeguards, transparently auto-loads shards when browsing past periods, rotates keys alongside password changes, and supports one-click merge back into the Main DB.</li>
 <li>&bull; <strong>Pre-Write Conflict Guard:</strong> Before writing, PulsePlanSecure verifies disk timestamps and surfaces a 3-way auto-merge or Sync Conflict dialog if a teammate saved concurrently.</li>
 </ul>
 </div>
 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-<div class="font-bold text-slate-900">Multi-User RBAC, Vector PDF &amp; Retention Hygiene</div>
+<div class="font-bold text-slate-900">Multi-User RBAC, Remembered Sign-In, Vector PDF &amp; Retention Hygiene</div>
 <ul class="space-y-1 text-slate-600 leading-relaxed">
-<li>&bull; <strong>Per-Tab User Access Control:</strong> Provision accounts in <strong>Data &amp; Sync &rarr; Security &amp; Access Control</strong> with independent checkboxes for <em>Roadmap</em>, <em>Projects</em>, <em>Health</em>, <em>Setup</em>, <em>Data &amp; Sync</em>, <em>Finance Access</em>, and delegated <em>Administrator</em> rights.</li>
+<li>&bull; <strong>Per-Tab User Access Control &amp; Remembered Last Login:</strong> Provision accounts in <strong>Data &amp; Sync &rarr; Security &amp; Access Control</strong> with independent checkboxes for <em>Roadmap</em>, <em>Projects</em>, <em>Health</em>, <em>Setup</em>, <em>Data &amp; Sync</em>, <em>Finance Access</em>, and delegated <em>Administrator</em> rights. The browser securely remembers the <strong>last signed-in user</strong> per file (non-sensitive identifier only, surviving sign-out/lock) and presents that account as the first pre-selected option next time.</li>
 <li>&bull; <strong>Vector PDF &amp; Rolling Dump Retention (Data &amp; Sync):</strong> Generate executive PDF decks with Pareto charts and comments appendices, and configure <strong>Rolling Dump History &amp; File Retention Caps</strong> (including <em>Max Dump History 5&ndash;100</em> with hover <code class="px-1 rounded bg-white font-mono">?</code> guide) cleanly in <strong>Data &amp; Sync</strong>.</li>
 </ul>
 </div>
@@ -26878,7 +26920,7 @@ showModal(`
 <div class="min-w-0 flex-1">
 <div class="flex flex-wrap items-center gap-2">
 <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">PulsePlanSecure User Manual</h2>
-<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase shrink-0">v10.3 &bull; Offline-Ready</span>
+<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase shrink-0">v10.4 &bull; Offline-Ready</span>
 </div>
 <p class="text-[11px] text-slate-500 mt-0.5">Complete guide to the 5-tab workspace, Roadmap, Projects (PBS &amp; Gantt), Health, Setup, and Encrypted Sync.</p>
 </div>
@@ -28699,7 +28741,7 @@ renderAll();
 showToast(`Created [${res.project.code}] ${res.project.name}`, 'success', { undoable: true });
 }
 const PP_BUILD_INFO = {
-version: 'v10.3-secure',
+version: 'v10.4-secure',
 sha: '__PP_BUILD_SHA__',
 builtAt: '__PP_BUILD_DATE__',
 };
@@ -30556,13 +30598,22 @@ bodyHtml: `
 });
 MANUAL_SECTIONS.push({
 id: 'whatsnew',
-title: "What's New in PulsePlanSecure v10.3-secure",
+title: "What's New in PulsePlanSecure v10.4-secure",
 badge: "What's New",
-keywords: 'changelog release notes whats new v10.3 v10.2 v10.1 v10.0 v10 v9 v9.2 v9.1 v9.0 secure master gantt link xml manual critical computed end bottleneck trim zero-fte focus guard quick alloc inline pills block drop owner rolled note auto bullets open rolled tasks say-do trend encrypted snapshots audit log grouped changelog admin restore people code manager lead pbs toggle retention tooltip cross-module loading check master portfolio gantt',
+keywords: 'changelog release notes whats new v10.4 v10.3 v10.2 v10.1 v10.0 v10 v9 v9.2 v9.1 v9.0 secure detach window multi-window periodic split shard workspace folder coordination remove task align toggle default department quick alloc overview 7 weeks centered current week now pipeline accent people department remembered login master gantt link xml manual critical computed end bottleneck trim zero-fte focus guard inline pills block drop owner rolled note auto bullets open rolled tasks say-do trend encrypted snapshots audit log grouped changelog admin restore people code manager lead pbs toggle retention tooltip cross-module loading check master portfolio gantt',
 bodyHtml: `
 <div class="space-y-3">
 <div class="p-3 rounded-xl bg-teal-50/75 border border-teal-200 space-y-1.5">
-<div class="font-bold text-teal-950">v10.3-secure Highlights</div>
+<div class="font-bold text-teal-950">v10.4-secure Highlights</div>
+<ul class="space-y-1.5 text-slate-700 leading-relaxed">
+<li>&bull; <strong>Multi-Window Detachment for Gantt &amp; PBS:</strong> Detach Gantt and PBS dialogs into standalone windows to work across multiple monitors simultaneously, with live theme sync, one-click dock-back, automatic cleanup on close/lock, and hardened Gantt task count pillboxes.</li>
+<li>&bull; <strong>Main DB Periodic Read/Write Split &amp; Workspace Folder Coordination:</strong> Keep the main encrypted database compact over multi-year use by splitting older tasks and comments into AES-256-GCM encrypted Annual, Half-Year, or Quarterly read/write shard files (with atomic write-first safeguards, transparent auto-load when browsing past periods, key rotation, and one-click merge-back). Opening a database or workspace folder also defaults Gantt, PBS, Snapshots/Audit, and Finance Vault links to the same folder while preserving explicit separate links.</li>
+<li>&bull; <strong>Roadmap, Always-Visible Quick Allocate &amp; Weekly Ops Upgrades:</strong> <strong>+ Quick Alloc</strong> and <strong>+ Add</strong> are now always visible on both empty and populated cells across standard Roadmap, Weekly Ops, Facilitate, and 7&ndash;24 period Overview views (opening as compact floating popovers in narrow columns). Added a confirmation-guarded <strong>Remove</strong> task pillbox across all Roadmap views, a <strong>Last Week &harr; This Week</strong> alignment toggle (with numerical/alphabetical sort-order notice and <em>Not present</em> / <em>Not scheduled this week</em> placeholders), automatic default user-department filtering when entering Weekly Ops (restored on exit), and clean Weekly Ops pillbox reset on exit.</li>
+<li>&bull; <strong>Health &amp; Audit Independent Period Bar, People Directory Departments &amp; Remembered Login:</strong> Health &amp; Audit now has its own period bar defaulting to <strong>7 weeks centered on the current week</strong> (1&ndash;24 period granularity, independent of Roadmap), highlights the current week with the active workspace accent colour across Organisation Load, Pareto, and Capacity Heatmap, and separates <strong>Now</strong> vs. <strong>Pipeline</strong> with opposite accent colours. Setup &rarr; People Directory adds a <strong>Department</strong> field (with filter, sort, and Team Users badges), and the sign-in dialog remembers the <strong>last signed-in user</strong> (per file &amp; globally, surviving sign-out/lock) as the first pre-selected option.</li>
+</ul>
+</div>
+<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+<div class="font-bold text-slate-900">Previous release (v10.3-secure)</div>
 <ul class="space-y-1.5 text-slate-700 leading-relaxed">
 <li>&bull; <strong>Gantt Live End Preview, Manual Critical Toggle &amp; Automatic Master Gantt:</strong> Task Details now live-previews computed Start, End, Float, and Critical status as you edit duration; a dedicated <strong>Crit</strong> checkbox column lets you manually override CPM critical flags (persisting and rolling up to summaries); and the new read-only <strong>Automatic Master Gantt</strong> aggregates all available project Gantts with one-click <strong>Open &#8599;</strong> jumps to source schedules.</li>
 <li>&bull; <strong>Independent Link XML Gantt (Live Read-Only):</strong> Clicking <strong>Link XML</strong> now opens its own explanatory popup (completely separate from <strong>Import MS Project</strong>) describing external MS Project <code class="px-1 rounded bg-white font-mono">.xml</code> auto-updates, optional milestone Roadmap sync, and read-only enforcement while linked. Supports live polling in Chrome/Edge, fallback <strong>Reload XML</strong> mode in other browsers, and Sandbox testing, with visible in-dialog notifications and one-click <strong>Unlink XML</strong> to resume editing.</li>
@@ -32674,15 +32725,31 @@ targetParent.appendChild(card);
 mountHost.appendChild(card);
 }
 const depts = getDeptsList();
-const buildDeptOptionsHtml = (selectedId = '') => `<option value="">— No dept —</option>` + depts.map(d => {
+const buildDeptOptionsHtml = (selectedId = '', emptyLabel = '— Select dept —') => `<option value="">${esc(emptyLabel)}</option>` + depts.map(d => {
 const lbl = d.code ? `[${d.code}] ${d.name}` : d.name;
 return `<option value="${esc(d.id)}" ${selectedId === d.id ? 'selected' : ''}>${esc(lbl)}</option>`;
 }).join('');
+const buildDeptFilterOptionsHtml = (selectedFilter = 'all') => [
+`<option value="all" ${selectedFilter === 'all' ? 'selected' : ''}>All Departments</option>`,
+`<option value="__none__" ${selectedFilter === '__none__' ? 'selected' : ''}>Unassigned</option>`,
+...depts.map(d => {
+const lbl = d.code ? `[${d.code}] ${d.name}` : d.name;
+return `<option value="${esc(d.id)}" ${selectedFilter === d.id ? 'selected' : ''}>${esc(lbl)}</option>`;
+}),
+].join('');
 const deptById = new Map(depts.map(d => [d.id, d]));
 const searchQ = (typeof ui !== 'undefined' && ui ? String(ui.peopleSearch || '') : '').trim().toLowerCase();
 const roleFilter = (typeof ui !== 'undefined' && ui && ui.peopleRoleFilter) ? String(ui.peopleRoleFilter) : 'all';
+let deptFilter = (typeof ui !== 'undefined' && ui && ui.peopleDeptFilter) ? String(ui.peopleDeptFilter) : 'all';
+if (deptFilter !== 'all' && deptFilter !== '__none__' && !deptById.has(deptFilter)) {
+deptFilter = 'all';
+if (typeof ui !== 'undefined' && ui) ui.peopleDeptFilter = 'all';
+}
+const hasAnyFilter = Boolean(searchQ || roleFilter !== 'all' || deptFilter !== 'all');
 const filteredPeople = peopleList.filter(p => {
 if (roleFilter !== 'all' && p.role !== roleFilter) return false;
+if (deptFilter === '__none__' && p.deptId) return false;
+if (deptFilter !== 'all' && deptFilter !== '__none__' && p.deptId !== deptFilter) return false;
 const dObj = p.deptId ? deptById.get(p.deptId) : null;
 const dText = dObj ? `${dObj.code || ''} ${dObj.name || ''}` : '';
 if (searchQ && !`${p.code || ''} ${p.name || ''} ${p.role || ''} ${dText}`.toLowerCase().includes(searchQ)) return false;
@@ -32691,20 +32758,22 @@ return true;
 const rowsHtml = filteredPeople.length
 ? filteredPeople.map(p => {
 const isEditing = editingPersonId === p.id;
+const dObj = p.deptId ? deptById.get(p.deptId) : null;
+const deptSortVal = dObj ? formatDeptLabel(p.deptId, depts) : '';
 return isEditing
 ? `
 <tr data-pp-row-id="${esc(p.id)}" class="bg-indigo-50/40">
 <td class="pp-sel-col"><input type="checkbox" class="pp-sel-cb" data-pp-row-cb="people" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}" /></td>
 <td><input type="text" maxlength="12" data-pp-edit-code="${esc(p.id)}" value="${esc(p.code || '')}" placeholder="CODE" aria-label="Code for ${esc(p.name)}" class="pp-people-input font-mono uppercase font-bold" style="width:86px" /></td>
 <td><input type="text" data-pp-edit-name="${esc(p.id)}" value="${esc(p.name)}" placeholder="Full name..." aria-label="Name for ${esc(p.name)}" class="pp-people-input font-semibold" style="min-width:150px;width:100%" /></td>
-<td>
+<td data-sort-value="${esc(p.role)}">
 <select class="pp-people-select" data-pp-role-person="${esc(p.id)}" aria-label="Role for ${esc(p.name)}">
               ${ROLES.map(r => `<option value="${esc(r)}" ${p.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
 </select>
 </td>
-<td>
+<td data-sort-value="${esc(deptSortVal)}">
 <select class="pp-people-select" data-pp-dept-person="${esc(p.id)}" aria-label="Department for ${esc(p.name)}">
-              ${buildDeptOptionsHtml(p.deptId || '')}
+              ${buildDeptOptionsHtml(p.deptId || '', '— Select dept —')}
 </select>
 </td>
 <td style="text-align:right;white-space:nowrap">
@@ -32717,14 +32786,14 @@ return isEditing
 <td class="pp-sel-col"><input type="checkbox" class="pp-sel-cb" data-pp-row-cb="people" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}" /></td>
 <td class="font-mono font-bold text-slate-600">${p.code ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px]">${esc(p.code)}</span>` : '<span class="text-slate-400">&mdash;</span>'}</td>
 <td><strong>${esc(p.name)}</strong></td>
-<td>
+<td data-sort-value="${esc(p.role)}">
 <select class="pp-people-select" data-pp-role-person="${esc(p.id)}" aria-label="Role for ${esc(p.name)}">
               ${ROLES.map(r => `<option value="${esc(r)}" ${p.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
 </select>
 </td>
-<td>
+<td data-sort-value="${esc(deptSortVal)}">
 <select class="pp-people-select" data-pp-dept-person="${esc(p.id)}" aria-label="Department for ${esc(p.name)}">
-              ${buildDeptOptionsHtml(p.deptId || '')}
+              ${buildDeptOptionsHtml(p.deptId || '', '— Select dept —')}
 </select>
 </td>
 <td style="text-align:right;white-space:nowrap">
@@ -32735,17 +32804,22 @@ return isEditing
 }).join('')
 : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted,#64748b);padding:1rem">${peopleList.length ? 'No matching people in directory.' : 'No Project Owners or Technical Leads added yet.'}</td></tr>`;
 const existingBody = card.querySelector('#ppPeopleDirectoryBody');
-if (existingBody && card.querySelector('#peopleFilterBar')) {
+if (existingBody && card.querySelector('#peopleFilterBar') && card.querySelector('#ppPersonDeptSelect') && card.querySelector('#peopleDeptFilterSelect')) {
 existingBody.innerHTML = rowsHtml;
 const addDeptSel = card.querySelector('#ppPersonDeptSelect');
 if (addDeptSel) {
 const prevVal = addDeptSel.value || '';
-addDeptSel.innerHTML = buildDeptOptionsHtml(prevVal);
+addDeptSel.innerHTML = buildDeptOptionsHtml(prevVal, 'Department (optional)');
 if (prevVal && depts.some(d => d.id === prevVal)) addDeptSel.value = prevVal;
+}
+const deptFilterSel = card.querySelector('#peopleDeptFilterSelect');
+if (deptFilterSel) {
+deptFilterSel.innerHTML = buildDeptFilterOptionsHtml(deptFilter);
+deptFilterSel.value = deptFilter;
 }
 const countEl = card.querySelector('#peopleFilteredCount');
 if (countEl) {
-countEl.textContent = (searchQ || roleFilter !== 'all')
+countEl.textContent = hasAnyFilter
 ? `${filteredPeople.length} of ${peopleList.length}`
 : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`;
 }
@@ -32772,7 +32846,7 @@ card.innerHTML = `
             ${ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}
 </select>
 <select id="ppPersonDeptSelect" class="pp-people-select" aria-label="Department">
-            ${buildDeptOptionsHtml('')}
+            ${buildDeptOptionsHtml('', 'Department (optional)')}
 </select>
 <button type="submit" class="pp-people-btn">+ Add Person</button>
 </form>
@@ -32780,7 +32854,7 @@ card.innerHTML = `
 <div id="peopleFilterBar" class="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
 <div class="relative flex-1 min-w-0 sm:max-w-xs">
 <label for="peopleSearchInput" class="sr-only">Search people directory</label>
-<input id="peopleSearchInput" type="text" value="${esc(typeof ui !== 'undefined' && ui ? (ui.peopleSearch || '') : '')}" placeholder="Search people..."
+<input id="peopleSearchInput" type="text" value="${esc(typeof ui !== 'undefined' && ui ? (ui.peopleSearch || '') : '')}" placeholder="Search name, code, role or dept..."
 class="w-full px-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800" />
 <button id="btnClearPeopleSearch" type="button" aria-label="Clear people search"
 class="${searchQ ? '' : 'hidden '}pp-search-clear-btn w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center text-xs font-bold leading-none">&times;</button>
@@ -32792,7 +32866,11 @@ const on = roleFilter === r;
 return `<button type="button" data-ppl-role="${esc(r)}" aria-pressed="${on ? 'true' : 'false'}" class="${on ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition' : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition'}">${r === 'all' ? 'All' : esc(r)}</button>`;
 }).join('')}
 </div>
-<span id="peopleFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">${(searchQ || roleFilter !== 'all') ? `${filteredPeople.length} of ${peopleList.length}` : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`}</span>
+<label for="peopleDeptFilterSelect" class="sr-only">Filter people by department</label>
+<select id="peopleDeptFilterSelect" class="pp-people-select" aria-label="Filter people by department">
+            ${buildDeptFilterOptionsHtml(deptFilter)}
+</select>
+<span id="peopleFilteredCount" class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">${hasAnyFilter ? `${filteredPeople.length} of ${peopleList.length}` : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'}`}</span>
 </div>
 </div>
 <div id="ppBulkBar-people" class="pp-bulk-bar">
@@ -32839,6 +32917,10 @@ card.querySelector('#peopleRoleFilterPills')?.addEventListener('click', (ev) => 
 const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-ppl-role]') : null;
 if (!btn) return;
 if (typeof ui !== 'undefined' && ui) ui.peopleRoleFilter = btn.getAttribute('data-ppl-role') || 'all';
+renderPeopleDirectorySection();
+});
+card.querySelector('#peopleDeptFilterSelect')?.addEventListener('change', (ev) => {
+if (typeof ui !== 'undefined' && ui) ui.peopleDeptFilter = String(ev.target.value || 'all');
 renderPeopleDirectorySection();
 });
 card.querySelector('#ppAddPersonForm')?.addEventListener('submit', (ev) => {
@@ -35529,18 +35611,26 @@ container.appendChild(card);
 }
  
 function navigateHealthTimeline(action, shiftByHorizon = false) {
+if (action === 'prev-interval') {
+if (typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(-1);
+return;
+}
+if (action === 'next-interval') {
+if (typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(1);
+return;
+}
 if (action === 'prev') {
-if (shiftByHorizon && typeof shiftStartByInterval === 'function') return shiftStartByInterval(-1);
-if (typeof shiftStartPeriod === 'function') return shiftStartPeriod(-1);
+if (shiftByHorizon && typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(-1);
+if (typeof shiftHealthStartPeriod === 'function') return shiftHealthStartPeriod(-1);
 return;
 }
 if (action === 'next') {
-if (shiftByHorizon && typeof shiftStartByInterval === 'function') return shiftStartByInterval(1);
-if (typeof shiftStartPeriod === 'function') return shiftStartPeriod(1);
+if (shiftByHorizon && typeof shiftHealthStartByInterval === 'function') return shiftHealthStartByInterval(1);
+if (typeof shiftHealthStartPeriod === 'function') return shiftHealthStartPeriod(1);
 return;
 }
 if (action === 'today') {
-if (typeof jumpToToday === 'function') return jumpToToday();
+if (typeof centerHealthPeriodOnToday === 'function') return centerHealthPeriodOnToday();
 }
 }
 function wireHealthArrowShortcuts() {
@@ -35570,9 +35660,11 @@ navigateHealthTimeline('today');
 });
 }
 function getVisiblePeriodSpanText() {
-const periods = typeof getVisiblePeriods === 'function' ? getVisiblePeriods() : [];
+const periods = typeof getHealthVisiblePeriods === 'function' ? getHealthVisiblePeriods() : [];
 if (!Array.isArray(periods) || periods.length === 0) return '';
-const tu = (typeof ui !== 'undefined' && ui.timeUnit) || 'month';
+const tu = typeof getHealthTimeUnit === 'function'
+? getHealthTimeUnit()
+: ((typeof ui !== 'undefined' && ui && ui.healthTimeUnit === 'month') ? 'month' : 'week');
 const fmt = (pk) => (typeof formatPeriodHeader === 'function' ? formatPeriodHeader(pk, tu).title : pk);
 const first = fmt(periods[0]);
 const last = fmt(periods[periods.length - 1]);
@@ -35593,10 +35685,14 @@ healthTab.prepend(bar);
 }
 const horizons = (typeof VALID_HORIZONS !== 'undefined' && Array.isArray(VALID_HORIZONS))
 ? VALID_HORIZONS
-: [1, 2, 3, 4, 6, 12, 18, 24];
-const curHorizon = typeof getActiveHorizon === 'function'
-? Number(getActiveHorizon()) || 4
-: (Number(ui.horizon) || 4);
+: Array.from({ length: 24 }, (_, i) => i + 1);
+const hUnit = typeof getHealthTimeUnit === 'function'
+? getHealthTimeUnit()
+: (ui.healthTimeUnit === 'month' ? 'month' : 'week');
+const hHorizon = typeof getHealthHorizon === 'function'
+? Number(getHealthHorizon()) || 7
+: Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 7)));
+const isNonDefault = hUnit !== 'week' || hHorizon !== 7;
 const sortedProjs = (typeof getSortedProjects === 'function' ? getSortedProjects(db) : (db.projects || []))
 .filter(p => !p.archived || ui.filterProj === p.id);
 const fmtProj = (p) => (typeof formatProjectOptionLabel === 'function'
@@ -35605,22 +35701,29 @@ const fmtProj = (p) => (typeof formatProjectOptionLabel === 'function'
 const spanText = getVisiblePeriodSpanText();
 bar.innerHTML = `
 <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;width:100%">
-<strong style="font-size:12px">Synced with Roadmap:</strong>
-<div class="pp-health-btn-grp" role="group" aria-label="Timeframe navigation">
-<button type="button" class="pp-health-seg" data-pp-nav="prev" aria-label="Previous period" title="Previous period (Left Arrow)">&larr;</button>
-<button type="button" class="pp-health-seg" data-pp-nav="today" aria-label="Jump to today" title="Jump to today (T)">Today</button>
-<button type="button" class="pp-health-seg" data-pp-nav="next" aria-label="Next period" title="Next period (Right Arrow)">&rarr;</button>
+<strong style="font-size:12px">Health &amp; Audit Period:</strong>
+<div class="pp-health-btn-grp" role="group" aria-label="Health timeframe navigation">
+<button type="button" class="pp-health-seg" data-pp-nav="prev-interval" aria-label="Jump back one full Health window" title="Jump back one full Health window">&laquo;</button>
+<button type="button" class="pp-health-seg" data-pp-nav="prev" aria-label="Previous Health period" title="Previous period (Left Arrow)">&larr;</button>
+<button type="button" class="pp-health-seg" data-pp-nav="today" aria-label="Center current period in the middle" title="Center current period in the middle (T)">Now</button>
+<button type="button" class="pp-health-seg" data-pp-nav="next" aria-label="Next Health period" title="Next period (Right Arrow)">&rarr;</button>
+<button type="button" class="pp-health-seg" data-pp-nav="next-interval" aria-label="Jump forward one full Health window" title="Jump forward one full Health window">&raquo;</button>
 </div>
-<div class="pp-health-btn-grp" role="group" aria-label="Time unit">
-<button type="button" class="pp-health-seg ${ui.timeUnit === 'month' ? 'active' : ''}" data-pp-tu="month">Months</button>
-<button type="button" class="pp-health-seg ${ui.timeUnit === 'week' ? 'active' : ''}" data-pp-tu="week">Weeks</button>
+<div class="pp-health-btn-grp" role="group" aria-label="Health time unit">
+<button type="button" class="pp-health-seg ${hUnit === 'week' ? 'active' : ''}" data-pp-tu="week">Weeks</button>
+<button type="button" class="pp-health-seg ${hUnit === 'month' ? 'active' : ''}" data-pp-tu="month">Months</button>
 </div>
-<label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600">
+<div style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600">
 <span>Periods:</span>
-<select id="ppHealthHorizonSel" class="pp-health-sel">
-            ${horizons.map(h => `<option value="${h}" ${h === curHorizon ? 'selected' : ''}>${h} ${ui.timeUnit === 'week' ? 'weeks' : 'months'}</option>`).join('')}
+<div class="pp-health-btn-grp" role="group" aria-label="Health period count">
+<button type="button" class="pp-health-seg" data-pp-hstep="-1" aria-label="Show fewer Health periods" title="Show fewer periods">&minus;</button>
+<select id="ppHealthHorizonSel" class="pp-health-sel" aria-label="Health period count" style="border:0;border-radius:0">
+              ${horizons.map(h => `<option value="${h}" ${h === hHorizon ? 'selected' : ''}>${h} ${hUnit === 'week' ? (h === 1 ? 'week' : 'weeks') : (h === 1 ? 'month' : 'months')}</option>`).join('')}
 </select>
-</label>
+<button type="button" class="pp-health-seg" data-pp-hstep="1" aria-label="Show more Health periods" title="Show more periods">+</button>
+</div>
+</div>
+        ${isNonDefault ? `<button type="button" id="ppHealthResetDefaultBtn" class="pp-health-seg" style="border:1px solid var(--border-subtle,#cbd5e1);border-radius:.55rem" title="Reset Health &amp; Audit window to default 7 weeks centered on Now">Reset (7w)</button>` : ''}
         ${spanText ? `<span id="ppHealthPeriodSpan" class="pp-health-span-pill" aria-live="polite">${esc(spanText)}</span>` : ''}
 <label style="display:inline-flex;align-items:center;gap:.35rem;font-weight:600">
 <span>Project:</span>
@@ -35636,27 +35739,40 @@ btn.addEventListener('click', (ev) => navigateHealthTimeline(btn.getAttribute('d
 bar.querySelectorAll('[data-pp-tu]').forEach(btn => {
 btn.addEventListener('click', () => {
 const nextTu = btn.getAttribute('data-pp-tu');
-if (typeof setTimeUnit === 'function') setTimeUnit(nextTu);
+if (typeof setHealthTimeUnit === 'function') setHealthTimeUnit(nextTu);
 else {
-ui.timeUnit = nextTu;
-if (typeof renderAll === 'function') renderAll();
+ui.healthTimeUnit = nextTu === 'month' ? 'month' : 'week';
+if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+renderHealthControlBar();
 }
+});
+});
+bar.querySelectorAll('[data-pp-hstep]').forEach(btn => {
+btn.addEventListener('click', () => {
+const delta = parseInt(btn.getAttribute('data-pp-hstep'), 10) || 0;
+if (typeof stepHealthHorizon === 'function') stepHealthHorizon(delta);
 });
 });
 bar.querySelector('#ppHealthHorizonSel')?.addEventListener('change', (ev) => {
-const nextHor = parseInt(ev.target.value, 10) || 4;
-if (typeof setHorizon === 'function') {
-setHorizon(nextHor);
+const nextHor = Math.max(1, Math.min(24, parseInt(ev.target.value, 10) || 7));
+if (typeof setHealthHorizon === 'function') {
+setHealthHorizon(nextHor);
 } else {
-ui.horizon = nextHor;
-if (typeof renderAll === 'function') renderAll();
+ui.healthHorizon = nextHor;
+ui.healthHorizonCustom = true;
+if (typeof renderHealthDashboard === 'function') renderHealthDashboard();
+renderHealthControlBar();
 }
+});
+bar.querySelector('#ppHealthResetDefaultBtn')?.addEventListener('click', () => {
+if (typeof resetHealthPeriodToDefault === 'function') resetHealthPeriodToDefault();
 });
 bar.querySelector('#ppHealthProjectSel')?.addEventListener('change', (ev) => {
 ui.filterProj = ev.target.value || 'all';
 if (typeof renderAll === 'function') renderAll();
 });
 }
+globalThis.ppRenderHealthControlBar = renderHealthControlBar;
  
 function enhanceSyncClearButtons() {
 const syncTab = document.getElementById('tab-sync');
@@ -42770,6 +42886,68 @@ const PLAINTEXT_CACHE_KEYS = [
 'pulseplan_msp_meta_v1',
 'pulseplan_saved_views_v1',
 ];
+const LAST_LOGIN_ACCOUNT_KEY = 'pulseplan_last_login_account_v1';
+function ppReadLastLoginAccount() {
+try {
+if (typeof localStorage === 'undefined' || !localStorage) return null;
+const raw = localStorage.getItem(LAST_LOGIN_ACCOUNT_KEY);
+if (!raw) return null;
+const parsed = JSON.parse(raw);
+if (!parsed || typeof parsed !== 'object') return null;
+return {
+accountId: typeof parsed.accountId === 'string' ? parsed.accountId : '',
+userName: typeof parsed.userName === 'string' ? parsed.userName : '',
+byFile: (parsed.byFile && typeof parsed.byFile === 'object' && !Array.isArray(parsed.byFile)) ? parsed.byFile : {},
+};
+} catch (_e) {
+return null;
+}
+}
+function ppSaveLastLoginAccount(accountId, userName = '', fileName = '') {
+const cleanId = String(accountId || '').trim();
+if (!cleanId) return;
+const cleanName = String(userName || '').trim();
+const cleanFile = String(fileName || '').trim();
+try {
+if (typeof localStorage === 'undefined' || !localStorage) return;
+const prev = ppReadLastLoginAccount();
+const byFile = prev && prev.byFile ? { ...prev.byFile } : {};
+if (cleanFile) {
+delete byFile[cleanFile];
+byFile[cleanFile] = { accountId: cleanId, userName: cleanName };
+const keys = Object.keys(byFile);
+if (keys.length > 20) {
+keys.slice(0, keys.length - 20).forEach(k => { delete byFile[k]; });
+}
+}
+localStorage.setItem(LAST_LOGIN_ACCOUNT_KEY, JSON.stringify({
+accountId: cleanId,
+userName: cleanName,
+byFile,
+}));
+} catch (_e) {}
+}
+function ppResolveRememberedLoginAccountId(accounts, adminName, fileName = '') {
+const saved = ppReadLastLoginAccount();
+if (!saved) return { accountId: '__ADMIN__', wasRemembered: false };
+const cleanFile = String(fileName || '').trim();
+const hasFileEntry = Boolean(cleanFile && saved.byFile && saved.byFile[cleanFile] && typeof saved.byFile[cleanFile] === 'object');
+const candidates = hasFileEntry ? [saved.byFile[cleanFile]] : [saved];
+const list = Array.isArray(accounts) ? accounts : [];
+const adminLower = String(adminName || 'Administrator').trim().toLowerCase();
+for (const cand of candidates) {
+const cid = String(cand.accountId || '').trim();
+const cname = String(cand.userName || '').trim().toLowerCase();
+if (cid === '__ADMIN__') return { accountId: '__ADMIN__', wasRemembered: true };
+if (cid && list.some(u => u && u.id === cid)) return { accountId: cid, wasRemembered: true };
+if (cname) {
+const byName = list.find(u => u && String(u.name || '').trim().toLowerCase() === cname);
+if (byName) return { accountId: byName.id, wasRemembered: true };
+if (adminLower && cname === adminLower) return { accountId: '__ADMIN__', wasRemembered: true };
+}
+}
+return { accountId: '__ADMIN__', wasRemembered: false };
+}
 const ppAuthSession = {
 mode: 'open', 
 userId: null,
@@ -42951,6 +43129,9 @@ const prevMode = ppAuthSession.mode;
 const prevUserId = ppAuthSession.userId;
 const db = getDb();
 const ac = ensureAccessControl(db);
+const activeFileName = (typeof linkedFileHandle !== 'undefined' && linkedFileHandle && linkedFileHandle.name)
+|| (ppLockedState && ppLockedState.fileName)
+|| '';
 exitLockedScreenUI();
 ppLockedState = null;
 if (role === 'user' && userRecord) {
@@ -42965,6 +43146,9 @@ ppAuthSession.roleTitle = userRecord.roleTitle || (delegatedAdmin ? 'Administrat
 ppAuthSession.isAdmin = delegatedAdmin;
 ppAuthSession.mustChangePassword = Boolean(userRecord.mustChangePassword);
 ppAuthSession.permissions = perms;
+if (userRecord.id) {
+ppSaveLastLoginAccount(userRecord.id, userRecord.name || '', activeFileName);
+}
 if (typeof ui !== 'undefined') {
 ui.userName = userRecord.name;
 if (!delegatedAdmin) {
@@ -42993,6 +43177,7 @@ ppAuthSession.permissions = {
 tabs: { matrix: true, projects: true, health: true, data: true, sync: true },
 finance: true,
 };
+ppSaveLastLoginAccount('__ADMIN__', adminLabel, activeFileName);
 if (typeof ui !== 'undefined') {
 ui.userName = adminLabel;
 if (typeof persistUIPrefs === 'function') persistUIPrefs();
@@ -43094,7 +43279,7 @@ const el = document.getElementById(id);
 if (el) el.innerHTML = '';
 });
 document.getElementById('ppAdminAccessCard')?.remove();
-document.getElementById('ppPeopleDirCard')?.remove();
+document.getElementById('ppPeopleDirectoryCard')?.remove();
 document.getElementById('ppHealthBurnBudgetFrame')?.remove();
 document.getElementById('ppHealthTasksCard')?.remove();
 document.getElementById('ppHealthParetoCard')?.remove();
@@ -44116,7 +44301,7 @@ try { ov.close(); } catch (_e) {}
 ov.remove();
 }
 }
-function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, onAuthenticate, onCancel }) {
+function renderModernLoginDialog({ title, subtitle, adminName, accounts, resetRequiredUsers = [], defaultAccountId, promoteDefaultFirst = false, rememberedAccountId = '', onAuthenticate, onCancel }) {
 removeAuthOverlay();
 const overlay = document.createElement('dialog');
 overlay.id = 'ppAuthOverlay';
@@ -44146,12 +44331,20 @@ mustChange: Boolean(u.mustChangePassword),
 let selectedId = allAccounts.some(a => a.id === defaultAccountId)
 ? defaultAccountId
 : '__ADMIN__';
+if (promoteDefaultFirst && selectedId) {
+const matchIdx = allAccounts.findIndex(a => a.id === selectedId);
+if (matchIdx > 0) {
+const [chosen] = allAccounts.splice(matchIdx, 1);
+allAccounts.unshift(chosen);
+}
+}
 const optionsHtml = allAccounts.map(acct => {
 const roleSuffix = acct.isMainAdmin
 ? 'Main Administrator'
 : (acct.isAdmin ? 'Admin' : (acct.roleTitle || 'Team Member'));
 const tempSuffix = acct.mustChange ? ' · Temp Password' : '';
-return `<option value="${esc(acct.id)}" ${acct.id === selectedId ? 'selected' : ''}>${esc(acct.name)} (${esc(roleSuffix)}${tempSuffix})</option>`;
+const lastSuffix = (rememberedAccountId && acct.id === rememberedAccountId) ? ' · Last signed in' : '';
+return `<option value="${esc(acct.id)}" ${acct.id === selectedId ? 'selected' : ''}>${esc(acct.name)} (${esc(roleSuffix)}${tempSuffix}${lastSuffix})</option>`;
 }).join('') + (Array.isArray(resetRequiredUsers) && resetRequiredUsers.length > 0
 ? resetRequiredUsers.map(u => `<option value="" disabled>${esc(u.name || 'User')} (Password reset required by Admin)</option>`).join('')
 : '');
@@ -44329,8 +44522,10 @@ return new Promise((resolve) => {
 const authUsers = Array.isArray(envelope?.auth?.users) ? envelope.auth.users : [];
 const resetRequiredUsers = Array.isArray(envelope?.auth?.resetRequiredUsers) ? envelope.auth.resetRequiredUsers : [];
 const adminName = envelope?.auth?.adminName || 'Administrator';
-const fileLabel = opts.fileName ? `"${opts.fileName}"` : 'encrypted PulsePlan database';
+const fileName = opts.fileName || '';
+const fileLabel = fileName ? `"${fileName}"` : 'encrypted PulsePlan database';
 const hasAnyTeam = authUsers.length > 0 || resetRequiredUsers.length > 0;
+const remembered = ppResolveRememberedLoginAccountId(authUsers, adminName, fileName);
 renderModernLoginDialog({
 title: hasAnyTeam ? 'Sign In to Workspace' : 'Unlock Encrypted Workspace',
 subtitle: hasAnyTeam
@@ -44339,9 +44534,16 @@ subtitle: hasAnyTeam
 adminName,
 accounts: authUsers,
 resetRequiredUsers,
-defaultAccountId: '__ADMIN__',
+defaultAccountId: remembered.accountId,
+promoteDefaultFirst: true,
+rememberedAccountId: remembered.wasRemembered ? remembered.accountId : '',
 onAuthenticate: async (accountId, password) => {
 const result = await ppDecryptWithUserCredentials(envelope, accountId, password);
+ppSaveLastLoginAccount(
+accountId,
+result && result.authRole === 'admin' ? adminName : (result?.userRecord?.name || ''),
+fileName
+);
 resolve(result);
 },
 onCancel: () => resolve(null),
@@ -44691,6 +44893,17 @@ const usersBulkHeaderHtml = removableCount > 0 ? `
 <button type="button" data-pp-users-bulk-clear class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Clear</button>
 </div>
 </div>` : '';
+const deptLookupSrc = Array.isArray(db?.departments) && db.departments.length
+? db.departments
+: ((typeof getActiveDB === 'function' && Array.isArray(getActiveDB()?.departments)) ? getActiveDB().departments : []);
+const deptByIdForUsers = new Map(deptLookupSrc.filter(Boolean).map(d => [d.id, d]));
+const dirListForUsers = (typeof window !== 'undefined' && typeof window.ppGetPeopleDirectory === 'function')
+? window.ppGetPeopleDirectory()
+: (Array.isArray(db?.peopleDirectory) ? db.peopleDirectory : []);
+const dirDeptByName = new Map();
+dirListForUsers.forEach(p => {
+if (p && p.name && p.deptId) dirDeptByName.set(String(p.name).trim().toLowerCase(), p.deptId);
+});
 return `
       ${usersBulkHeaderHtml}
 <div class="pp-user-list">
@@ -44702,6 +44915,13 @@ const isSelf = ppIsNamedUser() && ppAuthSession.userId === u.id;
 const isResetting = pendingResetUserId === u.id;
 const isEditing = pendingEditUserId === u.id;
 const resetValue = isResetting ? (pendingResetDraft || (pendingResetDraft = generateTempPassword())) : '';
+const userDeptId = (u.defaultDeptId && u.defaultDeptId !== 'all' && deptByIdForUsers.has(u.defaultDeptId))
+? u.defaultDeptId
+: (dirDeptByName.get(String(u.name || '').trim().toLowerCase()) || '');
+const userDeptObj = userDeptId ? deptByIdForUsers.get(userDeptId) : null;
+const userDeptBadge = userDeptObj
+? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-bold">${esc(userDeptObj.code ? `[${userDeptObj.code}] ${userDeptObj.name}` : userDeptObj.name)}</span>`
+: '';
 const statusChip = isDisabled
 ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold whitespace-nowrap">Disabled</span>'
 : (u.needsAdminKeyReset
@@ -44724,7 +44944,7 @@ return `
                       ${isSelf ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9.5px] font-bold">You</span>' : ''}
                       ${statusChip}
 </div>
-<div class="text-[11px] text-slate-500 mt-0.5">${esc(u.roleTitle || (isUserAdmin ? 'Delegated Administrator' : 'Team Member'))}</div>
+<div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5"><span>${esc(u.roleTitle || (isUserAdmin ? 'Delegated Administrator' : 'Team Member'))}</span>${userDeptBadge}</div>
 </div>
 </div>
 
@@ -44838,6 +45058,7 @@ const deptSourceDb = liveDepts.length ? db : { ...db, departments: rawDepts };
 const deptList = typeof getSortedDepartments === 'function'
 ? getSortedDepartments(deptSourceDb)
 : rawDepts;
+const deptByIdForPicker = new Map(deptList.map(d => [d.id, d]));
 return `
 <div class="space-y-4 text-xs">
 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -44883,7 +45104,11 @@ return `
 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pick Owner / Tech Lead</label>
 <select data-pp-pick-person class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium">
 <option value="">Custom name...</option>
-                  ${availablePeople.map(p => `<option value="${esc(p.name)}" data-role="${esc(p.role)}">${esc(p.name)} (${esc(p.role)})</option>`).join('')}
+                  ${availablePeople.map(p => {
+const pDept = p.deptId ? deptByIdForPicker.get(p.deptId) : null;
+const pDeptCode = pDept ? (pDept.code || pDept.name || '') : '';
+return `<option value="${esc(p.name)}" data-role="${esc(p.role)}" data-dept-id="${esc(p.deptId || '')}">${esc(p.name)} (${esc(p.role)}${pDeptCode ? ` · ${esc(pDeptCode)}` : ''})</option>`;
+}).join('')}
 </select>
 </div>` : ''}
 <div class="${availablePeople.length > 0 ? 'sm:col-span-4' : 'sm:col-span-5'}">
@@ -46158,6 +46383,9 @@ ppClearPlaintextLocalCaches: clearPlaintextLocalCaches,
 ppUnlockFromLockedScreen,
 ppPromptEncryptedFileLogin,
 ppOpenSwitchLoginModal,
+ppReadLastLoginAccount,
+ppSaveLastLoginAccount,
+ppResolveRememberedLoginAccountId,
 ppCheckForcedPasswordChange,
 ppOpenPasswordActionModal,
 ppOpenChangeAdminPasswordModal,
@@ -46399,15 +46627,26 @@ const parts = deptLeadsAndMgrs(d).toLowerCase().split(/[,/&;]+/).map(s => s.trim
 return parts.includes(uName);
 });
 if (byListedMgr) return byListedMgr;
+let mgrPartialAmbiguous = false;
 if (uName.length >= 2) {
 const partialMatches = depts.filter(d => {
 const parts = deptLeadsAndMgrs(d).toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
 return parts.some(mgr => mgr.startsWith(uName + ' ') || mgr.endsWith(' ' + uName) || uName.startsWith(mgr + ' ') || uName.endsWith(' ' + mgr));
 });
 if (partialMatches.length === 1) return partialMatches[0];
+if (partialMatches.length > 1) mgrPartialAmbiguous = true;
 }
 if (Array.isArray(db && db.peopleDirectory)) {
-const dirHit = db.peopleDirectory.find(p => p && p.deptId && String(p.name || '').trim().toLowerCase() === uName);
+const dirEntries = db.peopleDirectory.filter(p => p && p.deptId);
+let dirHit = dirEntries.find(p => String(p.name || '').trim().toLowerCase() === uName
+|| (p.code && String(p.code || '').trim().toLowerCase() === uName));
+if (!dirHit && !mgrPartialAmbiguous && uName.length >= 2) {
+const partialDir = dirEntries.filter(p => {
+const pn = String(p.name || '').trim().toLowerCase();
+return pn && (pn.startsWith(uName + ' ') || pn.endsWith(' ' + uName) || uName.startsWith(pn + ' ') || uName.endsWith(' ' + pn));
+});
+if (partialDir.length === 1) dirHit = partialDir[0];
+}
 if (dirHit) {
 const dirDept = depts.find(d => d.id === dirHit.deptId);
 if (dirDept) return dirDept;
@@ -47991,7 +48230,7 @@ const rank = (t) => (t.isMissedTrace ? 4 : (t.dropped ? 3 : (t.done ? 2 : 0)));
 const rDiff = rank(a) - rank(b);
 if (rDiff !== 0) return rDiff;
 if (b.rollCount !== a.rollCount) return b.rollCount - a.rollCount;
-return String(a.originWeek || '').localeCompare(String(b.originWeek || '')) || String(a.text || '').localeCompare(String(b.text || ''));
+return String(a.originWeek || '').localeCompare(String(b.originWeek || '')) || String(a.text || '').localeCompare(String(b.text || ''), undefined, { numeric: true, sensitivity: 'base' });
 });
 return list;
 }
@@ -48044,7 +48283,7 @@ if (rDiff !== 0) return rDiff;
 const rollDiff = (Number(b.tw.rollCount) || 0) - (Number(a.tw.rollCount) || 0);
 if (rollDiff !== 0) return rollDiff;
 return String(a.tw.originWeek || '').localeCompare(String(b.tw.originWeek || ''))
-|| String(a.tw.text || '').localeCompare(String(b.tw.text || ''));
+|| String(a.tw.text || '').localeCompare(String(b.tw.text || ''), undefined, { numeric: true, sensitivity: 'base' });
 });
 const lwOrdered = [
 ...pairs.map(p => ({ ...p.lw, alignPairKey: p.pairKey })),
@@ -53987,7 +54226,7 @@ else start();
  
 (function ppVersion10Module() {
 if (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && typeof PP_BUILD_INFO === 'object') {
-PP_BUILD_INFO.version = 'v10.3-secure';
+PP_BUILD_INFO.version = 'v10.4-secure';
 }
 })();
 (function ppSecurityHardeningModule() {
@@ -54883,6 +55122,23 @@ if (typeof persistUIPrefs === 'function') persistUIPrefs();
 if (typeof renderAll === 'function') renderAll();
 if (typeof showToast === 'function') showToast('Exited Weekly Ops Focus Mode', 'info');
 }
+function resolveWeeklyOpsDefaultDept() {
+const activeDb = (typeof getActiveDB === 'function' ? getActiveDB() : null) || (typeof liveDB !== 'undefined' ? liveDB : null);
+const authDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : activeDb;
+if (!activeDb || typeof ppResolveUserDepartment !== 'function') return null;
+const sess = typeof ppGetAuthSession === 'function' ? ppGetAuthSession() : null;
+let candidate = null;
+if (sess && sess.mode === 'user' && sess.userId) {
+const users = authDb && authDb.accessControl && Array.isArray(authDb.accessControl.users) ? authDb.accessControl.users : [];
+const userRec = users.find(u => u && u.id === sess.userId);
+candidate = userRec || { name: sess.userName || (typeof ui !== 'undefined' ? ui.userName : '') || '', roleTitle: sess.roleTitle || '', defaultDeptId: '' };
+} else {
+const liveName = (typeof ui !== 'undefined' && ui && ui.userName) || '';
+const resolvedName = (sess && sess.mode === 'admin') ? (sess.userName || liveName) : (liveName || (sess && sess.userName) || '');
+candidate = { name: resolvedName, roleTitle: (sess && sess.roleTitle) || '', defaultDeptId: '' };
+}
+return ppResolveUserDepartment(candidate, activeDb);
+}
 function ppApplyMeetingPreset(preset) {
 if (typeof ppIsSessionLocked === 'function' && ppIsSessionLocked()) return;
 if (typeof ui === 'undefined' || !ui) return;
@@ -54906,17 +55162,9 @@ ui.compactRowLabels = true;
 ui.matrixSettingsOpen = false;
 ui.showCellComments = true;
 ui.meetingPreset = 'weekly';
-if ((!ui.filterDept || ui.filterDept === 'all') && typeof ppGetAuthSession === 'function') {
-const sess = ppGetAuthSession();
-if (sess && sess.mode === 'user' && sess.userId) {
-const activeDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : (typeof getActiveDB === 'function' ? getActiveDB() : null);
-const users = activeDb && activeDb.accessControl && Array.isArray(activeDb.accessControl.users) ? activeDb.accessControl.users : [];
-const userRec = users.find(u => u && u.id === sess.userId);
-if (userRec && userRec.defaultDeptRoadmapView) {
-const matchedDept = typeof ppResolveUserDepartment === 'function' ? ppResolveUserDepartment(userRec, activeDb) : null;
+if (!ui.filterDept || ui.filterDept === 'all') {
+const matchedDept = resolveWeeklyOpsDefaultDept();
 if (matchedDept && matchedDept.id) ui.filterDept = matchedDept.id;
-}
-}
 }
 if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
 document.documentElement.classList.remove('pp-facilitator-focus');
@@ -55190,6 +55438,39 @@ return db.milestones
 .filter(m => m && m.date && m.date >= startIso && m.date <= endIso && (m.deptId === deptId || deptActiveProjIds.has(m.projectId)))
 .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
+function ppToggleWeeklyOpsAlign(forceState) {
+if (typeof ui === 'undefined' || !ui) return false;
+const next = forceState !== undefined ? Boolean(forceState) : (ui.weeklyOpsAlignMode === false);
+ui.weeklyOpsAlignMode = next;
+if (typeof persistUIPrefs === 'function') persistUIPrefs();
+if (typeof renderAll === 'function') renderAll();
+if (typeof showToast === 'function') {
+showToast(
+next
+? 'LW↔TW alignment active — new tasks are inserted in priority & numerical/alphabetical order, not at the bottom of the list.'
+: 'Switched to default compact alignment.',
+'info'
+);
+}
+return next;
+}
+function renderWeeklyOpsAlignToggleBtn() {
+const alignOn = typeof ui === 'undefined' || !ui || ui.weeklyOpsAlignMode !== false;
+const cls = alignOn
+? 'px-2.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-[11px] font-bold transition whitespace-nowrap'
+: 'px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition whitespace-nowrap';
+const title = alignOn
+? 'LW↔TW alignment is ON (new tasks are placed in priority & numerical/alphabetical order, not at the bottom). Click to switch to Default alignment.'
+: 'Default compact alignment is ON. Click to align Last Week & This Week tasks horizontally.';
+return `<button type="button" data-pp-wops-align-toggle="1" aria-pressed="${alignOn ? 'true' : 'false'}" onclick="ppToggleWeeklyOpsAlign()" title="${title}" class="${cls}">${alignOn ? 'Align: LW&harr;TW' : 'Align: Default'}</button>`;
+}
+function renderWeeklyOpsAlignNoticeHtml() {
+const alignOn = typeof ui === 'undefined' || !ui || ui.weeklyOpsAlignMode !== false;
+if (!alignOn) return '';
+return `<div data-pp-wops-align-notice="1" role="status" class="mt-1.5 px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-indigo-50/70 text-[10.5px] font-medium text-indigo-900">
+      LW&harr;TW alignment active: new tasks are placed in priority &amp; numerical/alphabetical order rather than at the bottom of the list.
+</div>`;
+}
 function ppRenderWeeklyOpsFocusBar(db, periods, visibleProjs) {
 if (typeof ui === 'undefined' || !ui || !ui.weeklyOpsFocusMode) return '';
 const depts = getSortedDeptsSafe(db);
@@ -55236,6 +55517,7 @@ class="w-full sm:w-auto min-w-0 max-w-full px-2.5 py-1 rounded-xl border border-
                 ${filterPill('rolled', 'Rolled')}
                 ${filterPill('blocked', 'Blocked')}
 </div>` : ''}
+            ${renderWeeklyOpsAlignToggleBtn()}
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal(${scopeDeptAttr})"
 class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">Triage (${triageCount})</button>` : ''}
             ${(typeof ppIsWeeklyOpsOnlyUser === 'function' && ppIsWeeklyOpsOnlyUser())
@@ -55250,6 +55532,7 @@ class="px-2.5 py-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-10
 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-[11px] font-bold transition">Exit Weekly Ops</button>`}
 </div>
 </div>
+        ${renderWeeklyOpsAlignNoticeHtml()}
 </div>`;
 }
 function ppRenderWeeklyFacilitatorBar(db, periods, visibleProjs) {
@@ -55326,6 +55609,7 @@ class="px-2.5 py-1 hover:bg-slate-100 text-slate-700 font-bold text-xs transitio
             ${ppRenderDeptReadinessDotHtml(dept, db, false)}
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
+            ${renderWeeklyOpsAlignToggleBtn()}
             ${triageCount > 0 ? `<button type="button" onclick="ppOpenCarryOverTriageModal('${esc(dept.id)}')"
 class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-[11px] font-bold transition">
               Triage (${triageCount})
@@ -55345,6 +55629,7 @@ class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-[11
 </button>
 </div>
 </div>
+        ${renderWeeklyOpsAlignNoticeHtml()}
 
 <div class="pp-fac-capture-row flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Quick Capture:</span>
@@ -56885,6 +57170,7 @@ globalThis.ppGetMondayWeeklyWindow = ppGetMondayWeeklyWindow;
 globalThis.ppDeleteWholeProjectAllocation = ppDeleteWholeProjectAllocation;
 globalThis.ppIsWeeklyOpsActive = ppIsWeeklyOpsActive;
 globalThis.ppToggleWeeklyOps = ppToggleWeeklyOps;
+globalThis.ppToggleWeeklyOpsAlign = ppToggleWeeklyOpsAlign;
 globalThis.ppApplyMeetingPreset = ppApplyMeetingPreset;
 globalThis.ppRecordDeptCheckIn = ppRecordDeptCheckIn;
 globalThis.ppGetDeptCheckInReadiness = ppGetDeptCheckInReadiness;
@@ -68926,7 +69212,7 @@ hightech: {
 badge: 'High-Tech',
 eyebrow: 'Built for High-Tech, Aerospace & Deep-Tech R&D',
 headline: 'Plan Complex Programmes, <span class="pp-lp-grad-text">Gantt Schedules &amp; Capacity</span> Without Cloud Exposure.',
-lead: 'PulsePlanSecure v10.3 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
+lead: 'PulsePlanSecure v10.4 unites ISO-week FTE capacity roadmaps, per-project CPM Gantt schedules, Product Breakdown Structures (PBS v2), and Split-DEK budgets in one encrypted, air-gap ready workspace.',
 what: 'An offline-first HTML5 portfolio & capacity command centre uniting FTE roadmaps, CPM Gantt schedules, PBS trees, and Weekly Ops.',
 who: 'CTOs, Programme Directors, and Systems Engineering Leads managing sensitive R&D roadmaps under strict IP or export controls.',
 impact: 'Exposes team overloads and schedule slips early, isolates budgets via Split-DEK v2, and eliminates SaaS seat fees.',
@@ -69761,7 +70047,7 @@ return `
 <button type="button" class="pp-lp-btn pp-lp-btn-danger pp-lp-btn-sm" aria-pressed="${state.sessionLocked}" onclick="ppLpToggleLock()">${state.sessionLocked ? 'Unlock Session' : 'Simulate 30m Lock'}</button>
 </div>
 <p style="font-size:0.81rem;color:var(--lp-text-soft);margin:0 0 0.78rem;">
-              Select a workspace persona to inspect how v10.3 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
+              Select a workspace persona to inspect how v10.4 enforces tab-level RBAC (including the independent <strong>Projects</strong> checkbox) and Split-DEK financial encryption.
 </p>
 <div class="pp-lp-persona-tabs" role="group" aria-label="Select RBAC persona">${personaBtns}</div>
 <div id="ppLpPersonaList" aria-live="polite">${permHtml}</div>
@@ -69959,7 +70245,7 @@ function render() {
 const overlay = getOverlay();
 if (!overlay) return;
 const s = SECTORS[state.activeSector] || SECTORS.hightech;
-const verStr = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.3-secure';
+const verStr = (typeof PP_BUILD_INFO !== 'undefined' && PP_BUILD_INFO && PP_BUILD_INFO.version) ? PP_BUILD_INFO.version : 'v10.4-secure';
 if (typeof overlay.setAttribute === 'function') overlay.setAttribute('data-lp-theme', state.lpTheme);
 const stepIdx = Math.max(0, VIEWS.indexOf(state.activeView));
 const isLast = stepIdx === VIEWS.length - 1;

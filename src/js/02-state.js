@@ -14,6 +14,7 @@
       presentMode: false,
       weeklyFacilitatorMode: false,
       weeklyOpsFocusMode: false,
+      weeklyOpsAlignMode: true,
       meetingPreset: '',              // '' | 'weekly' | 'monthly' | 'timeline'
       compactRowLabels: true,         // true = vertical 62px spine | false = detailed 216px column
       noteSize: 'md',                 // 'sm' (Normal) | 'md' (Large default) | 'lg' (XL)
@@ -28,7 +29,8 @@
       startMonth: getCurrentMonthKey(),
       startWeek: getCurrentWeekKey(),
       healthTimeUnit: 'week',
-      healthHorizon: 9,
+      healthHorizon: 7,
+      healthHorizonCustom: false,
       healthStartWeek: '',
       healthStartMonth: '',
       filterDept: 'all',
@@ -48,6 +50,7 @@
       departmentsSearch: '',
       peopleSearch: '',
       peopleRoleFilter: 'all',
+      peopleDeptFilter: 'all',
       changeLogTypeFilter: 'all',
       changeLogGrouped: true,
       changeLogExpandedAll: false,
@@ -131,11 +134,11 @@
     }
 
     function getHealthHorizon() {
-      return Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+      return Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 7)));
     }
 
     function getCenteredStartPeriod(unit, count) {
-      const n = Math.max(1, Math.min(24, Math.round(Number(count) || 9)));
+      const n = Math.max(1, Math.min(24, Math.round(Number(count) || 7)));
       const half = Math.floor((n - 1) / 2);
       if (unit === 'month') return addMonthsToMonthKey(getCurrentMonthKey(), -half);
       return addWeeksToWeekKey(getCurrentWeekKey(), -half);
@@ -168,10 +171,37 @@
       };
     }
 
+    function getOppositeWorkspaceAccentPalette() {
+      const cur = getWorkspaceAccentPalette();
+      if (cur.name === 'teal') {
+        return {
+          name: 'indigo',
+          primary: '#4f46e5',
+          primaryDark: '#4338ca',
+          primaryLight: '#6366f1',
+          rgb: [79, 70, 229],
+          softBg: 'rgba(79, 70, 229, 0.12)',
+          border: '#6366f1',
+          text: '#4338ca',
+        };
+      }
+      return {
+        name: 'teal',
+        primary: '#0d9488',
+        primaryDark: '#0f766e',
+        primaryLight: '#14b8a6',
+        rgb: [13, 148, 136],
+        softBg: 'rgba(13, 148, 136, 0.14)',
+        border: '#14b8a6',
+        text: '#0f766e',
+      };
+    }
+
     globalThis.getHealthTimeUnit = getHealthTimeUnit;
     globalThis.getHealthHorizon = getHealthHorizon;
     globalThis.getCenteredStartPeriod = getCenteredStartPeriod;
     globalThis.getWorkspaceAccentPalette = getWorkspaceAccentPalette;
+    globalThis.getOppositeWorkspaceAccentPalette = getOppositeWorkspaceAccentPalette;
 
     function isOverviewHorizon(count = getActiveHorizon()) {
       return Number(count) > 6;

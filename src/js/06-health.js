@@ -23,8 +23,11 @@
       const statusTxt = s.pct > overT ? 'Overallocated' : s.pct >= warnT ? 'High Load' : 'Healthy';
       const statusCls = s.pct > overT ? 'text-rose-600' : s.pct >= warnT ? 'text-amber-700' : 'text-emerald-700';
       readout.classList.remove('hidden');
+      const oppAccent = typeof getOppositeWorkspaceAccentPalette === 'function'
+        ? getOppositeWorkspaceAccentPalette()
+        : { primaryDark: '#0f766e', primaryLight: '#14b8a6' };
       const pipeNote = s.tentativeDisp > 0.005
-        ? ` <span class="text-violet-700 font-semibold">(Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)})</span>`
+        ? ` <span class="font-semibold" style="color:${ui.darkMode ? oppAccent.primaryLight : oppAccent.primaryDark}">(Committed ${formatValue(s.committedDisp)} + Pipeline ${formatValue(s.tentativeDisp)})</span>`
         : '';
       readout.innerHTML = `
         <span class="min-w-0 break-words"><strong>${escapeHtml(s.label)}</strong>: Allocated ${formatValue(s.allocDisp)} / Cap ${formatValue(s.capDisp)}${pipeNote}</span>
@@ -104,7 +107,19 @@
       const curPeriodKey = healthUnit === 'month' ? getCurrentMonthKey() : getCurrentWeekKey();
       const accent = typeof getWorkspaceAccentPalette === 'function'
         ? getWorkspaceAccentPalette()
-        : { primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] };
+        : { name: 'indigo', primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] };
+      const oppAccent = typeof getOppositeWorkspaceAccentPalette === 'function'
+        ? getOppositeWorkspaceAccentPalette()
+        : (accent.name === 'teal'
+            ? { name: 'indigo', primary: '#4f46e5', primaryLight: '#6366f1', primaryDark: '#4338ca', rgb: [79, 70, 229] }
+            : { name: 'teal', primary: '#0d9488', primaryLight: '#14b8a6', primaryDark: '#0f766e', rgb: [13, 148, 136] });
+      const legNowEl = document.getElementById('healthLegendNowDot');
+      if (legNowEl && legNowEl.style) legNowEl.style.backgroundColor = accent.primary;
+      const legPipeEl = document.getElementById('healthLegendPipeDot');
+      if (legPipeEl && legPipeEl.style) {
+        legPipeEl.style.backgroundColor = oppAccent.primaryLight;
+        legPipeEl.style.borderColor = oppAccent.primaryDark;
+      }
       const warnT = db.settings.warnThreshold || 85;
       const overT = db.settings.overThreshold || 100;
       const visibleDepts = db.departments.filter(d => ui.filterDept === 'all' || d.id === ui.filterDept);
@@ -261,8 +276,8 @@
           const commIsRed = commOver || (isOver && hTentPct < 0.3);
           const fillComm = commIsRed ? '#f43f5e' : (isCur ? accent.primary : nonCurCommFill);
           const commRing = (isCur && commIsRed) ? `box-shadow:0 0 0 2px ${accent.primary};` : '';
-          const fillTent = isOver ? '#fb7185' : '#a78bfa';
-          const tentBorder = isOver ? '#e11d48' : '#7c3aed';
+          const fillTent = isOver ? '#fb7185' : oppAccent.primaryLight;
+          const tentBorder = isOver ? '#e11d48' : oppAccent.primaryDark;
           const isSel = Number(ui.selectedChartPeriodIdx) === idx;
 
           const cxPct = ((idx + 0.5) / stats.length) * 100;

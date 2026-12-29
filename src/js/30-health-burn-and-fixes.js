@@ -215,15 +215,26 @@
         return parts.includes(uName);
       });
       if (byListedMgr) return byListedMgr;
+      let mgrPartialAmbiguous = false;
       if (uName.length >= 2) {
         const partialMatches = depts.filter(d => {
           const parts = deptLeadsAndMgrs(d).toLowerCase().split(/[,/&;]+/).map(s => s.trim()).filter(Boolean);
           return parts.some(mgr => mgr.startsWith(uName + ' ') || mgr.endsWith(' ' + uName) || uName.startsWith(mgr + ' ') || uName.endsWith(' ' + mgr));
         });
         if (partialMatches.length === 1) return partialMatches[0];
+        if (partialMatches.length > 1) mgrPartialAmbiguous = true;
       }
       if (Array.isArray(db && db.peopleDirectory)) {
-        const dirHit = db.peopleDirectory.find(p => p && p.deptId && String(p.name || '').trim().toLowerCase() === uName);
+        const dirEntries = db.peopleDirectory.filter(p => p && p.deptId);
+        let dirHit = dirEntries.find(p => String(p.name || '').trim().toLowerCase() === uName
+          || (p.code && String(p.code || '').trim().toLowerCase() === uName));
+        if (!dirHit && !mgrPartialAmbiguous && uName.length >= 2) {
+          const partialDir = dirEntries.filter(p => {
+            const pn = String(p.name || '').trim().toLowerCase();
+            return pn && (pn.startsWith(uName + ' ') || pn.endsWith(' ' + uName) || uName.startsWith(pn + ' ') || uName.endsWith(' ' + pn));
+          });
+          if (partialDir.length === 1) dirHit = partialDir[0];
+        }
         if (dirHit) {
           const dirDept = depts.find(d => d.id === dirHit.deptId);
           if (dirDept) return dirDept;

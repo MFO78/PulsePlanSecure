@@ -1021,18 +1021,12 @@
       const nextPk = ui.timeUnit === 'month' ? addMonthsToMonthKey(periodKey, 1) : addWeeksToWeekKey(periodKey, 1);
       const nextHdr = formatPeriodHeader(nextPk, ui.timeUnit);
       const targetOpts = buildPeriodSelectOptions(periodKey, ui.timeUnit, 4, 12);
-      const isWeeklyOpsOrFac = Boolean(ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode);
-      const deleteEntireBtnHtml = isWeeklyOpsOrFac && !ui.presentMode
+      const deleteEntireBtnHtml = !ui.presentMode
         ? `<button type="button" data-pp-mob-del-proj-alloc="1" onclick="document.getElementById('mobileCardActionSheet').close(); ppDeleteWholeProjectAllocation('${deptId}', '${projId}', '${periodKey}');"
             class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
             Delete Entire Allocation (FTE, notes &amp; tasks)
           </button>`
-        : (alloc.hasData
-            ? `<button type="button" onclick="mobileRemoveAllocation('${deptId}', '${projId}', '${periodKey}')"
-                class="w-full min-h-[44px] px-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-sm">
-                Remove Allocation
-              </button>`
-            : '');
+        : '';
 
       body.innerHTML = `
         <div class="w-10 h-1.5 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
@@ -1904,7 +1898,7 @@
           const avgBarColor = avgPct > overT ? 'bg-rose-500' : avgPct >= warnT ? 'bg-amber-500' : 'bg-emerald-500';
           const peakTextCls = peakPct > overT ? 'text-rose-600 font-bold' : peakPct >= warnT ? 'text-amber-700 font-bold' : 'text-slate-600 font-semibold';
 
-          const isWeeklyPairAlign = Boolean(isWeeklyFocusLocked && periods.length === 2 && !isOverview);
+          const isWeeklyPairAlign = Boolean(isWeeklyFocusLocked && ui.weeklyOpsAlignMode !== false && periods.length === 2 && !isOverview);
           const pairLwPk = isWeeklyPairAlign ? periods[0] : null;
           const pairTwPk = isWeeklyPairAlign ? periods[1] : null;
           const pairedCellDataByProj = isWeeklyPairAlign ? new Map() : null;
@@ -2004,6 +1998,11 @@
                     <div class="h-full ${barColor} rounded-full" style="width: ${Math.min(100, pct)}%"></div>
                   </div>
                   <div class="space-y-0.5">${ovChips}</div>
+                  ${!isPresent ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+                    <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('department', '${row.id}', '${pk}', event)"
+                      title="Quick-allocate a project inline without opening the Allocate modal"
+                      class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
+                  </div>` : ''}
                 </td>`;
             }
 
@@ -2024,7 +2023,7 @@
                     </div>`;
                   }
                   return `<div class="pp-wops-pair-placeholder is-prev-empty"${pairProjAttr} onclick="event.stopPropagation()">
-                    <span class="min-w-0 truncate">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} &middot; <span class="font-normal">New this week</span></span>
+                    <span class="min-w-0 truncate">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} &middot; <span class="font-normal">Not present</span></span>
                   </div>`;
                 }
               }
@@ -2065,14 +2064,15 @@
                 : 'desktop-hover-reveal opacity-0 group-hover/pill:opacity-100';
               const spotSizeCls = isWideCols ? 'w-5 h-5 text-xs' : 'w-4 h-4 text-[10px]';
               const trashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-              const delProjBtn = (isWeeklyFocusLocked && !isPresent)
+              const canDelProjAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+              const delProjBtn = canDelProjAlloc
                 ? (useColorFill
                     ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
                          class="${spotSizeCls} rounded font-bold flex items-center justify-center opacity-80 hover:opacity-100 hover:bg-rose-600 hover:text-white transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${trashSvg}</button>`
                     : `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
                          class="${spotSizeCls} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${trashSvg}</button>`)
                 : '';
-              const delProjBtnAdmin = (isWeeklyFocusLocked && !isPresent)
+              const delProjBtnAdmin = canDelProjAlloc
                 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${row.id}', '${p.id}', '${pk}')" title="Delete whole project allocation (notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(p.name)} allocation in ${escapeHtml(pk)}"
                      class="${spotSizeCls} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${trashSvg}</button>`
                 : '';
@@ -2271,9 +2271,7 @@
                    <div class="h-full ${barColor} rounded-full transition-all" style="width: ${Math.min(100, pct)}%"></div>
                  </div>`;
 
-            const addBtnVisCls = pills
-              ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
-              : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
+            const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
             const addBtnHtml = !isPresent
               ? `<div data-pp-quick-alloc-slot="department::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
                    <div class="flex items-center gap-1 ${addBtnVisCls} transition">
@@ -2696,6 +2694,11 @@
                     </span>
                   </div>
                   <div class="space-y-0.5">${ovDeptChips}</div>
+                  ${!isPresent ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" data-pp-quick-alloc-compact="1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="relative mt-1">
+                    <button type="button" data-pp-quick-alloc-btn="1" onclick="ppOpenInlineQuickAlloc('project', '${row.id}', '${pk}', event)"
+                      title="${isAdminProjRow ? 'Quick-log a note or task inline' : 'Quick-assign a department inline without opening the Allocate modal'}"
+                      class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 hover:bg-indigo-100 text-[9px] font-bold text-indigo-700 transition truncate">${colGeo.colW >= 95 ? '+ Quick Alloc' : '+ Quick'}</button>
+                  </div>` : ''}
                 </td>`;
             }
 
@@ -2721,14 +2724,15 @@
               const fullTooltipNote = cmtObj.direct ? `\nNote: ${cmtObj.direct}` : '';
               const projTrashSize = isWideCols ? 'w-5 h-5' : 'w-4 h-4';
               const projTrashSvg = '<svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>';
-              const delProjAxisBtn = (isWeeklyFocusLocked && !isPresent)
+              const canDelProjAxisAlloc = !isPresent && !(typeof ppIsSessionLocked === 'function' && ppIsSessionLocked());
+              const delProjAxisBtn = canDelProjAxisAlloc
                 ? (useColorFill
                     ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
                          class="${projTrashSize} rounded font-bold flex items-center justify-center opacity-80 hover:opacity-100 hover:bg-rose-600 hover:text-white transition shrink-0" style="background-color:${filledTheme.chipBg}; color:${filledTheme.text};">${projTrashSvg}</button>`
                     : `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (FTE, notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
                          class="${projTrashSize} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${projTrashSvg}</button>`)
                 : '';
-              const delProjAxisBtnAdmin = (isWeeklyFocusLocked && !isPresent)
+              const delProjAxisBtnAdmin = canDelProjAxisAlloc
                 ? `<button type="button" data-pp-del-proj-alloc="1" onclick="event.stopPropagation(); ppDeleteWholeProjectAllocation('${d.id}', '${row.id}', '${pk}')" title="Delete whole project allocation (notes & tasks) in ${escapeHtml(pk)}" aria-label="Delete whole ${escapeHtml(row.name)} allocation for ${escapeHtml(d.name)} in ${escapeHtml(pk)}"
                      class="${projTrashSize} rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition shrink-0">${projTrashSvg}</button>`
                 : '';
@@ -2899,9 +2903,7 @@
                    </div>
                  </div>`;
 
-            const addBtnVisCls = (pills || msHtml)
-              ? 'opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
-              : 'opacity-65 sm:opacity-45 group-hover/cell:opacity-100 focus-visible:opacity-100';
+            const addBtnVisCls = 'opacity-95 hover:opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100';
             const addBtnHtml = !isPresent
               ? `<div data-pp-quick-alloc-slot="project::${row.id}::${pk}" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" class="mt-1.5 space-y-1">
                    <div class="flex items-center gap-1 ${addBtnVisCls} transition">
@@ -3133,7 +3135,7 @@
       wrapper.scrollLeft = keepScroll ? prevScrollLeft : 0;
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(syncMatrixFloatingHeader);
-        if (ui.axis === 'department' && isWeeklyFocusLocked && periods.length === 2 && !isOverview && typeof ppSyncWeeklyOpsPairAlignment === 'function') {
+        if (ui.axis === 'department' && isWeeklyFocusLocked && ui.weeklyOpsAlignMode !== false && periods.length === 2 && !isOverview && typeof ppSyncWeeklyOpsPairAlignment === 'function') {
           requestAnimationFrame(ppSyncWeeklyOpsPairAlignment);
         }
       }
@@ -3627,8 +3629,17 @@
       const defaultVal = presets[1] ?? presets[0];
       const { step } = getManpowerStep(ui.manpowerUnit);
 
+      const slotRect = typeof slot.getBoundingClientRect === 'function' ? slot.getBoundingClientRect() : null;
+      const isCompactSlot = (typeof slot.getAttribute === 'function' && slot.getAttribute('data-pp-quick-alloc-compact') === '1')
+        || Boolean(slotRect && slotRect.width > 0 && slotRect.width < 175);
+      const popAlignCls = (slotRect && typeof window !== 'undefined' && window.innerWidth && (slotRect.left + 235 > window.innerWidth))
+        ? 'right-0'
+        : 'left-0';
+
       const box = document.createElement('div');
-      box.className = 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
+      box.className = isCompactSlot
+        ? `pp-quick-alloc-box absolute top-full ${popAlignCls} mt-1 z-40 w-[225px] min-w-[215px] p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-xl space-y-1.5 text-[11px]`
+        : 'pp-quick-alloc-box mt-1 p-2 rounded-xl border border-indigo-200 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm space-y-1.5 text-[11px]';
       box.setAttribute('onclick', 'event.stopPropagation()');
       box.setAttribute('onmousedown', 'event.stopPropagation()');
 
@@ -3884,7 +3895,7 @@
       if (!_ppWopsResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         _ppWopsResizeBound = true;
         window.addEventListener('resize', () => {
-          if (typeof ui !== 'undefined' && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && typeof requestAnimationFrame === 'function') {
+          if (typeof ui !== 'undefined' && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && ui.weeklyOpsAlignMode !== false && typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(ppSyncWeeklyOpsPairAlignment);
           }
         });

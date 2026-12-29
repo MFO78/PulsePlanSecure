@@ -61,7 +61,7 @@
       const unit = typeof getHealthTimeUnit === 'function' ? getHealthTimeUnit() : (ui.healthTimeUnit === 'month' ? 'month' : 'week');
       const count = typeof getHealthHorizon === 'function'
         ? getHealthHorizon()
-        : Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 9)));
+        : Math.max(1, Math.min(24, Math.round(Number(ui.healthHorizon) || 7)));
       let start = unit === 'month' ? ui.healthStartMonth : ui.healthStartWeek;
       if (!start) {
         start = typeof getCenteredStartPeriod === 'function'

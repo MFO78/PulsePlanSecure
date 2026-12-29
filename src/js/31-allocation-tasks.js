@@ -455,7 +455,7 @@
       const rDiff = rank(a) - rank(b);
       if (rDiff !== 0) return rDiff;
       if (b.rollCount !== a.rollCount) return b.rollCount - a.rollCount;
-      return String(a.originWeek || '').localeCompare(String(b.originWeek || '')) || String(a.text || '').localeCompare(String(b.text || ''));
+      return String(a.originWeek || '').localeCompare(String(b.originWeek || '')) || String(a.text || '').localeCompare(String(b.text || ''), undefined, { numeric: true, sensitivity: 'base' });
     });
 
     return list;
@@ -517,7 +517,7 @@
       const rollDiff = (Number(b.tw.rollCount) || 0) - (Number(a.tw.rollCount) || 0);
       if (rollDiff !== 0) return rollDiff;
       return String(a.tw.originWeek || '').localeCompare(String(b.tw.originWeek || ''))
-        || String(a.tw.text || '').localeCompare(String(b.tw.text || ''));
+        || String(a.tw.text || '').localeCompare(String(b.tw.text || ''), undefined, { numeric: true, sensitivity: 'base' });
     });
 
     const lwOrdered = [
