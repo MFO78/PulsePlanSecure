@@ -837,14 +837,18 @@
     <!-- ==================== TAB 3: HEALTH & AUDIT ==================== -->
     <section id="tab-health" role="tabpanel" aria-labelledby="nav-health" class="hidden space-y-4 md:space-y-5">
       <!-- Health Sub-tabs Bar (4 Role-Clean Views) -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div id="healthSubtabsRow" class="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Health and Audit sections" class="pp-health-subtabs flex flex-wrap sm:inline-flex items-stretch gap-1 w-full sm:w-auto rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
-          <button id="healthSubnav-capacity" type="button" role="tab" aria-controls="healthKpis" aria-selected="true" tabindex="0" onclick="switchHealthSubTab('capacity')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-bold bg-indigo-600 text-white transition text-center">Capacity &amp; Tasks</button>
+          <button id="healthSubnav-command" type="button" role="tab" aria-controls="healthMountCommand" aria-selected="true" tabindex="0" onclick="switchHealthSubTab('command')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-bold bg-indigo-600 text-white transition text-center">Command</button>
+          <button id="healthSubnav-capacity" type="button" role="tab" aria-controls="healthKpis" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('capacity')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Capacity &amp; Tasks</button>
           <button id="healthSubnav-delivery" type="button" role="tab" aria-controls="healthMountDelivery" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('delivery')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Delivery &amp; Schedule</button>
           <button id="healthSubnav-budget" type="button" role="tab" aria-controls="healthMountBudget" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('budget')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Budget &amp; Drivers</button>
           <button id="healthSubnav-evolution" type="button" role="tab" aria-controls="snapshotsManagerCard" aria-selected="false" tabindex="-1" onclick="switchHealthSubTab('evolution')" class="pp-health-subtab-btn px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs leading-tight font-semibold text-slate-600 hover:text-slate-900 transition text-center">Baselines &amp; Audit</button>
         </div>
       </div>
+
+      <!-- Static Mount Anchor: Executive Command Center (Top-Down KPI Battle HUD) -->
+      <div id="healthMountCommand" class="hidden"></div>
 
       <!-- KPI Cards -->
       <div id="healthKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4"></div>

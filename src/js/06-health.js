@@ -37,13 +37,19 @@
 
     function switchHealthSubTab(subTab) {
       const prev = ui.healthSubTab;
-      const next = ['capacity', 'delivery', 'budget', 'evolution'].includes(subTab) ? subTab : 'capacity';
+      const next = ['command', 'capacity', 'delivery', 'budget', 'evolution'].includes(subTab) ? subTab : 'command';
       ui.healthSubTab = next;
+      if (next !== 'command' && typeof ppToggleExecCommandHud === 'function') {
+        ppToggleExecCommandHud(false);
+      }
       if (prev !== next && typeof ppHealthClearSessionCheckedTasks === 'function') {
         ppHealthClearSessionCheckedTasks(true);
       }
       persistUIPrefs();
       syncHealthSubTabVisibility();
+      if (next === 'command' && typeof ppRenderExecutiveCommand === 'function') {
+        ppRenderExecutiveCommand();
+      }
     }
 
     function syncHealthSubTabVisibility() {
@@ -51,11 +57,11 @@
       const budgetBtn = document.getElementById('healthSubnav-budget');
       if (budgetBtn) budgetBtn.classList.toggle('hidden', !hasFinance);
 
-      if (!['capacity', 'delivery', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
-      if (!hasFinance && ui.healthSubTab === 'budget') ui.healthSubTab = 'capacity';
+      if (!['command', 'capacity', 'delivery', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'command';
+      if (!hasFinance && ui.healthSubTab === 'budget') ui.healthSubTab = 'command';
       const active = ui.healthSubTab;
 
-      ['capacity', 'delivery', 'budget', 'evolution'].forEach(key => {
+      ['command', 'capacity', 'delivery', 'budget', 'evolution'].forEach(key => {
         const btn = document.getElementById(`healthSubnav-${key}`);
         if (!btn) return;
         const isActive = key === active;
@@ -70,6 +76,9 @@
         const el = document.getElementById(id);
         if (el && el.classList && typeof el.classList.toggle === 'function') el.classList.toggle('hidden', !show);
       };
+      toggleId('ppHealthCtrlBar', active !== 'command');
+      toggleId('healthMountCommand', active === 'command');
+
       toggleId('healthKpis', active === 'capacity');
       toggleId('healthMountTasks', active === 'capacity');
       toggleId('ppHealthTasksCard', active === 'capacity');

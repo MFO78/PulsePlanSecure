@@ -31,6 +31,7 @@
       items.push({ id: 'tab:proj:ms', group: 'Navigate', label: 'Projects: Milestones & MSP', hint: 'Milestones, drift, .ics & MS Project XML', run: () => { ui.projectsSubTab = 'milestones'; switchTab('projects'); } });
     }
     if (canTab('health')) {
+      items.push({ id: 'tab:health:cmd', group: 'Navigate', label: 'Health: Executive Command (KPI Battle HUD)', hint: 'Top-down trends, projections & ranked corrective actions', run: () => { ui.healthSubTab = 'command'; switchTab('health'); } });
       items.push({ id: 'tab:health:cap', group: 'Navigate', label: 'Health: Capacity & Tasks', hint: 'KPIs, Load chart, Heatmap & Say-Do', run: () => { ui.healthSubTab = 'capacity'; switchTab('health'); } });
       items.push({ id: 'tab:health:del', group: 'Navigate', label: 'Health: Delivery & Schedule', hint: 'Gantt Schedule Rollup & PBS Lead-Time Risks', run: () => { ui.healthSubTab = 'delivery'; switchTab('health'); } });
       if (canFin()) {

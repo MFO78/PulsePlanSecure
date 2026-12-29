@@ -192,6 +192,14 @@
     return tabs.matrix !== false;
   }
 
+  function userHasHealthAccess(u) {
+    if (!u) return false;
+    if (u.isAdmin) return true;
+    const tabs = u.permissions && u.permissions.tabs;
+    if (!tabs || typeof tabs !== 'object') return true;
+    return tabs.health !== false;
+  }
+
   /* Resolve the user's department: explicit defaultDeptId, Departments.manager (exact/list/unique partial), then roleTitle */
   function resolveUserDepartment(user, db) {
     if (!user || !db || !Array.isArray(db.departments)) return null;
@@ -333,6 +341,16 @@
         document.documentElement.classList.add('pp-weekly-ops-focus');
       }
       appliedPerUserView = true;
+    } else if (userRec && userRec.defaultCommandView && userHasHealthAccess(userRec)) {
+      ui.activeTab = 'health';
+      ui.healthSubTab = 'command';
+      ui.weeklyOpsFocusMode = false;
+      ui.weeklyFacilitatorMode = false;
+      ui.presentMode = false;
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove('pp-facilitator-focus', 'pp-weekly-ops-focus');
+      }
+      appliedPerUserView = true;
     }
 
     // 3. Otherwise default Roadmap to Today upon sign-in, unless syncHorizonAfterDBLoad intentionally jumped to data start
@@ -430,9 +448,12 @@
       const u = users.find(x => x && x.id === uidVal);
       if (!u) return;
       const hasRoadmap = userHasRoadmapAccess(u);
+      const hasHealth = userHasHealthAccess(u);
       const isDisabled = u.enabled === false;
       const canToggle = hasRoadmap && !isDisabled;
+      const canToggleHealth = hasHealth && !isDisabled;
       const checked = hasRoadmap && Boolean(u.defaultDeptRoadmapView);
+      const cmdChecked = hasHealth && Boolean(u.defaultCommandView) && !checked;
       const simpChecked = hasRoadmap && Boolean(u.simplifiedCheckInPrompt);
       const explicitId = String(u.defaultDeptId || '').trim();
       const explicitDept = (explicitId && explicitId !== 'all') ? sortedDepts.find(d => d.id === explicitId) : null;
@@ -441,7 +462,7 @@
         ? 'all'
         : (explicitDept ? explicitDept.id : (autoDept ? autoDept.id : 'all'));
 
-      const sig = `${hasRoadmap}|${isDisabled}|${checked}|${simpChecked}|${explicitId}|${selectedVal}|${autoDept ? autoDept.id : ''}|${deptSig}`;
+      const sig = `${hasRoadmap}|${hasHealth}|${isDisabled}|${checked}|${cmdChecked}|${simpChecked}|${explicitId}|${selectedVal}|${autoDept ? autoDept.id : ''}|${deptSig}`;
       let wrap = card.querySelector('.pp-user-default-view-row');
       if (wrap && wrap.getAttribute('data-pp-sig') === sig) return;
       if (!wrap) {
@@ -480,6 +501,14 @@
             <span>Weekly Ops simplified cell prompt (Comments &amp; Tasks)</span>
           </label>
           <span class="text-[10.5px] text-slate-400">Streamlined Weekly Ops cell dialog; manpower stays collapsible</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-[11.5px] font-semibold ${canToggleHealth ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'}">
+            <input type="checkbox" data-pp-ucmd-cb="${esc(u.id)}" ${cmdChecked ? 'checked' : ''} ${canToggleHealth ? '' : 'disabled'}
+              class="w-4 h-4 rounded" />
+            <span>Default after login: Executive Command (Health &rarr; Command)</span>
+          </label>
+          <span class="text-[10.5px] ${!hasHealth ? 'text-amber-600 font-semibold' : 'text-slate-400'}">${!hasHealth ? 'Requires Health access' : 'Opens top-down KPI Command Center upon sign-in'}</span>
         </div>`;
 
       const cb = wrap.querySelector('[data-pp-udv-cb]');
@@ -496,6 +525,7 @@
           return;
         }
         freshUser.defaultDeptRoadmapView = Boolean(cb.checked);
+        if (freshUser.defaultDeptRoadmapView) freshUser.defaultCommandView = false;
         if (freshUser.defaultDeptRoadmapView && !String(freshUser.defaultDeptId || '').trim()) {
           const fallbackActive = typeof getActiveDB === 'function' ? getActiveDB() : null;
           const lookupSrc = (Array.isArray(targetDb?.departments) && targetDb.departments.length)
@@ -555,6 +585,26 @@
         freshUser.simplifiedCheckInPrompt = Boolean(ucpCb.checked);
         freshUser.updatedAt = new Date().toISOString();
         const msg = `${freshUser.simplifiedCheckInPrompt ? 'Enabled' : 'Disabled'} Weekly Ops simplified cell prompt for "${freshUser.name}"`;
+        await persistUserFlagChange(msg);
+      });
+
+      const ucmdCb = wrap.querySelector('[data-pp-ucmd-cb]');
+      ucmdCb?.addEventListener('change', async () => {
+        const targetDb = (typeof liveDB !== 'undefined' && liveDB) ? liveDB : getDb();
+        const freshList = targetDb && targetDb.accessControl && Array.isArray(targetDb.accessControl.users)
+          ? targetDb.accessControl.users
+          : [];
+        const freshUser = freshList.find(x => x && x.id === uidVal);
+        if (!freshUser) return;
+        if (!userHasHealthAccess(freshUser) || freshUser.enabled === false) {
+          ucmdCb.checked = false;
+          freshUser.defaultCommandView = false;
+          return;
+        }
+        freshUser.defaultCommandView = Boolean(ucmdCb.checked);
+        if (freshUser.defaultCommandView) freshUser.defaultDeptRoadmapView = false;
+        freshUser.updatedAt = new Date().toISOString();
+        const msg = `${freshUser.defaultCommandView ? 'Enabled' : 'Disabled'} Executive Command default view for "${freshUser.name}"`;
         await persistUserFlagChange(msg);
       });
     });
@@ -1461,6 +1511,9 @@
   globalThis.ppIsFocusedDefaultViewActive = ppIsFocusedDefaultViewActive;
   globalThis.ppIsWeeklyOpsOnlyUser = ppIsWeeklyOpsOnlyUser;
   globalThis.ppIsSimplifiedCheckInUser = ppIsSimplifiedCheckInUser;
+  globalThis.ppUserHasHealthAccess = userHasHealthAccess;
+  globalThis.ppComputeBurnBudgetAnalysis = computeBurnBudgetAnalysis;
+  globalThis.ppComputePbsMaterialCost = computePbsMaterialCost;
   globalThis.ppResolveUserDepartment = resolveUserDepartment;
   globalThis.ppInjectUserDefaultViewCheckboxes = injectUserDefaultViewCheckboxes;
   globalThis.ppResetStartupViewSessionLatch = () => { _lastAppliedSessionKey = null; };
@@ -1472,6 +1525,7 @@
     computeBurnBudgetAnalysis,
     matchExternalCostForPeriod,
     userHasRoadmapAccess,
+    userHasHealthAccess,
     resolveUserDepartment,
     injectUserDefaultViewCheckboxes,
     applySessionStartupAndDefaultView,

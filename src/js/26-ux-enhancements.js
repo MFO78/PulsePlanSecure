@@ -38,6 +38,7 @@
       .pp-sort-th:hover { color: #4f46e5; }
       .pp-sort-ind { margin-left: .25rem; font-size: 9px; opacity: .65; }
       .pp-health-ctrl-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .85rem; margin-bottom: .85rem; border-radius: .85rem; border: 1px solid var(--border-subtle, #e2e8f0); background: var(--surface-card, #ffffff); color: var(--text-primary, #0f172a); font-size: 12px; }
+      .pp-health-ctrl-bar.hidden { display: none !important; }
       @media (max-width: 767px) { .pp-health-ctrl-bar { display: none !important; } }
       .pp-health-btn-grp { display: inline-flex; border-radius: .6rem; overflow: hidden; border: 1px solid var(--border-subtle, #cbd5e1); }
       .pp-health-seg { padding: .3rem .65rem; font-size: 11.5px; font-weight: 700; cursor: pointer; background: transparent; color: var(--text-primary, #334155); border: none; }
@@ -311,6 +312,7 @@
       bar.className = 'pp-health-ctrl-bar';
       healthTab.prepend(bar);
     }
+    if (bar.classList) bar.classList.toggle('hidden', ui.healthSubTab === 'command');
     const horizons = (typeof VALID_HORIZONS !== 'undefined' && Array.isArray(VALID_HORIZONS))
       ? VALID_HORIZONS
       : Array.from({ length: 24 }, (_, i) => i + 1);

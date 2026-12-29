@@ -10232,8 +10232,12 @@ test('Team Users default-view controls stay selectable across tabs and Weekly-Op
 
       ui.activeTab = 'matrix';
       ppInjectUserDefaultViewCheckboxes(rootStub);
-      const injectedOnMatrix = Boolean(appendedWrap && String(appendedWrap.innerHTML || '').includes('data-pp-udv-cb="' + u1.id + '"'));
-      const cbSelectableOnMatrix = !String(appendedWrap && appendedWrap.innerHTML || '').includes('disabled');
+      const wrapHtml = String(appendedWrap && appendedWrap.innerHTML || '');
+      const injectedOnMatrix = Boolean(appendedWrap && wrapHtml.includes('data-pp-udv-cb="' + u1.id + '"'));
+      const cbSelectableOnMatrix = !/data-pp-udv-cb="[^"]+"[^>]*disabled/.test(wrapHtml)
+        && !/data-pp-udv-dept="[^"]+"[^>]*disabled/.test(wrapHtml)
+        && !/data-pp-ucp-cb="[^"]+"[^>]*disabled/.test(wrapHtml)
+        && /data-pp-ucmd-cb="[^"]+"[^>]*disabled/.test(wrapHtml);
 
       // Toggle defaultDeptRoadmapView via injected checkbox listener and ensure wrap stays present on 'sync' tab
       ui.activeTab = 'sync';
@@ -20033,6 +20037,261 @@ test('Full-width settings/security cards, past-week Carried-Over lock, and Defau
   assert.equal(out.alignedCanonicalTask, true, 'LW<->TW aligned mode keeps tasks in canonical order');
   assert.equal(out.refreshedCanonicalAlloc, true, 'After refresh, Default view reverts allocations to canonical order');
   assert.equal(out.refreshedCanonicalTask, true, 'After refresh, Default view reverts tasks to canonical order');
+});
+
+test('Executive Command Center: sub-tab wiring, processed KPI math, deltas, trajectory, quadrant, Finance RBAC, lock guard & defaultCommandView', async () => {
+  // 1. HTML structure: #healthSubnav-command is first button inside .pp-health-subtabs and #healthMountCommand exists
+  const cmdBtnPos = html.indexOf('id="healthSubnav-command"');
+  const capBtnPos = html.indexOf('id="healthSubnav-capacity"');
+  assert.ok(cmdBtnPos > -1 && capBtnPos > cmdBtnPos, '#healthSubnav-command appears before #healthSubnav-capacity');
+  assert.ok(html.includes('id="healthMountCommand"'), '#healthMountCommand anchor exists');
+
+  const out = await vm.runInContext(`(async () => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const hbApi = globalThis.__ppHealthBurnTestApi;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevWhatIf = ui.whatIfMode;
+    const prevTab = ui.activeTab;
+    const prevSub = ui.healthSubTab;
+    const prevWin = ui.execCommandWindow;
+    const prevDept = ui.filterDept;
+    const prevGetById = document.getElementById;
+    const prevQuerySelAll = document.querySelectorAll;
+
+    const makeMockEl = (id = '') => {
+      const cls = new Set();
+      return {
+        id, innerHTML: '', textContent: '', value: '', className: '',
+        attrs: {}, style: {},
+        classList: {
+          add: (c) => cls.add(c),
+          remove: (c) => cls.delete(c),
+          contains: (c) => cls.has(c),
+          toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+        },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        appendChild() {},
+      };
+    };
+
+    const mockIds = [
+      'healthSubnav-command', 'healthSubnav-capacity', 'healthSubnav-delivery', 'healthSubnav-budget', 'healthSubnav-evolution',
+      'ppHealthCtrlBar', 'healthMountCommand', 'healthKpis', 'healthMountTasks', 'ppHealthTasksCard',
+      'healthChartsGrid', 'healthHeatmapCard', 'healthMountDelivery', 'healthMountBudget',
+      'snapshotsManagerCard', 'healthEvolutionCard', 'healthChangeLogCard', 'ppEcHudToggleBtn',
+    ];
+    const mocks = {};
+    mockIds.forEach(id => { mocks[id] = makeMockEl(id); });
+    const docClasses = new Set();
+    const prevDocCls = document.documentElement.classList;
+    document.documentElement.classList = {
+      add: (c) => docClasses.add(c),
+      remove: (c) => docClasses.delete(c),
+      contains: (c) => docClasses.has(c),
+      toggle: (c, f) => (f === undefined ? (docClasses.has(c) ? docClasses.delete(c) : docClasses.add(c)) : (f ? docClasses.add(c) : docClasses.delete(c))),
+    };
+    document.getElementById = (id) => mocks[id] || prevGetById.call(document, id);
+
+    try {
+      const todayWk = '2026-W50';
+      const wPrev1 = addWeeksToWeekKey(todayWk, -10);
+      const wCur1 = addWeeksToWeekKey(todayWk, -2);
+      const wNext1 = addWeeksToWeekKey(todayWk, 2);
+
+      const db = createEmptyDB();
+      db.settings.currency = '€';
+      db.settings.daysPerWeek = 5;
+      db.settings.warnThreshold = 85;
+      db.settings.overThreshold = 100;
+      db.departments = [
+        { id: 'd_eng', code: 'ENG', name: 'Engineering', defaultCapacity: 2, dayRate: 600, color: '#4f46e5', lastCheckInAt: new Date().toISOString() },
+        { id: 'd_qa', code: 'QA', name: 'Quality', defaultCapacity: 2, dayRate: 400, color: '#0d9488', lastCheckInAt: '' },
+      ];
+      db.projects = [
+        { id: 'p_alpha', code: 'ALP', name: 'Alpha Launch', status: 'At Risk', color: '#e11d48', archived: false, tentative: false, budgetCost: 15000, budgetDays: 20 },
+        { id: 'p_beta', code: 'BET', name: 'Beta Pipe', status: 'Active', color: '#0ea5e9', archived: false, tentative: true, budgetCost: 20000, budgetDays: 20 },
+      ];
+      db.allocations = {
+        [\`d_eng::p_alpha::\${wPrev1}\`]: 1.5,
+        [\`d_eng::p_alpha::\${wCur1}\`]: 3.2,
+        [\`d_eng::p_alpha::\${wNext1}\`]: 2.8,
+        [\`d_qa::p_beta::\${wCur1}\`]: 0.5,
+      };
+      db.externalCosts = [{ id: 'ec1', projectId: 'p_alpha', label: 'Lab Test', amount: 5000 }];
+      db.milestones = [
+        { id: 'm1', projectId: 'p_alpha', deptId: 'd_eng', title: 'CDR Gate', baselineDate: '2026-12-01', date: '2026-12-16', status: 'At Risk' },
+      ];
+      db.snapshots = [{
+        id: 'snap_old', name: 'Pre-Q4 Baseline', createdAt: '2026-09-01T00:00:00Z',
+        data: { allocations: { [\`d_eng::p_alpha::\${wPrev1}\`]: 1.0 }, milestones: [{ id: 'm1', projectId: 'p_alpha', baselineDate: '2026-12-01', date: '2026-12-05', status: 'Active' }], departments: db.departments },
+      }];
+      db.allocationTasks = [
+        { id: 't_p1', deptId: 'd_eng', projectId: 'p_alpha', originWeek: wPrev1, currentWeek: wPrev1, text: 'Prev Done', done: true, doneWeek: wPrev1, rollCount: 0, dropped: false },
+        { id: 't_c1', deptId: 'd_eng', projectId: 'p_alpha', originWeek: wCur1, currentWeek: wCur1, text: 'Cur Done', done: true, doneWeek: wCur1, rollCount: 0, dropped: false },
+        { id: 't_c2', deptId: 'd_eng', projectId: 'p_alpha', originWeek: wCur1, currentWeek: todayWk, text: 'Cur Blocked Aged', done: false, rollCount: 2, blocked: true, dropped: false },
+        { id: 't_c3', deptId: 'd_eng', projectId: 'p_alpha', originWeek: wCur1, currentWeek: todayWk, text: 'Cur Open', done: false, rollCount: 0, blocked: false, dropped: false },
+      ];
+      db.accessControl = {
+        enabled: true,
+        adminName: 'Admin',
+        users: [
+          { id: 'u_cmd', name: 'Boss User', roleTitle: 'VP Eng', enabled: true, isAdmin: false, defaultDeptRoadmapView: false, defaultCommandView: true, permissions: { tabs: { matrix: true, projects: false, health: true, data: false, sync: false }, finance: false } },
+          { id: 'u_no_health', name: 'NoHealth User', roleTitle: 'Ops', enabled: true, isAdmin: false, defaultDeptRoadmapView: false, defaultCommandView: true, permissions: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false } },
+        ],
+      };
+      liveDB = db;
+      ui.demoMode = false;
+      ui.whatIfMode = false;
+      ui.filterDept = 'all';
+      ui.execCommandWindow = 8;
+
+      // Sub-tab switching & HUD exit
+      auth.ppApplyAuthenticatedSession('open');
+      switchHealthSubTab('command');
+      const cmdShowsMount = !mocks.healthMountCommand.classList.contains('hidden')
+        && mocks.healthKpis.classList.contains('hidden')
+        && mocks.ppHealthCtrlBar.classList.contains('hidden');
+      ppToggleExecCommandHud(true);
+      const hudTurnedOn = docClasses.has('pp-exec-hud-mode');
+      switchHealthSubTab('capacity');
+      const capRestoresAndExitsHud = !mocks.healthKpis.classList.contains('hidden')
+        && !mocks.ppHealthCtrlBar.classList.contains('hidden')
+        && mocks.healthMountCommand.classList.contains('hidden')
+        && !docClasses.has('pp-exec-hud-mode');
+
+      // Full Finance / Admin model checks
+      const modelFin = ppComputeExecutiveCommandModel(db, { todayWeek: todayWk, windowWeeks: 8, skipShardLoad: true, skipExternalModules: true });
+      const winLengthsOk = modelFin.curWeeks.length === 8 && modelFin.prevWeeks.length === 8 && modelFin.projWeeks.length === 8;
+      const execMathOk = modelFin.pillars.execution.prevSayDo === 100
+        && modelFin.pillars.execution.curSayDo !== null
+        && modelFin.pillars.execution.sayDoDelta < 0
+        && modelFin.pillars.execution.blockedCount === 1
+        && modelFin.pillars.execution.agingCount === 1
+        && modelFin.pillars.execution.netFlowCur === 2;
+      const capMathOk = modelFin.pillars.capacity.curExcessFteWks > 1
+        && modelFin.pillars.capacity.prevExcessFteWks === 0
+        && modelFin.pillars.capacity.topBottleneck?.code === 'ENG'
+        && modelFin.pillars.capacity.projExcessFteWks > 0.5;
+      const delMathOk = modelFin.pillars.delivery.slippedMilestones === 1
+        && modelFin.pillars.delivery.totalDriftDays === 15
+        && modelFin.pillars.delivery.driftDeltaVsBaseline === 11;
+      const finMathOk = modelFin.canFinance === true
+        && modelFin.pillars.financial !== null
+        && modelFin.pillars.financial.eacTotalCost > 0
+        && modelFin.pillars.financial.overBudgetCount === 1
+        && modelFin.scoreBreakdown.length === 4;
+      const trajOk = modelFin.trajectory.length === 24
+        && modelFin.trajectory.some(t => t.band === 'prev')
+        && modelFin.trajectory.some(t => t.band === 'cur')
+        && modelFin.trajectory.some(t => t.band === 'proj');
+      const quadOk = modelFin.quadrant.projects.length >= 1
+        && modelFin.quadrant.departments.length === 2
+        && Number.isFinite(modelFin.quadrant.projects[0].prevX)
+        && Number.isFinite(modelFin.quadrant.projects[0].x);
+      const actionsOk = modelFin.actions.length >= 3
+        && modelFin.actions.length <= 5
+        && modelFin.actions[0].rankScore >= modelFin.actions[modelFin.actions.length - 1].rankScore;
+      const scoreOk = modelFin.pulseScore >= 0 && modelFin.pulseScore <= 100 && Boolean(modelFin.verdict.label);
+
+      // Non-Finance RBAC: zero financial values in model/HTML/actions
+      auth.ppApplyAuthenticatedSession('user', db.accessControl.users[0]);
+      ui.healthSubTab = 'command';
+      const renderedNoFin = ppRenderExecutiveCommand();
+      const noFinHtml = mocks.healthMountCommand.innerHTML;
+      const noFinOk = renderedNoFin.canFinance === false
+        && renderedNoFin.pillars.financial === null
+        && renderedNoFin.scoreBreakdown.length === 3
+        && !noFinHtml.includes('data-pp-ec-pillar="financial"')
+        && !noFinHtml.includes('€')
+        && !renderedNoFin.actions.some(a => a.domain === 'Budget')
+        && noFinHtml.includes('lg:grid-cols-3');
+
+      // Per-user defaultCommandView routing
+      ppResetStartupViewSessionLatch();
+      ui.activeTab = 'matrix';
+      ui.healthSubTab = 'capacity';
+      hbApi.applySessionStartupAndDefaultView();
+      const cmdUserLanded = ui.activeTab === 'health' && ui.healthSubTab === 'command';
+
+      // User WITHOUT Health tab must NOT land on Health -> Command
+      auth.ppApplyAuthenticatedSession('user', db.accessControl.users[1]);
+      ppResetStartupViewSessionLatch();
+      ui.activeTab = 'matrix';
+      ui.healthSubTab = 'capacity';
+      hbApi.applySessionStartupAndDefaultView();
+      const noHealthBlocked = ui.activeTab === 'matrix';
+
+      // normalizeAndMigrateDB preserves defaultCommandView
+      const normDb = normalizeAndMigrateDB(JSON.parse(JSON.stringify(db)));
+      const normPreserved = normDb.accessControl.users.find(u => u.id === 'u_cmd')?.defaultCommandView === true;
+
+      // Per-user card checkbox injection renders [data-pp-ucmd-cb]
+      let appendedEl = null;
+      const fakeCard = {
+        getAttribute: (k) => (k === 'data-pp-user-row' ? 'u_cmd' : null),
+        querySelector: () => null,
+        appendChild: (el) => { appendedEl = el; },
+      };
+      const origCreateEl = document.createElement;
+      document.createElement = () => ({ className: '', innerHTML: '', setAttribute() {}, querySelector: () => null });
+      document.querySelectorAll = (sel) => (sel.includes('pp-user-card') ? [fakeCard] : []);
+      auth.ppApplyAuthenticatedSession('open');
+      hbApi.injectUserDefaultViewCheckboxes();
+      const injectedCmdCb = Boolean(appendedEl && String(appendedEl.innerHTML || '').includes('data-pp-ucmd-cb="u_cmd"'));
+      document.createElement = origCreateEl;
+
+      // Session lock clears #healthMountCommand
+      const prevLocked = globalThis.ppIsSessionLocked;
+      globalThis.ppIsSessionLocked = () => true;
+      ppRenderExecutiveCommand();
+      const lockCleared = mocks.healthMountCommand.innerHTML === '';
+      globalThis.ppIsSessionLocked = prevLocked;
+
+      return {
+        cmdShowsMount, hudTurnedOn, capRestoresAndExitsHud,
+        winLengthsOk, execMathOk, capMathOk, delMathOk, finMathOk,
+        trajOk, quadOk, actionsOk, scoreOk,
+        noFinOk, cmdUserLanded, noHealthBlocked, normPreserved, injectedCmdCb, lockCleared,
+      };
+    } finally {
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.whatIfMode = prevWhatIf;
+      ui.activeTab = prevTab;
+      ui.healthSubTab = prevSub;
+      ui.execCommandWindow = prevWin;
+      ui.filterDept = prevDept;
+      document.getElementById = prevGetById;
+      document.querySelectorAll = prevQuerySelAll;
+      document.documentElement.classList = prevDocCls;
+      if (auth) auth.ppApplyAuthenticatedSession('open');
+      if (typeof ppResetStartupViewSessionLatch === 'function') ppResetStartupViewSessionLatch();
+    }
+  })()`, ctx);
+
+  assert.equal(out.cmdShowsMount, true, 'Command sub-tab shows #healthMountCommand and hides #healthKpis and #ppHealthCtrlBar');
+  assert.equal(out.hudTurnedOn, true, 'ppToggleExecCommandHud(true) activates pp-exec-hud-mode');
+  assert.equal(out.capRestoresAndExitsHud, true, 'Switching to Capacity restores #healthKpis & #ppHealthCtrlBar and exits HUD');
+  assert.equal(out.winLengthsOk, true, 'Default 8W window produces 8 prev, 8 cur, and 8 proj weeks');
+  assert.equal(out.execMathOk, true, 'Execution pillar computes Say-Do delta, aging, blocked, and net backlog flow');
+  assert.equal(out.capMathOk, true, 'Capacity pillar computes overload intensity, top bottleneck & forecast breach');
+  assert.equal(out.delMathOk, true, 'Delivery pillar computes slipped milestones & drift delta vs baseline snapshot');
+  assert.equal(out.finMathOk, true, 'Financial pillar computes EAC overruns and 4-pillar weighted breakdown');
+  assert.equal(out.trajOk, true, 'Trajectory spans 24 points across prev, cur, and proj bands');
+  assert.equal(out.quadOk, true, 'Risk Quadrant builds project & dept items with motion vectors');
+  assert.equal(out.actionsOk, true, 'Corrective Actions Radar returns ranked Top 5 interventions');
+  assert.equal(out.scoreOk, true, 'Composite Pulse Score is 0-100 with verdict');
+  assert.equal(out.noFinOk, true, 'Non-Finance users see 3-pillar layout with zero cost/currency leaks or Budget actions');
+  assert.equal(out.cmdUserLanded, true, 'User with defaultCommandView + Health access lands directly on Health -> Command');
+  assert.equal(out.noHealthBlocked, true, 'User without Health access does not land on Health -> Command');
+  assert.equal(out.normPreserved, true, 'normalizeAndMigrateDB preserves defaultCommandView');
+  assert.equal(out.injectedCmdCb, true, 'Team Users cards render Default after login: Executive Command checkbox');
+  assert.equal(out.lockCleared, true, 'Locked session clears #healthMountCommand');
 });
 
 let passed = 0;

@@ -384,5 +384,6 @@
   }
 
   globalThis.ppRenderHealthPbsLeadTime = renderHealthPbsLeadTime;
+  globalThis.ppCollectPbsLeadTimeRows = collectLeadTimeRows;
   globalThis.__ppHealthPbsLeadTestApi = { collectLeadTimeRows, updatePbsItemOrderDate };
 })();

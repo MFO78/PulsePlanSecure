@@ -1020,7 +1020,7 @@
 
   /* ==================== CRYPTO ACTIONS: PROVISION, EDIT, ENABLE/DISABLE, RESET, SELF-CHANGE & MAIN ADMIN CHANGE PASSWORD ==================== */
 
-  async function createOrUpdateUserAccount({ name, roleTitle = '', isAdmin = false, permissions, tempPassword, mustChangePassword = true, defaultDeptRoadmapView = false, defaultDeptId = '', simplifiedCheckInPrompt = false }) {
+  async function createOrUpdateUserAccount({ name, roleTitle = '', isAdmin = false, permissions, tempPassword, mustChangePassword = true, defaultDeptRoadmapView = false, defaultCommandView = false, defaultDeptId = '', simplifiedCheckInPrompt = false }) {
     if (!ppHasAdminAccess()) throw new Error('Administrator privileges required.');
     if (!getMasterKeyActive()) throw new Error('Enable the Administrator encryption password first.');
     const cleanName = String(name || '').trim();
@@ -1049,13 +1049,17 @@
       throw new Error(`A user named "${cleanName}" already exists.`);
     }
 
+    const wantCmdDefault = Boolean(defaultCommandView) && (grantedAdmin || basePerms.tabs?.health !== false);
+    const wantWopsDefault = !wantCmdDefault && Boolean(defaultDeptRoadmapView) && (grantedAdmin || basePerms.tabs?.matrix !== false);
+
     const record = {
       id: userId,
       name: cleanName,
       roleTitle: String(roleTitle || '').trim(),
       enabled: true,
       isAdmin: grantedAdmin,
-      defaultDeptRoadmapView: Boolean(defaultDeptRoadmapView),
+      defaultDeptRoadmapView: wantWopsDefault,
+      defaultCommandView: wantCmdDefault,
       defaultDeptId: String(defaultDeptId || '').trim(),
       simplifiedCheckInPrompt: Boolean(simplifiedCheckInPrompt),
       mustChangePassword: Boolean(mustChangePassword),
@@ -2549,6 +2553,10 @@
                   <input type="checkbox" data-pp-new-default-view class="rounded text-indigo-600" />
                   <span>Default: Weekly Ops Focus</span>
                 </label>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" data-pp-new-default-cmd class="rounded text-indigo-600" />
+                  <span>Default: Executive Command</span>
+                </label>
                 <select data-pp-new-default-dept aria-label="Default Weekly Ops department" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700">
                   <option value="">User&apos;s Dept (Auto)</option>
                   <option value="all">All Departments</option>
@@ -2978,6 +2986,7 @@
       const submitBtn = form.querySelector('[data-pp-add-submit]');
       const tabBtns = Array.from(form.querySelectorAll('[data-pp-new-tab]'));
       const defViewCb = form.querySelector('[data-pp-new-default-view]');
+      const defCmdCb = form.querySelector('[data-pp-new-default-cmd]');
       const defDeptSel = form.querySelector('[data-pp-new-default-dept]');
       const simpCb = form.querySelector('[data-pp-new-simplified]');
       const presetBtns = Array.from(form.querySelectorAll('[data-pp-role-preset]'));
@@ -3008,7 +3017,11 @@
         manualDeptChoice = true;
       });
       defViewCb?.addEventListener('change', () => {
+        if (defViewCb.checked && defCmdCb) defCmdCb.checked = false;
         syncAutoDeptForNewUser();
+      });
+      defCmdCb?.addEventListener('change', () => {
+        if (defCmdCb.checked && defViewCb) defViewCb.checked = false;
       });
 
       const newTabsState = { matrix: true, projects: false, health: true, data: false, sync: false };
@@ -3016,10 +3029,10 @@
       let newAdminState = false;
 
       const ROLE_PRESETS = {
-        contributor: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false, isAdmin: false, defaultView: true, simplified: true, role: 'Department Contributor' },
-        lead: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false, isAdmin: false, defaultView: false, simplified: false, role: 'Project / PBS Lead' },
-        exec: { tabs: { matrix: true, projects: false, health: true, data: false, sync: false }, finance: true, isAdmin: false, defaultView: false, simplified: false, role: 'Executive / Finance' },
-        admin: { tabs: { matrix: true, projects: true, health: true, data: true, sync: true }, finance: true, isAdmin: true, defaultView: false, simplified: false, role: 'Delegated Administrator' },
+        contributor: { tabs: { matrix: true, projects: false, health: false, data: false, sync: false }, finance: false, isAdmin: false, defaultView: true, defaultCommand: false, simplified: true, role: 'Department Contributor' },
+        lead: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false, isAdmin: false, defaultView: false, defaultCommand: false, simplified: false, role: 'Project / PBS Lead' },
+        exec: { tabs: { matrix: true, projects: false, health: true, data: false, sync: false }, finance: true, isAdmin: false, defaultView: false, defaultCommand: true, simplified: false, role: 'Executive / Finance' },
+        admin: { tabs: { matrix: true, projects: true, health: true, data: true, sync: true }, finance: true, isAdmin: true, defaultView: false, defaultCommand: false, simplified: false, role: 'Delegated Administrator' },
       };
 
       const syncNewPermButtons = () => {
@@ -3045,6 +3058,7 @@
         }
         if (adminHint) adminHint.classList.toggle('hidden', !newAdminState);
         const hasRoadmap = newAdminState || Boolean(newTabsState.matrix);
+        const hasHealth = newAdminState || Boolean(newTabsState.health);
         [defViewCb, simpCb].forEach(cbEl => {
           if (!cbEl) return;
           cbEl.disabled = !hasRoadmap;
@@ -3056,6 +3070,16 @@
             lbl.classList.toggle('cursor-pointer', hasRoadmap);
           }
         });
+        if (defCmdCb) {
+          defCmdCb.disabled = !hasHealth;
+          if (!hasHealth) defCmdCb.checked = false;
+          const lbl = defCmdCb.parentElement;
+          if (lbl && lbl.classList) {
+            lbl.classList.toggle('opacity-50', !hasHealth);
+            lbl.classList.toggle('cursor-not-allowed', !hasHealth);
+            lbl.classList.toggle('cursor-pointer', hasHealth);
+          }
+        }
         if (defDeptSel) {
           defDeptSel.disabled = !hasRoadmap;
           defDeptSel.classList.toggle('opacity-50', !hasRoadmap);
@@ -3104,6 +3128,7 @@
           newFinState = cfg.finance;
           newAdminState = cfg.isAdmin;
           if (defViewCb) defViewCb.checked = cfg.defaultView;
+          if (defCmdCb) defCmdCb.checked = Boolean(cfg.defaultCommand);
           if (simpCb) simpCb.checked = cfg.simplified;
           if (!pickedRole) pickedRole = cfg.role;
           presetBtns.forEach(b => {
@@ -3176,6 +3201,7 @@
             tempPassword: pw,
             mustChangePassword,
             defaultDeptRoadmapView: Boolean(defViewCb?.checked),
+            defaultCommandView: Boolean(defCmdCb?.checked),
             defaultDeptId: chosenDefaultDeptId,
             simplifiedCheckInPrompt: Boolean(simpCb?.checked),
           });

@@ -325,4 +325,5 @@
     globalThis.__ppGanttTestApi.health = G.health;
   }
   globalThis.ppRenderHealthGanttRollup = renderHealthGanttRollup;
+  globalThis.ppCollectGanttHealthRows = collectGanttHealthRows;
 })();

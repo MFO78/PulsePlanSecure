@@ -4,7 +4,7 @@
     let ui = {
       activeTab: 'matrix',
       projectsSubTab: 'portfolio',    // 'portfolio' | 'milestones'
-      healthSubTab: 'capacity',       // 'capacity' | 'delivery' | 'budget' | 'evolution'
+      healthSubTab: 'command',        // 'command' | 'capacity' | 'delivery' | 'budget' | 'evolution'
       dataSubTab: 'departments',      // 'departments' | 'people' | 'settings'
       syncSubTab: 'storage',          // 'storage' | 'security' | 'exports'
       accentTheme: 'teal',            // 'teal' | 'indigo'
@@ -33,6 +33,9 @@
       healthHorizonCustom: false,
       healthStartWeek: '',
       healthStartMonth: '',
+      execCommandWindow: 8,           // 4 | 8 | 12 | 13 (weeks)
+      execCommandBaselineId: '',      // '' = auto prior baseline snapshot, or snapshot id
+      execCommandQuadrantAxis: 'project', // 'project' | 'department'
       filterDept: 'all',
       filterProj: 'all',
       hideEmptyRows: false,
@@ -1138,6 +1141,7 @@
               enabled: u.enabled !== false,
               isAdmin: isUserAdmin,
               defaultDeptRoadmapView: Boolean(u.defaultDeptRoadmapView),
+              defaultCommandView: Boolean(u.defaultCommandView),
               defaultDeptId: String(u.defaultDeptId || '').trim(),
               simplifiedCheckInPrompt: Boolean(u.simplifiedCheckInPrompt),
               mustChangePassword: Boolean(u.mustChangePassword),

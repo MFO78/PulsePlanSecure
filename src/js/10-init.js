@@ -1091,7 +1091,9 @@
           ui.weeklyOpsFocusMode = false;
           ui.matrixSettingsOpen = false;
           if (!['', 'weekly', 'monthly', 'timeline'].includes(ui.meetingPreset)) ui.meetingPreset = '';
-          if (!['capacity', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'capacity';
+          if (!['command', 'capacity', 'delivery', 'budget', 'evolution'].includes(ui.healthSubTab)) ui.healthSubTab = 'command';
+          if (![4, 8, 12, 13].includes(Number(ui.execCommandWindow))) ui.execCommandWindow = 8;
+          if (ui.execCommandQuadrantAxis !== 'project' && ui.execCommandQuadrantAxis !== 'department') ui.execCommandQuadrantAxis = 'project';
           if (ui.accentTheme !== 'indigo' && ui.accentTheme !== 'teal') ui.accentTheme = 'teal';
           if (parsedUI.mobileLayoutMode === undefined) ui.mobileLayoutMode = 'cards';
           if (!Array.isArray(ui.mobileCollapsedIds)) ui.mobileCollapsedIds = [];
