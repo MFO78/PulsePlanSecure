@@ -2255,6 +2255,7 @@
           }
 
           liveDB = migrated;
+          if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
           ui.demoMode = false;
           ui.whatIfMode = false;
           whatIfDB = null;
@@ -2537,6 +2538,7 @@
           if (typeof createEmptyDB === 'function') {
             liveDB = createEmptyDB();
           }
+          if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
           whatIfDB = null;
           if (typeof ui !== 'undefined' && ui) {
             ui.whatIfMode = false;
@@ -3001,6 +3003,7 @@
                     by: extMeta.lastModifiedBy,
                   });
                   liveDB = mergeRes.mergedDB;
+                  if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
                   if (typeof clearUndoHistory === 'function') clearUndoHistory();
                   if (typeof ppSyncAuthAfterDbLoad === 'function') {
                     const authRes = ppSyncAuthAfterDbLoad(liveDB);
@@ -3240,6 +3243,7 @@
               const mergeRes = tryThreeWayAutoMerge(lastSyncedSnapshot, localSnap, diskDB);
               if (mergeRes.ok) {
                 liveDB = mergeRes.mergedDB;
+                if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
                 if (typeof clearUndoHistory === 'function') clearUndoHistory();
                 if (typeof ppSyncAuthAfterDbLoad === 'function') {
                   const authRes = ppSyncAuthAfterDbLoad(liveDB);

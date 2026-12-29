@@ -19828,6 +19828,213 @@ test('Complete past-week read-only lockdown for non-admins (tasks, notes, alloca
   assert.equal(out.adminTaskOk, true, 'Admin can add past tasks and check missed task traces');
 });
 
+test('Full-width settings/security cards, past-week Carried-Over lock, and Default-view bottom append until refresh', () => {
+  const settingsMatch = html.match(/<div[^>]*id="subtab-settings"[^>]*>/);
+  assert.ok(settingsMatch, '#subtab-settings element exists');
+  assert.equal(settingsMatch[0].includes('max-w-4xl'), false, '#subtab-settings should not cap width with max-w-4xl');
+
+  const secIdx = html.indexOf('id="syncPanel-security"');
+  assert.ok(secIdx > -1, '#syncPanel-security exists');
+  const encCardSlice = html.slice(secIdx, secIdx + 260);
+  assert.equal(encCardSlice.includes('max-w-3xl'), false, 'Encryption & Access Control card should not cap width with max-w-3xl');
+
+  const out = vm.runInContext(`(() => {
+    const auth = globalThis.__ppAuthRbacTestApi;
+    const prevLive = liveDB;
+    const prevDemo = ui.demoMode;
+    const prevAxis = ui.axis;
+    const prevUnit = ui.timeUnit;
+    const prevStart = ui.startWeek;
+    const prevHorizon = ui.horizon;
+    const prevWops = ui.weeklyOpsFocusMode;
+    const prevFac = ui.weeklyFacilitatorMode;
+    const prevAlign = ui.weeklyOpsAlignMode;
+    const prevFilterDept = ui.filterDept;
+    const prevFilterProj = ui.filterProj;
+    const prevHideEmpty = ui.hideEmptyRows;
+    const prevPresent = ui.presentMode;
+    const prevGetById = document.getElementById;
+
+    const curWk = getCurrentWeekKey();
+    const pastWk = addWeeksToWeekKey(curWk, -1);
+
+    const db = createEmptyDB();
+    db.departments = [{ id: 'd1', code: 'ENG', name: 'Engineering', defaultCapacity: 5, color: '#2563eb' }];
+    db.projects = [
+      { id: 'p_aaa', code: 'AAA', name: 'Alpha Early', status: 'Active', color: '#10b981', archived: false },
+      { id: 'p_mmm', code: 'MMM', name: 'Middle Base', status: 'Active', color: '#6366f1', archived: false },
+      { id: 'p_zzz', code: 'ZZZ', name: 'Zulu Base', status: 'Active', color: '#f59e0b', archived: false },
+    ];
+    db.allocations = {
+      [\`d1::p_mmm::\${curWk}\`]: 1.0,
+      [\`d1::p_zzz::\${curWk}\`]: 1.0,
+    };
+    db.comments = {};
+    db.allocationTasks = [
+      { id: 't_mm', deptId: 'd1', projectId: 'p_mmm', originWeek: curWk, currentWeek: curWk, text: 'MM Existing Task', done: false, dropped: false, blocked: false, rollCount: 0 },
+      { id: 't_other_carry', deptId: 'd1', projectId: 'p_zzz', originWeek: pastWk, currentWeek: curWk, text: 'Other Rolled Task', done: false, dropped: false, blocked: true, rollCount: 1 },
+    ];
+    liveDB = db;
+
+    const makeMockEl = (val = '') => ({
+      innerHTML: '', value: val, className: '', scrollLeft: 0, clientWidth: 1200,
+      style: { setProperty() {} },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      querySelector: () => null, querySelectorAll: () => [],
+      focus() {}, setAttribute() {}, getAttribute: () => null,
+      addEventListener() {}, removeEventListener() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 400, bottom: 400 }),
+    });
+    const mockEls = {
+      matrixWrapper: makeMockEl(),
+      mAllocTasksWrap: makeMockEl(),
+      mAllocDept: makeMockEl('d1'),
+      mAllocProj: makeMockEl('p_mmm'),
+      mAllocPeriod: makeMockEl(pastWk),
+      mAllocPrevContext: makeMockEl(),
+    };
+    document.getElementById = (id) => mockEls[id] || prevGetById.call(document, id);
+
+    try {
+      ppClearSessionAllocOrder();
+      ui.demoMode = false;
+      ui.axis = 'department';
+      ui.timeUnit = 'week';
+      ui.startWeek = pastWk;
+      ui.horizon = 2;
+      ui.filterDept = 'all';
+      ui.filterProj = 'all';
+      ui.hideEmptyRows = false;
+      ui.presentMode = false;
+
+      // Part A: Non-admin past-week modal locks "Carried-Over & Blocked on Other Projects"
+      auth.ppApplyAuthenticatedSession('user', {
+        id: 'u_nonadmin_chk', name: 'Viewer', enabled: true, isAdmin: false,
+        permissions: { tabs: { matrix: true, projects: true, health: true, data: false, sync: false }, finance: false },
+      });
+
+      mockEls.mAllocPeriod.value = pastWk;
+      ppRenderAllocModalTasks();
+      const pastModalHtml = mockEls.mAllocTasksWrap.innerHTML;
+      const carrySectionIdx = pastModalHtml.indexOf('Carried-Over &amp; Blocked on Other Projects');
+      const carrySlice = carrySectionIdx >= 0 ? pastModalHtml.slice(carrySectionIdx) : '';
+      const pastCarryDisabled = carrySectionIdx >= 0
+        && carrySlice.includes('disabled')
+        && carrySlice.includes('Read-only on past week')
+        && !carrySlice.includes("onchange=\\"ppModalToggleTask('t_other_carry')\\"");
+
+      ppModalToggleTask('t_other_carry');
+      const pastModalToggleBlocked = db.allocationTasks.find(t => t.id === 't_other_carry').done === false;
+
+      // Past-week helper text for non-admin
+      refreshAllocModalPrevContext();
+      const pastPrevContextRO = mockEls.mAllocPrevContext.innerHTML.includes('is read-only:');
+
+      // Non-admin on THIS WEEK CAN still check carried-over task
+      mockEls.mAllocPeriod.value = curWk;
+      ppRenderAllocModalTasks();
+      const curCarrySlice = mockEls.mAllocTasksWrap.innerHTML.slice(mockEls.mAllocTasksWrap.innerHTML.indexOf('Carried-Over &amp; Blocked on Other Projects'));
+      const curCarryEnabled = curCarrySlice.includes("onchange=\\"ppModalToggleTask('t_other_carry')\\"");
+      ppModalToggleTask('t_other_carry');
+      const curModalToggleWorked = db.allocationTasks.find(t => t.id === 't_other_carry').done === true;
+
+      // Part B: Weekly Ops Default view appends new allocations & tasks at the bottom until refresh
+      auth.ppApplyAuthenticatedSession('open');
+      ui.weeklyOpsFocusMode = true;
+      ui.weeklyFacilitatorMode = false;
+      ui.weeklyOpsAlignMode = false;
+
+      // Edit existing project (p_mmm) -> must NOT move below p_zzz
+      setAllocationForPeriod('d1', 'p_mmm', curWk, 'week', 2.0, db);
+      // Add new project with alphabetically earlier code (p_aaa) -> must appear at bottom in Default view
+      setAllocationForPeriod('d1', 'p_aaa', curWk, 'week', 0.5, db);
+      // Add new task with alphabetically earlier text -> must appear at bottom in Default view
+      const newTask = ppAddAllocationTask('d1', 'p_mmm', curWk, 'AA Newly Added Task', 'week');
+
+      renderMatrix();
+      const htmlDefault = mockEls.matrixWrapper.innerHTML;
+      const twColSplit = htmlDefault.indexOf('data-drag-period="' + curWk + '"');
+      const twSliceDef = htmlDefault.slice(Math.max(0, twColSplit - 200));
+      const idxMmmDef = twSliceDef.indexOf('data-drag-proj="p_mmm"');
+      const idxZzzDef = twSliceDef.indexOf('data-drag-proj="p_zzz"');
+      const idxAaaDef = twSliceDef.indexOf('data-drag-proj="p_aaa"');
+      const defaultAllocAtBottom = idxMmmDef >= 0 && idxZzzDef > idxMmmDef && idxAaaDef > idxZzzDef;
+
+      const tasksDefault = ppGetCellTasks('d1', 'p_mmm', curWk, 'week', db);
+      const defaultTaskAtBottom = tasksDefault.length === 2 && tasksDefault[0].id === 't_mm' && tasksDefault[1].id === newTask.id;
+
+      // In Align: LW<->TW mode, canonical alphabetical order applies immediately
+      ui.weeklyOpsAlignMode = true;
+      renderMatrix();
+      const htmlAligned = mockEls.matrixWrapper.innerHTML;
+      const twSliceAl = htmlAligned.slice(Math.max(0, htmlAligned.indexOf('data-drag-period="' + curWk + '"') - 200));
+      const idxAaaAl = twSliceAl.indexOf('data-drag-proj="p_aaa"');
+      const idxMmmAl = twSliceAl.indexOf('data-drag-proj="p_mmm"');
+      const idxZzzAl = twSliceAl.indexOf('data-drag-proj="p_zzz"');
+      const alignedCanonicalAlloc = idxAaaAl >= 0 && idxMmmAl > idxAaaAl && idxZzzAl > idxMmmAl;
+
+      const tasksAligned = ppGetCellTasks('d1', 'p_mmm', curWk, 'week', db);
+      const alignedCanonicalTask = tasksAligned.length === 2 && tasksAligned[0].id === newTask.id && tasksAligned[1].id === 't_mm';
+
+      // After simulated page refresh (ppClearSessionAllocOrder), Default view reverts to canonical order
+      ui.weeklyOpsAlignMode = false;
+      ppClearSessionAllocOrder();
+      renderMatrix();
+      const htmlRefreshed = mockEls.matrixWrapper.innerHTML;
+      const twSliceRef = htmlRefreshed.slice(Math.max(0, htmlRefreshed.indexOf('data-drag-period="' + curWk + '"') - 200));
+      const idxAaaRef = twSliceRef.indexOf('data-drag-proj="p_aaa"');
+      const idxMmmRef = twSliceRef.indexOf('data-drag-proj="p_mmm"');
+      const refreshedCanonicalAlloc = idxAaaRef >= 0 && idxMmmRef > idxAaaRef;
+
+      const tasksRefreshed = ppGetCellTasks('d1', 'p_mmm', curWk, 'week', db);
+      const refreshedCanonicalTask = tasksRefreshed.length === 2 && tasksRefreshed[0].id === newTask.id && tasksRefreshed[1].id === 't_mm';
+
+      return {
+        pastCarryDisabled,
+        pastModalToggleBlocked,
+        pastPrevContextRO,
+        curCarryEnabled,
+        curModalToggleWorked,
+        defaultAllocAtBottom,
+        defaultTaskAtBottom,
+        alignedCanonicalAlloc,
+        alignedCanonicalTask,
+        refreshedCanonicalAlloc,
+        refreshedCanonicalTask,
+      };
+    } finally {
+      ppClearSessionAllocOrder();
+      liveDB = prevLive;
+      ui.demoMode = prevDemo;
+      ui.axis = prevAxis;
+      ui.timeUnit = prevUnit;
+      ui.startWeek = prevStart;
+      ui.horizon = prevHorizon;
+      ui.weeklyOpsFocusMode = prevWops;
+      ui.weeklyFacilitatorMode = prevFac;
+      ui.weeklyOpsAlignMode = prevAlign;
+      ui.filterDept = prevFilterDept;
+      ui.filterProj = prevFilterProj;
+      ui.hideEmptyRows = prevHideEmpty;
+      ui.presentMode = prevPresent;
+      document.getElementById = prevGetById;
+      if (auth) auth.ppApplyAuthenticatedSession('open');
+    }
+  })()`, ctx);
+
+  assert.equal(out.pastCarryDisabled, true, 'Carried-Over & Blocked checkbox is disabled on past week for non-admin');
+  assert.equal(out.pastModalToggleBlocked, true, 'ppModalToggleTask refuses to toggle task while modal is on a past week for non-admin');
+  assert.equal(out.pastPrevContextRO, true, 'Past-week modal helper text indicates read-only for non-admin');
+  assert.equal(out.curCarryEnabled, true, 'Carried-Over & Blocked checkbox remains enabled on This Week for non-admin');
+  assert.equal(out.curModalToggleWorked, true, 'Non-admin can check carried-over task from This Week modal');
+  assert.equal(out.defaultAllocAtBottom, true, 'Default view appends newly added allocation at the bottom without moving edited projects');
+  assert.equal(out.defaultTaskAtBottom, true, 'Default view appends newly added task at the bottom');
+  assert.equal(out.alignedCanonicalAlloc, true, 'LW<->TW aligned mode keeps allocations in canonical alphabetical/numerical order');
+  assert.equal(out.alignedCanonicalTask, true, 'LW<->TW aligned mode keeps tasks in canonical order');
+  assert.equal(out.refreshedCanonicalAlloc, true, 'After refresh, Default view reverts allocations to canonical order');
+  assert.equal(out.refreshedCanonicalTask, true, 'After refresh, Default view reverts tasks to canonical order');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

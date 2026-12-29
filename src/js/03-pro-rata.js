@@ -125,11 +125,118 @@
       }
     }
 
+    let _ppSessionAllocSeq = 0;
+    const _ppSessionAddedCellPairs = new Map(); // `${deptId}::${periodKey}` -> Map<projId, seq>
+    const _ppSessionAddedTaskSeq = new Map();   // taskId -> seq
+
+    function ppCellHasAnyContentForProj(deptId, projId, periodKey, timeUnit, db = getActiveDB()) {
+      if (!db) return false;
+      if (getAllocationForPeriod(deptId, projId, periodKey, timeUnit, db.allocations).hasData) return true;
+      if (getCellProjectComments(deptId, projId, periodKey, timeUnit, db).hasAny) return true;
+      if (typeof ppGetCellTasks === 'function' && ppGetCellTasks(deptId, projId, periodKey, timeUnit, db).length > 0) return true;
+      return false;
+    }
+
+    function ppRecordSessionNewCellAlloc(deptId, projId, periodKey) {
+      if (!deptId || !projId || !periodKey) return 0;
+      const cellKey = `${deptId}::${periodKey}`;
+      let cellMap = _ppSessionAddedCellPairs.get(cellKey);
+      if (!cellMap) {
+        cellMap = new Map();
+        _ppSessionAddedCellPairs.set(cellKey, cellMap);
+      }
+      if (cellMap.has(projId)) return cellMap.get(projId);
+      const seq = ++_ppSessionAllocSeq;
+      cellMap.set(projId, seq);
+      return seq;
+    }
+
+    function ppRecordSessionNewCellAllocIfEmpty(deptId, projId, periodKey, timeUnit, db = getActiveDB()) {
+      if (!ppCellHasAnyContentForProj(deptId, projId, periodKey, timeUnit, db)) {
+        return ppRecordSessionNewCellAlloc(deptId, projId, periodKey);
+      }
+      return 0;
+    }
+
+    function ppForgetSessionCellAlloc(deptId, projId, periodKey) {
+      if (!deptId || !projId || !periodKey) return;
+      const cellKey = `${deptId}::${periodKey}`;
+      const cellMap = _ppSessionAddedCellPairs.get(cellKey);
+      if (!cellMap) return;
+      cellMap.delete(projId);
+      if (cellMap.size === 0) _ppSessionAddedCellPairs.delete(cellKey);
+    }
+
+    function ppGetSessionCellProjSeq(deptId, projId, periodKey) {
+      if (_ppSessionAddedCellPairs.size === 0) return 0;
+      const cellMap = _ppSessionAddedCellPairs.get(`${deptId}::${periodKey}`);
+      return (cellMap && cellMap.get(projId)) || 0;
+    }
+
+    function ppOrderCellProjsForDefaultView(deptId, periodKey, projs) {
+      if (_ppSessionAddedCellPairs.size === 0 || !Array.isArray(projs) || projs.length < 2) return projs;
+      const cellMap = _ppSessionAddedCellPairs.get(`${deptId}::${periodKey}`);
+      if (!cellMap || cellMap.size === 0) return projs;
+      const existing = [];
+      const added = [];
+      for (let i = 0; i < projs.length; i++) {
+        const p = projs[i];
+        if (p && cellMap.has(p.id)) added.push(p);
+        else existing.push(p);
+      }
+      if (added.length === 0) return projs;
+      added.sort((a, b) => (cellMap.get(a.id) || 0) - (cellMap.get(b.id) || 0));
+      return existing.concat(added);
+    }
+
+    function ppOrderCellDeptsForDefaultView(projId, periodKey, depts) {
+      if (_ppSessionAddedCellPairs.size === 0 || !Array.isArray(depts) || depts.length < 2) return depts;
+      const existing = [];
+      const added = [];
+      for (let i = 0; i < depts.length; i++) {
+        const d = depts[i];
+        const seq = d ? ppGetSessionCellProjSeq(d.id, projId, periodKey) : 0;
+        if (seq > 0) added.push({ d, seq });
+        else existing.push(d);
+      }
+      if (added.length === 0) return depts;
+      added.sort((a, b) => a.seq - b.seq);
+      return existing.concat(added.map(x => x.d));
+    }
+
+    function ppRecordSessionNewTask(taskId) {
+      if (!taskId) return 0;
+      const key = String(taskId);
+      const seq = ++_ppSessionAllocSeq;
+      _ppSessionAddedTaskSeq.set(key, seq);
+      return seq;
+    }
+
+    function ppGetSessionTaskSeq(taskId) {
+      if (!taskId || _ppSessionAddedTaskSeq.size === 0) return 0;
+      return _ppSessionAddedTaskSeq.get(String(taskId)) || 0;
+    }
+
+    function ppClearSessionAllocOrder() {
+      _ppSessionAddedCellPairs.clear();
+      _ppSessionAddedTaskSeq.clear();
+      _ppSessionAllocSeq = 0;
+    }
+
     globalThis.ppIsAdminForPastLock = ppIsAdminForPastLock;
     globalThis.ppIsPastWeekKey = ppIsPastWeekKey;
     globalThis.ppIsPastPeriod = ppIsPastPeriod;
     globalThis.ppIsPastPeriodReadOnly = ppIsPastPeriodReadOnly;
     globalThis.ppNotifyPastPeriodReadOnly = ppNotifyPastPeriodReadOnly;
+    globalThis.ppRecordSessionNewCellAlloc = ppRecordSessionNewCellAlloc;
+    globalThis.ppRecordSessionNewCellAllocIfEmpty = ppRecordSessionNewCellAllocIfEmpty;
+    globalThis.ppForgetSessionCellAlloc = ppForgetSessionCellAlloc;
+    globalThis.ppGetSessionCellProjSeq = ppGetSessionCellProjSeq;
+    globalThis.ppOrderCellProjsForDefaultView = ppOrderCellProjsForDefaultView;
+    globalThis.ppOrderCellDeptsForDefaultView = ppOrderCellDeptsForDefaultView;
+    globalThis.ppRecordSessionNewTask = ppRecordSessionNewTask;
+    globalThis.ppGetSessionTaskSeq = ppGetSessionTaskSeq;
+    globalThis.ppClearSessionAllocOrder = ppClearSessionAllocOrder;
 
     function setAllocationForPeriod(deptId, projId, periodKey, timeUnit, fteVal, db = getActiveDB()) {
       let weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
@@ -138,11 +245,27 @@
         if (weeks.length === 0) return false;
       }
       const cleanFte = Math.max(0, Math.round(fteVal * 1000) / 1000);
-      weeks.forEach(wk => {
-        const key = `${deptId}::${projId}::${wk}`;
-        if (cleanFte <= 0.0001) delete db.allocations[key];
-        else db.allocations[key] = cleanFte;
-      });
+      if (cleanFte > 0.0001) {
+        const monthWasEmpty = timeUnit === 'month' && !ppCellHasAnyContentForProj(deptId, projId, periodKey, 'month', db);
+        weeks.forEach(wk => {
+          const wkWasEmpty = !ppCellHasAnyContentForProj(deptId, projId, wk, 'week', db);
+          const key = `${deptId}::${projId}::${wk}`;
+          db.allocations[key] = cleanFte;
+          if (wkWasEmpty) ppRecordSessionNewCellAlloc(deptId, projId, wk);
+        });
+        if (monthWasEmpty) ppRecordSessionNewCellAlloc(deptId, projId, periodKey);
+      } else {
+        weeks.forEach(wk => {
+          const key = `${deptId}::${projId}::${wk}`;
+          delete db.allocations[key];
+          if (!ppCellHasAnyContentForProj(deptId, projId, wk, 'week', db)) {
+            ppForgetSessionCellAlloc(deptId, projId, wk);
+          }
+        });
+        if (timeUnit === 'month' && !ppCellHasAnyContentForProj(deptId, projId, periodKey, 'month', db)) {
+          ppForgetSessionCellAlloc(deptId, projId, periodKey);
+        }
+      }
       return true;
     }
 
@@ -254,9 +377,15 @@
       if (!db.comments) db.comments = {};
       const key = getCommentKey(deptId, projId, periodKey);
       const trimmed = String(text || '').trim();
-      if (!trimmed) delete db.comments[key];
-      else {
+      if (!trimmed) {
+        delete db.comments[key];
+        if (!ppCellHasAnyContentForProj(deptId, projId, periodKey, unit, db)) {
+          ppForgetSessionCellAlloc(deptId, projId, periodKey);
+        }
+      } else {
+        const wasEmpty = !ppCellHasAnyContentForProj(deptId, projId, periodKey, unit, db);
         db.comments[key] = trimmed;
+        if (wasEmpty) ppRecordSessionNewCellAlloc(deptId, projId, periodKey);
         if (deptId && typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
       }
       return true;

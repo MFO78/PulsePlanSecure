@@ -380,6 +380,7 @@ img, video { max-width: 100%; height: auto; }
 .text-amber-600 { color: #d97706; }
 .text-amber-700 { color: #b45309; }
 .text-amber-800 { color: #92400e; }
+.text-amber-800\/80 { color: rgba(146, 64, 14, 0.8); }
 .text-amber-900 { color: #78350f; }
 .text-amber-950 { color: #451a03; }
 .text-base { font-size: 1rem; line-height: 1.5rem; }
@@ -642,6 +643,7 @@ html.dark .dark\:border-slate-700\/80 { border-color: rgba(51, 65, 85, 0.8); }
 html.dark .dark\:border-teal-800 { border-color: #115e59; }
 html.dark .dark\:text-amber-200 { color: #fde68a; }
 html.dark .dark\:text-amber-300 { color: #fcd34d; }
+html.dark .dark\:text-amber-300\/80 { color: rgba(252, 211, 77, 0.8); }
 html.dark .dark\:text-emerald-200 { color: #a7f3d0; }
 html.dark .dark\:text-emerald-300 { color: #6ee7b7; }
 html.dark .dark\:text-indigo-200 { color: #c7d2fe; }
@@ -6927,7 +6929,7 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 <h2 class="sr-only">Owners &amp; Technical Leads Directory</h2>
 <div id="ppPeopleDirectoryMount"></div>
 </div>
-<div id="subtab-settings" role="tabpanel" aria-labelledby="subnav-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs max-w-4xl space-y-6">
+<div id="subtab-settings" role="tabpanel" aria-labelledby="subnav-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-6">
 <h2 class="sr-only">Workspace Settings</h2>
 <fieldset class="space-y-4">
 <legend class="text-base font-bold text-slate-900">Conversion Factors &amp; Health Thresholds</legend>
@@ -7209,7 +7211,7 @@ class="hidden px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:
 </div>
 </div>
 <div id="syncPanel-security" role="tabpanel" aria-labelledby="syncSubnav-security" class="hidden space-y-4 md:space-y-5">
-<div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4 max-w-3xl">
+<div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-xs space-y-4">
 <div class="flex flex-wrap items-start justify-between gap-3">
 <div>
 <div class="flex items-center gap-2">
@@ -10351,11 +10353,107 @@ if (typeof showToast === 'function') {
 showToast(`Past weeks are read-only — only Administrators can ${actionLabel}.`, 'warning');
 }
 }
+let _ppSessionAllocSeq = 0;
+const _ppSessionAddedCellPairs = new Map();
+const _ppSessionAddedTaskSeq = new Map();
+function ppCellHasAnyContentForProj(deptId, projId, periodKey, timeUnit, db = getActiveDB()) {
+if (!db) return false;
+if (getAllocationForPeriod(deptId, projId, periodKey, timeUnit, db.allocations).hasData) return true;
+if (getCellProjectComments(deptId, projId, periodKey, timeUnit, db).hasAny) return true;
+if (typeof ppGetCellTasks === 'function' && ppGetCellTasks(deptId, projId, periodKey, timeUnit, db).length > 0) return true;
+return false;
+}
+function ppRecordSessionNewCellAlloc(deptId, projId, periodKey) {
+if (!deptId || !projId || !periodKey) return 0;
+const cellKey = `${deptId}::${periodKey}`;
+let cellMap = _ppSessionAddedCellPairs.get(cellKey);
+if (!cellMap) {
+cellMap = new Map();
+_ppSessionAddedCellPairs.set(cellKey, cellMap);
+}
+if (cellMap.has(projId)) return cellMap.get(projId);
+const seq = ++_ppSessionAllocSeq;
+cellMap.set(projId, seq);
+return seq;
+}
+function ppRecordSessionNewCellAllocIfEmpty(deptId, projId, periodKey, timeUnit, db = getActiveDB()) {
+if (!ppCellHasAnyContentForProj(deptId, projId, periodKey, timeUnit, db)) {
+return ppRecordSessionNewCellAlloc(deptId, projId, periodKey);
+}
+return 0;
+}
+function ppForgetSessionCellAlloc(deptId, projId, periodKey) {
+if (!deptId || !projId || !periodKey) return;
+const cellKey = `${deptId}::${periodKey}`;
+const cellMap = _ppSessionAddedCellPairs.get(cellKey);
+if (!cellMap) return;
+cellMap.delete(projId);
+if (cellMap.size === 0) _ppSessionAddedCellPairs.delete(cellKey);
+}
+function ppGetSessionCellProjSeq(deptId, projId, periodKey) {
+if (_ppSessionAddedCellPairs.size === 0) return 0;
+const cellMap = _ppSessionAddedCellPairs.get(`${deptId}::${periodKey}`);
+return (cellMap && cellMap.get(projId)) || 0;
+}
+function ppOrderCellProjsForDefaultView(deptId, periodKey, projs) {
+if (_ppSessionAddedCellPairs.size === 0 || !Array.isArray(projs) || projs.length < 2) return projs;
+const cellMap = _ppSessionAddedCellPairs.get(`${deptId}::${periodKey}`);
+if (!cellMap || cellMap.size === 0) return projs;
+const existing = [];
+const added = [];
+for (let i = 0; i < projs.length; i++) {
+const p = projs[i];
+if (p && cellMap.has(p.id)) added.push(p);
+else existing.push(p);
+}
+if (added.length === 0) return projs;
+added.sort((a, b) => (cellMap.get(a.id) || 0) - (cellMap.get(b.id) || 0));
+return existing.concat(added);
+}
+function ppOrderCellDeptsForDefaultView(projId, periodKey, depts) {
+if (_ppSessionAddedCellPairs.size === 0 || !Array.isArray(depts) || depts.length < 2) return depts;
+const existing = [];
+const added = [];
+for (let i = 0; i < depts.length; i++) {
+const d = depts[i];
+const seq = d ? ppGetSessionCellProjSeq(d.id, projId, periodKey) : 0;
+if (seq > 0) added.push({ d, seq });
+else existing.push(d);
+}
+if (added.length === 0) return depts;
+added.sort((a, b) => a.seq - b.seq);
+return existing.concat(added.map(x => x.d));
+}
+function ppRecordSessionNewTask(taskId) {
+if (!taskId) return 0;
+const key = String(taskId);
+const seq = ++_ppSessionAllocSeq;
+_ppSessionAddedTaskSeq.set(key, seq);
+return seq;
+}
+function ppGetSessionTaskSeq(taskId) {
+if (!taskId || _ppSessionAddedTaskSeq.size === 0) return 0;
+return _ppSessionAddedTaskSeq.get(String(taskId)) || 0;
+}
+function ppClearSessionAllocOrder() {
+_ppSessionAddedCellPairs.clear();
+_ppSessionAddedTaskSeq.clear();
+_ppSessionAllocSeq = 0;
+}
 globalThis.ppIsAdminForPastLock = ppIsAdminForPastLock;
 globalThis.ppIsPastWeekKey = ppIsPastWeekKey;
 globalThis.ppIsPastPeriod = ppIsPastPeriod;
 globalThis.ppIsPastPeriodReadOnly = ppIsPastPeriodReadOnly;
 globalThis.ppNotifyPastPeriodReadOnly = ppNotifyPastPeriodReadOnly;
+globalThis.ppRecordSessionNewCellAlloc = ppRecordSessionNewCellAlloc;
+globalThis.ppRecordSessionNewCellAllocIfEmpty = ppRecordSessionNewCellAllocIfEmpty;
+globalThis.ppForgetSessionCellAlloc = ppForgetSessionCellAlloc;
+globalThis.ppGetSessionCellProjSeq = ppGetSessionCellProjSeq;
+globalThis.ppOrderCellProjsForDefaultView = ppOrderCellProjsForDefaultView;
+globalThis.ppOrderCellDeptsForDefaultView = ppOrderCellDeptsForDefaultView;
+globalThis.ppRecordSessionNewTask = ppRecordSessionNewTask;
+globalThis.ppGetSessionTaskSeq = ppGetSessionTaskSeq;
+globalThis.ppClearSessionAllocOrder = ppClearSessionAllocOrder;
 function setAllocationForPeriod(deptId, projId, periodKey, timeUnit, fteVal, db = getActiveDB()) {
 let weeks = timeUnit === 'month' ? getWeeksInMonth(periodKey) : [periodKey];
 if (!ppIsAdminForPastLock()) {
@@ -10363,11 +10461,27 @@ weeks = weeks.filter(wk => !ppIsPastWeekKey(wk));
 if (weeks.length === 0) return false;
 }
 const cleanFte = Math.max(0, Math.round(fteVal * 1000) / 1000);
+if (cleanFte > 0.0001) {
+const monthWasEmpty = timeUnit === 'month' && !ppCellHasAnyContentForProj(deptId, projId, periodKey, 'month', db);
+weeks.forEach(wk => {
+const wkWasEmpty = !ppCellHasAnyContentForProj(deptId, projId, wk, 'week', db);
+const key = `${deptId}::${projId}::${wk}`;
+db.allocations[key] = cleanFte;
+if (wkWasEmpty) ppRecordSessionNewCellAlloc(deptId, projId, wk);
+});
+if (monthWasEmpty) ppRecordSessionNewCellAlloc(deptId, projId, periodKey);
+} else {
 weeks.forEach(wk => {
 const key = `${deptId}::${projId}::${wk}`;
-if (cleanFte <= 0.0001) delete db.allocations[key];
-else db.allocations[key] = cleanFte;
+delete db.allocations[key];
+if (!ppCellHasAnyContentForProj(deptId, projId, wk, 'week', db)) {
+ppForgetSessionCellAlloc(deptId, projId, wk);
+}
 });
+if (timeUnit === 'month' && !ppCellHasAnyContentForProj(deptId, projId, periodKey, 'month', db)) {
+ppForgetSessionCellAlloc(deptId, projId, periodKey);
+}
+}
 return true;
 }
 function getDeptCapacityForPeriod(deptId, periodKey, timeUnit, db = getActiveDB(), overrideMap = null) {
@@ -10468,9 +10582,15 @@ if (ppIsPastPeriodReadOnly(periodKey, unit)) return false;
 if (!db.comments) db.comments = {};
 const key = getCommentKey(deptId, projId, periodKey);
 const trimmed = String(text || '').trim();
-if (!trimmed) delete db.comments[key];
-else {
+if (!trimmed) {
+delete db.comments[key];
+if (!ppCellHasAnyContentForProj(deptId, projId, periodKey, unit, db)) {
+ppForgetSessionCellAlloc(deptId, projId, periodKey);
+}
+} else {
+const wasEmpty = !ppCellHasAnyContentForProj(deptId, projId, periodKey, unit, db);
 db.comments[key] = trimmed;
+if (wasEmpty) ppRecordSessionNewCellAlloc(deptId, projId, periodKey);
 if (deptId && typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
 }
 return true;
@@ -11548,7 +11668,11 @@ const badgeCls = pct > overT ? 'bg-rose-100 text-rose-700' : pct >= warnT ? 'bg-
 const borderHighlight = pct > overT ? 'border-rose-300' : pct >= warnT ? 'border-amber-300' : 'border-slate-200';
 const allocDisp = formatValue(fteToDisplayValue(allocFte, selectedPk, ui.timeUnit), ui.manpowerUnit, false);
 const capDisp = formatValue(fteToDisplayValue(capFte, selectedPk, ui.timeUnit), ui.manpowerUnit, true);
-const itemsHtml = visibleProjs.map(p => {
+const mobUseSessionOrder = !(isWeeklyOpsOrFacMobile && ui.weeklyOpsAlignMode !== false);
+const mobProjs = (mobUseSessionOrder && typeof ppOrderCellProjsForDefaultView === 'function')
+? ppOrderCellProjsForDefaultView(row.id, selectedPk, visibleProjs)
+: visibleProjs;
+const itemsHtml = mobProjs.map(p => {
 const a = getAllocationForPeriod(row.id, p.id, selectedPk, ui.timeUnit, db.allocations);
 const cmtObj = getCellProjectComments(row.id, p.id, selectedPk, ui.timeUnit, db);
 const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(row.id, p.id, selectedPk, ui.timeUnit, db) : [];
@@ -11743,7 +11867,11 @@ const totStr = isAdminRow
 const statusCls = row.status === 'At Risk' ? 'bg-rose-100 text-rose-700' : row.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600';
 const rowSpotCls = spotlightId ? (spotlightId === row.id ? 'spotlight-active' : 'spotlight-dimmed') : '';
 const tentProjCls = row.tentative ? 'tentative-card border-dashed' : (isAdminRow ? 'border-dashed' : '');
-const itemsHtml = visibleDepts.map(d => {
+const mobUseSessionOrder = !(isWeeklyOpsOrFacMobile && ui.weeklyOpsAlignMode !== false);
+const mobDepts = (mobUseSessionOrder && typeof ppOrderCellDeptsForDefaultView === 'function')
+? ppOrderCellDeptsForDefaultView(row.id, selectedPk, visibleDepts)
+: visibleDepts;
+const itemsHtml = mobDepts.map(d => {
 const a = getAllocationForPeriod(d.id, row.id, selectedPk, ui.timeUnit, db.allocations);
 const cmtObj = getCellProjectComments(d.id, row.id, selectedPk, ui.timeUnit, db);
 const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(d.id, row.id, selectedPk, ui.timeUnit, db) : [];
@@ -12901,7 +13029,10 @@ const allocDisp = formatValue(fteToDisplayValue(allocFte, pk, ui.timeUnit), ui.m
 const capDisp = formatValue(fteToDisplayValue(capFte, pk, ui.timeUnit), ui.manpowerUnit, true);
 const cmtCount = getCellTotalCommentCount(row.id, pk, 'department', ui.timeUnit, db);
 if (isOverview) {
-const ovChips = visibleProjs.map(p => {
+const ovProjs = typeof ppOrderCellProjsForDefaultView === 'function'
+? ppOrderCellProjsForDefaultView(row.id, pk, visibleProjs)
+: visibleProjs;
+const ovChips = ovProjs.map(p => {
 const a = getAllocationForPeriod(row.id, p.id, pk, ui.timeUnit, db.allocations);
 const cmtObj = getCellProjectComments(row.id, p.id, pk, ui.timeUnit, db);
 const isAdminProj = isNonFteProject(p);
@@ -12963,7 +13094,10 @@ class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 ho
 </div>` : ''}
 </td>`;
 }
-const pills = rowPairedProjs.map(p => {
+const cellProjs = (!isWeeklyPairAlign && typeof ppOrderCellProjsForDefaultView === 'function')
+? ppOrderCellProjsForDefaultView(row.id, pk, rowPairedProjs)
+: rowPairedProjs;
+const pills = cellProjs.map(p => {
 const pairInfo = isWeeklyPairAlign ? pairedCellDataByProj.get(p.id) : null;
 const pairProjKey = isWeeklyPairAlign ? `${row.id}::${p.id}` : '';
 const pairProjAttr = isWeeklyPairAlign ? ` data-pp-wops-pair-proj="${escapeHtml(pairProjKey)}"` : '';
@@ -13573,7 +13707,10 @@ const projMsList = getMilestonesInPeriod(pk, ui.timeUnit, db.milestones).filter(
 if (isOverview) {
 let hasPeriodOver = false;
 const isAdminProjRow = isNonFteProject(row);
-const ovDeptChips = visibleDepts.map(d => {
+const ovDepts = typeof ppOrderCellDeptsForDefaultView === 'function'
+? ppOrderCellDeptsForDefaultView(row.id, pk, visibleDepts)
+: visibleDepts;
+const ovDeptChips = ovDepts.map(d => {
 const a = getAllocationForPeriod(d.id, row.id, pk, ui.timeUnit, db.allocations);
 const cmtObj = getCellProjectComments(d.id, row.id, pk, ui.timeUnit, db);
 if (!a.hasData && !(isAdminProjRow && cmtObj.hasAny)) return '';
@@ -13642,7 +13779,10 @@ class="w-full py-0.5 px-1 rounded border border-indigo-200/90 bg-indigo-50/85 ho
 </td>`;
 }
 const isAdminProjRow = isNonFteProject(row);
-const pills = visibleDepts.map(d => {
+const cellDepts = typeof ppOrderCellDeptsForDefaultView === 'function'
+? ppOrderCellDeptsForDefaultView(row.id, pk, visibleDepts)
+: visibleDepts;
+const pills = cellDepts.map(d => {
 const a = getAllocationForPeriod(d.id, row.id, pk, ui.timeUnit, db.allocations);
 const cmtObj = getCellProjectComments(d.id, row.id, pk, ui.timeUnit, db);
 const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(d.id, row.id, pk, ui.timeUnit, db) : [];
@@ -18415,6 +18555,7 @@ window.ppResetPeopleDirectoryMemory();
 }
 }
 liveDB = migrated;
+if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
 ui.demoMode = false;
 ui.whatIfMode = false;
 whatIfDB = null;
@@ -18676,6 +18817,7 @@ return;
 if (typeof createEmptyDB === 'function') {
 liveDB = createEmptyDB();
 }
+if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
 whatIfDB = null;
 if (typeof ui !== 'undefined' && ui) {
 ui.whatIfMode = false;
@@ -19104,6 +19246,7 @@ diskRev: extMeta.revision,
 by: extMeta.lastModifiedBy,
 });
 liveDB = mergeRes.mergedDB;
+if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
 if (typeof clearUndoHistory === 'function') clearUndoHistory();
 if (typeof ppSyncAuthAfterDbLoad === 'function') {
 const authRes = ppSyncAuthAfterDbLoad(liveDB);
@@ -19329,6 +19472,7 @@ if (hasUnsavedLocal) {
 const mergeRes = tryThreeWayAutoMerge(lastSyncedSnapshot, localSnap, diskDB);
 if (mergeRes.ok) {
 liveDB = mergeRes.mergedDB;
+if (typeof ppClearSessionAllocOrder === 'function') ppClearSessionAllocOrder();
 if (typeof clearUndoHistory === 'function') clearUndoHistory();
 if (typeof ppSyncAuthAfterDbLoad === 'function') {
 const authRes = ppSyncAuthAfterDbLoad(liveDB);
@@ -23095,9 +23239,12 @@ const isAdminProj = isNonFteProject(proj);
 if (ui.timeUnit === 'week') {
 const curWk = getCurrentWeekKey();
 if (typeof ppWeeksBetweenIsoWeeks === 'function' && ppWeeksBetweenIsoWeeks(pk, curWk) > 0) {
+const isPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, 'week');
 host.innerHTML = `
 <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 text-[11px]">
-<span><strong>Past week (${escapeHtml(pk)}):</strong> New open tasks automatically roll into <strong>This Week (${escapeHtml(curWk)})</strong>.</span>
+<span>${isPastRO
+? `<strong>Past week (${escapeHtml(pk)}) is read-only:</strong> Switch to <strong>This Week (${escapeHtml(curWk)})</strong> to edit allocations, notes, or tasks.`
+: `<strong>Past week (${escapeHtml(pk)}):</strong> New open tasks automatically roll into <strong>This Week (${escapeHtml(curWk)})</strong>.`}</span>
 <button type="button" onclick="ppSwitchAllocModalPeriod('${escapeHtml(curWk)}')"
 class="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10.5px] shrink-0 transition cursor-pointer">Switch to This Week</button>
 </div>`;
@@ -48727,11 +48874,23 @@ rolledToWeek: eff.currentWeek,
 }
 }
 });
+const useSessionBottomOrder = !(typeof ui !== 'undefined' && ui && (ui.weeklyOpsFocusMode || ui.weeklyFacilitatorMode) && ui.weeklyOpsAlignMode !== false);
+const hasSessionTaskSeq = useSessionBottomOrder && typeof ppGetSessionTaskSeq === 'function';
 list.sort((a, b) => {
 const rank = (t) => (t.isMissedTrace ? 4 : (t.dropped ? 3 : (t.done ? 2 : 0)));
-const rDiff = rank(a) - rank(b);
+const rA = rank(a);
+const rDiff = rA - rank(b);
 if (rDiff !== 0) return rDiff;
 if (b.rollCount !== a.rollCount) return b.rollCount - a.rollCount;
+if (hasSessionTaskSeq && rA === 0 && a.rollCount === 0) {
+const seqA = ppGetSessionTaskSeq(a.id);
+const seqB = ppGetSessionTaskSeq(b.id);
+if (seqA !== seqB) {
+if (seqA === 0) return -1;
+if (seqB === 0) return 1;
+return seqA - seqB;
+}
+}
 return String(a.originWeek || '').localeCompare(String(b.originWeek || '')) || String(a.text || '').localeCompare(String(b.text || ''), undefined, { numeric: true, sensitivity: 'base' });
 });
 return list;
@@ -49490,7 +49649,12 @@ dropped: false,
 createdAt: nowIso,
 updatedAt: nowIso,
 };
+if (typeof ppRecordSessionNewCellAllocIfEmpty === 'function') {
+ppRecordSessionNewCellAllocIfEmpty(deptId, projId, wk, 'week', db);
+if (unit === 'month' && periodKey) ppRecordSessionNewCellAllocIfEmpty(deptId, projId, periodKey, 'month', db);
+}
 db.allocationTasks.push(task);
+if (typeof ppRecordSessionNewTask === 'function') ppRecordSessionNewTask(task.id);
 stampDeptCheckInIfAvailable(deptId, db);
 const d = (db.departments || []).find(x => x.id === deptId);
 const p = (db.projects || []).find(x => x.id === projId);
@@ -50224,6 +50388,7 @@ const blockedOpenCnt = liveTasks.filter(t => !t.done && !t.dropped && Boolean(t.
 const targetWk = ppResolveTaskWeekForPeriod(pk, ui.timeUnit);
 const isAdminUserModal = ppIsAdminForTaskRules();
 const isPastTargetModal = ppIsPastTaskWeek(targetWk);
+const isModalPastRO = !isAdminUserModal && (isPastTargetModal || (typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, ui.timeUnit)));
 const allLiveSelected = liveTasks.length > 0 && liveTasks.every(t => modalSelectedTaskIds.has(t.id));
 const rowsHtml = tasks.length
 ? tasks.map(t => {
@@ -50250,7 +50415,7 @@ return `<div class="flex items-center gap-2 p-2 rounded-xl border border-dashed 
 </div>`;
 }
 const safeId = escapeHtml(t.id);
-const pastCheckLocked = !isAdminUserModal && ppIsPastTaskWeek(t.currentWeek);
+const pastCheckLocked = isModalPastRO || (!isAdminUserModal && ppIsPastTaskWeek(t.currentWeek));
 const originNote = t.rollCount > 0 ? `Started ${t.originWeek} • Rolled ${t.rollCount}×` : `Origin ${t.originWeek}`;
 const selChecked = modalSelectedTaskIds.has(t.id);
 const isRolledOpen = !t.done && !t.dropped && (Number(t.rollCount) || 0) > 0;
@@ -50266,9 +50431,9 @@ const cardToneCls = selChecked
 return `<div class="p-2 rounded-xl border space-y-1.5 ${cardToneCls}">
 <div class="flex items-center gap-2">
               ${modalTaskSelectMode && !pastCheckLocked ? `<input type="checkbox" data-pp-sel-task="${safeId}" ${selChecked ? 'checked' : ''} onchange="ppModalToggleTaskSelect('${safeId}', this.checked)" aria-label="Select task for bulk delete" class="w-3.5 h-3.5 rounded cursor-pointer shrink-0" style="accent-color:#e11d48" />` : ''}
-<input type="checkbox" class="pp-task-cb" ${t.done ? 'checked' : ''} ${t.dropped || pastCheckLocked ? 'disabled' : ''}
+<input type="checkbox" class="pp-task-cb${pastCheckLocked ? ' opacity-50 cursor-not-allowed' : ''}" ${t.done ? 'checked' : ''} ${t.dropped || pastCheckLocked ? 'disabled' : `onchange="ppModalToggleTask('${safeId}')"`}
                 ${pastCheckLocked ? 'title="Past week — read-only for non-administrators"' : ''}
-onchange="ppModalToggleTask('${safeId}')" aria-label="Toggle task completion" />
+aria-label="Toggle task completion" />
 <div class="flex-1 min-w-0">
 <input type="text" value="${escapeHtml(t.text)}" ${pastCheckLocked ? 'disabled readonly' : `onchange="ppModalUpdateTaskText('${safeId}', this.value)"`}
 class="w-full bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none ${pastCheckLocked ? 'cursor-not-allowed' : 'focus:underline'} ${t.done || t.dropped ? 'line-through opacity-60' : ''}" />
@@ -50309,7 +50474,7 @@ class="flex-1 min-w-[150px] px-2 py-0.5 rounded-lg border border-amber-200 bg-am
 </div>`;
 }).join('')
 : `<div class="text-[11px] text-slate-400 italic py-1">No weekly tasks yet. Unchecked tasks automatically roll to the next week and increment their &#8635; counter.</div>`;
-const editableLiveCount = liveTasks.filter(t => isAdminUserModal || !ppIsPastTaskWeek(t.currentWeek)).length;
+const editableLiveCount = liveTasks.filter(t => isAdminUserModal || (!isModalPastRO && !ppIsPastTaskWeek(t.currentWeek))).length;
 const selectToggleBtn = editableLiveCount >= 2
 ? `<button type="button" onclick="ppModalToggleTaskSelectMode()" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition ${modalTaskSelectMode ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}">${modalTaskSelectMode ? 'Done' : 'Select'}</button>`
 : '';
@@ -50333,15 +50498,16 @@ const otherCarryHtml = otherDeptCarry.length > 0
 ? `<div class="mt-2 p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800/60 space-y-1.5">
 <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold text-amber-900 dark:text-amber-200">
 <span>&#8635; Carried-Over &amp; Blocked on Other Projects in [${escapeHtml(deptCode)}] (${otherDeptCarry.length})</span>
+             ${isModalPastRO ? '<span class="text-[9.5px] font-semibold text-amber-800/80 dark:text-amber-300/80">Read-only on past week</span>' : ''}
 </div>
 <div class="space-y-1 max-h-32 overflow-y-auto pr-0.5">
              ${otherDeptCarry.map(ot => {
 const safeOId = escapeHtml(ot.id);
 const op = projMap.get(ot.projectId);
 const opCode = op ? op.code : ot.projectId;
-const otPastLocked = !isAdminUserModal && ppIsPastTaskWeek(ot.currentWeek);
+const otPastLocked = isModalPastRO || (!isAdminUserModal && ppIsPastTaskWeek(ot.currentWeek));
 return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-200/80 text-[11px]">
-<input type="checkbox" class="pp-task-cb" ${otPastLocked ? 'disabled title="Past week — read-only"' : `onchange="ppModalToggleTask('${safeOId}')"`} aria-label="Mark task done" />
+<input type="checkbox" class="pp-task-cb${otPastLocked ? ' opacity-50 cursor-not-allowed' : ''}" ${otPastLocked ? 'disabled title="Past week — read-only for non-administrators"' : `onchange="ppModalToggleTask('${safeOId}')"`} aria-label="Mark task done" />
 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-bold text-[10px] shrink-0">${escapeHtml(opCode)}</span>
                  ${renderRollBadgeHtml(ot)}
                  ${ot.blocked ? '<span class="pp-task-blocked-pill shrink-0">Blocked</span>' : ''}
@@ -50427,8 +50593,16 @@ showToast(`Deferred task to ${res.currentWeek}`, 'info', { undoable: true });
 return res;
 }
 function ppModalToggleTask(taskId) {
-ppToggleAllocationTask(taskId);
+const modalPk = document.getElementById('mAllocPeriod')?.value;
+if (modalPk && typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(modalPk, ui.timeUnit)) {
+if (typeof ppNotifyPastPeriodReadOnly === 'function') ppNotifyPastPeriodReadOnly('edit past tasks');
 ppRenderAllocModalTasks();
+return null;
+}
+const toggleFn = typeof globalThis.ppToggleAllocationTask === 'function' ? globalThis.ppToggleAllocationTask : ppToggleAllocationTask;
+const res = toggleFn(taskId);
+ppRenderAllocModalTasks();
+return res;
 }
 function ppModalUpdateTaskText(taskId, val) {
 ppUpdateAllocationTaskText(taskId, val);
@@ -50993,6 +51167,7 @@ const ownersSectionHtml = showOwnersSec ? `<div class="space-y-1.5">
 const openRowsHtml = filteredOpen.map(t => {
 const d = deptMap.get(t.deptId);
 const p = projMap.get(t.projectId);
+const rowLocked = isLocked || (!ppIsAdminForTaskRules() && ppIsPastTaskWeek(t.currentWeek));
 const isRolled = (Number(t.rollCount) || 0) > 0;
 const weekCellHtml = isRolled && t.originWeek && t.originWeek !== t.currentWeek
 ? `${escapeHtml(t.originWeek)} &rarr; ${escapeHtml(t.currentWeek)}`
@@ -51001,13 +51176,13 @@ const rowCls = t.done
 ? 'border-t border-slate-100 dark:border-slate-700 bg-emerald-50/40 dark:bg-emerald-950/20'
 : 'border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/50';
 return `<tr class="${rowCls}">
-        ${renderHealthTaskMainCellHtml(t, isLocked, d, p)}
-        ${renderHealthTaskOwnerCellHtml(t, db, peopleLookup, isLocked)}
+        ${renderHealthTaskMainCellHtml(t, rowLocked, d, p)}
+        ${renderHealthTaskOwnerCellHtml(t, db, peopleLookup, rowLocked)}
 <td class="hidden sm:table-cell py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${d ? `[${escapeHtml(d.code)}] ${escapeHtml(d.name)}` : '—'}</td>
 <td class="hidden sm:table-cell py-1.5 pr-2 align-top text-slate-500 whitespace-nowrap">${p ? `[${escapeHtml(p.code)}] ${escapeHtml(p.name)}` : '—'}</td>
 <td class="hidden sm:table-cell py-1.5 pr-2 align-top font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap" data-sort-value="${escapeHtml(t.currentWeek)}">${weekCellHtml}</td>
         ${renderHealthTaskStatusCellHtml(t, nowWk)}
-        ${renderHealthTaskActionsCellHtml(t, isLocked)}
+        ${renderHealthTaskActionsCellHtml(t, rowLocked)}
 </tr>`;
 }).join('');
 const openSectionHtml = showOpenSec ? `<div class="space-y-1.5">
@@ -56076,8 +56251,8 @@ if (typeof renderAll === 'function') renderAll();
 if (typeof showToast === 'function') {
 showToast(
 next
-? 'LW↔TW alignment active — new tasks are inserted in priority & numerical/alphabetical order, not at the bottom of the list.'
-: 'Switched to default compact alignment.',
+? 'LW↔TW alignment active — new allocations & tasks are inserted in priority & numerical/alphabetical order, not at the bottom of the list.'
+: 'Switched to default compact alignment — newly added allocations & tasks appear at the bottom until refresh.',
 'info'
 );
 }
@@ -56089,15 +56264,15 @@ const cls = alignOn
 ? 'px-2.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-[11px] font-bold transition whitespace-nowrap'
 : 'px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition whitespace-nowrap';
 const title = alignOn
-? 'LW↔TW alignment is ON (new tasks are placed in priority & numerical/alphabetical order, not at the bottom). Click to switch to Default alignment.'
-: 'Default compact alignment is ON. Click to align Last Week & This Week tasks horizontally.';
+? 'LW↔TW alignment is ON (new allocations & tasks are placed in priority & numerical/alphabetical order, not at the bottom). Click to switch to Default alignment.'
+: 'Default compact alignment is ON (new allocations & tasks appear at the bottom until refresh). Click to align Last Week & This Week horizontally.';
 return `<button type="button" data-pp-wops-align-toggle="1" aria-pressed="${alignOn ? 'true' : 'false'}" onclick="ppToggleWeeklyOpsAlign()" title="${title}" class="${cls}">${alignOn ? 'Align: LW&harr;TW' : 'Align: Default'}</button>`;
 }
 function renderWeeklyOpsAlignNoticeHtml() {
 const alignOn = typeof ui === 'undefined' || !ui || ui.weeklyOpsAlignMode !== false;
 if (!alignOn) return '';
 return `<div data-pp-wops-align-notice="1" role="status" class="mt-1.5 px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-indigo-50/70 text-[10.5px] font-medium text-indigo-900">
-      LW&harr;TW alignment active: new tasks are placed in priority &amp; numerical/alphabetical order rather than at the bottom of the list.
+      LW&harr;TW alignment active: new allocations &amp; tasks are placed in priority &amp; numerical/alphabetical order rather than at the bottom of the list.
 </div>`;
 }
 function ppRenderWeeklyOpsFocusBar(db, periods, visibleProjs) {
@@ -57766,6 +57941,10 @@ if (Array.isArray(db.allocationTasks) && weekSet.size > 0) {
 db.allocationTasks = db.allocationTasks.filter(
 t => !(t && t.deptId === deptId && t.projectId === projId && weekSet.has(t.currentWeek))
 );
+}
+if (typeof ppForgetSessionCellAlloc === 'function') {
+ppForgetSessionCellAlloc(deptId, projId, periodKey);
+weekKeys.forEach(wk => ppForgetSessionCellAlloc(deptId, projId, wk));
 }
 if (typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
 const removedSummary = [

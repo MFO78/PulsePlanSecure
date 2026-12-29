@@ -557,7 +557,11 @@
           const allocDisp = formatValue(fteToDisplayValue(allocFte, selectedPk, ui.timeUnit), ui.manpowerUnit, false);
           const capDisp = formatValue(fteToDisplayValue(capFte, selectedPk, ui.timeUnit), ui.manpowerUnit, true);
 
-          const itemsHtml = visibleProjs.map(p => {
+          const mobUseSessionOrder = !(isWeeklyOpsOrFacMobile && ui.weeklyOpsAlignMode !== false);
+          const mobProjs = (mobUseSessionOrder && typeof ppOrderCellProjsForDefaultView === 'function')
+            ? ppOrderCellProjsForDefaultView(row.id, selectedPk, visibleProjs)
+            : visibleProjs;
+          const itemsHtml = mobProjs.map(p => {
             const a = getAllocationForPeriod(row.id, p.id, selectedPk, ui.timeUnit, db.allocations);
             const cmtObj = getCellProjectComments(row.id, p.id, selectedPk, ui.timeUnit, db);
             const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(row.id, p.id, selectedPk, ui.timeUnit, db) : [];
@@ -759,7 +763,11 @@
           const rowSpotCls = spotlightId ? (spotlightId === row.id ? 'spotlight-active' : 'spotlight-dimmed') : '';
           const tentProjCls = row.tentative ? 'tentative-card border-dashed' : (isAdminRow ? 'border-dashed' : '');
 
-          const itemsHtml = visibleDepts.map(d => {
+          const mobUseSessionOrder = !(isWeeklyOpsOrFacMobile && ui.weeklyOpsAlignMode !== false);
+          const mobDepts = (mobUseSessionOrder && typeof ppOrderCellDeptsForDefaultView === 'function')
+            ? ppOrderCellDeptsForDefaultView(row.id, selectedPk, visibleDepts)
+            : visibleDepts;
+          const itemsHtml = mobDepts.map(d => {
             const a = getAllocationForPeriod(d.id, row.id, selectedPk, ui.timeUnit, db.allocations);
             const cmtObj = getCellProjectComments(d.id, row.id, selectedPk, ui.timeUnit, db);
             const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(d.id, row.id, selectedPk, ui.timeUnit, db) : [];
@@ -1996,7 +2004,10 @@
             const cmtCount = getCellTotalCommentCount(row.id, pk, 'department', ui.timeUnit, db);
 
             if (isOverview) {
-              const ovChips = visibleProjs.map(p => {
+              const ovProjs = typeof ppOrderCellProjsForDefaultView === 'function'
+                ? ppOrderCellProjsForDefaultView(row.id, pk, visibleProjs)
+                : visibleProjs;
+              const ovChips = ovProjs.map(p => {
                 const a = getAllocationForPeriod(row.id, p.id, pk, ui.timeUnit, db.allocations);
                 const cmtObj = getCellProjectComments(row.id, p.id, pk, ui.timeUnit, db);
                 const isAdminProj = isNonFteProject(p);
@@ -2059,7 +2070,10 @@
                 </td>`;
             }
 
-            const pills = rowPairedProjs.map(p => {
+            const cellProjs = (!isWeeklyPairAlign && typeof ppOrderCellProjsForDefaultView === 'function')
+              ? ppOrderCellProjsForDefaultView(row.id, pk, rowPairedProjs)
+              : rowPairedProjs;
+            const pills = cellProjs.map(p => {
               const pairInfo = isWeeklyPairAlign ? pairedCellDataByProj.get(p.id) : null;
               const pairProjKey = isWeeklyPairAlign ? `${row.id}::${p.id}` : '';
               const pairProjAttr = isWeeklyPairAlign ? ` data-pp-wops-pair-proj="${escapeHtml(pairProjKey)}"` : '';
@@ -2693,7 +2707,10 @@
             if (isOverview) {
               let hasPeriodOver = false;
               const isAdminProjRow = isNonFteProject(row);
-              const ovDeptChips = visibleDepts.map(d => {
+              const ovDepts = typeof ppOrderCellDeptsForDefaultView === 'function'
+                ? ppOrderCellDeptsForDefaultView(row.id, pk, visibleDepts)
+                : visibleDepts;
+              const ovDeptChips = ovDepts.map(d => {
                 const a = getAllocationForPeriod(d.id, row.id, pk, ui.timeUnit, db.allocations);
                 const cmtObj = getCellProjectComments(d.id, row.id, pk, ui.timeUnit, db);
                 if (!a.hasData && !(isAdminProjRow && cmtObj.hasAny)) return '';
@@ -2763,7 +2780,10 @@
             }
 
             const isAdminProjRow = isNonFteProject(row);
-            const pills = visibleDepts.map(d => {
+            const cellDepts = typeof ppOrderCellDeptsForDefaultView === 'function'
+              ? ppOrderCellDeptsForDefaultView(row.id, pk, visibleDepts)
+              : visibleDepts;
+            const pills = cellDepts.map(d => {
               const a = getAllocationForPeriod(d.id, row.id, pk, ui.timeUnit, db.allocations);
               const cmtObj = getCellProjectComments(d.id, row.id, pk, ui.timeUnit, db);
               const cellTasks = typeof ppGetCellTasks === 'function' ? ppGetCellTasks(d.id, row.id, pk, ui.timeUnit, db) : [];

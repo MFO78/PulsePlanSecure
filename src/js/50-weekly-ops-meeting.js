@@ -482,8 +482,8 @@
     if (typeof showToast === 'function') {
       showToast(
         next
-          ? 'LW↔TW alignment active — new tasks are inserted in priority & numerical/alphabetical order, not at the bottom of the list.'
-          : 'Switched to default compact alignment.',
+          ? 'LW↔TW alignment active — new allocations & tasks are inserted in priority & numerical/alphabetical order, not at the bottom of the list.'
+          : 'Switched to default compact alignment — newly added allocations & tasks appear at the bottom until refresh.',
         'info'
       );
     }
@@ -496,8 +496,8 @@
       ? 'px-2.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-[11px] font-bold transition whitespace-nowrap'
       : 'px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition whitespace-nowrap';
     const title = alignOn
-      ? 'LW↔TW alignment is ON (new tasks are placed in priority & numerical/alphabetical order, not at the bottom). Click to switch to Default alignment.'
-      : 'Default compact alignment is ON. Click to align Last Week & This Week tasks horizontally.';
+      ? 'LW↔TW alignment is ON (new allocations & tasks are placed in priority & numerical/alphabetical order, not at the bottom). Click to switch to Default alignment.'
+      : 'Default compact alignment is ON (new allocations & tasks appear at the bottom until refresh). Click to align Last Week & This Week horizontally.';
     return `<button type="button" data-pp-wops-align-toggle="1" aria-pressed="${alignOn ? 'true' : 'false'}" onclick="ppToggleWeeklyOpsAlign()" title="${title}" class="${cls}">${alignOn ? 'Align: LW&harr;TW' : 'Align: Default'}</button>`;
   }
 
@@ -505,7 +505,7 @@
     const alignOn = typeof ui === 'undefined' || !ui || ui.weeklyOpsAlignMode !== false;
     if (!alignOn) return '';
     return `<div data-pp-wops-align-notice="1" role="status" class="mt-1.5 px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-indigo-50/70 text-[10.5px] font-medium text-indigo-900">
-      LW&harr;TW alignment active: new tasks are placed in priority &amp; numerical/alphabetical order rather than at the bottom of the list.
+      LW&harr;TW alignment active: new allocations &amp; tasks are placed in priority &amp; numerical/alphabetical order rather than at the bottom of the list.
     </div>`;
   }
 
@@ -2280,6 +2280,10 @@
         db.allocationTasks = db.allocationTasks.filter(
           t => !(t && t.deptId === deptId && t.projectId === projId && weekSet.has(t.currentWeek))
         );
+      }
+      if (typeof ppForgetSessionCellAlloc === 'function') {
+        ppForgetSessionCellAlloc(deptId, projId, periodKey);
+        weekKeys.forEach(wk => ppForgetSessionCellAlloc(deptId, projId, wk));
       }
       if (typeof ppRecordDeptCheckIn === 'function') ppRecordDeptCheckIn(deptId, db);
       const removedSummary = [

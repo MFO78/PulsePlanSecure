@@ -1181,9 +1181,12 @@
       if (ui.timeUnit === 'week') {
         const curWk = getCurrentWeekKey();
         if (typeof ppWeeksBetweenIsoWeeks === 'function' && ppWeeksBetweenIsoWeeks(pk, curWk) > 0) {
+          const isPastRO = typeof ppIsPastPeriodReadOnly === 'function' && ppIsPastPeriodReadOnly(pk, 'week');
           host.innerHTML = `
             <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 text-[11px]">
-              <span><strong>Past week (${escapeHtml(pk)}):</strong> New open tasks automatically roll into <strong>This Week (${escapeHtml(curWk)})</strong>.</span>
+              <span>${isPastRO
+                ? `<strong>Past week (${escapeHtml(pk)}) is read-only:</strong> Switch to <strong>This Week (${escapeHtml(curWk)})</strong> to edit allocations, notes, or tasks.`
+                : `<strong>Past week (${escapeHtml(pk)}):</strong> New open tasks automatically roll into <strong>This Week (${escapeHtml(curWk)})</strong>.`}</span>
               <button type="button" onclick="ppSwitchAllocModalPeriod('${escapeHtml(curWk)}')"
                 class="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10.5px] shrink-0 transition cursor-pointer">Switch to This Week</button>
             </div>`;
