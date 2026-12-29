@@ -1603,26 +1603,28 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-          <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-            <input id="ppPsEnabled" type="checkbox" ${disAttr} ${policy.enabled ? 'checked' : ''} class="rounded border-slate-300" />
-            Auto-split enabled
-          </label>
-          <label class="flex items-center justify-between gap-1.5 text-slate-700">
-            <span>Granularity</span>
-            <select id="ppPsGranularity" ${disAttr} class="px-1.5 py-0.5 border border-slate-300 rounded bg-white">
-              <option value="year" ${policy.granularity === 'year' ? 'selected' : ''}>Yearly</option>
-              <option value="half" ${policy.granularity === 'half' ? 'selected' : ''}>Half-Year</option>
-              <option value="quarter" ${policy.granularity === 'quarter' ? 'selected' : ''}>Quarterly</option>
-            </select>
-          </label>
-          <label class="flex items-center justify-between gap-1.5 text-slate-700">
-            <span>Max DB (KB)</span>
-            <input id="ppPsMaxKb" ${disAttr} type="number" min="64" max="51200" step="64" value="${policy.maxDbSizeKb}" class="w-20 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-right tabular-nums" />
-          </label>
-          <label class="flex items-center justify-between gap-1.5 text-slate-700">
-            <span>Keep recent wks (&ge;9)</span>
-            <input id="ppPsKeepWeeks" ${disAttr} type="number" min="9" max="260" step="1" value="${policy.keepRecentWeeks}" class="w-16 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-right tabular-nums" />
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="ppPsGranularity" class="block font-semibold text-slate-700 mb-1">Granularity</label>
+              <select id="ppPsGranularity" ${disAttr} class="w-full px-2.5 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800">
+                <option value="year" ${policy.granularity === 'year' ? 'selected' : ''}>Yearly</option>
+                <option value="half" ${policy.granularity === 'half' ? 'selected' : ''}>Half-Year</option>
+                <option value="quarter" ${policy.granularity === 'quarter' ? 'selected' : ''}>Quarterly</option>
+              </select>
+            </div>
+            <div>
+              <label for="ppPsMaxKb" class="block font-semibold text-slate-700 mb-1">Max DB (KB)</label>
+              <input id="ppPsMaxKb" ${disAttr} type="number" inputmode="numeric" min="64" max="51200" step="64" value="${policy.maxDbSizeKb}" class="w-full px-2.5 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-800 tabular-nums" />
+            </div>
+            <div>
+              <label for="ppPsKeepWeeks" class="block font-semibold text-slate-700 mb-1">Keep Recent Weeks (&ge;9)</label>
+              <input id="ppPsKeepWeeks" ${disAttr} type="number" inputmode="numeric" min="9" max="260" step="1" value="${policy.keepRecentWeeks}" class="w-full px-2.5 py-2 md:py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-800 tabular-nums" />
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer font-semibold text-slate-700">
+            <input id="ppPsEnabled" type="checkbox" ${disAttr} ${policy.enabled ? 'checked' : ''} class="rounded border-slate-300 text-indigo-600" />
+            <span>Auto-split enabled</span>
           </label>
         </div>
 
